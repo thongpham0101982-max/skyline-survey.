@@ -4,49 +4,6 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 
-function isEnglishDepartment(deptNameOrCode?: string | null): boolean {
-  if (!deptNameOrCode) return false;
-  const lower = deptNameOrCode.toLowerCase();
-  return (
-    lower.includes("tiếng anh") ||
-    lower.includes("tieng anh") ||
-    lower.includes("english") ||
-    lower.includes("esl") ||
-    lower.includes("eng_pri") ||
-    lower.includes("eng_sec") ||
-    lower.includes("eng_int") ||
-    lower.includes("ngoại ngữ") ||
-    lower.includes("ngoai ngu") ||
-    lower.includes("quốc tế") ||
-    lower.includes("quoc te") ||
-    lower.includes("cambridge") || lower.includes("mầm non") || lower.includes("mam non") || lower.includes("preschool") || lower.includes("kindergarten") || lower.includes("eng_pre")
-  );
-}
-
-function isForeignOrEnglishTeacher(teacher: any): boolean {
-  if (!teacher) return false;
-  const pos = (teacher.position || "").toUpperCase();
-  const role = (teacher.user?.role || "").toUpperCase();
-  const deptName = teacher.departmentRel?.name || "";
-  const deptCode = teacher.departmentRel?.code || "";
-
-  const isForeign =
-    pos.includes("GVNN") ||
-    pos.includes("EXPAT") ||
-    pos.includes("FOREIGN") ||
-    role.includes("GVNN") ||
-    role.includes("EXPAT");
-  const isEngDept = isEnglishDepartment(deptName) || isEnglishDepartment(deptCode);
-
-  const hasEngAssignment = teacher.departmentAssignments?.some(
-    (da: any) =>
-      isEnglishDepartment(da.department?.name) ||
-      isEnglishDepartment(da.department?.code)
-  );
-
-  return isForeign || isEngDept || Boolean(hasEngAssignment);
-}
-
 export async function getForeignObservationData(academicYearId?: string) {
   try {
     const session = await auth();
@@ -58,95 +15,67 @@ export async function getForeignObservationData(academicYearId?: string) {
     const isAdmin = [
       "ADMIN",
       "ADMINISTRATOR",
-      "KT_DBCL",
-      "GDCS",
-      "GĐCS",
-      "GD_CS",
-      "GĐ_CS",
-      "GIAO_VU_CS"
-    ].includes(roleCode);
+      "BGH",
+      "SUPER_ADMIN",
+      "BAN_GIAM_HIEU",
+      "TIEU_BAN_CHUYEN_MON",
+      "TO_TRUONG_CHUYEN_MON"
+    ].includes(roleCode.toUpperCase());
 
-    let currentTeacher = await prisma.teacher.findUnique({
-      where: { userId: session.user.id },
+    const academicYears = await prisma.academicYear.findMany({
+      orderBy: { startDate: "desc" }
+    });
+
+    const activeYear = academicYearId
+      ? academicYears.find(y => y.id === academicYearId)
+      : academicYears.find(y => y.status === "ACTIVE") || academicYears[0];
+
+    const activeYearId = activeYear?.id;
+
+    // Load current teacher
+    let currentTeacher = await prisma.teacher.findFirst({
+      where: {
+        OR: [
+          { email: session.user.email || "" },
+          { id: session.user.id }
+        ]
+      },
       include: {
-        departmentRel: true,
-        departmentAssignments: {
-          include: { department: true }
+        departmentRel: {
+          select: { id: true, code: true, name: true, blockCM: true }
         },
-        campus: true,
-        user: {
-          select: {
-            role: true
+        departmentAssignments: {
+          include: {
+            department: { select: { id: true, code: true, name: true, blockCM: true } }
           }
+        },
+        campus: {
+          select: { id: true, campusCode: true, campusName: true }
         }
       }
     });
 
-    if (!currentTeacher && !isAdmin) {
-      return { success: false, error: "Teacher profile not found" };
-    }
-
-    const rawAcademicYears = await prisma.academicYear.findMany({
-      orderBy: { startDate: "desc" },
-      select: { id: true, name: true, status: true, startDate: true, endDate: true }
-    });
-
-    const selectedYear = academicYearId
-      ? rawAcademicYears.find(y => y.id === academicYearId)
-      : rawAcademicYears.find(y => y.status === "ACTIVE") || rawAcademicYears[0];
-
-    const activeYearId = selectedYear?.id || null;
-
-    const seenNames = new Set();
-    let academicYears = rawAcademicYears.filter(y => {
-      if (y.status !== "ACTIVE") return false;
-      if (seenNames.has(y.name)) return false;
-      seenNames.add(y.name);
-      return true;
-    });
-
-    if (academicYears.length === 0 && selectedYear) {
-      academicYears = [selectedYear];
-    }
-
-    let activeYearTarget = null;
-    if (activeYearId && currentTeacher && !isAdmin) {
-      activeYearTarget = await prisma.teacherAcademicYearTarget.findUnique({
-        where: {
-          teacherId_academicYearId: {
-            teacherId: currentTeacher.id,
-            academicYearId: activeYearId
+    const activeYearTarget = currentTeacher && activeYearId
+      ? await prisma.teacherAcademicYearTarget.findUnique({
+          where: {
+            teacherId_academicYearId: {
+              teacherId: currentTeacher.id,
+              academicYearId: activeYearId
+            }
           }
-        }
-      });
-    }
+        })
+      : null;
 
-    if (!currentTeacher && isAdmin) {
+    if (isAdmin && !currentTeacher) {
       currentTeacher = {
-        id: "admin-" + session.user.id,
-        teacherName: session.user.name || "Administrator",
+        id: session.user.id,
+        teacherName: session.user.name || "BGH / Administrator",
         teacherCode: "ADMIN",
-        email: session.user.email || null,
-        departmentId: "",
-        campusId: "",
-        position: "ADMIN",
-        observerType: "Ban ĐHCM",
-        observeeType: "Giáo viên cũ",
+        email: session.user.email,
+        position: "QLCM",
+        departmentRel: { id: "ADMIN", name: "Ban Giám Hiệu / QLCM", code: "BGH" },
         requiredObserved: 0,
-        observedUnit: "tháng",
-        requiredTaught: 0,
-        taughtUnit: "tháng",
-        departmentRel: {
-          id: "",
-          code: "ADMIN",
-          name: "Ban giám hiệu",
-          blockCM: ""
-        },
-        campus: {
-          id: "",
-          campusCode: "ADMIN",
-          campusName: "Trụ sở chính"
-        }
+        requiredTaught: 0
       } as any;
     } else if (currentTeacher) {
       currentTeacher = {
@@ -160,40 +89,26 @@ export async function getForeignObservationData(academicYearId?: string) {
       } as any;
     }
 
+    // Load all active departments
     const allDepartments = await prisma.department.findMany({
       where: { status: "ACTIVE" },
       orderBy: { name: "asc" }
     });
 
-    let englishDepartments = allDepartments.filter(
-      d => isEnglishDepartment(d.name) || isEnglishDepartment(d.code)
-    );
-    if (englishDepartments.length === 0) {
-      englishDepartments = allDepartments;
-    }
-
+    // Load all active teachers with full relations matching Teacher Management
     const rawTeachers = await prisma.teacher.findMany({
       where: { status: "ACTIVE" },
-      select: {
-        id: true,
-        teacherName: true,
-        teacherCode: true,
-        email: true,
-        departmentId: true,
-        position: true,
-        campusId: true,
+      include: {
         departmentRel: {
           select: { id: true, code: true, name: true, blockCM: true }
         },
+        departmentAssignments: {
+          include: {
+            department: { select: { id: true, code: true, name: true, blockCM: true } }
+          }
+        },
         mainSubjectRel: {
           select: { id: true, subjectName: true }
-        },
-        departmentAssignments: {
-          select: {
-            departmentId: true,
-            position: true,
-            department: { select: { id: true, code: true, name: true } }
-          }
         },
         campus: {
           select: { id: true, campusCode: true, campusName: true }
@@ -216,11 +131,6 @@ export async function getForeignObservationData(academicYearId?: string) {
       orderBy: { teacherName: "asc" }
     });
 
-    let englishTeachers = rawTeachers.filter(t => isForeignOrEnglishTeacher(t));
-    if (englishTeachers.length === 0) {
-      englishTeachers = rawTeachers;
-    }
-
     const allTargets = activeYearId
       ? await prisma.teacherAcademicYearTarget.findMany({
           where: { academicYearId: activeYearId }
@@ -229,10 +139,28 @@ export async function getForeignObservationData(academicYearId?: string) {
 
     const targetsMap = new Map(allTargets.map(t => [t.teacherId, t]));
 
-    const teachers = englishTeachers.map(t => {
+    const teachers = rawTeachers.map(t => {
       const target = targetsMap.get(t.id);
       return {
-        ...t,
+        id: t.id,
+        teacherCode: t.teacherCode,
+        teacherName: t.teacherName,
+        email: t.email,
+        position: t.position || "GV",
+        campusId: t.campusId,
+        campus: t.campus?.campusName || "",
+        campusObj: t.campus,
+        department: t.departmentRel?.name || "",
+        departmentId: t.departmentId || t.departmentRel?.id || "",
+        departmentRel: t.departmentRel,
+        departmentAssignments: (t.departmentAssignments || []).map((da: any) => ({
+          id: da.id,
+          departmentId: da.departmentId || da.department?.id,
+          departmentName: da.department?.name || "",
+          departmentCode: da.department?.code || "",
+          position: da.position
+        })),
+        classes: t.classes || [],
         observerType: target?.observerType || null,
         observeeType: target?.observeeType || null,
         requiredObserved: target?.requiredObserved || 0,
@@ -264,43 +192,38 @@ export async function getForeignObservationData(academicYearId?: string) {
     return {
       success: true,
       currentTeacher,
-      departments: englishDepartments.length > 0 ? englishDepartments : allDepartments,
+      departments: allDepartments,
       teachers,
       campuses,
       classes,
       academicYears,
       selectedYearId: activeYearId
     };
-  } catch (e: any) {
-    console.error("[getForeignObservationData Error]:", e);
-    return {
-      success: false,
-      error: e.message || "Failed to load observation reference data."
-    };
+  } catch (error: any) {
+    console.error("Error in getForeignObservationData:", error);
+    return { success: false, error: error.message };
   }
 }
 
 export async function createForeignObservationWithEvaluation(data: {
   observerId?: string;
   teacherId: string;
-  campusId?: string;
+  campusId: string;
   classId?: string;
   className?: string;
-  level?: string;
-  grade?: string;
   date: string;
   period?: string;
   room?: string;
   topic?: string;
   targetSkills?: string[];
-  indicators: Record<string, { rating: string; evidence: string; studentImpact: string }>;
-  teacherVoice: {
+  indicators: Record<string, { rating: string; evidence?: string; studentImpact?: string }>;
+  teacherVoice?: {
     workingWell?: string;
     challenges?: string;
     curriculumAdjustments?: string;
     supportNeeded?: string;
   };
-  summary: {
+  summary?: {
     keyStrengths?: string;
     keyChallenges?: string;
     studentProgressEvidence?: string;
@@ -317,233 +240,228 @@ export async function createForeignObservationWithEvaluation(data: {
   try {
     const session = await auth();
     if (!session || !session.user) {
-      return { success: false, error: "Unauthorized. Please log in." };
+      return { success: false, error: "Unauthorized" };
     }
 
-    const currentTeacher = await prisma.teacher.findUnique({
-      where: { userId: session.user.id },
-      include: { campus: true, departmentRel: true, departmentAssignments: true }
+    const currentTeacher = await prisma.teacher.findFirst({
+      where: {
+        OR: [
+          { email: session.user.email || "" },
+          { id: session.user.id }
+        ]
+      }
     });
-
-    const roleCode = (session.user as any)?.role || "TEACHER";
-    const isAdmin = [
-      "ADMIN",
-      "ADMINISTRATOR",
-      "KT_DBCL",
-      "GDCS",
-      "GĐCS",
-      "GD_CS",
-      "GĐ_CS"
-    ].includes(roleCode);
-
-    if (!currentTeacher && !isAdmin) {
-      return { success: false, error: "Teacher profile not found." };
-    }
 
     const evaluatorId = data.observerId || currentTeacher?.id || session.user.id;
 
-    const hostTeacher = await prisma.teacher.findUnique({
-      where: { id: data.teacherId },
-      include: { campus: true, departmentRel: true }
+    let academicYear = await prisma.academicYear.findFirst({
+      where: { status: "ACTIVE" }
     });
-
-    if (!hostTeacher) {
-      return { success: false, error: "Observed teacher not found." };
-    }
-
-    const activeYear = await prisma.academicYear.findFirst({
-      where: { status: "ACTIVE" },
-      orderBy: { startDate: "desc" }
-    });
-
-    const periodMap: Record<string, { start: string; end: string }> = {
-      "Tiết 1": { start: "07:30", end: "08:15" },
-      "Tiết 2": { start: "08:20", end: "09:05" },
-      "Tiết 3": { start: "09:20", end: "10:05" },
-      "Tiết 4": { start: "10:10", end: "10:55" },
-      "Tiết 5": { start: "13:30", end: "14:15" },
-      "Tiết 6": { start: "14:20", end: "15:05" },
-      "Tiết 7": { start: "15:10", end: "15:55" },
-      "Tiết 8": { start: "15:55", end: "16:40" }
-    };
-
-    const timeRange = periodMap[data.period || "Tiết 1"] || {
-      start: "07:30",
-      end: "08:15"
-    };
-    const slotDate = new Date(data.date);
-
-    let newSlot: any;
-    try {
-      newSlot = await prisma.observationSlot.create({
-        data: {
-          teacherId: hostTeacher.id,
-          targetDeptId: hostTeacher.departmentId || null,
-          classId: data.classId || null,
-          className: data.className || "Lớp học ESL",
-          level: data.level || "Phổ thông K-12",
-          grade: data.grade || "Khối",
-          subjectId: null,
-          subjectName: "ESL",
-          topic: data.topic || "ESL Classroom Observation",
-          date: slotDate,
-          startTime: data.period || timeRange.start,
-          endTime: timeRange.end,
-          room: data.room || "Phòng học",
-          description:
-            "ESL Observation & Teaching Support [FOREIGN_WALKTHROUGH] - Focus: " +
-            (data.targetSkills || []).join(", "),
-          visibilityType: "PUBLIC",
-          maxSeats: 1,
-          status: "ACTIVE",
-          requestOrigin: "FOREIGN_WALKTHROUGH",
-          academicYearId: activeYear?.id || null,
-          campusId: data.campusId || hostTeacher.campusId || null,
-          campusName: hostTeacher.campus?.campusName || null
-        }
-      });
-    } catch (createErr) {
-      newSlot = await prisma.observationSlot.create({
-        data: {
-          teacherId: hostTeacher.id,
-          targetDeptId: hostTeacher.departmentId || null,
-          classId: data.classId || null,
-          className: data.className || "Lớp học ESL",
-          level: data.level || "Phổ thông K-12",
-          grade: data.grade || "Khối",
-          subjectId: null,
-          subjectName: "ESL",
-          topic: data.topic || "ESL Classroom Observation",
-          date: slotDate,
-          startTime: data.period || timeRange.start,
-          endTime: timeRange.end,
-          room: data.room || "Phòng học",
-          description:
-            "ESL Observation & Teaching Support [FOREIGN_WALKTHROUGH] - Focus: " +
-            (data.targetSkills || []).join(", "),
-          visibilityType: "PUBLIC",
-          maxSeats: 1,
-          status: "ACTIVE",
-          academicYearId: activeYear?.id || null,
-          campusId: data.campusId || hostTeacher.campusId || null,
-          campusName: hostTeacher.campus?.campusName || null
-        }
+    if (!academicYear) {
+      academicYear = await prisma.academicYear.findFirst({
+        orderBy: { startDate: "desc" }
       });
     }
 
-    const registration = await prisma.observationRegistration.create({
-      data: {
-        slotId: newSlot.id,
-        teacherId: evaluatorId,
-        isApproved: true,
-        approvedAt: new Date()
+    let subject = await prisma.subject.findFirst({
+      where: {
+        OR: [
+          { subjectCode: "ESL" },
+          { subjectName: "Tiếng Anh (ESL)" },
+          { subjectName: "Tiếng Anh" },
+          { subjectCode: "ENG" }
+        ]
       }
     });
 
-    const detailedPayload = {
-      version: "ESL_V2026",
-      targetSkills: data.targetSkills || [],
-      indicators: data.indicators || {},
-      teacherVoice: data.teacherVoice || {},
-      summary: data.summary || {},
-      isDraft: Boolean(data.isDraft)
-    };
+    if (!subject) {
+      subject = await prisma.subject.create({
+        data: {
+          subjectCode: "ESL",
+          subjectName: "Tiếng Anh (ESL)",
+          description: "English as a Second Language"
+        }
+      });
+    }
 
-    const evalData: any = {
-      registrationId: registration.id,
-      slotId: newSlot.id,
-      evaluatorId: evaluatorId,
-      strengths: data.summary?.keyStrengths || "",
-      improvements: data.summary?.keyChallenges || "",
-      generalComment: JSON.stringify(detailedPayload),
-      overallRating: data.overallRating || "Strong Practice",
-      totalScore: data.totalScore ?? null,
-      submittedAt: new Date(),
-      reEvaluationStatus: data.isDraft ? "DRAFT" : null
-    };
+    const observationDate = new Date(data.date);
 
-    await prisma.observationEvaluation.create({
-      data: evalData
+    const slot = await prisma.observationSlot.create({
+      data: {
+        teacherId: data.teacherId,
+        subjectId: subject.id,
+        campusId: data.campusId,
+        classId: data.classId || null,
+        className: data.className || "ESL Class",
+        academicYearId: academicYear?.id,
+        date: observationDate,
+        startTime: data.period || "Tiết 1",
+        endTime: "",
+        room: data.room || "Phòng học",
+        lessonPlan: data.topic || "Foreign English Lesson Walkthrough",
+        status: data.isDraft ? "DRAFT" : "COMPLETED",
+        createdById: session.user.id,
+        observations: {
+          create: {
+            observerId: evaluatorId,
+            status: data.isDraft ? "DRAFT" : "COMPLETED"
+          }
+        }
+      },
+      include: {
+        observations: true
+      }
     });
 
-    revalidatePath("/teacher/du-gio");
+    const observation = slot.observations[0];
+
+    const evaluationCriteria = [
+      { id: 14, standardId: 1, name: "Content appropriate for student level", weight: 1 },
+      { id: 15, standardId: 1, name: "Amount of content realistic for time", weight: 1 },
+      { id: 16, standardId: 1, name: "Teaching materials & resources effective", weight: 1 },
+      { id: 17, standardId: 1, name: "Curriculum implemented as intended", weight: 1 },
+      { id: 18, standardId: 2, name: "Formative checks / assessment regular", weight: 1 },
+      { id: 19, standardId: 2, name: "Clear actionable feedback provided", weight: 1 },
+      { id: 20, standardId: 2, name: "Support for developing students identified", weight: 1 },
+      { id: 1, standardId: 3, name: "Clear learning intentions & structured staging", weight: 1 },
+      { id: 2, standardId: 3, name: "Optimized TTT vs STT balance", weight: 1 },
+      { id: 3, standardId: 3, name: "Positive immersion rapport & active engagement", weight: 1 }
+    ];
+
+    const criterionScores = evaluationCriteria.map(crit => {
+      const ind = data.indicators[crit.id.toString()] || data.indicators[crit.id];
+      const rating = ind?.rating || "3";
+      let score = 3;
+      if (rating === "4") score = 4;
+      else if (rating === "3") score = 3;
+      else if (rating === "2") score = 2;
+      else if (rating === "1") score = 1;
+
+      return {
+        criterionId: crit.id,
+        criterionName: crit.name,
+        standardId: crit.standardId,
+        score,
+        evidence: ind?.evidence || "",
+        notes: ind?.studentImpact || ""
+      };
+    });
+
+    const generalComment = JSON.stringify({
+      targetSkills: data.targetSkills || [],
+      teacherVoice: data.teacherVoice || {},
+      summary: data.summary || {},
+      overallRatingText: data.overallRating || "Effective Practice",
+      period: data.period || "Tiết 1",
+      room: data.room || "Phòng học",
+      topic: data.topic || ""
+    });
+
+    await prisma.evaluation.create({
+      data: {
+        observationId: observation.id,
+        evaluatorId,
+        evaluateeId: data.teacherId,
+        totalScore: data.totalScore || 3.0,
+        resultLevel: data.overallRating || "Effective Practice",
+        generalComment,
+        strengths: data.summary?.keyStrengths || "",
+        limitations: data.summary?.keyChallenges || "",
+        suggestions: data.summary?.agreedActions || "",
+        status: data.isDraft ? "DRAFT" : "COMPLETED",
+        evaluationCriteria: {
+          create: criterionScores
+        }
+      }
+    });
+
+    // Update quotas
+    if (!data.isDraft && academicYear?.id) {
+      try {
+        await prisma.teacherAcademicYearTarget.upsert({
+          where: {
+            teacherId_academicYearId: {
+              teacherId: data.teacherId,
+              academicYearId: academicYear.id
+            }
+          },
+          update: {
+            requiredTaught: { increment: 1 }
+          },
+          create: {
+            teacherId: data.teacherId,
+            academicYearId: academicYear.id,
+            requiredTaught: 1,
+            requiredObserved: 0
+          }
+        });
+
+        if (evaluatorId) {
+          await prisma.teacherAcademicYearTarget.upsert({
+            where: {
+              teacherId_academicYearId: {
+                teacherId: evaluatorId,
+                academicYearId: academicYear.id
+              }
+            },
+            update: {
+              requiredObserved: { increment: 1 }
+            },
+            create: {
+              teacherId: evaluatorId,
+              academicYearId: academicYear.id,
+              requiredTaught: 0,
+              requiredObserved: 1
+            }
+          });
+        }
+      } catch (e) {
+        console.warn("Could not update target counts:", e);
+      }
+    }
+
     revalidatePath("/teacher/du-gio-gvnn");
     revalidatePath("/admin/du-gio-gvnn");
-    revalidatePath("/admin/du-gio");
-    revalidatePath("/admin/tong-hop-du-gio");
 
     return {
       success: true,
-      slot: newSlot,
-      registrationId: registration.id,
       message: data.isDraft
-        ? "Draft evaluation saved successfully!"
-        : "ESL Class Observation evaluation submitted successfully!"
+        ? "Draft saved successfully!"
+        : "Observation and evaluation submitted successfully!"
     };
-  } catch (e: any) {
-    console.error("[createForeignObservation Error]:", e);
-    return {
-      success: false,
-      error: e.message || "Error submitting observation evaluation."
-    };
+  } catch (error: any) {
+    console.error("Error creating foreign observation:", error);
+    return { success: false, error: error.message };
   }
 }
 
-export async function getForeignObservationSlots(filters: {
-  academicYearId?: string;
-  campusId?: string;
-  deptId?: string;
-  grade?: string;
-  date?: string;
-  month?: string;
-}) {
+export async function getForeignObservationSlots(academicYearId?: string) {
   try {
-    const whereClause: any = {
-      subjectName: {
-        in: ["ESL", "Tiếng Anh", "English", "Tiếng Anh Quốc tế"]
-      }
-    };
+    const session = await auth();
+    if (!session || !session.user) {
+      return { success: false, error: "Unauthorized" };
+    }
 
-    if (filters.academicYearId && filters.academicYearId !== "all") {
-      whereClause.academicYearId = filters.academicYearId;
-    }
-    if (filters.campusId && filters.campusId !== "all") {
-      whereClause.campusId = filters.campusId;
-    }
-    if (filters.deptId && filters.deptId !== "all") {
-      whereClause.targetDeptId = filters.deptId;
-    }
-    if (filters.grade && filters.grade !== "all") {
-      whereClause.grade = filters.grade;
+    const where: any = {};
+    if (academicYearId) {
+      where.academicYearId = academicYearId;
     }
 
     const slots = await prisma.observationSlot.findMany({
-      where: whereClause,
+      where,
       include: {
         teacher: {
-          select: {
-            id: true,
-            teacherName: true,
-            teacherCode: true,
-            email: true,
-            position: true,
-            departmentRel: { select: { id: true, name: true, code: true } },
-            campus: { select: { id: true, campusName: true } }
-          }
+          select: { id: true, teacherName: true, teacherCode: true, position: true }
         },
-        registrations: {
+        campus: {
+          select: { id: true, campusName: true }
+        },
+        subject: {
+          select: { id: true, subjectName: true }
+        },
+        observations: {
           include: {
-            teacher: {
-              select: {
-                id: true,
-                teacherName: true,
-                teacherCode: true,
-                email: true,
-                position: true,
-                departmentRel: { select: { id: true, name: true } }
-              }
-            },
-            evaluation: true
+            evaluations: true
           }
         }
       },
@@ -551,8 +469,7 @@ export async function getForeignObservationSlots(filters: {
     });
 
     return { success: true, slots };
-  } catch (e: any) {
-    console.error("[getForeignObservationSlots Error]:", e);
-    return { success: false, error: e.message || "Failed to fetch observation slots." };
+  } catch (error: any) {
+    return { success: false, error: error.message };
   }
 }
