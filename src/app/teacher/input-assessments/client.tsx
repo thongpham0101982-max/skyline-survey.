@@ -290,6 +290,8 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
     const [activeChildDevStudent, setActiveChildDevStudent] = useState<any>(null);
     
     const [students, setStudents] = useState<any[]>([]);
+    const [isConfirmingB4, setIsConfirmingB4] = useState(false);
+    const [b4ConfirmedByAssignment, setB4ConfirmedByAssignment] = useState<Record<string, { count: number; at: string }>>({});
 
     const latestBatchTotalStudents = useMemo(() => {
         const sumFromStats = latestBatchStats.reduce((sum, g) => sum + (Number(g.count) || 0), 0);
@@ -1342,7 +1344,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
                     {/* Kỳ Khảo sát */}
                     <div>
-                        <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                        <label className="block text-[10px] font-black text-slate-500 mb-1.5 flex items-center gap-1.5">
                             <CalendarDays className="w-3.5 h-3.5 text-[#00A19A]"/> Kỳ Khảo sát
                         </label>
                         <div className="relative">
@@ -1370,7 +1372,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
 
                     {/* Đợt khảo sát */}
                     <div>
-                        <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                        <label className="block text-[10px] font-black text-slate-500 mb-1.5 flex items-center gap-1.5">
                             <Layers className="w-3.5 h-3.5 text-[#00A19A]"/> Đợt khảo sát
                         </label>
                         <div className="relative">
@@ -1397,7 +1399,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
 
                     {/* Môn Khảo sát */}
                     <div>
-                        <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                        <label className="block text-[10px] font-black text-slate-500 mb-1.5 flex items-center gap-1.5">
                             <BookOpen className="w-3.5 h-3.5 text-[#00A19A]"/> Môn Khảo sát
                         </label>
                         <div className="relative">
@@ -1422,7 +1424,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
 
                     {/* Khối lớp */}
                     <div>
-                        <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                        <label className="block text-[10px] font-black text-slate-500 mb-1.5 flex items-center gap-1.5">
                             <GraduationCap className="w-3.5 h-3.5 text-[#00A19A]"/> Khối lớp
                         </label>
                         <div className="relative">
@@ -1445,7 +1447,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
 
                     {/* Hệ đào tạo */}
                     <div>
-                        <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                        <label className="block text-[10px] font-black text-slate-500 mb-1.5 flex items-center gap-1.5">
                             <ShieldCheck className="w-3.5 h-3.5 text-[#00A19A]"/> Hệ đào tạo
                         </label>
                         <div className="relative">
@@ -1477,7 +1479,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                                 onClick={() => setSelectedAssignmentId(a.id)}
                                 className={`px-3 py-1.5 rounded-xl font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer ${
                                     selectedAssignmentId === a.id 
-                                        ? 'bg-[#003B3A] text-white shadow-sm shadow-indigo-200' 
+                                        ? 'bg-[#003B3A] text-white shadow-sm shadow-teal-200' 
                                         : 'bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200/80'
                                 }`}
                             >
@@ -1632,8 +1634,10 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                             {!isChildDevSubject && (
                                 <button
                                     type="button"
+                                    disabled={isConfirmingB4}
                                     onClick={async () => {
-                                        if (!currentAssignment) return;
+                                        if (!currentAssignment || isConfirmingB4) return;
+                                        setIsConfirmingB4(true);
                                         try {
                                             const evaluatedStudents = students.filter((st: any) => {
                                                 return isStudentSaved(st) || 
@@ -1664,6 +1668,13 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                                             });
                                             const data = await res.json();
                                             if (res.ok && data.success) {
+                                                setB4ConfirmedByAssignment((prev) => ({
+                                                    ...prev,
+                                                    [currentAssignment.id]: {
+                                                        count: evaluatedStudents.length,
+                                                        at: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
+                                                    }
+                                                }));
                                                 alert(`Đã xác nhận hoàn thành đánh giá (Bước 4) và tự động gán chữ ký điện tử cho ${evaluatedStudents.length} học sinh! Tiến độ nhiệm vụ đã được đồng bộ lên Trung tâm Điều hành.`);
                                                 fetchStudents();
                                             } else {
@@ -1672,12 +1683,14 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                                         } catch (e: any) {
                                             console.error("Lỗi khi xác nhận hoàn thành đánh giá:", e);
                                             alert("Lỗi khi xác nhận hoàn thành đánh giá: " + (e?.message || "Lỗi kết nối"));
+                                        } finally {
+                                            setIsConfirmingB4(false);
                                         }
                                     }}
-                                    className="text-xs font-bold border border-emerald-600 px-3.5 py-1.5 rounded-xl shadow-2xs bg-emerald-600 text-white hover:bg-emerald-700 transition-all flex items-center gap-1.5 cursor-pointer"
+                                    className="text-xs font-bold border border-emerald-600 px-3.5 py-1.5 rounded-xl shadow-2xs bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-60 transition-all flex items-center gap-1.5 cursor-pointer"
                                 >
                                     <CheckCircle2 className="w-4 h-4 text-white" />
-                                    <span>Xác nhận hoàn thành đánh giá (B4)</span>
+                                    <span>{isConfirmingB4 ? "Đang xác nhận B4..." : "Xác nhận hoàn thành đánh giá (B4)"}</span>
                                 </button>
                             )}
 
@@ -1709,6 +1722,148 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                             />
                         </div>
                     )}
+
+                    {/* B4 Completion Reminder Banner — nhắc GV bấm Xác nhận hoàn thành đánh giá (B4) sau khi đã điền phiếu/kết quả */}
+                    {!isChildDevSubject && currentAssignment && (() => {
+                        const eligibleB4Students = students.filter((st: any) =>
+                            isStudentSaved(st) ||
+                            (st.scores && st.scores.length > 0) ||
+                            (st.scoreVals && st.scoreVals.some((v: any) => v !== "" && v !== null && v !== undefined)) ||
+                            Boolean(st.orientationRecord?.psychologyData) ||
+                            Boolean(st.orientationRecord?.id)
+                        );
+                        const eligibleCount = eligibleB4Students.length;
+                        if (eligibleCount === 0) return null;
+
+                        const b4DoneInfo = b4ConfirmedByAssignment[currentAssignment.id];
+                        const isFullyEvaluated = totalClassStudents > 0 && eligibleCount >= totalClassStudents;
+
+                        const triggerB4Confirm = async () => {
+                            if (isConfirmingB4) return;
+                            setIsConfirmingB4(true);
+                            try {
+                                const res = await fetch("/api/admin/entrance-progress", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({
+                                        action: "CONFIRM",
+                                        targetScope: "STUDENT",
+                                        studentIds: eligibleB4Students.map((st: any) => st.id),
+                                        assignmentId: currentAssignment.id,
+                                        periodId: selectedPeriodId || currentAssignment.periodId,
+                                        batchId: currentAssignment.batchId || null,
+                                        isPreschool: Boolean(currentAssignment?.isPreschool || currentAssignment?.subjectId === "preschool" || currentAssignment?.subjectId === "preschool-probation"),
+                                        stageNumber: 4,
+                                        status: "COMPLETED",
+                                        note: `GV xác nhận hoàn thành đánh giá môn ${currentAssignment?.subject?.name || ""}`,
+                                    }),
+                                });
+                                const data = await res.json();
+                                if (res.ok && data.success) {
+                                    setB4ConfirmedByAssignment((prev) => ({
+                                        ...prev,
+                                        [currentAssignment.id]: {
+                                            count: eligibleB4Students.length,
+                                            at: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
+                                        }
+                                    }));
+                                    alert(`Đã xác nhận hoàn thành đánh giá (Bước 4) và tự động gán chữ ký điện tử cho ${eligibleB4Students.length} học sinh! Tiến độ nhiệm vụ đã được đồng bộ lên Trung tâm Điều hành.`);
+                                    fetchStudents();
+                                } else {
+                                    alert(data.error || "Không thể xác nhận hoàn thành đánh giá.");
+                                }
+                            } catch (e: any) {
+                                console.error("Lỗi khi xác nhận hoàn thành đánh giá:", e);
+                                alert("Lỗi khi xác nhận hoàn thành đánh giá: " + (e?.message || "Lỗi kết nối"));
+                            } finally {
+                                setIsConfirmingB4(false);
+                            }
+                        };
+
+                        if (b4DoneInfo && b4DoneInfo.count >= eligibleCount) {
+                            return (
+                                <div className="px-6 pt-3">
+                                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 tabular-nums">
+                                        <div className="flex items-center gap-2.5">
+                                            <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                                                <CheckCircle2 className="w-4 h-4" />
+                                            </div>
+                                            <div className="text-xs text-emerald-950 font-semibold">
+                                                Đã xác nhận hoàn thành đánh giá (B4) cho <strong className="font-extrabold">{b4DoneInfo.count} HS</strong> lúc {b4DoneInfo.at}.
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            disabled={isConfirmingB4}
+                                            onClick={triggerB4Confirm}
+                                            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-bold bg-white text-emerald-700 hover:bg-emerald-100 border border-emerald-300 transition-colors cursor-pointer self-start sm:self-auto"
+                                        >
+                                            <span>Xác nhận lại (B4)</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            );
+                        }
+
+                        return (
+                            <div className="px-6 pt-3">
+                                <div
+                                    className={`rounded-2xl border-2 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs tabular-nums ${
+                                        isFullyEvaluated
+                                            ? "bg-emerald-50/90 border-emerald-400"
+                                            : "bg-amber-50/90 border-amber-300"
+                                    }`}
+                                >
+                                    <div className="flex items-start sm:items-center gap-3">
+                                        <div
+                                            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-2xs ${
+                                                isFullyEvaluated
+                                                    ? "bg-emerald-600 text-white"
+                                                    : "bg-[#D97706] text-white"
+                                            }`}
+                                        >
+                                            <CheckCircle2 className="w-5 h-5" />
+                                        </div>
+                                        <div>
+                                            <div
+                                                className={`text-xs font-extrabold ${
+                                                    isFullyEvaluated ? "text-emerald-950" : "text-amber-950"
+                                                }`}
+                                            >
+                                                {isFullyEvaluated
+                                                    ? `Đã điền xong phiếu / kết quả cho ${eligibleCount}/${totalClassStudents} học sinh — Vui lòng bấm Xác nhận hoàn thành đánh giá (B4)!`
+                                                    : `Đã điền phiếu / kết quả cho ${eligibleCount}/${totalClassStudents} học sinh — Nhớ bấm Xác nhận hoàn thành đánh giá (B4) sau khi nhập xong!`}
+                                            </div>
+                                            <p
+                                                className={`text-[11px] mt-0.5 font-medium ${
+                                                    isFullyEvaluated ? "text-emerald-800" : "text-amber-800"
+                                                }`}
+                                            >
+                                                Bấm nút bên cạnh để hoàn tất Bước 4, tự động gán chữ ký điện tử và đồng bộ tiến độ lên Trung tâm Điều hành.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        disabled={isConfirmingB4}
+                                        onClick={triggerB4Confirm}
+                                        className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold text-white shadow-sm transition-all cursor-pointer shrink-0 disabled:opacity-60 ${
+                                            isFullyEvaluated
+                                                ? "bg-emerald-600 hover:bg-emerald-700"
+                                                : "bg-[#D97706] hover:bg-[#B45309]"
+                                        }`}
+                                    >
+                                        <CheckCircle2 className="w-4 h-4" />
+                                        <span>
+                                            {isConfirmingB4
+                                                ? "Đang xác nhận B4..."
+                                                : `Xác nhận hoàn thành đánh giá (B4) (${eligibleCount} HS)`}
+                                        </span>
+                                    </button>
+                                </div>
+                            </div>
+                        );
+                    })()}
 
                     {/* Toolbar: Tabs & Search Input */}
                     <div className="px-6 py-3.5 bg-slate-50/70 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
