@@ -22,6 +22,7 @@ import {
 import * as XLSX from "xlsx"
 import toast from "react-hot-toast"
 import { ACADEMIC_MONTHS, MONTH_WEEKS_CONFIG } from "../academic-calendar"
+import TeacherHollandResultViewer from "@/components/advisory/TeacherHollandResultViewer"
 
 export const isCareerIntensiveTarget = (t: any): boolean => {
   if (!t) return false
@@ -896,40 +897,23 @@ export function CareerIntensiveTrackingTab({
                     </div>
                   </div>
 
-                  {/* Kết quả 6 chiều kích Holland */}
+                  {/* Vòng tròn Nghề nghiệp RIASEC tương tác + Điểm 6 nhóm & Chi tiết nghề */}
                   {activeHollandStudentTarget.hollandResult && (
-                    <div className="p-4 rounded-xl bg-[#F0FDFA] border border-teal-200 space-y-3 text-xs">
-                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                        {(["R", "I", "A", "S", "E", "C"] as const).map(code => {
-                          const labels: Record<string, string> = {
-                            R: "Thực tế",
-                            I: "Nghiên cứu",
-                            A: "Nghệ thuật",
-                            S: "Xã hội",
-                            E: "Quản lý",
-                            C: "Nghiệp vụ"
-                          }
-                          const score = activeHollandStudentTarget.hollandResult.scores?.[code] ?? 0
-                          return (
-                            <div key={code} className="p-2.5 rounded-xl bg-white border border-teal-100 text-center">
-                              <div className="text-xs font-bold text-[#003B3A]">{code} · {labels[code]}</div>
-                              <div className="text-lg font-bold text-[#008B85] mt-0.5">{score}/18</div>
-                            </div>
-                          )
-                        })}
-                      </div>
-                      {activeHollandStudentTarget.hollandResult.combinedInterpretation && (
-                        <p className="text-slate-700 leading-relaxed">
-                          <strong className="text-[#003B3A]">Giải thích tổ hợp:</strong>{" "}
-                          {activeHollandStudentTarget.hollandResult.combinedInterpretation}
-                        </p>
-                      )}
-                      {activeHollandStudentTarget.hollandResult.studentReflection && (
-                        <p className="text-slate-600 italic">
-                          <strong className="text-[#003B3A] not-italic">Tự suy ngẫm của HS:</strong> “{activeHollandStudentTarget.hollandResult.studentReflection}”
-                        </p>
-                      )}
-                    </div>
+                    <TeacherHollandResultViewer
+                      compactHeader={true}
+                      data={{
+                        studentName: activeHollandStudentTarget.student?.studentName || "Học sinh",
+                        studentCode: activeHollandStudentTarget.student?.studentCode,
+                        className: activeHollandClass.className,
+                        surveyBatch: "Khảo sát Holland (SKL_PSYCH v2.6.1)",
+                        submittedAt: activeHollandStudentTarget.hollandResult.submittedAt,
+                        status: "COMPLETED",
+                        hollandCode: activeHollandStudentTarget.hollandResult.hollandCode,
+                        scores: activeHollandStudentTarget.hollandResult.scores,
+                        combinedInterpretation: activeHollandStudentTarget.hollandResult.combinedInterpretation,
+                        studentReflection: activeHollandStudentTarget.hollandResult.studentReflection
+                      }}
+                    />
                   )}
 
                   {/* Tiến trình tư vấn Hướng nghiệp chuyên sâu của HS */}

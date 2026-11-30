@@ -21,6 +21,7 @@ import {
 import { SKL_PSYCH_CATALOG, type SklPsychTestCode } from "@/lib/advisory/skl-psych-suite"
 import SklPsychReportViewer from "./SklPsychReportViewer"
 import SklPsychCatalogHub from "./SklPsychCatalogHub"
+import TeacherHollandResultViewer, { type TeacherHollandResultData } from "./TeacherHollandResultViewer"
 
 interface SklPsychStatsDashboardProps {
   role: "ADMIN" | "TEACHER"
@@ -55,6 +56,78 @@ export default function SklPsychStatsDashboard({
 
   // Modals
   const [selectedAssessmentDetail, setSelectedAssessmentDetail] = useState<any>(null)
+  const [hollandViewerData, setHollandViewerData] = useState<TeacherHollandResultData | null>(null)
+  const [loadingHollandViewer, setLoadingHollandViewer] = useState(false)
+
+  const openHollandResultModal = async (
+    student: {
+      id: string
+      studentName: string
+      studentCode?: string
+      className?: string
+    },
+    attemptItem?: any
+  ) => {
+    if (attemptItem && attemptItem.testCode === "HOLLAND") {
+      const sc =
+        attemptItem.scoresSummary?.HOLLAND?.scores ||
+        attemptItem.scoresSummary?.scores ||
+        attemptItem.scores ||
+        null
+      setHollandViewerData({
+        studentName: attemptItem.studentName || student.studentName,
+        studentCode: attemptItem.studentCode || student.studentCode,
+        className: attemptItem.className || student.className,
+        surveyBatch: attemptItem.version || attemptItem.testName || "Khảo sát Holland (SKL_PSYCH v2.6.1)",
+        submittedAt: attemptItem.submittedAt || attemptItem.updatedAt || null,
+        status: attemptItem.status || "COMPLETED",
+        hollandCode: attemptItem.primaryResultCode || attemptItem.hollandCode || null,
+        scores: sc,
+        combinedInterpretation: attemptItem.profileAnalysis?.combinedInterpretation || null,
+        studentReflection: attemptItem.studentReflection || null
+      })
+      return
+    }
+
+    setLoadingHollandViewer(true)
+    try {
+      const res = await fetch(`/api/advisory/holland?studentId=${encodeURIComponent(student.id)}&_t=${Date.now()}`, {
+        cache: "no-store"
+      })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        alert(err?.error || "Không có quyền xem kết quả Holland của học sinh này.")
+        return
+      }
+      const json = await res.json()
+      const latest = json.latestCompleted
+      if (!latest) {
+        setHollandViewerData({
+          studentName: student.studentName,
+          studentCode: student.studentCode,
+          className: student.className,
+          status: json.activeDraft ? "DRAFT" : "NOT_STARTED",
+          hollandCode: null,
+          scores: null
+        })
+      } else {
+        setHollandViewerData({
+          studentName: json.student?.studentName || student.studentName,
+          studentCode: json.student?.studentCode || student.studentCode,
+          className: json.student?.className || student.className,
+          surveyBatch: latest.version || "Khảo sát Holland (SKL_PSYCH v2.6.1)",
+          submittedAt: latest.submittedAt || latest.updatedAt || null,
+          status: latest.status || "COMPLETED",
+          hollandCode: latest.hollandCode || null,
+          scores: latest.scores || null,
+          combinedInterpretation: latest.reportSummary?.combinedInterpretation || null,
+          studentReflection: latest.studentReflection || null
+        })
+      }
+    } finally {
+      setLoadingHollandViewer(false)
+    }
+  }
   const [selectedStudentPortfolio, setSelectedStudentPortfolio] = useState<{
     id: string
     studentName: string
@@ -920,6 +993,28 @@ export default function SklPsychStatsDashboard({
 
                     {(["DISC", "EPI", "HOLLAND", "LYUSIN_EQ", "MBTI"] as const).map(tc => {
                       const cell = st.tests?.[tc]
+                      if (tc === "HOLLAND") {
+                        return (
+                          <td key={tc} className="py-3 px-3 text-center">
+                            {cell ? (
+                              cell.code ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openHollandResultModal(st)}
+                                  title={cell.label || "Xem kết quả Holland"}
+                                  className="px-2.5 py-1 rounded-lg bg-[#F0FDFA] hover:bg-teal-100 text-[#003B3A] border border-teal-200 font-mono font-bold text-[11px] transition cursor-pointer"
+                                >
+                                  {cell.code}
+                                </button>
+                              ) : (
+                                <span className="text-[11px] text-amber-700 font-medium">Chưa có kết quả</span>
+                              )
+                            ) : (
+                              <span className="text-[11px] text-slate-400">Chưa hoàn thành</span>
+                            )}
+                          </td>
+                        )
+                      }
                       return (
                         <td key={tc} className="py-3 px-3 text-center">
                           {cell ? (
@@ -938,21 +1033,33 @@ export default function SklPsychStatsDashboard({
                       )
                     })}
 
-                    <td className="py-3 px-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSelectedStudentPortfolio({
-                            id: st.id,
-                            studentName: st.studentName,
-                            studentCode: st.studentCode,
-                            className: st.className
-                          })
-                        }
-                        className="px-3 py-1.5 rounded-xl bg-[#003B3A] hover:bg-teal-900 text-white font-bold text-[11px] transition cursor-pointer"
-                      >
-                        Hồ sơ 360°
-                      </button>
+                    <td className="py-3 px-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        {st.tests?.HOLLAND && (
+                          <button
+                            type="button"
+                            disabled={loadingHollandViewer}
+                            onClick={() => openHollandResultModal(st)}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#008B85] hover:bg-[#00736E] text-white font-semibold text-[11px] transition cursor-pointer disabled:opacity-50"
+                          >
+                            Xem kết quả
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedStudentPortfolio({
+                              id: st.id,
+                              studentName: st.studentName,
+                              studentCode: st.studentCode,
+                              className: st.className
+                            })
+                          }
+                          className="px-2.5 py-1.5 rounded-lg bg-[#003B3A] hover:bg-[#00524F] text-white font-semibold text-[11px] transition cursor-pointer"
+                        >
+                          Hồ sơ 360°
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1049,14 +1156,35 @@ export default function SklPsychStatsDashboard({
                         ? new Date(item.submittedAt).toLocaleDateString("vi-VN")
                         : "---"}
                     </td>
-                    <td className="py-3 px-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedAssessmentDetail(item)}
-                        className="px-3 py-1 bg-teal-50 hover:bg-teal-100 text-teal-700 rounded-lg font-bold text-[11px] transition cursor-pointer"
-                      >
-                        Chi tiết & Tư vấn
-                      </button>
+                    <td className="py-3 px-3 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        {item.testCode === "HOLLAND" && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openHollandResultModal(
+                                {
+                                  id: item.studentId,
+                                  studentName: item.studentName,
+                                  studentCode: item.studentCode,
+                                  className: item.className
+                                },
+                                item
+                              )
+                            }
+                            className="px-2.5 py-1 bg-[#008B85] hover:bg-[#00736E] text-white rounded-lg font-semibold text-[11px] transition cursor-pointer"
+                          >
+                            Xem kết quả
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAssessmentDetail(item)}
+                          className="px-2.5 py-1 bg-teal-50 hover:bg-teal-100 text-teal-700 rounded-lg font-semibold text-[11px] transition cursor-pointer"
+                        >
+                          Chi tiết &amp; Tư vấn
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -1069,6 +1197,26 @@ export default function SklPsychStatsDashboard({
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* MODAL 0: XEM KẾT QUẢ HOLLAND CHI TIẾT (VÒNG TRÒN RIASEC & CHI TIẾT NGHỀ) */}
+      {/* ===================================================================== */}
+      {hollandViewerData && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+          onClick={() => setHollandViewerData(null)}
+        >
+          <div
+            className="bg-[#F8FAFC] rounded-2xl w-full max-w-5xl max-h-[92vh] overflow-y-auto shadow-2xl border border-[#E2E8F0] p-4 sm:p-5"
+            onClick={e => e.stopPropagation()}
+          >
+            <TeacherHollandResultViewer
+              data={hollandViewerData}
+              onClose={() => setHollandViewerData(null)}
+            />
           </div>
         </div>
       )}
