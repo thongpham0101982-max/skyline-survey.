@@ -10,10 +10,12 @@ import {
   Sparkles,
   Info,
   Award,
-  Briefcase
+  Briefcase,
+  Search
 } from "lucide-react"
 import type { RiasecCode } from "@/lib/advisory/holland-skl-psych"
 import {
+  ALL_ILO_199_OCCUPATIONS,
   HOLLAND_COUNSELING_NOTE,
   RIASEC_HANDBOOK_GROUPS,
   computeRiasecRankingAndTies,
@@ -94,6 +96,8 @@ export default function TeacherHollandResultViewer({
   const defaultSelectedCode: RiasecCode = analysis.ranked[0]?.code || "R"
   const [selectedGroupCode, setSelectedGroupCode] = useState<RiasecCode>(defaultSelectedCode)
   const [selectedOccupation, setSelectedOccupation] = useState<CareerOccupationItem | null>(null)
+  const [careerSearch, setCareerSearch] = useState("")
+  const [searchAll199, setSearchAll199] = useState(false)
 
   const rankByCode = useMemo(() => {
     const map = new Map<RiasecCode, (typeof analysis.ranked)[number]>()
@@ -103,6 +107,40 @@ export default function TeacherHollandResultViewer({
 
   const selectedRank = rankByCode.get(selectedGroupCode)
   const selectedHandbook = RIASEC_HANDBOOK_GROUPS[selectedGroupCode]
+
+  const totalOccupationsInGroup = useMemo(
+    () => selectedHandbook.industryGroups.reduce((acc, g) => acc + g.occupations.length, 0),
+    [selectedHandbook]
+  )
+
+  const filteredIndustryGroups = useMemo(() => {
+    const q = careerSearch.trim().toLowerCase()
+    if (!q) return selectedHandbook.industryGroups
+    if (searchAll199) {
+      const matched = ALL_ILO_199_OCCUPATIONS.filter(
+        o =>
+          o.name.toLowerCase().includes(q) ||
+          (o.englishName || "").toLowerCase().includes(q) ||
+          (o.iscoCode || "").toLowerCase().includes(q) ||
+          String(o.indexNumber || "").includes(q)
+      )
+      return matched.length > 0
+        ? [{ code: "all-199", name: `Kết quả tìm trong toàn bộ 199 nghề ILO`, occupations: matched }]
+        : []
+    }
+    return selectedHandbook.industryGroups
+      .map(g => ({
+        ...g,
+        occupations: g.occupations.filter(
+          o =>
+            o.name.toLowerCase().includes(q) ||
+            (o.englishName || "").toLowerCase().includes(q) ||
+            (o.iscoCode || "").toLowerCase().includes(q) ||
+            String(o.indexNumber || "").includes(q)
+        )
+      }))
+      .filter(g => g.occupations.length > 0)
+  }, [careerSearch, searchAll199, selectedHandbook])
 
   const isNotCompleted = data.status && data.status !== "COMPLETED"
   const isNoResult = !isNotCompleted && analysis.statusLabel === "NO_RESULT"
@@ -475,44 +513,88 @@ export default function TeacherHollandResultViewer({
 
               {/* Các nhóm ngành & nghề thuộc nhóm đang chọn */}
               <div className="space-y-3">
-                <div className="text-xs font-bold text-[#003B3A]">
-                  Các nhóm ngành &amp; nghề thuộc khối {selectedHandbook.sectorName} ({selectedHandbook.industryGroups.length} nhóm)
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-[#003B3A]">
+                    Các nhóm ngành &amp; nghề thuộc khối {selectedHandbook.sectorName} ({totalOccupationsInGroup} nghề / 199 nghề ILO)
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={searchAll199}
+                      onChange={e => setSearchAll199(e.target.checked)}
+                      className="rounded border-slate-300 text-[#008B85] focus:ring-[#008B85]"
+                    />
+                    <span>Tìm trên cả 199 nghề ILO</span>
+                  </label>
                 </div>
 
-                {selectedHandbook.industryGroups.map(ind => (
-                  <div
-                    key={ind.code}
-                    className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <div className="text-xs font-bold text-[#003B3A]">{ind.name}</div>
-                        {ind.englishName && (
-                          <div className="text-[11px] text-slate-500">{ind.englishName}</div>
-                        )}
-                      </div>
-                      <span className="text-[11px] font-semibold text-slate-500">
-                        {ind.occupations.length} nghề
-                      </span>
-                    </div>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={careerSearch}
+                    onChange={e => setCareerSearch(e.target.value)}
+                    placeholder={
+                      searchAll199
+                        ? "Tìm trong 199 nghề chuẩn ILO theo tên, tiếng Anh hoặc mã ISCO..."
+                        : `Lọc nhanh nghề trong khối ${selectedHandbook.sectorName} (VD: Luật sư, 2611)...`
+                    }
+                    className="w-full pl-8 pr-8 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#008B85] focus:outline-none text-xs text-slate-800"
+                  />
+                  {careerSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setCareerSearch("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      aria-label="Xóa từ khóa tìm nghề"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
 
-                    <div className="flex flex-wrap gap-2">
-                      {ind.occupations.map(occ => (
-                        <button
-                          key={occ.id}
-                          type="button"
-                          onClick={() => setSelectedOccupation(occ)}
-                          className="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F0FDFA] border border-[#E2E8F0] hover:border-[#008B85] text-xs font-semibold text-slate-800 inline-flex items-center gap-2 transition-colors cursor-pointer"
-                        >
-                          <span>{occ.name}</span>
-                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[#003B3A] font-mono text-[10px] font-bold">
-                            {occ.hollandCode.replace(/\s*•\s*/g, "")}
-                          </span>
-                        </button>
-                      ))}
+                <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+                  {filteredIndustryGroups.length === 0 ? (
+                    <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center text-xs text-slate-500">
+                      Không tìm thấy nghề phù hợp với từ khóa “{careerSearch}”.
                     </div>
-                  </div>
-                ))}
+                  ) : (
+                    filteredIndustryGroups.map(ind => (
+                      <div
+                        key={ind.code}
+                        className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <div className="text-xs font-bold text-[#003B3A]">{ind.name}</div>
+                            {ind.englishName && (
+                              <div className="text-[11px] text-slate-500">{ind.englishName}</div>
+                            )}
+                          </div>
+                          <span className="text-[11px] font-semibold text-slate-500">
+                            {ind.occupations.length} nghề
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          {ind.occupations.map(occ => (
+                            <button
+                              key={occ.id}
+                              type="button"
+                              onClick={() => setSelectedOccupation(occ)}
+                              className="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F0FDFA] border border-[#E2E8F0] hover:border-[#008B85] text-xs font-semibold text-slate-800 inline-flex items-center gap-2 transition-colors cursor-pointer"
+                            >
+                              <span>{occ.name}</span>
+                              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[#003B3A] font-mono text-[10px] font-bold">
+                                {occ.hollandCode.replace(/\s*•\s*/g, "")}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
 
               {/* Giải thích tổ hợp & Tự suy ngẫm của HS (nếu có) */}
@@ -551,7 +633,7 @@ export default function TeacherHollandResultViewer({
                 <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                   {selectedOccupation.indexNumber && (
                     <span className="px-2 py-0.5 rounded-md bg-[#003B3A] text-white">
-                      Nghề số #{selectedOccupation.indexNumber}
+                      Nghề số #{selectedOccupation.indexNumber} / 199
                     </span>
                   )}
                   {selectedOccupation.iscoCode && (
@@ -641,6 +723,33 @@ export default function TeacherHollandResultViewer({
                       <li key={i}>{step}</li>
                     ))}
                   </ol>
+                </div>
+              )}
+
+              {/* Lĩnh vực chuyên sâu & Nơi làm việc */}
+              {((selectedOccupation.specializations && selectedOccupation.specializations.length > 0) ||
+                (selectedOccupation.workplaces && selectedOccupation.workplaces.length > 0)) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {selectedOccupation.specializations && selectedOccupation.specializations.length > 0 && (
+                    <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
+                      <div className="font-bold text-[#003B3A]">Lĩnh vực chuyên sâu</div>
+                      <ul className="list-disc pl-4 space-y-1 text-slate-700 leading-relaxed">
+                        {selectedOccupation.specializations.map((sp, i) => (
+                          <li key={i}>{sp}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {selectedOccupation.workplaces && selectedOccupation.workplaces.length > 0 && (
+                    <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
+                      <div className="font-bold text-[#003B3A]">Ví dụ về nơi làm việc</div>
+                      <ul className="list-disc pl-4 space-y-1 text-slate-700 leading-relaxed">
+                        {selectedOccupation.workplaces.map((wp, i) => (
+                          <li key={i}>{wp}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               )}
 
