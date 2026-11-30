@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest"
 import {
+  ALL_ILO_199_OCCUPATIONS,
   computeRiasecRankingAndTies,
   HOLLAND_COUNSELING_NOTE,
   RIASEC_HANDBOOK_GROUPS
@@ -62,5 +63,26 @@ describe("computeRiasecRankingAndTies", () => {
     expect(HOLLAND_COUNSELING_NOTE).toBe(
       "Kết quả phản ánh nhóm sở thích nghề nghiệp của học sinh tại thời điểm khảo sát."
     )
+    for (const code of ["R", "I", "A", "S", "E", "C"] as const) {
+      const totalInGroup = RIASEC_HANDBOOK_GROUPS[code].industryGroups.reduce(
+        (sum, g) => sum + g.occupations.length,
+        0
+      )
+      expect(totalInGroup).toBeGreaterThan(0)
+    }
+  })
+
+  it("loads all 199 ILO occupations with exact metadata and PDF page links", () => {
+    expect(ALL_ILO_199_OCCUPATIONS).toHaveLength(199)
+    const lawyer = ALL_ILO_199_OCCUPATIONS.find(o => o.indexNumber === 8)!
+    expect(lawyer).toBeDefined()
+    expect(lawyer.name).toBe("Luật sư")
+    expect(lawyer.englishName).toBe("Lawyer")
+    expect(lawyer.iscoCode).toBe("2611")
+    expect(lawyer.hollandCode).toBe("S • A • E")
+    expect(lawyer.pdfSourcePage).toBe(23)
+    expect(lawyer.pdfUrl).toBe("/docs/sach-tra-cuu-nghe-ilo.pdf")
+    expect(lawyer.mainTasks && lawyer.mainTasks.length).toBeGreaterThan(0)
+    expect(lawyer.vietnamUniversities && lawyer.vietnamUniversities.length).toBeGreaterThan(0)
   })
 })
