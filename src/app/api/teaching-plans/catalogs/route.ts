@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
     const level = sp.get("level") || undefined
     const grade = sp.get("grade") || undefined
 
-    const data = await getTeachingPlanCatalogs({ academicYearId, level, grade })
+    const data = await getTeachingPlanCatalogs({ academicYearId, level, grade, ctx })
     return NextResponse.json({
       success: true,
       ...data,

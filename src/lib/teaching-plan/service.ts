@@ -5,6 +5,8 @@ import {
   assertCanApprovePlan,
   assertCanLinkClassSubject,
   assertCanManagePlan,
+  getTeacherAssignedPlanScope,
+  matchesTeacherPlanScope,
   TeachingPlanAccessError,
   type TeachingPlanAuthContext,
 } from "./rbac"
@@ -169,6 +171,7 @@ export async function getTeachingPlanCatalogs(params: {
   academicYearId?: string
   level?: string
   grade?: string
+  ctx?: TeachingPlanAuthContext
 }) {
   await ensureTeachingPlanSchema()
 
@@ -218,9 +221,17 @@ export async function getTeachingPlanCatalogs(params: {
     gradesByLevel.get(lvl)!.add(g)
   }
 
-  const levels = ["Tiểu học", "THCS", "THPT", "Mầm non"].filter((l) => gradesByLevel.has(l))
+  let levels = ["Tiểu học", "THCS", "THPT", "Mầm non"].filter((l) => gradesByLevel.has(l))
+  const teacherScope = params.ctx?.isTeacherOnly
+    ? await getTeacherAssignedPlanScope(params.ctx.teacherId, selectedYearId || null)
+    : null
+
+  if (teacherScope) {
+    levels = levels.filter((l) => teacherScope.levels.has(l))
+  }
+
   const selectedLevel = params.level ? normalizeLevelLabel(params.level) : ""
-  const grades = selectedLevel
+  let grades = selectedLevel
     ? Array.from(gradesByLevel.get(selectedLevel) || []).sort((a, b) => {
         const na = Number(a)
         const nb = Number(b)
@@ -228,6 +239,11 @@ export async function getTeachingPlanCatalogs(params: {
         return a.localeCompare(b, "vi")
       })
     : []
+
+  if (teacherScope && selectedLevel) {
+    const allowedGrades = teacherScope.gradesByLevel.get(selectedLevel) || new Set<string>()
+    grades = grades.filter((g) => allowedGrades.has(g))
+  }
 
   const selectedGrade = params.grade ? normalizeGradeKey(params.grade) : ""
   let subjects: Array<{
@@ -298,12 +314,21 @@ export async function getTeachingPlanCatalogs(params: {
       if (r.subjectId) configuredSubjectIds.add(String(r.subjectId))
     }
 
-    const filtered = allActiveSubjects.filter((s) => {
+    let filtered = allActiveSubjects.filter((s) => {
       if (configuredSubjectIds.size > 0) {
         return configuredSubjectIds.has(s.id) || (levelMatchesSubjectField(selectedLevel, s.level) && s.subjectCode === "TOA")
       }
       return levelMatchesSubjectField(selectedLevel, s.level)
     })
+
+    if (teacherScope) {
+      filtered = filtered.filter((s) =>
+        matchesTeacherPlanScope(
+          { level: selectedLevel, grade: selectedGrade, subjectId: s.id, subjectCode: s.subjectCode },
+          teacherScope
+        )
+      )
+    }
 
     subjects = filtered.map((s) => ({
       id: s.id,
@@ -375,13 +400,18 @@ export async function listTeachingPlans(params: {
 
   let plans = rawPlans.map(mapPlanRow)
 
-  // Teachers (non-managers) only see plans that have a published version and are either SYSTEM or in their campus
+  // Teachers (non-managers) only see published plans in their campus AND assigned subject+grade scope
   if (params.ctx.isTeacherOnly) {
+    const teacherScope = await getTeacherAssignedPlanScope(
+      params.ctx.teacherId,
+      params.academicYearId
+    )
     plans = plans.filter(
       (p) =>
         Boolean(p.activePublishedVersionId) &&
         (p.scopeType === "SYSTEM" ||
-          (p.campusId && params.ctx.allowedCampusIds.includes(p.campusId)))
+          (p.campusId && params.ctx.allowedCampusIds.includes(p.campusId))) &&
+        matchesTeacherPlanScope(p, teacherScope)
     )
   }
 
