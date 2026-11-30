@@ -33,6 +33,7 @@ export default function HollandAdvisoryOverviewCard({
   const [loading, setLoading] = useState(false)
   const [assessment, setAssessment] = useState<any>(null)
   const [draft, setDraft] = useState<any>(null)
+  const [careerGuidance, setCareerGuidance] = useState<any>(null)
   const [saving, setSaving] = useState(false)
   const [toastMsg, setToastMsg] = useState("")
 
@@ -57,6 +58,7 @@ export default function HollandAdvisoryOverviewCard({
         const data = await res.json()
         setAssessment(data.latestCompleted || null)
         setDraft(data.activeDraft || null)
+        setCareerGuidance(data.careerIntensiveGuidance || null)
         if (data.latestCompleted) {
           setAdvisorNote(data.latestCompleted.advisorReviewNote || "")
           setConsultStatus(data.latestCompleted.consultationRequestStatus || "NONE")
@@ -338,6 +340,41 @@ export default function HollandAdvisoryOverviewCard({
                 )}
               </div>
             )}
+          </div>
+        )}
+
+        {/* Kết quả tư vấn Hướng nghiệp chuyên sâu từ GV Tâm lý / Tổ TLHN (Đồng bộ 2 chiều cho GVCN & PHHS) */}
+        {careerGuidance && Array.isArray(careerGuidance.sessions) && careerGuidance.sessions.length > 0 && (
+          <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5 text-xs tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-[#003B3A] flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4 text-[#008B85]" />
+                <span>Kết quả tư vấn Hướng nghiệp chuyên sâu (GV Tâm lý / Tổ TLHN)</span>
+              </span>
+              <span className="text-[11px] font-semibold text-[#00736E]">
+                {careerGuidance.sessionCount} buổi tư vấn · Mức độ: {careerGuidance.latestLevel}
+              </span>
+            </div>
+            <div className="space-y-2">
+              {careerGuidance.sessions.slice(0, 3).map((s: any) => (
+                <div key={s.id} className="p-2.5 rounded-lg bg-white border border-[#E2E8F0] space-y-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <span className="font-semibold text-[#003B3A]">
+                      {s.periodName} · {s.counselorName}
+                    </span>
+                    <span className="font-semibold text-emerald-700">{s.trackingLevel}</span>
+                  </div>
+                  <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                    {s.discussion || s.comment}
+                  </p>
+                  {s.homework && (
+                    <div className="p-2 rounded bg-amber-50/70 border border-amber-200/70 text-[11px] text-amber-900">
+                      <strong>Nhiệm vụ sau buổi tư vấn:</strong> {s.homework}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

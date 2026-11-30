@@ -16,6 +16,7 @@ import {
   type SklPsychTestCode
 } from "@/lib/advisory/skl-psych-suite"
 import { calculateHollandResult, SKL_PSYCH_VERSION } from "@/lib/advisory/holland-skl-psych"
+import { fetchCareerIntensiveGuidanceForStudents } from "@/lib/advisory/career-intensive-sync"
 
 export const dynamic = "force-dynamic"
 
@@ -772,6 +773,8 @@ export async function GET(req: Request) {
       })
       .catch(() => [])
 
+    const careerIntensiveGuidance = await fetchCareerIntensiveGuidanceForStudents(allIds).catch(() => null)
+
     return jsonResponse({
       success: true,
       version: SKL_PSYCH_VERSION,
@@ -790,6 +793,7 @@ export async function GET(req: Request) {
       draftsByTest,
       history: completedList,
       orientationGoals,
+      careerIntensiveGuidance,
       ...(includeQuestions && testCodeParam
         ? { questions: getQuestionsByTestCode(testCodeParam) }
         : {})

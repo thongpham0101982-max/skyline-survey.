@@ -15,6 +15,10 @@ import {
   calculateHollandResult
 } from "@/lib/advisory/holland-skl-psych"
 import { syncHollandToOrientationRecord } from "@/app/api/advisory/orientation-tracking/route"
+import {
+  fetchAllCompletedHollandStudents,
+  fetchCareerIntensiveGuidanceForStudents
+} from "@/lib/advisory/career-intensive-sync"
 
 export const dynamic = "force-dynamic"
 
@@ -161,10 +165,25 @@ export async function GET(req: Request) {
     }
 
     const { searchParams } = new URL(req.url)
+    const modeParam = searchParams.get("mode") || ""
+    const academicYearIdParam = searchParams.get("academicYearId") || ""
     const studentIdParam = searchParams.get("studentId") || ""
     const studentCodeParam = searchParams.get("studentCode") || ""
     const classIdParam = searchParams.get("classId") || ""
     const includeQuestions = searchParams.get("includeQuestions") === "1"
+
+    // Case 0: All completed Holland students for Career Intensive Tracking Tab (GV Tâm lý / Tổ TLHN / Admin)
+    if (modeParam === "career_intensive_list") {
+      if (caller.actorRole !== "TEACHER" && caller.actorRole !== "ADMIN") {
+        return jsonResponse({ error: "Không có quyền truy cập danh sách Hướng nghiệp chuyên sâu" }, 403)
+      }
+      const hollandStudents = await fetchAllCompletedHollandStudents(academicYearIdParam || undefined)
+      return jsonResponse({
+        success: true,
+        version: SKL_PSYCH_VERSION,
+        hollandStudents
+      })
+    }
 
     // Case 1: Class-wide summary for Teacher / CVHT / Admin
     if (classIdParam && !studentIdParam && !studentCodeParam) {
@@ -240,6 +259,8 @@ export async function GET(req: Request) {
       })
       .catch(() => [])
 
+    const careerIntensiveGuidance = await fetchCareerIntensiveGuidanceForStudents(allIds).catch(() => null)
+
     return jsonResponse({
       success: true,
       version: SKL_PSYCH_VERSION,
@@ -255,6 +276,7 @@ export async function GET(req: Request) {
       activeDraft,
       history: visibleCompleted,
       orientationGoals,
+      careerIntensiveGuidance,
       riasecProfiles: RIASEC_PROFILES,
       ...(includeQuestions ? { questions: HOLLAND_108_QUESTIONS } : {})
     })
