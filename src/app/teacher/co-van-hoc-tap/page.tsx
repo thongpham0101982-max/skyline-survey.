@@ -714,10 +714,9 @@ export default function TeacherAdvisoryPage() {
         if (Array.isArray(data)) {
           const activeStudents = data.filter((st: any) => st.status !== "TRANSFERRED_OUT" && st.status !== "TRANSFERRED")
           setStudents(activeStudents)
-          if (activeStudents.length > 0) {
-            setSelectedStudentId(activeStudents[0].id)
-            setConsultationForm(prev => ({ ...prev, studentId: activeStudents[0].id }))
-          }
+          setSelectedStudentId(prev =>
+            prev && activeStudents.some((st: any) => st.id === prev) ? prev : ""
+          )
         }
       })
       .catch(console.error)
@@ -1133,8 +1132,7 @@ export default function TeacherAdvisoryPage() {
         <button
           type="button"
           onClick={() => {
-            const targetId = selectedStudentId || students[0]?.id || ""
-            openStudentCycle(targetId, activeStudentStep || 3)
+            openStudentCycle(selectedStudentId || "", activeStudentStep || 3)
           }}
           className={`flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
             workspaceMode === "STUDENT"
@@ -1204,8 +1202,7 @@ export default function TeacherAdvisoryPage() {
         <button
           type="button"
           onClick={() => {
-            const targetId = selectedStudentId || students[0]?.id || ""
-            openStudentCycle(targetId, activeStudentStep || 3)
+            openStudentCycle(selectedStudentId || "", activeStudentStep || 3)
           }}
           className={`text-left px-5 py-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between gap-3 ${
             workspaceMode === "STUDENT"
@@ -1446,7 +1443,7 @@ export default function TeacherAdvisoryPage() {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-lg sm:text-xl font-bold text-[#00736E] tracking-tight truncate">
-                    {activeStudent?.studentName || "Chọn học sinh"}
+                    {activeStudent?.studentName || "Vui lòng chọn học sinh"}
                   </h1>
                   {activeStudent?.studentCode && (
                     <span className="text-xs font-semibold text-slate-600 tabular-nums">
@@ -1477,8 +1474,9 @@ export default function TeacherAdvisoryPage() {
                   aria-label="Chuyển học sinh"
                   value={selectedStudentId}
                   onChange={(e) => setSelectedStudentId(e.target.value)}
-                  className="px-2 py-1.5 bg-transparent text-slate-800 font-semibold text-xs focus:outline-none cursor-pointer max-w-[250px] tabular-nums"
+                  className="px-2 py-1.5 bg-transparent text-slate-800 font-semibold text-xs focus:outline-none cursor-pointer max-w-[260px] tabular-nums"
                 >
+                  <option value="">-- Vui lòng chọn tên học sinh --</option>
                   {students.map((s, idx) => {
                     const isSub = submittedStudentCodes.includes(s.studentCode)
                     return (
@@ -1530,6 +1528,21 @@ export default function TeacherAdvisoryPage() {
               )}
             </div>
           </div>
+
+          {/* Thông báo nhắc chọn học sinh khi chưa chọn tên HS */}
+          {selectedClassId && !selectedStudentId && (
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 text-center space-y-2">
+              <div className="w-10 h-10 rounded-xl bg-[#F0FDFA] border border-teal-200 text-[#008B85] flex items-center justify-center mx-auto">
+                <User className="w-5 h-5" />
+              </div>
+              <h3 className="text-sm font-bold text-[#003B3A]">
+                Vui lòng chọn tên học sinh để bắt đầu cố vấn
+              </h3>
+              <p className="text-xs text-slate-500 max-w-md mx-auto">
+                Chọn một học sinh ở ô <strong>-- Vui lòng chọn tên học sinh --</strong> phía trên để xem phản hồi HS, lịch hẹn 1:1, kết quả Test Holland, mục tiêu SMART và phối hợp Phụ huynh.
+              </p>
+            </div>
+          )}
 
           {/* Điều hướng phân khu gọn gàng: Tách riêng 3 nhóm Học sinh • Phụ huynh • GVBM & Tổ TLHN */}
           {selectedClassId && selectedStudentId && (() => {
@@ -1708,7 +1721,7 @@ export default function TeacherAdvisoryPage() {
       )}
 
       {/* ================= NỘI DUNG CẤP HỌC SINH: BƯỚC 1 & 2 (HỒ SƠ & SKL_PSYCH) ================= */}
-      {workspaceMode === "STUDENT" && activeTab === "skl_psych" && (
+      {workspaceMode === "STUDENT" && activeTab === "skl_psych" && selectedStudentId && (
         <SklPsychStatsDashboard
           role="TEACHER"
           academicYearId={academicYearId}
@@ -1792,7 +1805,7 @@ export default function TeacherAdvisoryPage() {
       )}
 
       {/* ================= NỘI DUNG CẤP HỌC SINH: BƯỚC 5 PHỤ (PHẢN HỒI HỌC SINH) ================= */}
-      {workspaceMode === "STUDENT" && activeTab === "student_feedback" && (
+      {workspaceMode === "STUDENT" && activeTab === "student_feedback" && selectedStudentId && (
         <StudentFeedbackWorkspace
           classId={selectedClassId}
           schoolYear={academicYearId}
@@ -1826,7 +1839,7 @@ export default function TeacherAdvisoryPage() {
       )}
 
       {/* ================= NỘI DUNG CẤP HỌC SINH: BƯỚC 6 (ĐỒNG HÀNH & PHỐI HỢP) ================= */}
-      {workspaceMode === "STUDENT" && activeTab === "companion_support" && (
+      {workspaceMode === "STUDENT" && activeTab === "companion_support" && selectedStudentId && (
         <div className="space-y-4">
           {companionSubMode === "gvbm_tlhn" ? (
             <CompanionSupportWorkspace
@@ -1886,7 +1899,7 @@ export default function TeacherAdvisoryPage() {
       )}
 
       {/* ----------------- TAB 1: THEO DÕI MỤC TIÊU HIỂN THỊ THEO TỪNG HỌC SINH ----------------- */}
-      {activeTab === "tracking" && (
+      {activeTab === "tracking" && selectedStudentId && (
         <div className="bg-white rounded-2xl p-5 border border-[#E2E8F0] shadow-xs space-y-5 tabular-nums">
 
           {/* Dải tiến độ nộp phiếu gọn 1 dòng — Không lặp lại danh sách chọn HS trên cùng */}
@@ -2754,7 +2767,7 @@ export default function TeacherAdvisoryPage() {
           {/* ========================================================================= */}
           {/* PHẦN 2: KHỐI CHI TIẾT ĐÁNH GIÁ (CHỈ XUẤT HIỆN SAU KHI CHỌN HỌC SINH) */}
           {/* ========================================================================= */}
-          {(workspaceMode === "STUDENT" || showRubricDetail) && (
+          {(workspaceMode === "STUDENT" ? Boolean(selectedStudentId) : showRubricDetail) && (
           <div className="space-y-5">
 
             {/* Active Student Bar & Back to Class List */}
@@ -3507,7 +3520,7 @@ export default function TeacherAdvisoryPage() {
       )}
 
       {/* ----------------- TAB 4: THEO DÕI HOẠT ĐỘNG TƯ VẤN & NHẬT KÝ THAM VẤN (GVCN) ----------------- */}
-      {activeTab === "consultations" && (
+      {activeTab === "consultations" && selectedStudentId && (
         <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-6">
           {/* Header Banner & Title */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
