@@ -64,6 +64,13 @@ export default function TeacherTriPartyHub({
   const [replyingExchangeId, setReplyingExchangeId] = useState<string | null>(null)
   const [advisorResponseText, setAdvisorResponseText] = useState("")
   const [savingReply, setSavingReply] = useState(false)
+  const [exchangeTopicFilter, setExchangeTopicFilter] = useState<string>("ALL")
+  const [showLogParentExchange, setShowLogParentExchange] = useState(false)
+  const [newExchangeTopic, setNewExchangeTopic] = useState("PHOI_HOP_GIA_DINH")
+  const [newExchangeMessage, setNewExchangeMessage] = useState("")
+  const [newExchangeHomeSupport, setNewExchangeHomeSupport] = useState("")
+  const [newExchangePreferredTime, setNewExchangePreferredTime] = useState("")
+  const [savingNewExchange, setSavingNewExchange] = useState(false)
 
   // Reflection Feedback form
   const [replyingReflectionId, setReplyingReflectionId] = useState<string | null>(null)
@@ -246,6 +253,44 @@ export default function TeacherTriPartyHub({
       console.error(e)
     } finally {
       setSavingReply(false)
+    }
+  }
+
+  async function handleLogParentSupportExchange() {
+    if (!newExchangeMessage.trim()) {
+      alert("Vui lòng nhập nội dung phản hồi / trao đổi của Phụ huynh.")
+      return
+    }
+    try {
+      setSavingNewExchange(true)
+      const res = await fetch("/api/advisory/parent-exchange", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId,
+          academicYearId,
+          topic: newExchangeTopic,
+          message: newExchangeMessage.trim(),
+          homeSupportSummary: newExchangeHomeSupport.trim(),
+          preferredTime: newExchangePreferredTime.trim()
+        })
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.success) {
+        setNewExchangeMessage("")
+        setNewExchangeHomeSupport("")
+        setNewExchangePreferredTime("")
+        setShowLogParentExchange(false)
+        setToastMsg("✓ Đã ghi nhận hỗ trợ và phản hồi trao đổi của Phụ huynh vào hồ sơ cố vấn!")
+        setTimeout(() => setToastMsg(""), 4000)
+        await loadHubData()
+      } else {
+        alert(data.error || "Không thể ghi nhận trao đổi Phụ huynh")
+      }
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setSavingNewExchange(false)
     }
   }
 
@@ -559,64 +604,263 @@ export default function TeacherTriPartyHub({
       </div>
       )}
 
+      {/* KHỐI RIÊNG PHỤ HUYNH: HỖ TRỢ TỪ PHHS & CAM KẾT ĐỒNG HÀNH ĐỊNH HƯỚNG */}
+      {isParentOnly && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 tabular-nums">
+          {/* Cam kết & Lời nhắn đồng hành của PHHS về mục tiêu định hướng */}
+          <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#003B3A]">
+                Cam kết &amp; Định hướng đồng hành từ PHHS
+              </span>
+              <span
+                className={`text-xs font-semibold ${
+                  goalsData?.existingSheet?.signedByParent ? "text-emerald-700" : "text-amber-700"
+                }`}
+              >
+                {goalsData?.existingSheet?.signedByParent ? "✓ PHHS đã ký đồng hành" : "○ PHHS chưa ký cam kết"}
+              </span>
+            </div>
+            {goalsData?.existingSheet?.parentMessage ? (
+              <div className="p-3 rounded-xl bg-white border border-[#E2E8F0] text-xs text-slate-800 leading-relaxed">
+                “{goalsData.existingSheet.parentMessage}”
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-white border border-dashed border-slate-200 text-xs text-slate-400">
+                Phụ huynh chưa ghi lời nhắn cam kết đồng hành trên Phiếu mục tiêu năm học.
+              </div>
+            )}
+            <div className="text-[11px] text-slate-500">
+              Tổng mục tiêu HS đã đăng ký: <strong className="text-slate-700">{goals.length} mục tiêu</strong>
+              {goals.filter((g: any) => String(g.category || "").toUpperCase().includes("DINH_HUONG")).length > 0 && (
+                <>
+                  {" "}· Nhóm Định hướng:{" "}
+                  <strong className="text-[#008B85]">
+                    {goals.filter((g: any) => String(g.category || "").toUpperCase().includes("DINH_HUONG")).length} mục tiêu
+                  </strong>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Tổng hợp Hỗ trợ cụ thể từ PHHS tại gia đình */}
+          <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#003B3A]">
+                Hỗ trợ từ PHHS tại gia đình
+              </span>
+              <span className="text-xs text-slate-500 font-medium">
+                {exchanges.filter(e => e.homeSupportSummary).length} ghi nhận
+              </span>
+            </div>
+            {exchanges.filter(e => e.homeSupportSummary).length === 0 ? (
+              <div className="p-3 rounded-xl bg-white border border-dashed border-slate-200 text-xs text-slate-400">
+                Chưa có nội dung hỗ trợ cụ thể tại gia đình từ Phụ huynh. Thầy/Cô có thể ghi nhận thêm ở khung trao đổi bên dưới.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-32 overflow-y-auto pr-1">
+                {exchanges
+                  .filter(e => e.homeSupportSummary)
+                  .slice(0, 4)
+                  .map(e => (
+                    <div key={e.id} className="p-2.5 rounded-xl bg-white border border-[#E2E8F0] text-xs text-slate-700">
+                      <span className="text-[11px] text-slate-400 block mb-0.5">
+                        {e.createdAt ? new Date(e.createdAt).toLocaleDateString("vi-VN") : "Gần đây"}
+                      </span>
+                      {e.homeSupportSummary}
+                    </div>
+                  ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* KHỐI B5-B6: TRAO ĐỔI PHỤ HUYNH • TỰ PHẢN TƯ • ĐỀ NGHỊ HỖ TRỢ & GVBM */}
       {showCoordinationAndSupport && (
       <>
       <div className={`grid grid-cols-1 ${isParentOnly ? "lg:grid-cols-1" : "lg:grid-cols-3"} gap-4`}>
         {/* CỘT 3: TIẾP NHẬN & PHẢN HỒI YÊU CẦU TRAO ĐỔI TỪ PHỤ HUYNH */}
         <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3 flex flex-col justify-between">
-          <div className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold text-[#003B3A] flex items-center gap-1.5">
                 <MessageSquareHeart className="w-4 h-4 text-[#008B85]" />
-                <span>Trao đổi & Đề nghị lịch hẹn từ Phụ huynh</span>
+                <span>Phản hồi &amp; Trao đổi của PHHS về Định hướng Cố vấn học tập</span>
               </span>
-              <span
-                className={`text-xs font-semibold tabular-nums ${
-                  pendingExchangesCount > 0 ? "text-amber-700" : "text-slate-500"
-                }`}
-              >
-                {pendingExchangesCount > 0
-                  ? `${pendingExchangesCount} chờ phản hồi`
-                  : `${exchanges.length} lượt trao đổi`}
-              </span>
+              <div className="flex items-center gap-2">
+                <span
+                  className={`text-xs font-semibold tabular-nums ${
+                    pendingExchangesCount > 0 ? "text-amber-700" : "text-slate-500"
+                  }`}
+                >
+                  {pendingExchangesCount > 0
+                    ? `${pendingExchangesCount} chờ phản hồi`
+                    : `${exchanges.length} lượt trao đổi`}
+                </span>
+                {isParentOnly && (
+                  <button
+                    type="button"
+                    onClick={() => setShowLogParentExchange(v => !v)}
+                    className="px-2.5 py-1 rounded-lg bg-[#003B3A] hover:bg-[#00524F] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Ghi nhận hỗ trợ / trao đổi PHHS</span>
+                  </button>
+                )}
+              </div>
             </div>
 
+            {isParentOnly && showLogParentExchange && (
+              <div className="p-3.5 rounded-xl bg-white border border-teal-200 space-y-2.5 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Nhóm chủ đề trao đổi</label>
+                    <select
+                      value={newExchangeTopic}
+                      onChange={e => setNewExchangeTopic(e.target.value)}
+                      className="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs"
+                    >
+                      <option value="PHOI_HOP_GIA_DINH">Hỗ trợ &amp; phối hợp từ PHHS tại gia đình</option>
+                      <option value="HOI_TIEN_DO_MUC_TIEU">Trao đổi mục tiêu SMART &amp; định hướng cố vấn</option>
+                      <option value="DAT_LICH_TRAO_DOI">Đề nghị hẹn lịch trao đổi 1:1 cùng CVHT</option>
+                      <option value="DE_XUAT_HO_TRO">Đề xuất hỗ trợ phương pháp / tâm lý</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Khung giờ hẹn (nếu có)</label>
+                    <input
+                      type="text"
+                      value={newExchangePreferredTime}
+                      onChange={e => setNewExchangePreferredTime(e.target.value)}
+                      placeholder="VD: 16h30 thứ Năm hoặc gọi điện tối thứ Sáu"
+                      className="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white text-xs"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Nội dung phản hồi / trao đổi của PHHS *</label>
+                  <textarea
+                    rows={2}
+                    value={newExchangeMessage}
+                    onChange={e => setNewExchangeMessage(e.target.value)}
+                    placeholder="Ghi nhận ý kiến của PHHS liên quan đến mục tiêu, định hướng học tập của học sinh..."
+                    className="w-full p-2.5 rounded-lg border border-slate-300 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Hỗ trợ cụ thể từ PHHS tại gia đình</label>
+                  <input
+                    type="text"
+                    value={newExchangeHomeSupport}
+                    onChange={e => setNewExchangeHomeSupport(e.target.value)}
+                    placeholder="VD: Gia đình kèm lịch tự học 20h–21h30, động viên con tham gia CLB..."
+                    className="w-full h-9 px-2.5 rounded-lg border border-slate-300 text-xs"
+                  />
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowLogParentExchange(false)}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-600 font-semibold cursor-pointer"
+                  >
+                    Hủy
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingNewExchange}
+                    onClick={handleLogParentSupportExchange}
+                    className="px-3.5 py-1.5 rounded-lg bg-[#003B3A] hover:bg-[#00524F] text-white font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    {savingNewExchange ? "Đang lưu..." : "Lưu vào hồ sơ PHHS"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {isParentOnly && exchanges.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                {[
+                  { id: "ALL", label: `Tất cả (${exchanges.length})` },
+                  { id: "PENDING", label: `Chờ phản hồi (${pendingExchangesCount})` },
+                  { id: "PHOI_HOP_GIA_DINH", label: "Hỗ trợ tại gia đình" },
+                  { id: "HOI_TIEN_DO_MUC_TIEU", label: "Mục tiêu & Định hướng" },
+                  { id: "DAT_LICH_TRAO_DOI", label: "Đặt lịch hẹn 1:1" },
+                  { id: "DE_XUAT_HO_TRO", label: "Đề xuất hỗ trợ" }
+                ].map(f => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setExchangeTopicFilter(f.id)}
+                    className={`px-2.5 py-1 rounded-lg font-semibold transition-colors cursor-pointer ${
+                      exchangeTopicFilter === f.id
+                        ? "bg-[#003B3A] text-white"
+                        : "bg-white text-slate-600 border border-[#E2E8F0] hover:bg-slate-50"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
             {exchanges.length === 0 ? (
-              <div className="p-4 rounded-xl bg-white border border-dashed border-amber-200 text-center text-xs text-slate-400">
-                Phụ huynh chưa gửi yêu cầu trao đổi trực tiếp nào.
+              <div className="p-4 rounded-xl bg-white border border-dashed border-slate-200 text-center text-xs text-slate-400">
+                Phụ huynh chưa gửi phản hồi hoặc yêu cầu trao đổi nào về định hướng cố vấn học tập.
               </div>
             ) : (
-              <div className="space-y-2.5 max-h-48 overflow-y-auto pr-1">
-                {exchanges.map(ex => (
+              <div className={`space-y-2.5 ${isParentOnly ? "" : "max-h-48 overflow-y-auto pr-1"}`}>
+                {exchanges
+                  .filter(ex => {
+                    if (!isParentOnly || exchangeTopicFilter === "ALL") return true
+                    if (exchangeTopicFilter === "PENDING") return ex.status !== "RESPONDED"
+                    return ex.topic === exchangeTopicFilter
+                  })
+                  .map(ex => (
                   <div
                     key={ex.id}
-                    className="p-3 rounded-xl bg-white border border-amber-200/90 text-xs space-y-1.5"
+                    className="p-3.5 rounded-xl bg-white border border-[#E2E8F0] text-xs space-y-2"
                   >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[10px] font-black uppercase text-amber-800">
-                        {ex.topic === "DAT_LICH_TRAO_DOI"
-                          ? "📅 Đặt lịch gặp CVHT"
-                          : ex.topic === "HOI_TIEN_DO_MUC_TIEU"
-                          ? "🎯 Hỏi tiến độ mục tiêu"
-                          : "🏡 Phối hợp tại gia đình"}
-                      </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-[#003B3A]">
+                          {ex.topic === "DAT_LICH_TRAO_DOI"
+                            ? "Đặt lịch hẹn 1:1 cùng CVHT"
+                            : ex.topic === "HOI_TIEN_DO_MUC_TIEU"
+                            ? "Trao đổi mục tiêu & định hướng cố vấn"
+                            : ex.topic === "DE_XUAT_HO_TRO"
+                            ? "Đề xuất hỗ trợ phương pháp / tâm lý"
+                            : "Hỗ trợ & phối hợp tại gia đình"}
+                        </span>
+                        {ex.createdAt && (
+                          <span className="text-[11px] text-slate-400 tabular-nums">
+                            · {new Date(ex.createdAt).toLocaleDateString("vi-VN")}
+                          </span>
+                        )}
+                      </div>
                       <span
-                        className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
+                        className={`text-[11px] font-semibold ${
                           ex.status === "RESPONDED"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-amber-100 text-amber-900"
+                            ? "text-emerald-700"
+                            : "text-amber-700"
                         }`}
                       >
-                        {ex.status === "RESPONDED" ? "✓ Đã phản hồi" : "⏳ Chờ CVHT phản hồi"}
+                        {ex.status === "RESPONDED" ? "✓ Đã phản hồi" : "Chờ CVHT phản hồi"}
                       </span>
                     </div>
 
-                    <p className="font-bold text-slate-900">“{ex.message}”</p>
+                    <p className="text-slate-800 leading-relaxed">{ex.message}</p>
+
                     {ex.homeSupportSummary && (
-                      <p className="text-[11px] text-slate-600 italic">
-                        🏡 Hỗ trợ tại nhà: {ex.homeSupportSummary}
-                      </p>
+                      <div className="p-2.5 rounded-lg bg-[#F0FDFA] border border-teal-200/80 text-[11px] text-slate-700">
+                        <strong className="text-[#003B3A]">Hỗ trợ từ PHHS tại gia đình:</strong> {ex.homeSupportSummary}
+                      </div>
+                    )}
+
+                    {ex.preferredTime && (
+                      <div className="text-[11px] text-slate-600">
+                        <strong className="text-slate-700">Khung giờ PHHS đề xuất:</strong> {ex.preferredTime}
+                      </div>
                     )}
 
                     {ex.advisorResponse && (
