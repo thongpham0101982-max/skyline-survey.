@@ -30,6 +30,7 @@ import {
   dispatchDirectorSummaryReport,
   dispatchKtdbclSaturdayPlanReminders,
   dispatchKtdbclWednesdayReminders,
+  dispatchNotStartedMatrixWarnings,
   dispatchOverdueAndDoingProgressReminders,
   sendExplanationSubmittedToLeadershipEmail,
   sendOverdueExplanationRequestEmail,
@@ -46,6 +47,11 @@ import {
   computePositionProgressMatrix,
   PositionProgressMatrixSummary,
 } from "@/lib/qa-workspace/positionProgressMatrix"
+import {
+  buildDirectorMatrixBriefing,
+  DirectorMatrixBriefing,
+} from "@/lib/qa-workspace/directorMatrixBriefingEngine"
+import { inspectConnectedSourceModules } from "@/lib/qa-workspace/sourceSyncService"
 
 export interface AssignedWorkTaskOption {
   id: string
@@ -288,9 +294,10 @@ export async function getKtdbclWorkspaceSnapshot(params?: {
       })),
     ])
 
-    const [qaTaskMetaMap, leaderManagedMap] = await Promise.all([
+    const [qaTaskMetaMap, leaderManagedMap, ssmModules] = await Promise.all([
       getQaMetadataMapForTasks(workTasks),
       getAllLeaderManagedMembersMap().catch(() => ({} as Record<string, string[]>)),
+      inspectConnectedSourceModules({}).catch(() => []),
     ])
 
     const allItemIds = monthReports.flatMap((r) => r.items.map((i) => i.id))
@@ -664,6 +671,18 @@ export async function getKtdbclWorkspaceSnapshot(params?: {
         workTasks: matrixWorkTasks,
       })
 
+    const weeklyDirectorBriefing: DirectorMatrixBriefing =
+      buildDirectorMatrixBriefing({
+        matrix: weeklyPositionMatrix,
+        ssmModules,
+      })
+
+    const monthlyDirectorBriefing: DirectorMatrixBriefing =
+      buildDirectorMatrixBriefing({
+        matrix: monthlyPositionMatrix,
+        ssmModules,
+      })
+
     return {
       success: true,
       period: {
@@ -696,6 +715,8 @@ export async function getKtdbclWorkspaceSnapshot(params?: {
       leaderManagedMap,
       weeklyPositionMatrix: JSON.parse(JSON.stringify(weeklyPositionMatrix)),
       monthlyPositionMatrix: JSON.parse(JSON.stringify(monthlyPositionMatrix)),
+      weeklyDirectorBriefing: JSON.parse(JSON.stringify(weeklyDirectorBriefing)),
+      monthlyDirectorBriefing: JSON.parse(JSON.stringify(monthlyDirectorBriefing)),
       weeklyAnalysis: cachedWeeklyAi || weeklyBaseline,
       monthlyAnalysis: cachedMonthlyAi || monthlyBaseline,
       automationConfig,
@@ -1701,6 +1722,32 @@ export async function updateKtdbclSpecialistGroupMembersAction(params: {
 /**
  * Gán danh sách thành viên quản lý cho Nhóm trưởng (cho phép Nhóm trưởng xem kết quả & báo cáo của các thành viên này)
  */
+export async function triggerNotStartedMatrixWarningsAction(params: {
+  scopeType: "WEEKLY" | "MONTHLY"
+  weekNumber?: number
+  month?: number
+  year?: number
+  positionCode?: string
+}) {
+  try {
+    const authCtx = await resolveCallerAuthority()
+    if (!authCtx.authenticated || !authCtx.isLeadership) {
+      return {
+        success: false,
+        error: "Chỉ Quản lý / Giám đốc Ban mới có quyền gửi cảnh báo đầu việc Ma trận chưa bắt đầu.",
+      }
+    }
+    const res = await dispatchNotStartedMatrixWarnings({
+      ...params,
+      triggeredBy: `MANUAL_UI_${authCtx.userName}`,
+    })
+    revalidatePath("/admin/weekly-reports")
+    return res
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Lỗi gửi cảnh báo Ma trận chưa bắt đầu" }
+  }
+}
+
 export async function saveKtdbclLeaderManagedMembersAction(params: {
   leaderUserId: string
   memberUserIds: string[]

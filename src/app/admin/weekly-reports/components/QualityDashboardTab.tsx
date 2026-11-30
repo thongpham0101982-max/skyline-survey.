@@ -25,6 +25,7 @@ import type {
   IndividualQualityAnalysis,
   KtdbclAiQualityReport,
 } from "@/lib/qa-workspace/weeklyAiQualityAgent"
+import type { DirectorMatrixBriefing } from "@/lib/qa-workspace/directorMatrixBriefingEngine"
 
 interface QualityDashboardTabProps {
   scopeMode: "WEEKLY" | "MONTHLY"
@@ -34,11 +35,13 @@ interface QualityDashboardTabProps {
   year: number
   isLeadership: boolean
   aiReport: KtdbclAiQualityReport
+  directorBriefing?: DirectorMatrixBriefing | null
   isRefreshingAi: boolean
   onRefreshAiAnalysis: (scope: "WEEKLY" | "MONTHLY") => Promise<void>
   onRemindSaturdayPlan?: (targetUserId?: string) => Promise<void>
   onRemindUnsubmitted: (targetUserId?: string) => Promise<void>
   onSendDirectorReport: (scope: "WEEKLY" | "MONTHLY") => Promise<void>
+  onTriggerNotStartedWarnings?: (positionCode?: string) => Promise<void>
   onScanOverdueAndRequestExplanation: () => Promise<void>
   onExportExcel: () => void
   onSelectGroupToReview: (groupName: string) => void
@@ -83,11 +86,13 @@ export function QualityDashboardTab({
   year,
   isLeadership,
   aiReport,
+  directorBriefing,
   isRefreshingAi,
   onRefreshAiAnalysis,
   onRemindSaturdayPlan,
   onRemindUnsubmitted,
   onSendDirectorReport,
+  onTriggerNotStartedWarnings,
   onScanOverdueAndRequestExplanation,
   onExportExcel,
   onSelectGroupToReview,
@@ -1188,6 +1193,221 @@ export function QualityDashboardTab({
           </div>
         </div>
       </div>
+
+      {/* 5. BÁO CÁO ĐIỀU HÀNH GỬI GĐB THEO MA TRẬN CHỨC NĂNG & DỮ LIỆU SSM + CHẾ ĐỘ WARNING CHƯA BẮT ĐẦU */}
+      {directorBriefing && (
+        <div className="space-y-4">
+          {/* 5A. Chế độ Warning nhắc nhở các đầu việc theo Ma trận chức năng chưa bắt đầu */}
+          {directorBriefing.notStartedWarnings.length > 0 && (
+            <div className="bg-amber-50/70 rounded-2xl border border-amber-200 shadow-xs p-5 space-y-3.5 tabular-nums">
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                <div className="border-l-4 border-[#D97706] pl-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-bold text-amber-950 flex items-center gap-1.5">
+                      <ShieldAlert className="w-4 h-4 text-[#D97706]" />
+                      Cảnh báo (Warning): {directorBriefing.totalNotStartedCells} đầu việc Ma trận chức năng chưa bắt đầu
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-md text-[11px] font-bold bg-white text-[#D97706] border border-amber-300">
+                      {directorBriefing.notStartedWarnings.length} vị trí • {directorBriefing.periodLabel}
+                    </span>
+                  </div>
+                  <p className="text-xs text-amber-900/80 mt-0.5">
+                    Các nhiệm vụ thuộc Ma trận chức năng (MTCV) chưa được khởi tạo trên QA Workspace hoặc chưa ghi nhận trong Báo cáo tuần.
+                  </p>
+                </div>
+
+                {isLeadership && onTriggerNotStartedWarnings && (
+                  <button
+                    type="button"
+                    disabled={actionBusyKey === "WARN_NOT_STARTED"}
+                    onClick={() => onTriggerNotStartedWarnings()}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#D97706] text-white hover:bg-amber-700 transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                  >
+                    <Bell className="w-3.5 h-3.5" />
+                    {actionBusyKey === "WARN_NOT_STARTED"
+                      ? "Đang gửi cảnh báo..."
+                      : "Gửi Warning nhắc việc chưa bắt đầu"}
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+                {directorBriefing.notStartedWarnings.map((w) => (
+                  <div
+                    key={w.positionCode}
+                    className="bg-white rounded-xl border border-amber-200 p-3.5 flex flex-col justify-between gap-2.5"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="px-1.5 py-0.5 rounded bg-[#003B3A] text-white text-[10px] font-bold shrink-0">
+                            {w.positionCode}
+                          </span>
+                          <span className="text-xs font-bold text-[#003B3A] truncate">
+                            {w.positionName}
+                          </span>
+                        </div>
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 border ${
+                            w.severity === "HIGH"
+                              ? "bg-rose-50 text-[#E11D48] border-rose-200"
+                              : "bg-amber-50 text-[#D97706] border-amber-200"
+                          }`}
+                        >
+                          {w.notStartedCount}/{w.totalTemplates} ({w.notStartedRate}%)
+                        </span>
+                      </div>
+
+                      <div className="text-[11px] text-slate-600">
+                        Phụ trách:{" "}
+                        <strong className="text-slate-800">
+                          {w.assignedStaff.map((s) => s.fullName).join(", ") || "Chưa gán nhân sự"}
+                        </strong>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1 pt-0.5">
+                        {w.priorityItems.slice(0, 5).map((it) => (
+                          <span
+                            key={it.itemCode}
+                            title={`${it.title} (${it.frequency})`}
+                            className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-semibold"
+                          >
+                            {it.itemCode}
+                          </span>
+                        ))}
+                        {w.notStartedCount > 5 && (
+                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-medium">
+                            +{w.notStartedCount - 5} mục
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-amber-100">
+                      <span className="text-[11px] text-slate-500 line-clamp-1">
+                        {w.suggestedAction}
+                      </span>
+                      {isLeadership && onTriggerNotStartedWarnings && w.assignedStaff.length > 0 && (
+                        <button
+                          type="button"
+                          disabled={actionBusyKey === `WARN_${w.positionCode}`}
+                          onClick={() => onTriggerNotStartedWarnings(w.positionCode)}
+                          className="px-2 py-1 rounded-lg text-[10px] font-semibold bg-amber-50 text-[#D97706] border border-amber-200 hover:bg-amber-100 shrink-0 cursor-pointer"
+                        >
+                          Nhắc vị trí
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 5B. Tổng hợp Báo cáo Gửi Giám đốc Ban theo Ma trận chức năng & Dữ liệu SSM */}
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden tabular-nums">
+            <div className="px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+              <div className="border-l-4 border-[#003B3A] pl-3">
+                <h3 className="text-sm font-bold text-[#003B3A]">
+                  Báo cáo tiến độ gửi Giám đốc Ban ({directorBriefing.periodLabel}) — Ma trận chức năng &amp; Dữ liệu SSM
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Tổng hợp tự động từ Báo cáo tuần, Ma trận chức năng từng nhóm công việc và dữ liệu thực tế từ các phân hệ SSM liên quan.
+                </p>
+              </div>
+              {isLeadership && (
+                <button
+                  type="button"
+                  disabled={actionBusyKey === "SEND_DIRECTOR"}
+                  onClick={() => onSendDirectorReport(scopeMode)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#003B3A] text-white hover:bg-[#005250] transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                >
+                  <Send className="w-3.5 h-3.5 text-[#5EEAD4]" />
+                  {actionBusyKey === "SEND_DIRECTOR"
+                    ? "Đang gửi GĐB..."
+                    : `Gửi BC ${scopeMode === "WEEKLY" ? `Tuần ${weekNumber}` : `Tháng ${month}`} cho GĐB`}
+                </button>
+              )}
+            </div>
+
+            {/* Dải tín hiệu dữ liệu SSM thực tế */}
+            {directorBriefing.ssmModulesOverview.length > 0 && (
+              <div className="px-5 py-2.5 bg-[#F0FDFA]/70 border-b border-teal-100 flex flex-wrap items-center gap-2 text-[11px]">
+                <span className="font-bold text-[#003B3A]">Dữ liệu SSM liên quan:</span>
+                {directorBriefing.ssmModulesOverview.map((m) => (
+                  <span
+                    key={m.moduleCode}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-teal-200 text-[#00736E] font-semibold"
+                  >
+                    {m.moduleName}: <strong className="text-[#003B3A]">{m.recordCount}</strong>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-[#003B3A] border-b border-[#003B3A]">
+                    <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-white">
+                      Nhóm công việc &amp; Vị trí
+                    </th>
+                    <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-[#5EEAD4] text-center">
+                      Tiến độ Ma trận (5 trạng thái)
+                    </th>
+                    <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-teal-100 text-center">
+                      BC tuần
+                    </th>
+                    <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-teal-100">
+                      Hướng xử lý chủ động (dựa trên Báo cáo tuần &amp; Dữ liệu SSM)
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white">
+                  {directorBriefing.groupBriefs.map((g) => (
+                    <tr key={g.groupName} className="transition-colors align-middle hover:bg-[#F8FAFC]">
+                      <td className="py-3 px-3 align-middle">
+                        <div className="font-bold text-[#003B3A]">{g.groupName}</div>
+                        <div className="text-[11px] text-slate-500">
+                          {g.positionCodes.join(", ")}
+                          {g.assignedStaffNames.length > 0 && ` • ${g.assignedStaffNames.join(", ")}`}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 align-middle text-center whitespace-nowrap">
+                        <div className="inline-flex flex-wrap items-center justify-center gap-1 text-[10px] font-semibold">
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-[#059669] border border-emerald-200">
+                            HT: {g.counts.completed}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-amber-200/80 text-amber-950 border border-amber-400">
+                            Đang TH: {g.counts.inProgress}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                            Bắt đầu: {g.counts.started}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded bg-white text-slate-600 border border-slate-300">
+                            Chưa TH: {g.counts.notStarted}
+                          </span>
+                          {g.counts.overdue > 0 && (
+                            <span className="px-1.5 py-0.5 rounded bg-rose-50 text-[#E11D48] border border-rose-200">
+                              Trễ: {g.counts.overdue}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 align-middle text-center font-semibold text-[#00736E]">
+                        {g.counts.totalReportsCount}
+                      </td>
+                      <td className="py-3 px-3 align-middle text-slate-700 leading-relaxed max-w-xl">
+                        {g.proactiveGuidance}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

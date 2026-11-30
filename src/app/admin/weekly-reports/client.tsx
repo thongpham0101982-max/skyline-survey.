@@ -29,6 +29,7 @@ import {
   syncQaWorkspaceTasksToReportDraft,
   triggerKtdbclReminderNowAction,
   triggerKtdbclSaturdayPlanReminderNowAction,
+  triggerNotStartedMatrixWarningsAction,
   triggerOverdueAndDoingProgressRemindersAction,
   updateKtdbclAutomationSettingsAction,
   updateKtdbclSpecialistGroupMembersAction,
@@ -47,6 +48,7 @@ import { ComposeAndExplainTab, DraftReportRow } from "./components/ComposeAndExp
 import { AutomationAndRosterTab } from "./components/AutomationAndRosterTab"
 import { PositionProgressMatrixView } from "./components/PositionProgressMatrixView"
 import type { PositionProgressMatrixSummary } from "@/lib/qa-workspace/positionProgressMatrix"
+import type { DirectorMatrixBriefing } from "@/lib/qa-workspace/directorMatrixBriefingEngine"
 
 type ActiveTabKey = "dashboard" | "matrix" | "review" | "cards" | "compose" | "automation"
 
@@ -88,6 +90,8 @@ interface SnapshotData {
   leaderManagedMap?: Record<string, string[]>
   weeklyPositionMatrix?: PositionProgressMatrixSummary
   monthlyPositionMatrix?: PositionProgressMatrixSummary
+  weeklyDirectorBriefing?: DirectorMatrixBriefing
+  monthlyDirectorBriefing?: DirectorMatrixBriefing
   weeklyAnalysis: KtdbclAiQualityReport
   monthlyAnalysis: KtdbclAiQualityReport
   automationConfig: KtdbclWeeklyAutomationConfig
@@ -263,6 +267,33 @@ export function WeeklyReportClient({
         await reloadSnapshot()
       } else {
         toast.error(res.error || "Không gửi được thông báo nhắc việc")
+      }
+    } finally {
+      setActionBusyKey(null)
+    }
+  }
+
+  const handleTriggerNotStartedWarnings = async (positionCode?: string) => {
+    setActionBusyKey(positionCode ? `WARN_${positionCode}` : "WARN_NOT_STARTED")
+    try {
+      const res: any = await triggerNotStartedMatrixWarningsAction({
+        scopeType: scopeMode,
+        weekNumber,
+        month,
+        year,
+        positionCode,
+      })
+      if (res.success) {
+        if (res.warnedStaffCount === 0) {
+          toast.success("Không có nhân sự nào cần cảnh báo đầu việc Ma trận chưa bắt đầu.")
+        } else {
+          toast.success(
+            `Đã gửi Warning nhắc ${res.totalNotStartedCells} đầu việc chưa bắt đầu tới ${res.warnedStaffCount} nhân sự (${res.emailSentCount} email)`
+          )
+          await reloadSnapshot()
+        }
+      } else {
+        toast.error(res.error || "Không gửi được cảnh báo Ma trận chưa bắt đầu")
       }
     } finally {
       setActionBusyKey(null)
@@ -646,11 +677,17 @@ export function WeeklyReportClient({
           year={year}
           isLeadership={snapshot.authority.isLeadership}
           aiReport={activeAiReport}
+          directorBriefing={
+            scopeMode === "WEEKLY"
+              ? snapshot.weeklyDirectorBriefing
+              : snapshot.monthlyDirectorBriefing
+          }
           isRefreshingAi={isRefreshingAi}
           onRefreshAiAnalysis={handleRefreshAiAnalysis}
           onRemindSaturdayPlan={handleRemindSaturdayPlan}
           onRemindUnsubmitted={handleRemindUnsubmitted}
           onSendDirectorReport={handleSendDirectorReport}
+          onTriggerNotStartedWarnings={handleTriggerNotStartedWarnings}
           onScanOverdueAndRequestExplanation={handleScanOverdue}
           onExportExcel={handleExportExcel}
           onSelectGroupToReview={(gName) => {

@@ -21,6 +21,14 @@ import {
   isReportItemPastDue,
   KtdbclAiQualityReport,
 } from "./weeklyAiQualityAgent"
+import { getPositionRaciCatalogData } from "./positionRaciSchema"
+import { getQaMetadataMapForTasks } from "./schemaInit"
+import { inspectConnectedSourceModules } from "./sourceSyncService"
+import { computePositionProgressMatrix } from "./positionProgressMatrix"
+import {
+  buildDirectorMatrixBriefing,
+  renderDirectorMatrixBriefingEmailHtml,
+} from "./directorMatrixBriefingEngine"
 
 function escapeHtml(raw?: string | null): string {
   if (!raw) return ""
@@ -388,7 +396,7 @@ export async function dispatchDirectorSummaryReport(options: {
   const expectedWeeksCount =
     scopeType === "WEEKLY" ? 1 : Math.max(1, Math.min(allWeeks.length, currentPeriod.month === month ? currentPeriod.weekNumber : allWeeks.length))
 
-  const [reports, taskCategories, workTasks] = await Promise.all([
+  const [reports, taskCategories, workTasks, positionCatalog, ssmModules] = await Promise.all([
     prisma.weeklyReport.findMany({
       where: {
         month,
@@ -401,19 +409,101 @@ export async function dispatchDirectorSummaryReport(options: {
     }),
     prisma.taskCategory.findMany({ orderBy: { name: "asc" } }),
     prisma.workTask.findMany({
-      where: memberIds.length > 0 ? { assignedToUserId: { in: memberIds } } : {},
+      where: memberIds.length > 0 ? { assignedToUserId: { in: memberIds }, progress: { not: "CANCELLED" } } : { progress: { not: "CANCELLED" } },
       select: {
         id: true,
+        title: true,
         assignedToUserId: true,
         progress: true,
+        acceptanceStatus: true,
         endDate: true,
         taskGroup: { select: { name: true } },
       },
     }),
+    getPositionRaciCatalogData().catch(() => ({
+      positions: [],
+      staffMappings: [],
+      templates: [],
+      leaderManagedMembers: [],
+    })),
+    inspectConnectedSourceModules({}).catch(() => []),
   ])
 
-  const allItemIds = reports.flatMap((r) => r.items.map((i) => i.id))
-  const itemMetaMap = await getWeeklyItemMetaMap(allItemIds)
+  const [itemMetaMap, qaTaskMetaMap] = await Promise.all([
+    getWeeklyItemMetaMap(reports.flatMap((r) => r.items.map((i) => i.id))),
+    getQaMetadataMapForTasks(workTasks),
+  ])
+
+  const now = new Date()
+  const memberById = new Map(roster.members.map((m) => [m.id, m]))
+  const matrixReportInputs = reports.flatMap((r) => {
+    const mem = memberById.get(r.userId)
+    return r.items.map((it) => {
+      const m = itemMetaMap.get(it.id)
+      const fallbackMeta = {
+        confirmStatus: m?.confirmStatus || "PENDING",
+        linkedWorkTaskId: m?.linkedWorkTaskId || null,
+      }
+      const isOverdue = isReportItemPastDue(it, m, now, r.year, r.month)
+      return {
+        id: it.id,
+        weekNumber: r.weekNumber,
+        month: r.month,
+        year: r.year,
+        userId: r.userId,
+        userFullName: mem?.fullName || "Nhân sự KT&ĐBCL",
+        taskGroup: it.taskGroup || mem?.specialistGroups?.[0] || "ĐBCL",
+        category: it.category || null,
+        mainTask: it.mainTask,
+        workContent: it.workContent,
+        expectedCompletion: it.expectedCompletion || null,
+        progress: it.progress,
+        isOverdue,
+        meta: fallbackMeta,
+      }
+    })
+  })
+
+  const matrixWorkTaskInputs = workTasks.map((t) => {
+    const tMeta = qaTaskMetaMap.get(t.id)
+    const scopeMeta: any = tMeta?.scopeMeta || {}
+    const tplSnap: any = scopeMeta?.templateSnapshot || null
+    const endDateObj = t.endDate ? new Date(t.endDate) : null
+    const isCompleted = t.progress === "COMPLETED" || tMeta?.workflowStatus === "COMPLETED"
+    return {
+      id: t.id,
+      title: t.title,
+      assignedToUserId: t.assignedToUserId,
+      assigneeName: (t.assignedToUserId && memberById.get(t.assignedToUserId)?.fullName) || "Nhân sự KT&ĐBCL",
+      collaboratorUserIds: tMeta?.collaboratorUserIds || [],
+      progress: t.progress,
+      workflowStatus: tMeta?.workflowStatus || t.progress,
+      endDate: endDateObj,
+      endDateLabel: endDateObj ? endDateObj.toLocaleDateString("vi-VN") : "",
+      isOverdue: Boolean(!isCompleted && endDateObj && endDateObj.getTime() < now.getTime()),
+      templateItemCode: scopeMeta?.templateItemCode || tplSnap?.itemCode || null,
+      positionCodes: Array.isArray(scopeMeta?.positionCodes) ? scopeMeta.positionCodes : [],
+    }
+  })
+
+  const directorMatrix = computePositionProgressMatrix({
+    scopeType,
+    weekNumber,
+    month,
+    year,
+    isFullDepartmentView: true,
+    visibleUserIds: memberIds,
+    positions: positionCatalog.positions || [],
+    staffMappings: positionCatalog.staffMappings || [],
+    templates: positionCatalog.templates || [],
+    reportItems: matrixReportInputs,
+    workTasks: matrixWorkTaskInputs,
+  })
+  const directorBriefing = buildDirectorMatrixBriefing({
+    matrix: directorMatrix,
+    ssmModules,
+  })
+  const directorMatrixHtml = renderDirectorMatrixBriefingEmailHtml(directorBriefing)
   const categoryWeights = new Map<string, number>()
   taskCategories.forEach((c) => categoryWeights.set(c.name.trim().toLowerCase(), c.weight || 1.0))
 
@@ -615,6 +705,7 @@ export async function dispatchDirectorSummaryReport(options: {
         </thead>
         <tbody>${individualRowsHtml}</tbody>
       </table>
+      ${directorMatrixHtml}
     </div>`
 
   const titlePrefix = scopeType === "WEEKLY" ? `Báo cáo Quản trị Tuần ${weekNumber}` : `Báo cáo Quản trị Tháng ${month}`
@@ -1563,6 +1654,272 @@ export async function dispatchKtdbclSaturdayPlanReminders(options?: {
     nextYear: nextPeriod.year,
     totalStaff: targetMembers.length,
     remindedCount: notificationCount,
+    emailSentCount,
+  }
+}
+
+/**
+ * Chế độ Warning nhắc nhở các đầu việc theo Ma trận chức năng (MTCV) mà chưa bắt đầu (NOT_STARTED)
+ * Gửi thông báo SSM + Email cảnh báo tới nhân sự giữ vị trí phụ trách.
+ */
+export async function dispatchNotStartedMatrixWarnings(options: {
+  scopeType: "WEEKLY" | "MONTHLY"
+  weekNumber?: number
+  month?: number
+  year?: number
+  positionCode?: string
+  triggeredBy?: string
+}) {
+  await ensureKtdbclWeeklySchema()
+  const currentPeriod = resolveCurrentWeekInMonth(new Date())
+  const year = options.year || currentPeriod.year
+  const month = options.month || currentPeriod.month
+  const weekNumber =
+    options.scopeType === "WEEKLY"
+      ? options.weekNumber || currentPeriod.weekNumber
+      : null
+  const triggeredBy = options.triggeredBy || "MANUAL_UI"
+
+  const roster = await resolveKtdbclRoster()
+  const memberIds = roster.members.map((m) => m.id)
+  const memberById = new Map(roster.members.map((m) => [m.id, m]))
+
+  const [reports, workTasks, positionCatalog, ssmModules] = await Promise.all([
+    prisma.weeklyReport.findMany({
+      where: {
+        month,
+        year,
+        ...(options.scopeType === "WEEKLY" && weekNumber ? { weekNumber } : {}),
+        ...(memberIds.length > 0 ? { userId: { in: memberIds } } : {}),
+      },
+      include: { items: true },
+    }),
+    prisma.workTask.findMany({
+      where:
+        memberIds.length > 0
+          ? { assignedToUserId: { in: memberIds }, progress: { not: "CANCELLED" } }
+          : { progress: { not: "CANCELLED" } },
+      select: {
+        id: true,
+        title: true,
+        assignedToUserId: true,
+        progress: true,
+        acceptanceStatus: true,
+        endDate: true,
+      },
+    }),
+    getPositionRaciCatalogData(),
+    inspectConnectedSourceModules({}).catch(() => []),
+  ])
+
+  const [itemMetaMap, qaTaskMetaMap] = await Promise.all([
+    getWeeklyItemMetaMap(reports.flatMap((r) => r.items.map((i) => i.id))),
+    getQaMetadataMapForTasks(workTasks),
+  ])
+
+  const now = new Date()
+  const reportInputs = reports.flatMap((r) => {
+    const mem = memberById.get(r.userId)
+    return r.items.map((it) => {
+      const m = itemMetaMap.get(it.id)
+      return {
+        id: it.id,
+        weekNumber: r.weekNumber,
+        month: r.month,
+        year: r.year,
+        userId: r.userId,
+        userFullName: mem?.fullName || "Nhân sự KT&ĐBCL",
+        taskGroup: it.taskGroup || mem?.specialistGroups?.[0] || "ĐBCL",
+        category: it.category || null,
+        mainTask: it.mainTask,
+        workContent: it.workContent,
+        expectedCompletion: it.expectedCompletion || null,
+        progress: it.progress,
+        isOverdue: isReportItemPastDue(it, m, now, r.year, r.month),
+        meta: {
+          confirmStatus: m?.confirmStatus || "PENDING",
+          linkedWorkTaskId: m?.linkedWorkTaskId || null,
+        },
+      }
+    })
+  })
+
+  const taskInputs = workTasks.map((t) => {
+    const tMeta = qaTaskMetaMap.get(t.id)
+    const scopeMeta: any = tMeta?.scopeMeta || {}
+    const tplSnap: any = scopeMeta?.templateSnapshot || null
+    const endDateObj = t.endDate ? new Date(t.endDate) : null
+    const isCompleted = t.progress === "COMPLETED" || tMeta?.workflowStatus === "COMPLETED"
+    return {
+      id: t.id,
+      title: t.title,
+      assignedToUserId: t.assignedToUserId,
+      assigneeName:
+        (t.assignedToUserId && memberById.get(t.assignedToUserId)?.fullName) ||
+        "Nhân sự KT&ĐBCL",
+      collaboratorUserIds: tMeta?.collaboratorUserIds || [],
+      progress: t.progress,
+      workflowStatus: tMeta?.workflowStatus || t.progress,
+      endDate: endDateObj,
+      endDateLabel: endDateObj ? endDateObj.toLocaleDateString("vi-VN") : "",
+      isOverdue: Boolean(!isCompleted && endDateObj && endDateObj.getTime() < now.getTime()),
+      templateItemCode: scopeMeta?.templateItemCode || tplSnap?.itemCode || null,
+      positionCodes: Array.isArray(scopeMeta?.positionCodes) ? scopeMeta.positionCodes : [],
+    }
+  })
+
+  const matrix = computePositionProgressMatrix({
+    scopeType: options.scopeType,
+    weekNumber,
+    month,
+    year,
+    isFullDepartmentView: true,
+    visibleUserIds: memberIds,
+    positions: positionCatalog.positions || [],
+    staffMappings: positionCatalog.staffMappings || [],
+    templates: positionCatalog.templates || [],
+    reportItems: reportInputs,
+    workTasks: taskInputs,
+  })
+
+  const briefing = buildDirectorMatrixBriefing({ matrix, ssmModules })
+  const targetWarnings = options.positionCode
+    ? briefing.notStartedWarnings.filter((w) => w.positionCode === options.positionCode)
+    : briefing.notStartedWarnings
+
+  // Group warnings by staff userId so each person receives 1 clean consolidated warning
+  const warningsByStaff = new Map<
+    string,
+    {
+      member: { id: string; fullName: string; email: string | null }
+      items: Array<{ positionCode: string; itemCode: string; title: string; frequency: string }>
+    }
+  >()
+
+  for (const w of targetWarnings) {
+    for (const st of w.assignedStaff) {
+      const mem = memberById.get(st.userId)
+      if (!mem) continue
+      if (!warningsByStaff.has(mem.id)) {
+        warningsByStaff.set(mem.id, {
+          member: { id: mem.id, fullName: mem.fullName, email: mem.email },
+          items: [],
+        })
+      }
+      const entry = warningsByStaff.get(mem.id)!
+      for (const it of w.priorityItems) {
+        entry.items.push({
+          positionCode: w.positionCode,
+          itemCode: it.itemCode,
+          title: it.title,
+          frequency: it.frequency,
+        })
+      }
+    }
+  }
+
+  const appBaseUrl = resolveQaAppBaseUrl()
+  const composeUrl = `${appBaseUrl}/admin/weekly-reports?tab=compose&month=${month}&year=${year}${
+    weekNumber ? `&week=${weekNumber}` : ""
+  }`
+
+  let notificationCount = 0
+  let emailSentCount = 0
+
+  for (const entry of warningsByStaff.values()) {
+    const sampleList = entry.items
+      .slice(0, 6)
+      .map((i) => `[${i.itemCode}] ${i.title}`)
+      .join("; ")
+
+    await prisma.notification
+      .create({
+        data: {
+          userId: entry.member.id,
+          title: `[Warning Ma trận chức năng] ${entry.items.length} đầu việc chưa bắt đầu (${briefing.periodLabel})`,
+          message: `Vui lòng rà soát, kích hoạt và cập nhật báo cáo tuần cho các đầu việc MTCV chưa bắt đầu: ${sampleList.slice(0, 260)}`,
+          isRead: false,
+          link: `/admin/weekly-reports?tab=compose`,
+        },
+      })
+      .then(() => {
+        notificationCount++
+      })
+      .catch(() => {})
+
+    if (entry.member.email) {
+      const rowsHtml = entry.items
+        .slice(0, 10)
+        .map(
+          (it) => `
+          <tr>
+            <td style="padding: 7px 10px; border-bottom: 1px solid #FDE68A; font-size: 12px; font-weight: 700; color: #003B3A; white-space: nowrap;">${escapeHtml(
+              it.positionCode
+            )} • ${escapeHtml(it.itemCode)}</td>
+            <td style="padding: 7px 10px; border-bottom: 1px solid #FDE68A; font-size: 12px; color: #1E293B;">${escapeHtml(
+              it.title
+            )}</td>
+            <td style="padding: 7px 10px; border-bottom: 1px solid #FDE68A; font-size: 11px; color: #64748B; white-space: nowrap;">${escapeHtml(
+              it.frequency
+            )}</td>
+          </tr>`
+        )
+        .join("")
+
+      const html = renderSkylineEmail({
+        headerBadge: "CẢNH BÁO MA TRẬN CHỨC NĂNG • BAN KT&ĐBCL",
+        headerTitle: `${entry.items.length} đầu việc theo vị trí chưa bắt đầu`,
+        headerSubtitle: briefing.periodLabel,
+        headerTheme: "amber",
+        recipientName: entry.member.fullName,
+        introMessage: `Hệ thống quản trị công việc Ban KT&ĐBCL ghi nhận vị trí phụ trách của Thầy/Cô hiện còn **${entry.items.length} đầu việc theo Ma trận chức năng (MTCV)** đang ở trạng thái **Chưa thực hiện** trong ${briefing.periodLabel}. Vui lòng rà soát các đầu việc ưu tiên bên dưới, chủ động kích hoạt triển khai và cập nhật tiến độ vào Báo cáo tuần trên SSM.`,
+        extraHtml: `
+          <table style="width: 100%; border-collapse: collapse; border: 1px solid #FDE68A; border-radius: 8px; overflow: hidden; margin-top: 12px;">
+            <thead>
+              <tr style="background-color: #FEF3C7;">
+                <th style="padding: 7px 10px; font-size: 11px; color: #78350F; text-align: left;">Vị trí • Mã mục</th>
+                <th style="padding: 7px 10px; font-size: 11px; color: #78350F; text-align: left;">Đầu việc MTCV chưa bắt đầu</th>
+                <th style="padding: 7px 10px; font-size: 11px; color: #78350F; text-align: left;">Tần suất</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>`,
+        button: {
+          text: "Mở Báo cáo tuần & Kích hoạt đầu việc",
+          url: composeUrl,
+          color: "#D97706",
+        },
+      })
+
+      const res = await sendEmail({
+        to: entry.member.email,
+        subject: `[Warning KT&ĐBCL] ${entry.items.length} đầu việc Ma trận chức năng chưa bắt đầu — ${briefing.periodLabel}`,
+        html,
+      })
+      if (res.success) emailSentCount++
+    }
+  }
+
+  await recordWeeklyAutomationLog({
+    jobType: "MATRIX_NOT_STARTED_WARNING",
+    dedupKey: `WARN_NOT_STARTED_${options.scopeType}_${year}_M${month}_W${weekNumber || 0}_${Date.now()}`,
+    periodLabel: briefing.periodLabel,
+    recipientSummary: `${warningsByStaff.size} nhân sự (${briefing.totalNotStartedCells} việc chưa bắt đầu, ${emailSentCount} email)`,
+    emailSentCount,
+    notificationCount,
+    triggeredBy,
+    status: emailSentCount > 0 || notificationCount > 0 ? "SUCCESS" : "SKIPPED",
+    details: {
+      warningsCount: targetWarnings.length,
+      totalNotStartedCells: briefing.totalNotStartedCells,
+    },
+  })
+
+  return {
+    success: true,
+    warnedStaffCount: warningsByStaff.size,
+    totalNotStartedCells: briefing.totalNotStartedCells,
+    notificationCount,
     emailSentCount,
   }
 }
