@@ -9,6 +9,7 @@ import {
   BarChart3,
   CheckSquare,
   ClipboardEdit,
+  Grid3X3,
   LayoutGrid,
   RefreshCw,
   Settings,
@@ -44,8 +45,10 @@ import { ReviewAndConfirmTab } from "./components/ReviewAndConfirmTab"
 import { MemberAndGroupCardsTab } from "./components/MemberAndGroupCardsTab"
 import { ComposeAndExplainTab, DraftReportRow } from "./components/ComposeAndExplainTab"
 import { AutomationAndRosterTab } from "./components/AutomationAndRosterTab"
+import { PositionProgressMatrixView } from "./components/PositionProgressMatrixView"
+import type { PositionProgressMatrixSummary } from "@/lib/qa-workspace/positionProgressMatrix"
 
-type ActiveTabKey = "dashboard" | "review" | "cards" | "compose" | "automation"
+type ActiveTabKey = "dashboard" | "matrix" | "review" | "cards" | "compose" | "automation"
 
 interface SnapshotData {
   success: boolean
@@ -83,6 +86,8 @@ interface SnapshotData {
   memberWeeklyTimeline: any[]
   memberAssignmentMap?: Record<string, MemberAssignmentContext>
   leaderManagedMap?: Record<string, string[]>
+  weeklyPositionMatrix?: PositionProgressMatrixSummary
+  monthlyPositionMatrix?: PositionProgressMatrixSummary
   weeklyAnalysis: KtdbclAiQualityReport
   monthlyAnalysis: KtdbclAiQualityReport
   automationConfig: KtdbclWeeklyAutomationConfig
@@ -98,6 +103,7 @@ interface WeeklyReportClientProps {
 }
 
 function normalizeInitialTab(raw?: string): ActiveTabKey {
+  if (raw === "matrix") return "matrix"
   if (raw === "review") return "review"
   if (raw === "cards") return "cards"
   if (raw === "compose") return "compose"
@@ -544,6 +550,24 @@ export function WeeklyReportClient({
 
           <button
             type="button"
+            onClick={() => setActiveTab("matrix")}
+            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === "matrix"
+                ? "bg-[#003B3A] text-white shadow-xs"
+                : "bg-[#F8FAFC] text-slate-700 hover:bg-slate-100 border border-[#E2E8F0]"
+            }`}
+          >
+            <Grid3X3 className="w-3.5 h-3.5" />
+            Ma trận theo vị trí
+            {snapshot.weeklyPositionMatrix && snapshot.weeklyPositionMatrix.overallCounts.overdue > 0 && (
+              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#E11D48] text-white">
+                {snapshot.weeklyPositionMatrix.overallCounts.overdue}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab("review")}
             className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
               activeTab === "review"
@@ -647,6 +671,33 @@ export function WeeklyReportClient({
           actionBusyKey={actionBusyKey}
         />
       )}
+
+      {activeTab === "matrix" &&
+        (scopeMode === "WEEKLY"
+          ? snapshot.weeklyPositionMatrix
+          : snapshot.monthlyPositionMatrix) && (
+          <PositionProgressMatrixView
+            scopeMode={scopeMode}
+            onChangeScopeMode={setScopeMode}
+            weekNumber={weekNumber}
+            month={month}
+            year={year}
+            matrix={
+              (scopeMode === "WEEKLY"
+                ? snapshot.weeklyPositionMatrix
+                : snapshot.monthlyPositionMatrix)!
+            }
+            onOpenComposeForMember={(uid) => {
+              setComposeTargetUserId(uid)
+              setActiveTab("compose")
+            }}
+            onOpenReviewForMember={(uid) => {
+              setReviewMemberFilter(uid)
+              setReviewGroupFilter("ALL")
+              setActiveTab("review")
+            }}
+          />
+        )}
 
       {activeTab === "review" && (
         <ReviewAndConfirmTab

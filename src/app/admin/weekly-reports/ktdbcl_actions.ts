@@ -42,6 +42,10 @@ import {
   getManagedMemberIdsForLeader,
   getPositionRaciCatalogData,
 } from "@/lib/qa-workspace/positionRaciSchema"
+import {
+  computePositionProgressMatrix,
+  PositionProgressMatrixSummary,
+} from "@/lib/qa-workspace/positionProgressMatrix"
 
 export interface AssignedWorkTaskOption {
   id: string
@@ -595,6 +599,71 @@ export async function getKtdbclWorkspaceSnapshot(params?: {
       }
     }
 
+    // Build 5-state Position Progress Matrix (Weekly & Monthly) linked directly to Weekly Reports + QA Tasks
+    const matrixWorkTasks = workTasks.map((t) => {
+      const tMeta = qaTaskMetaMap.get(t.id)
+      const scopeMeta: any = tMeta?.scopeMeta || {}
+      const tplSnap: any = scopeMeta?.templateSnapshot || null
+      const templateItemCode: string | null =
+        scopeMeta?.templateItemCode || tplSnap?.itemCode || null
+      const positionCodes: string[] = Array.isArray(scopeMeta?.positionCodes)
+        ? scopeMeta.positionCodes
+        : []
+      const endDateObj = t.endDate ? new Date(t.endDate) : null
+      const endDateLabel = endDateObj ? endDateObj.toLocaleDateString("vi-VN") : ""
+      const isCompleted =
+        t.progress === "COMPLETED" || tMeta?.workflowStatus === "COMPLETED"
+      const isOverdue = Boolean(
+        !isCompleted && endDateObj && endDateObj.getTime() < now.getTime()
+      )
+      const assigneeMem = t.assignedToUserId ? memberMap.get(t.assignedToUserId) : null
+
+      return {
+        id: t.id,
+        title: t.title,
+        assignedToUserId: t.assignedToUserId,
+        assigneeName: assigneeMem?.fullName || "Nhân sự KT&ĐBCL",
+        collaboratorUserIds: tMeta?.collaboratorUserIds || [],
+        progress: t.progress,
+        workflowStatus: tMeta?.workflowStatus || t.progress,
+        endDate: endDateObj,
+        endDateLabel,
+        isOverdue,
+        templateItemCode,
+        positionCodes,
+      }
+    })
+
+    const weeklyPositionMatrix: PositionProgressMatrixSummary =
+      computePositionProgressMatrix({
+        scopeType: "WEEKLY",
+        weekNumber,
+        month,
+        year,
+        isFullDepartmentView: authCtx.isDirectorAuthority,
+        visibleUserIds: memberIds,
+        positions: positionCatalog.positions || [],
+        staffMappings: positionCatalog.staffMappings || [],
+        templates: positionCatalog.templates || [],
+        reportItems: weekItems,
+        workTasks: matrixWorkTasks,
+      })
+
+    const monthlyPositionMatrix: PositionProgressMatrixSummary =
+      computePositionProgressMatrix({
+        scopeType: "MONTHLY",
+        weekNumber: null,
+        month,
+        year,
+        isFullDepartmentView: authCtx.isDirectorAuthority,
+        visibleUserIds: memberIds,
+        positions: positionCatalog.positions || [],
+        staffMappings: positionCatalog.staffMappings || [],
+        templates: positionCatalog.templates || [],
+        reportItems: monthItems,
+        workTasks: matrixWorkTasks,
+      })
+
     return {
       success: true,
       period: {
@@ -625,6 +694,8 @@ export async function getKtdbclWorkspaceSnapshot(params?: {
       memberWeeklyTimeline: JSON.parse(JSON.stringify(memberWeeklyTimeline)),
       memberAssignmentMap: JSON.parse(JSON.stringify(memberAssignmentMap)),
       leaderManagedMap,
+      weeklyPositionMatrix: JSON.parse(JSON.stringify(weeklyPositionMatrix)),
+      monthlyPositionMatrix: JSON.parse(JSON.stringify(monthlyPositionMatrix)),
       weeklyAnalysis: cachedWeeklyAi || weeklyBaseline,
       monthlyAnalysis: cachedMonthlyAi || monthlyBaseline,
       automationConfig,
