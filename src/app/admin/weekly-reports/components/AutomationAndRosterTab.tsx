@@ -58,6 +58,7 @@ const JOB_LABELS: Record<string, string> = {
   OVERDUE_EXPLANATION_EMAIL: "Mail cảnh báo trễ & yêu cầu giải trình",
   EXPLANATION_SUBMITTED_EMAIL: "Mail báo nhân sự đã nộp giải trình",
   PROGRESS_CONFIRM_REMINDER_EMAIL: "Tự động nhắc tiến độ & xác nhận HT (Quá hạn / Đang TH)",
+  MATRIX_NOT_STARTED_WARNING: "Cảnh báo (Warning) đầu việc Ma trận chức năng chưa bắt đầu",
 }
 
 export function AutomationAndRosterTab({

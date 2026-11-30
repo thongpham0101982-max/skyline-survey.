@@ -61,6 +61,7 @@ export interface WeeklyAutomationLogRecord {
     | "EXPLANATION_SUBMITTED_EMAIL"
     | "PROGRESS_CONFIRM_REMINDER_EMAIL"
     | "SATURDAY_PLAN_REMINDER"
+    | "MATRIX_NOT_STARTED_WARNING"
   dedupKey: string
   periodLabel: string
   recipientSummary: string
