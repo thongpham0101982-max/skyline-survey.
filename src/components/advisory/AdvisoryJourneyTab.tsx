@@ -1005,83 +1005,137 @@ export default function AdvisoryJourneyTab({
       </div>
 
       {/* ===================================================================== */}
-      {/* 2. DASHBOARD THEO LỚP VÀ CƠ SỞ (MỤC 8: 6 CHỈ SỐ + PHễu 8 GIAI ĐOẠN) */}
+      {/* 2. DASHBOARD TỔNG QUAN CẢ LỚP (SỔ CÁI HỌC THUẬT — 6 CHỈ SỐ TRỌNG TÂM) */}
       {/* ===================================================================== */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs">
-          <span className="text-[10px] font-bold uppercase text-slate-500 block">
-            1. Tổng HS theo dõi
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 tabular-nums">
+        {/* 1. Số HS đã hoàn thành phiếu mục tiêu */}
+        <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-2xs flex flex-col justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-600">
+            Hoàn thành phiếu mục tiêu
           </span>
-          <div className="text-xl font-black text-slate-900 mt-1">
-            {summary.totalStudents || 0} <span className="text-xs font-semibold text-slate-500">HS</span>
+          <div>
+            <div className="flex items-baseline justify-between gap-1">
+              <span className="text-xl font-bold text-[#003B3A]">
+                {summary.goalsSubmittedCount ?? summary.planCompletionCount ?? 0}
+                <span className="text-xs font-medium text-slate-400">/{summary.totalStudents || 0} HS</span>
+              </span>
+              <span className="text-xs font-semibold text-emerald-700">
+                {summary.goalsSubmittedRate ?? summary.planCompletionRate ?? 0}%
+              </span>
+            </div>
+            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1.5">
+              <div
+                className="h-full bg-emerald-600 rounded-full transition-all"
+                style={{ width: `${Math.min(100, summary.goalsSubmittedRate ?? summary.planCompletionRate ?? 0)}%` }}
+              />
+            </div>
           </div>
-          <span className="text-[11px] text-teal-700 font-semibold mt-1 block">
-            Học kỳ: {term}
+          <span className="text-[11px] text-slate-500">
+            Đã nộp mục tiêu ({term})
           </span>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 border border-amber-200/80 shadow-2xs">
-          <span className="text-[10px] font-bold uppercase text-amber-700 block">
-            2. HS cần tư vấn 1:1
+        {/* 2. Số HS đã phản hồi tư vấn 1:1 */}
+        <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-2xs flex flex-col justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-600">
+            HS đã phản hồi 1:1
           </span>
-          <div className="text-xl font-black text-amber-600 mt-1">
-            {summary.needConsultationCount || 0}{" "}
-            <span className="text-xs font-semibold text-slate-500">HS</span>
+          <div>
+            <div className="flex items-baseline justify-between gap-1">
+              <span className="text-xl font-bold text-[#008B85]">
+                {summary.consultFeedbackRespondedCount || 0}
+                <span className="text-xs font-medium text-slate-400">
+                  /{summary.consultedStudentsCount || summary.totalStudents || 0} HS
+                </span>
+              </span>
+              <span className="text-xs font-semibold text-[#008B85]">
+                {summary.consultFeedbackRespondedRate || 0}%
+              </span>
+            </div>
+            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1.5">
+              <div
+                className="h-full bg-[#008B85] rounded-full transition-all"
+                style={{ width: `${Math.min(100, summary.consultFeedbackRespondedRate || 0)}%` }}
+              />
+            </div>
           </div>
-          <span className="text-[11px] text-slate-500 mt-1 block">
+          <span className="text-[11px] text-slate-500">
+            {summary.consultedStudentsCount || 0} HS đã tư vấn 1:1
+          </span>
+        </div>
+
+        {/* 3. Số HS đã khảo sát Holland */}
+        <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-2xs flex flex-col justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-600">
+            HS đã khảo sát Holland
+          </span>
+          <div>
+            <div className="flex items-baseline justify-between gap-1">
+              <span className="text-xl font-bold text-[#003B3A]">
+                {summary.hollandCompletedCount || 0}
+                <span className="text-xs font-medium text-slate-400">/{summary.totalStudents || 0} HS</span>
+              </span>
+              <span className="text-xs font-semibold text-[#00736E]">
+                {summary.hollandCompletedRate || 0}%
+              </span>
+            </div>
+            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1.5">
+              <div
+                className="h-full bg-[#00A19A] rounded-full transition-all"
+                style={{ width: `${Math.min(100, summary.hollandCompletedRate || 0)}%` }}
+              />
+            </div>
+          </div>
+          <span className="text-[11px] text-slate-500">
+            Hoàn thành 108/108 câu
+          </span>
+        </div>
+
+        {/* 4. HS cần tư vấn 1:1 */}
+        <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-2xs flex flex-col justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-600">
+            Cần tư vấn 1:1
+          </span>
+          <div className="text-xl font-bold text-amber-600">
+            {summary.needConsultationCount || 0}{" "}
+            <span className="text-xs font-medium text-slate-400">HS</span>
+          </div>
+          <span className="text-[11px] text-slate-500">
             Chưa gặp hoặc mức Đỏ/Vàng
           </span>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 border border-rose-200/80 shadow-2xs">
-          <span className="text-[10px] font-bold uppercase text-rose-700 block">
-            3. Đến hạn & Quá hạn
+        {/* 5. Đến hạn & Quá hạn */}
+        <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-2xs flex flex-col justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-600">
+            Đến hạn &amp; Quá hạn
           </span>
-          <div className="text-xl font-black text-rose-600 mt-1">
+          <div className="text-xl font-bold text-rose-600">
             {(summary.overdueCount || 0) + (summary.dueSoonCount || 0)}{" "}
-            <span className="text-xs font-semibold text-rose-500">
+            <span className="text-xs font-medium text-rose-500">
               ({summary.overdueCount || 0} quá hạn)
             </span>
           </div>
-          <span className="text-[11px] text-slate-500 mt-1 block">
+          <span className="text-[11px] text-slate-500">
             {summary.dueSoonCount || 0} việc sắp đến hạn
           </span>
         </div>
 
-        <div className="bg-white rounded-2xl p-4 border border-teal-200/80 shadow-2xs">
-          <span className="text-[10px] font-bold uppercase text-[#003B3A] block">
-            4. Yêu cầu GVBM xử lý
+        {/* 6. Phối hợp GVBM & Đánh giá Rubric */}
+        <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-2xs flex flex-col justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-600">
+            GVBM &amp; Đánh giá kỳ
           </span>
-          <div className="text-xl font-black text-[#003B3A] mt-1">
-            {summary.gvbmPendingCount || 0}{" "}
-            <span className="text-xs font-semibold text-slate-500">nhiệm vụ</span>
+          <div className="flex items-baseline gap-2">
+            <span className="text-xl font-bold text-[#003B3A]">
+              {summary.termEvalCompletionRate || 0}%
+            </span>
+            <span className="text-xs font-medium text-slate-500">
+              Rubric ({summary.termEvalCompletionCount || 0}/{summary.totalStudents || 0})
+            </span>
           </div>
-          <span className="text-[11px] text-slate-500 mt-1 block">
-            Đang phối hợp GV bộ môn
-          </span>
-        </div>
-
-        <div className="bg-white rounded-2xl p-4 border border-teal-200/80 shadow-2xs">
-          <span className="text-[10px] font-bold uppercase text-teal-700 block">
-            5. Hoàn thiện kế hoạch
-          </span>
-          <div className="text-xl font-black text-teal-700 mt-1">
-            {summary.planCompletionRate || 0}%
-          </div>
-          <span className="text-[11px] text-slate-500 mt-1 block">
-            {summary.planCompletionCount || 0}/{summary.totalStudents || 0} HS đủ SMART & HĐ
-          </span>
-        </div>
-
-        <div className="bg-white rounded-2xl p-4 border border-emerald-200/80 shadow-2xs">
-          <span className="text-[10px] font-bold uppercase text-emerald-700 block">
-            6. Hoàn thành Đánh giá kỳ
-          </span>
-          <div className="text-xl font-black text-emerald-600 mt-1">
-            {summary.termEvalCompletionRate || 0}%
-          </div>
-          <span className="text-[11px] text-slate-500 mt-1 block">
-            {summary.termEvalCompletionCount || 0}/{summary.totalStudents || 0} HS xong Rubric
+          <span className="text-[11px] text-slate-500">
+            {summary.gvbmPendingCount || 0} nhiệm vụ GVBM đang xử lý
           </span>
         </div>
       </div>
