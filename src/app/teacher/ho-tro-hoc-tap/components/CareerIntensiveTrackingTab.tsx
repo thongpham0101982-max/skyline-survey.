@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useMemo, useState } from "react"
+import React, { useEffect, useMemo, useState } from "react"
 import {
   Compass,
   Plus,
@@ -121,8 +121,27 @@ export function CareerIntensiveTrackingTab({
 }: CareerIntensiveTrackingTabProps) {
   const [searchQuery, setSearchQuery] = useState("")
   const [classFilter, setClassFilter] = useState("ALL")
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "TERMINATED">("ALL")
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "HOLLAND" | "ACTIVE" | "TERMINATED">("ALL")
   const [monthFilter, setMonthFilter] = useState("ALL")
+  const [hollandStudents, setHollandStudents] = useState<any[]>([])
+
+  // Tự động tải toàn bộ kết quả khảo sát Holland đã hoàn thành để đổ về Sổ Hướng nghiệp chuyên sâu
+  useEffect(() => {
+    let cancelled = false
+    const qs = new URLSearchParams({ mode: "career_intensive_list", _t: String(Date.now()) })
+    if (academicYearId) qs.set("academicYearId", academicYearId)
+    fetch(`/api/advisory/holland?${qs.toString()}`, { cache: "no-store" })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (!cancelled && Array.isArray(data?.hollandStudents)) {
+          setHollandStudents(data.hollandStudents)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [academicYearId, targets])
 
   // Add new career case modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
@@ -151,9 +170,47 @@ export function CareerIntensiveTrackingTab({
   // Timeline detail drawer/modal
   const [timelineTarget, setTimelineTarget] = useState<any | null>(null)
 
+  const hollandByStudentMap = useMemo(() => {
+    const map = new Map<string, any>()
+    for (const h of hollandStudents || []) {
+      if (h?.studentId) map.set(h.studentId, h)
+    }
+    return map
+  }, [hollandStudents])
+
   const careerTargets = useMemo(() => {
-    return (targets || []).filter(isCareerIntensiveTarget)
-  }, [targets])
+    const existing = (targets || []).filter(isCareerIntensiveTarget).map((t: any) => ({
+      ...t,
+      hollandResult: hollandByStudentMap.get(t.studentId) || null,
+      isVirtualHolland: false
+    }))
+    const existingStudentIds = new Set(existing.map((t: any) => t.studentId))
+
+    const virtualFromHolland = (hollandStudents || [])
+      .filter((h: any) => h?.studentId && !existingStudentIds.has(h.studentId))
+      .map((h: any) => ({
+        id: `virtual_holland_${h.studentId}`,
+        studentId: h.studentId,
+        student: {
+          id: h.studentId,
+          studentName: h.studentName,
+          studentCode: h.studentCode,
+          classId: h.classId,
+          class: { id: h.classId, className: h.className, grade: h.grade }
+        },
+        supportType: "CAREER_INTENSIVE",
+        sourceType: "HUONG_NGHIEP",
+        status: "Từ khảo sát Holland",
+        terminationStatus: "ACTIVE",
+        notes: `[Khảo sát Holland ${h.hollandCode}] Đổ tự động từ kết quả trắc nghiệm RIASEC 108 câu`,
+        createdAt: h.submittedAt,
+        evaluations: [],
+        hollandResult: h,
+        isVirtualHolland: true
+      }))
+
+    return [...existing, ...virtualFromHolland]
+  }, [targets, hollandStudents, hollandByStudentMap])
 
   const availableClasses = useMemo(() => {
     const map = new Map<string, string>()
@@ -171,7 +228,8 @@ export function CareerIntensiveTrackingTab({
     const q = searchQuery.trim().toLowerCase()
     return careerTargets.filter((t: any) => {
       const isTerminated = t.terminationStatus === "TERMINATED"
-      if (statusFilter === "ACTIVE" && isTerminated) return false
+      if (statusFilter === "HOLLAND" && !t.hollandResult) return false
+      if (statusFilter === "ACTIVE" && (isTerminated || t.isVirtualHolland)) return false
       if (statusFilter === "TERMINATED" && !isTerminated) return false
 
       if (classFilter !== "ALL") {
@@ -192,8 +250,9 @@ export function CareerIntensiveTrackingTab({
         const code = (t.student?.studentCode || "").toLowerCase()
         const cls = (t.student?.class?.className || "").toLowerCase()
         const notes = (t.notes || "").toLowerCase()
+        const hollandCode = (t.hollandResult?.hollandCode || "").toLowerCase()
         const latestComment = (t.evaluations?.[0]?.comment || "").toLowerCase()
-        if (!name.includes(q) && !code.includes(q) && !cls.includes(q) && !notes.includes(q) && !latestComment.includes(q)) {
+        if (!name.includes(q) && !code.includes(q) && !cls.includes(q) && !notes.includes(q) && !hollandCode.includes(q) && !latestComment.includes(q)) {
           return false
         }
       }
@@ -204,10 +263,11 @@ export function CareerIntensiveTrackingTab({
 
   const stats = useMemo(() => {
     const total = careerTargets.length
+    const hollandCount = careerTargets.filter((t: any) => Boolean(t.hollandResult)).length
     const terminated = careerTargets.filter((t: any) => t.terminationStatus === "TERMINATED").length
-    const active = total - terminated
+    const active = careerTargets.filter((t: any) => !t.isVirtualHolland && t.terminationStatus !== "TERMINATED").length
     const totalSessions = careerTargets.reduce((sum: number, t: any) => sum + (t.evaluations?.length || 0), 0)
-    return { total, active, terminated, totalSessions }
+    return { total, hollandCount, active, terminated, totalSessions }
   }, [careerTargets])
 
   const handleLoadStudentsForAdd = async (cid: string) => {
@@ -304,7 +364,7 @@ export function CareerIntensiveTrackingTab({
       setUpdatedStatus("Tiếp tục theo dõi")
       setDiscussionText("")
       setHomeworkText("")
-      setSelectedTools([])
+      setSelectedTools(target?.hollandResult ? ["Holland (RIASEC)"] : [])
     }
   }
 
@@ -327,14 +387,43 @@ export function CareerIntensiveTrackingTab({
 
     setSavingLog(true)
     try {
+      let resolvedTargetId = logTarget.id
+
+      // Nếu HS đổ tự động từ bài Test Holland chưa có ca đặc thù -> tự động khởi tạo ca trước khi lưu buổi tư vấn
+      if (logTarget.isVirtualHolland || String(resolvedTargetId).startsWith("virtual_holland_")) {
+        const createRes = await fetch("/api/ktdbcl/support", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "saveTarget",
+            academicYearId: academicYearId || logTarget.hollandResult?.academicYearId || "",
+            studentId: logTarget.studentId,
+            supportType: "CAREER_INTENSIVE",
+            sourceType: "HUONG_NGHIEP",
+            reason: "Hướng nghiệp",
+            notes: logTarget.hollandResult?.hollandCode
+              ? `[Khảo sát Holland ${logTarget.hollandResult.hollandCode}] Tư vấn hướng nghiệp chuyên sâu từ kết quả RIASEC`
+              : "[Hướng nghiệp chuyên sâu]",
+            status: "Tiếp tục theo dõi"
+          })
+        })
+        const createData = await createRes.json()
+        const createdId = createData?.target?.id || createData?.id || createData?.data?.id
+        if (!createRes.ok || createData.error || !createdId) {
+          toast.error(createData?.error || "Không thể khởi tạo ca Hướng nghiệp chuyên sâu cho học sinh")
+          return
+        }
+        resolvedTargetId = createdId
+      }
+
       const res = await fetch("/api/ktdbcl/support", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "saveEvaluation",
           id: editingEvalId || undefined,
-          targetId: logTarget.id,
-          academicYearId,
+          targetId: resolvedTargetId,
+          academicYearId: academicYearId || logTarget.hollandResult?.academicYearId || "",
           periodType,
           periodName,
           trackingLevel,
@@ -482,14 +571,18 @@ export function CareerIntensiveTrackingTab({
         </div>
 
         {/* Unified Ledger Strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] pt-4 tabular-nums">
+        <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] pt-4 tabular-nums">
           <div className="px-3 py-1">
-            <div className="text-xs font-medium text-slate-500">Tổng ca đặc thù</div>
+            <div className="text-xs font-medium text-slate-500">Tổng HS theo dõi</div>
             <div className="text-2xl font-bold text-[#003B3A] mt-0.5">{stats.total}</div>
           </div>
           <div className="px-3 py-1">
-            <div className="text-xs font-medium text-slate-500">Đang tham vấn & theo dõi</div>
-            <div className="text-2xl font-bold text-[#008B85] mt-0.5">{stats.active}</div>
+            <div className="text-xs font-medium text-slate-500">Có kết quả Holland</div>
+            <div className="text-2xl font-bold text-[#008B85] mt-0.5">{stats.hollandCount}</div>
+          </div>
+          <div className="px-3 py-1">
+            <div className="text-xs font-medium text-slate-500">Đang tham vấn chuyên sâu</div>
+            <div className="text-2xl font-bold text-amber-600 mt-0.5">{stats.active}</div>
           </div>
           <div className="px-3 py-1">
             <div className="text-xs font-medium text-slate-500">Đã chốt định hướng</div>
@@ -552,6 +645,7 @@ export function CareerIntensiveTrackingTab({
         <div className="inline-flex items-center bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0] text-xs">
           {[
             { key: "ALL", label: "Tất cả" },
+            { key: "HOLLAND", label: `Có Holland (${stats.hollandCount})` },
             { key: "ACTIVE", label: "Đang theo dõi" },
             { key: "TERMINATED", label: "Đã kết thúc" }
           ].map((item) => (
@@ -580,8 +674,9 @@ export function CareerIntensiveTrackingTab({
                 <th className="py-3 px-3 text-left text-teal-100 w-10">TT</th>
                 <th className="py-3 px-3 text-left text-white">Học sinh</th>
                 <th className="py-3 px-3 text-left text-teal-100">Lớp</th>
+                <th className="py-3 px-3 text-left text-[#5EEAD4]">Kết quả Holland</th>
                 <th className="py-3 px-3 text-left text-teal-100">Tiến trình buổi</th>
-                <th className="py-3 px-3 text-left text-teal-100 min-w-[320px]">Tóm tắt tư vấn & Nhiệm vụ gần nhất</th>
+                <th className="py-3 px-3 text-left text-teal-100 min-w-[280px]">Tóm tắt tư vấn &amp; Nhiệm vụ gần nhất</th>
                 <th className="py-3 px-3 text-left text-[#5EEAD4]">Mức độ hiện tại</th>
                 <th className="py-3 px-3 text-center text-white">Thao tác</th>
               </tr>
@@ -589,7 +684,7 @@ export function CareerIntensiveTrackingTab({
             <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
               {filteredTargets.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 px-4 text-center text-slate-500">
+                  <td colSpan={8} className="py-12 px-4 text-center text-slate-500">
                     <div className="flex flex-col items-center gap-2">
                       <Compass className="h-8 w-8 text-slate-300" />
                       <p className="font-semibold text-slate-600">
@@ -629,6 +724,20 @@ export function CareerIntensiveTrackingTab({
                       </td>
                       <td className="py-3 px-3 font-semibold text-slate-700 whitespace-nowrap align-middle">
                         {t.student?.class?.className || "—"}
+                      </td>
+                      <td className="py-3 px-3 whitespace-nowrap align-middle">
+                        {t.hollandResult ? (
+                          <div>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F0FDFA] text-[#003B3A] border border-teal-200 font-mono font-bold text-xs">
+                              {t.hollandResult.hollandCode}
+                            </span>
+                            <div className="text-[10px] text-slate-500 mt-0.5 tabular-nums">
+                              R:{t.hollandResult.scores?.R ?? 0} · I:{t.hollandResult.scores?.I ?? 0} · A:{t.hollandResult.scores?.A ?? 0} · S:{t.hollandResult.scores?.S ?? 0} · E:{t.hollandResult.scores?.E ?? 0} · C:{t.hollandResult.scores?.C ?? 0}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-slate-400 text-[11px]">Chưa khảo sát</span>
+                        )}
                       </td>
                       <td className="py-3 px-3 whitespace-nowrap align-middle">
                         <div className="font-bold text-[#003B3A]">{evals.length} buổi</div>
@@ -860,6 +969,30 @@ export function CareerIntensiveTrackingTab({
             </div>
 
             <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
+              {/* Kết quả Holland (RIASEC) của học sinh để GV Tâm lý đọc ngay khi tư vấn */}
+              {logTarget.hollandResult && (
+                <div className="p-3.5 rounded-xl bg-[#F0FDFA] border border-teal-200 space-y-1.5 text-xs tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-[#003B3A]">
+                      Kết quả Khảo sát Holland (RIASEC) — Mã {logTarget.hollandResult.hollandCode}
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#00736E]">
+                      R:{logTarget.hollandResult.scores?.R ?? 0} · I:{logTarget.hollandResult.scores?.I ?? 0} · A:{logTarget.hollandResult.scores?.A ?? 0} · S:{logTarget.hollandResult.scores?.S ?? 0} · E:{logTarget.hollandResult.scores?.E ?? 0} · C:{logTarget.hollandResult.scores?.C ?? 0}
+                    </span>
+                  </div>
+                  {logTarget.hollandResult.combinedInterpretation && (
+                    <p className="text-[11px] text-slate-700 leading-relaxed">
+                      {logTarget.hollandResult.combinedInterpretation}
+                    </p>
+                  )}
+                  {logTarget.hollandResult.studentReflection && (
+                    <p className="text-[11px] text-slate-600 italic">
+                      Tự suy ngẫm của HS: “{logTarget.hollandResult.studentReflection}”
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* Kỳ tư vấn & Mức độ */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
@@ -1069,6 +1202,28 @@ export function CareerIntensiveTrackingTab({
             </div>
 
             <div className="p-5 overflow-y-auto space-y-4 bg-[#F8FAFC] flex-1">
+              {timelineTarget.hollandResult && (
+                <div className="p-3.5 rounded-xl bg-[#F0FDFA] border border-teal-200 space-y-1.5 text-xs tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-[#003B3A]">
+                      Kết quả Khảo sát Holland (RIASEC) — Mã {timelineTarget.hollandResult.hollandCode}
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#00736E]">
+                      R:{timelineTarget.hollandResult.scores?.R ?? 0} · I:{timelineTarget.hollandResult.scores?.I ?? 0} · A:{timelineTarget.hollandResult.scores?.A ?? 0} · S:{timelineTarget.hollandResult.scores?.S ?? 0} · E:{timelineTarget.hollandResult.scores?.E ?? 0} · C:{timelineTarget.hollandResult.scores?.C ?? 0}
+                    </span>
+                  </div>
+                  {timelineTarget.hollandResult.combinedInterpretation && (
+                    <p className="text-[11px] text-slate-700 leading-relaxed">
+                      {timelineTarget.hollandResult.combinedInterpretation}
+                    </p>
+                  )}
+                  {timelineTarget.hollandResult.studentReflection && (
+                    <p className="text-[11px] text-slate-600 italic">
+                      Tự suy ngẫm của HS: “{timelineTarget.hollandResult.studentReflection}”
+                    </p>
+                  )}
+                </div>
+              )}
               {timelineTarget.notes && (
                 <div className="bg-white rounded-xl border border-[#E2E8F0] p-3.5 text-xs">
                   <div className="font-semibold text-[#003B3A] mb-1">Thông tin tiếp nhận ban đầu</div>

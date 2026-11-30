@@ -138,6 +138,7 @@ export default function SklPsychCatalogHub({
   const [completedByTest, setCompletedByTest] = useState<Record<string, any>>({})
   const [draftsByTest, setDraftsByTest] = useState<Record<string, any>>({})
   const [orientationGoals, setOrientationGoals] = useState<any[]>([])
+  const [careerIntensiveGuidance, setCareerIntensiveGuidance] = useState<any>(null)
 
   // Views: "hub" | "player" | "report"
   const [view, setView] = useState<"hub" | "player" | "report">("hub")
@@ -176,6 +177,7 @@ export default function SklPsychCatalogHub({
         setCompletedByTest(data.completedByTest || {})
         setDraftsByTest(data.draftsByTest || {})
         setOrientationGoals(data.orientationGoals || [])
+        setCareerIntensiveGuidance(data.careerIntensiveGuidance || null)
       }
     } catch (e) {
       console.error("[SklPsychCatalogHub] loadPortfolio error:", e)
@@ -1120,6 +1122,7 @@ export default function SklPsychCatalogHub({
               assessment={activeAssessment}
               viewerRole={viewerRole}
               orientationGoals={orientationGoals}
+              careerIntensiveGuidance={careerIntensiveGuidance}
               onUpdated={updated => {
                 setCompletedByTest(prev => ({ ...prev, [activeTestCode]: updated }))
               }}

@@ -28,6 +28,7 @@ interface SklPsychReportViewerProps {
   assessment: any
   viewerRole: "STUDENT" | "PARENT" | "TEACHER" | "ADMIN"
   orientationGoals?: any[]
+  careerIntensiveGuidance?: any
   onUpdated?: (updatedAssessment: any) => void
 }
 
@@ -35,6 +36,7 @@ export default function SklPsychReportViewer({
   assessment,
   viewerRole,
   orientationGoals = [],
+  careerIntensiveGuidance = null,
   onUpdated
 }: SklPsychReportViewerProps) {
   const [showAllMbti, setShowAllMbti] = useState(false)
@@ -1287,6 +1289,48 @@ export default function SklPsychReportViewer({
           </form>
         </div>
       )}
+
+      {/* Kết quả tư vấn Hướng nghiệp chuyên sâu từ GV Tâm lý / Tổ TLHN */}
+      {testCode === "HOLLAND" &&
+        careerIntensiveGuidance &&
+        Array.isArray(careerIntensiveGuidance.sessions) &&
+        careerIntensiveGuidance.sessions.length > 0 && (
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 space-y-3 text-xs tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-2.5">
+              <div>
+                <h4 className="text-sm font-bold text-[#003B3A]">
+                  Kết quả tư vấn Hướng nghiệp chuyên sâu (GV Tâm lý / Tổ TLHN)
+                </h4>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Đồng bộ trực tiếp từ Sổ theo dõi Hướng nghiệp chuyên sâu để Học sinh, GVCN và Gia đình cùng theo dõi.
+                </p>
+              </div>
+              <span className="text-xs font-semibold text-[#00736E]">
+                {careerIntensiveGuidance.sessionCount} buổi · {careerIntensiveGuidance.latestLevel}
+              </span>
+            </div>
+            <div className="space-y-2.5">
+              {careerIntensiveGuidance.sessions.map((s: any) => (
+                <div key={s.id} className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-[#003B3A]">
+                      {s.periodName} · {s.counselorName}
+                    </span>
+                    <span className="font-semibold text-emerald-700">{s.trackingLevel}</span>
+                  </div>
+                  <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                    {s.discussion || s.comment}
+                  </p>
+                  {s.homework && (
+                    <div className="p-2.5 rounded-lg bg-amber-50/70 border border-amber-200/70 text-[11px] text-amber-900">
+                      <strong>Nhiệm vụ sau buổi tư vấn:</strong> {s.homework}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
       {/* Official Sky-Line Disclaimer Footer */}
       <div className="p-4 bg-slate-100/90 border border-slate-200 rounded-2xl text-xs text-slate-600 leading-relaxed flex items-start gap-2.5">
