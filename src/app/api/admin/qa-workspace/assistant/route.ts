@@ -614,6 +614,264 @@ export async function POST(req: NextRequest) {
       })
     }
 
+    if (action === "AI_STUDIO_DRAFT") {
+      const studioMode = String(body.studioMode || "SUMMARIZE_TASK").toUpperCase()
+      const subTemplate = String(body.subTemplate || "DEFAULT").toUpperCase()
+      const taskId = body.taskId ? String(body.taskId).trim() : null
+      const customText = String(body.customText || "").trim()
+      const recipientLabel = String(body.recipientLabel || "").trim()
+
+      let taskRecord: any = null
+      let taskMeta: any = null
+      if (taskId) {
+        taskRecord = await prisma.workTask
+          .findUnique({
+            where: { id: taskId },
+            include: {
+              assignedToUser: { select: { id: true, fullName: true, email: true } },
+              assignedBy: { select: { id: true, fullName: true } },
+              taskGroup: { select: { id: true, name: true } },
+              comments: {
+                orderBy: { createdAt: "desc" },
+                take: 8,
+                include: { user: { select: { fullName: true } } },
+              },
+            },
+          })
+          .catch(() => null)
+        if (taskRecord) {
+          const mm = await getQaMetadataMapForTasks([taskRecord])
+          taskMeta = mm.get(taskRecord.id) || null
+        }
+      }
+
+      const taskTitle = taskRecord?.title || (customText ? customText.slice(0, 90) : "Nhiệm vụ chuyên môn Ban KT&ĐBCL")
+      const assigneeName = taskRecord?.assignedToUser?.fullName || recipientLabel || "Nhân sự phụ trách"
+      const groupName = taskRecord?.taskGroup?.name || "Ban KT&ĐBCL"
+      const endDateStr = taskRecord?.endDate
+        ? new Date(taskRecord.endDate).toLocaleDateString("vi-VN")
+        : "Theo kế hoạch"
+      const deliverables =
+        taskMeta?.deliverables ||
+        taskMeta?.scopeMeta?.templateSnapshot?.deliverables ||
+        "Báo cáo kết quả và minh chứng hoàn thành trên SSM"
+      const statusLabel =
+        WORKFLOW_STATUS_CONFIG[taskMeta?.workflowStatus as keyof typeof WORKFLOW_STATUS_CONFIG]?.label ||
+        taskRecord?.progress ||
+        "Đang thực hiện"
+      const descText = [taskRecord?.description || "", customText].filter(Boolean).join("\n").trim()
+      const commentsSummary = (taskRecord?.comments || [])
+        .slice(0, 5)
+        .map((c: any) => `- ${c.user?.fullName || "Thành viên"}: ${String(c.content || "").slice(0, 140)}`)
+        .join("\n")
+
+      let resultTitle = ""
+      let resultMarkdown = ""
+
+      if (studioMode === "SUMMARIZE_TASK") {
+        resultTitle = `Tóm tắt công việc: ${taskTitle}`
+        const checklist = Array.isArray(taskMeta?.checklist) ? taskMeta.checklist : []
+        const doneSteps = checklist.filter((s: any) => s.completed).length
+        resultMarkdown = [
+          `### Tóm tắt mô tả & hiện trạng công việc`,
+          `- **Tên nhiệm vụ:** ${taskTitle}`,
+          `- **Nhóm chuyên môn:** ${groupName} • **Phụ trách:** ${assigneeName}`,
+          `- **Trạng thái hiện tại:** ${statusLabel} • **Hạn hoàn thành:** ${endDateStr}`,
+          checklist.length > 0
+            ? `- **Tiến độ checklist:** ${doneSteps}/${checklist.length} bước hoàn thành`
+            : "",
+          ``,
+          `#### 1. Nội dung & Mục tiêu cốt lõi`,
+          descText || "Triển khai đúng tiến độ và chuẩn chất lượng theo Ma trận chức năng Ban KT&ĐBCL.",
+          ``,
+          `#### 2. Đầu ra kỳ vọng (Deliverables)`,
+          `- ${deliverables}`,
+          ``,
+          `#### 3. Trao đổi & Vướng mắc gần nhất`,
+          commentsSummary || "- Chưa ghi nhận vướng mắc phát sinh trong luồng trao đổi.",
+          ``,
+          `#### 4. Đề xuất bước tiếp theo`,
+          `- Rà soát minh chứng đầu ra trước hạn **${endDateStr}**, cập nhật tiến độ vào Báo cáo tuần trên SSM để Lãnh đạo Ban nghiệm thu.`,
+        ]
+          .filter((l) => l !== "")
+          .join("\n")
+      } else if (studioMode === "DRAFT_EMAIL") {
+        const senderName = String((session.user as any)?.name || "Ban KT&ĐBCL Sky-Line")
+        if (subTemplate === "REMINDER") {
+          resultTitle = `[Nhắc tiến độ] ${taskTitle} — Hạn ${endDateStr}`
+          resultMarkdown = [
+            `### Tiêu đề Email`,
+            `**[Ban KT&ĐBCL — Nhắc hạn] ${taskTitle} (Hạn: ${endDateStr})**`,
+            ``,
+            `### Nội dung Email`,
+            `Kính gửi **${assigneeName}**,`,
+            ``,
+            `Ban Khảo thí & Đảm bảo chất lượng trân trọng nhắc tiến độ thực hiện công việc **${taskTitle}** thuộc nhóm **${groupName}**.`,
+            ``,
+            `- **Trạng thái hiện tại:** ${statusLabel}`,
+            `- **Hạn hoàn thành:** ${endDateStr}`,
+            `- **Đầu ra yêu cầu:** ${deliverables}`,
+            ``,
+            `Đề nghị Thầy/Cô khẩn trương hoàn thiện, đính kèm minh chứng và cập nhật tiến độ trực tiếp trên hệ thống SSM trước thời hạn. Trường hợp có vướng mắc cần phối hợp, vui lòng phản hồi ngay trên luồng trao đổi công việc.`,
+            ``,
+            `Trân trọng,`,
+            `**${senderName}**`,
+            `Ban Khảo thí & Đảm bảo chất lượng — Hệ thống Giáo dục Sky-Line`,
+          ].join("\n")
+        } else if (subTemplate === "MEETING_INVITE") {
+          resultTitle = `[Thư mời họp] Triển khai & rà soát: ${taskTitle}`
+          resultMarkdown = [
+            `### Tiêu đề Email`,
+            `**[Thư mời họp — Ban KT&ĐBCL] Rà soát tiến độ: ${taskTitle}**`,
+            ``,
+            `### Nội dung Email`,
+            `Kính gửi **${assigneeName}** và các thành viên phối hợp nhóm **${groupName}**,`,
+            ``,
+            `Trân trọng kính mời Quý Thầy/Cô tham dự buổi họp trực tuyến rà soát tiến độ và thống nhất phương án triển khai nhiệm vụ **${taskTitle}**.`,
+            ``,
+            `- **Nội dung trọng tâm:** Rà soát đầu ra (${deliverables}), tháo gỡ vướng mắc và chốt mốc hoàn thành **${endDateStr}**.`,
+            `- **Tài liệu chuẩn bị:** Báo cáo tiến độ cập nhật trên SSM và các minh chứng liên quan.`,
+            `- **Thời gian & Đường dẫn họp:** *(Điền ngày giờ & link Google Meet/Teams)*`,
+            ``,
+            `Rất mong Quý Thầy/Cô sắp xếp tham dự đầy đủ và đúng giờ.`,
+            ``,
+            `Trân trọng,`,
+            `**${senderName}**`,
+          ].join("\n")
+        } else {
+          resultTitle = `[Phân công công việc] ${taskTitle} — Hạn ${endDateStr}`
+          resultMarkdown = [
+            `### Tiêu đề Email`,
+            `**[Phân công nhiệm vụ — Ban KT&ĐBCL] ${taskTitle} (Hạn: ${endDateStr})**`,
+            ``,
+            `### Nội dung Email`,
+            `Kính gửi **${assigneeName}**,`,
+            ``,
+            `Ban Khảo thí & Đảm bảo chất lượng phân công Thầy/Cô phụ trách triển khai nhiệm vụ sau trên hệ thống SSM:`,
+            ``,
+            `- **Tên công việc:** ${taskTitle}`,
+            `- **Nhóm chuyên môn:** ${groupName}`,
+            `- **Hạn hoàn thành:** ${endDateStr}`,
+            `- **Yêu cầu đầu ra:** ${deliverables}`,
+            descText ? `- **Mô tả chi tiết:** ${descText.slice(0, 300)}` : "",
+            ``,
+            `Đề nghị Thầy/Cô xác nhận tiếp nhận trên SSM và cập nhật tiến độ định kỳ vào Báo cáo tuần (Thứ Tư 14:00).`,
+            ``,
+            `Trân trọng,`,
+            `**${senderName}**`,
+          ]
+            .filter(Boolean)
+            .join("\n")
+        }
+      } else {
+        // DRAFT_FORM — Biểu mẫu hành chính / chuyên môn chuẩn Sky-Line
+        const todayStr = new Date().toLocaleDateString("vi-VN")
+        if (subTemplate === "MEETING_MINUTES") {
+          resultTitle = `Biên bản cuộc họp — ${taskTitle}`
+          resultMarkdown = [
+            `### BIÊN BẢN CUỘC HỌP CHUYÊN MÔN`,
+            `**Đơn vị:** Ban Khảo thí & Đảm bảo chất lượng — Hệ thống Giáo dục Sky-Line`,
+            `**Ngày lập:** ${todayStr} • **Nhóm chuyên môn:** ${groupName}`,
+            ``,
+            `#### 1. Nội dung cuộc họp`,
+            `- **Chủ đề:** Triển khai & rà soát nhiệm vụ *${taskTitle}*`,
+            `- **Chủ trì:** Ban Lãnh đạo / Trưởng nhóm ${groupName}`,
+            `- **Thành phần tham dự:** ${assigneeName} và các thành viên phối hợp`,
+            ``,
+            `#### 2. Diễn biến & Nội dung thống nhất`,
+            `- Hiện trạng tiến độ: ${statusLabel} (Hạn hoàn thành: **${endDateStr}**).`,
+            `- Đầu ra cam kết: ${deliverables}.`,
+            descText ? `- Chi tiết trao đổi: ${descText.slice(0, 320)}` : `- Các thành viên thống nhất lộ trình thực hiện và phối hợp cung cấp dữ liệu đúng hạn.`,
+            ``,
+            `#### 3. Kết luận & Phân công hành động`,
+            `- **Đầu mối chịu trách nhiệm chính:** ${assigneeName}`,
+            `- **Mốc kiểm tra / Nghiệm thu:** ${endDateStr} trên hệ thống SSM`,
+            ``,
+            `**Thư ký cuộc họp** &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; **Chủ trì phê duyệt**`,
+          ].join("\n")
+        } else if (subTemplate === "ACCEPTANCE_MINUTES") {
+          resultTitle = `Biên bản nghiệm thu — ${taskTitle}`
+          resultMarkdown = [
+            `### PHIẾU NGHIỆM THU ĐẦU VIỆC CHUYÊN MÔN`,
+            `**Đơn vị:** Ban Khảo thí & Đảm bảo chất lượng • **Ngày nghiệm thu:** ${todayStr}`,
+            ``,
+            `- **Tên đầu việc:** ${taskTitle}`,
+            `- **Nhóm chuyên môn:** ${groupName}`,
+            `- **Nhân sự thực hiện:** ${assigneeName}`,
+            `- **Hạn hoàn thành theo kế hoạch:** ${endDateStr}`,
+            `- **Trạng thái nghiệm thu:** ${statusLabel}`,
+            ``,
+            `#### Kết quả đầu ra & Minh chứng bàn giao`,
+            `- ${deliverables}`,
+            ``,
+            `#### Đánh giá chất lượng & Kết luận`,
+            `- [ ] Đạt yêu cầu (Nghiệm thu hoàn thành)`,
+            `- [ ] Cần bổ sung / hiệu chỉnh (Ghi rõ hạn hoàn thiện bù)`,
+            ``,
+            `**Người thực hiện** &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; **Quản lý / Giám đốc Ban duyệt**`,
+          ].join("\n")
+        } else {
+          resultTitle = `Phiếu phân công & Kế hoạch thực hiện — ${taskTitle}`
+          resultMarkdown = [
+            `### PHIẾU PHÂN CÔNG & KẾ HOẠCH TRIỂN KHAI NHIỆM VỤ`,
+            `**Đơn vị:** Ban Khảo thí & Đảm bảo chất lượng • **Ngày ban hành:** ${todayStr}`,
+            ``,
+            `- **Nhiệm vụ:** ${taskTitle}`,
+            `- **Nhóm chuyên môn:** ${groupName}`,
+            `- **Người phụ trách chính:** ${assigneeName}`,
+            `- **Hạn hoàn thành:** ${endDateStr}`,
+            ``,
+            `#### 1. Yêu cầu thực hiện`,
+            descText || "- Thực hiện đúng quy trình chuẩn Ban KT&ĐBCL và cập nhật tiến độ đầy đủ trên SSM.",
+            ``,
+            `#### 2. Sản phẩm đầu ra & Tiêu chí hoàn thành`,
+            `- ${deliverables}`,
+            ``,
+            `#### 3. Mốc kiểm soát tiến độ`,
+            `- Cập nhật Báo cáo tuần định kỳ Thứ Tư (14:00) và nộp minh chứng nghiệm thu trước ngày **${endDateStr}**.`,
+          ].join("\n")
+        }
+      }
+
+      // Optional Gemini enhancement when API key is configured
+      const geminiKey = process.env.GEMINI_API_KEY
+      let engineUsed = "SKYLINE_RULE_ENGINE"
+      if (geminiKey && customText.length > 15) {
+        try {
+          const prompt = `Bạn là Trợ lý điều hành Ban Khảo thí & Đảm bảo chất lượng (Hệ thống Giáo dục Sky-Line). Hãy chuẩn hóa và làm sắc nét nội dung sau bằng tiếng Việt hành chính chuyên nghiệp, giữ nguyên toàn bộ số liệu, ngày hạn và tên nhân sự, định dạng Markdown ngắn gọn rõ ràng:\n\n${resultMarkdown}`
+          const resp = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { temperature: 0.3, maxOutputTokens: 1200 },
+              }),
+            }
+          )
+          if (resp.ok) {
+            const gJson = await resp.json()
+            const aiText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text?.trim()
+            if (aiText && aiText.length > 40) {
+              resultMarkdown = aiText
+              engineUsed = "GEMINI_AI"
+            }
+          }
+        } catch {
+          // Keep deterministic Sky-Line fallback
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        studioMode,
+        title: resultTitle,
+        markdown: resultMarkdown,
+        engineUsed,
+      })
+    }
+
     return NextResponse.json({ success: false, error: "Hành động không hợp lệ" }, { status: 400 })
   } catch (err: any) {
     console.error("[QA Assistant API Error]:", err)
