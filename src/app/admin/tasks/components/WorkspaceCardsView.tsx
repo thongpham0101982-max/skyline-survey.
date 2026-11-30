@@ -15,7 +15,31 @@ import {
   Eye,
   FileSpreadsheet,
   Sliders,
+  ClipboardList,
+  ShieldCheck,
+  BookOpenCheck,
+  Globe,
+  Layers,
+  GraduationCap,
+  Award,
 } from "lucide-react"
+
+function getGroupDomainIcon(groupName: string) {
+  const n = (groupName || "").toLowerCase()
+  if (n.includes("ta") || n.includes("ctqt") || n.includes("quốc tế")) {
+    return { Icon: Globe, cls: "bg-sky-50 text-sky-700 border-sky-200" }
+  }
+  if (n.includes("phổ thông")) {
+    return { Icon: BookOpenCheck, cls: "bg-teal-50 text-[#00736E] border-teal-200" }
+  }
+  if (n.includes("tổng hợp")) {
+    return { Icon: Layers, cls: "bg-indigo-50 text-indigo-700 border-indigo-200" }
+  }
+  if (n.includes("học sinh")) {
+    return { Icon: GraduationCap, cls: "bg-emerald-50 text-[#059669] border-emerald-200" }
+  }
+  return { Icon: Award, cls: "bg-amber-50 text-[#D97706] border-amber-200" }
+}
 import type { WorkspaceCardConfig } from "@/lib/qa-workspace/types"
 
 interface WorkspaceCardsViewProps {
@@ -232,41 +256,77 @@ export function WorkspaceCardsView({
 
   return (
     <div className="space-y-5">
-      {/* 1. UNIFIED LEDGER STRIP — Chỉ số tiến độ cốt lõi */}
+      {/* 1. UNIFIED LEDGER STRIP — Chỉ số tiến độ cốt lõi với biểu tượng trực quan */}
       <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
         <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] tabular-nums">
-          <div className="p-4">
-            <div className="text-xs font-medium text-slate-500">Tổng đầu việc</div>
-            <div className="mt-1 text-2xl font-bold text-[#003B3A]">{summary.total}</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">{taskGroups.length} nhóm chuyên môn</div>
-          </div>
-          <div className="p-4">
-            <div className="text-xs font-medium text-slate-500">Đã nghiệm thu</div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-[#059669]">{summary.completed}</span>
-              <span className="text-xs font-semibold text-[#059669]">({summary.rate}%)</span>
+          <div className="p-3.5 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#003B3A]/8 border border-[#003B3A]/15 flex items-center justify-center shrink-0">
+              <ClipboardList className="w-5 h-5 text-[#003B3A]" />
             </div>
-            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1.5">
-              <div className="h-full bg-[#059669] rounded-full" style={{ width: `${summary.rate}%` }} />
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold text-slate-500 truncate">Tổng đầu việc</div>
+              <div className="text-xl font-bold text-[#003B3A] leading-tight mt-0.5">{summary.total}</div>
+              <div className="text-[10px] text-slate-400">{taskGroups.length} nhóm</div>
             </div>
           </div>
-          <div className="p-4">
-            <div className="text-xs font-medium text-slate-500">Đang thực hiện</div>
-            <div className="mt-1 text-2xl font-bold text-[#00736E]">{summary.inProgress}</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">Đang xử lý &amp; cập nhật</div>
-          </div>
-          <div className="p-4">
-            <div className="text-xs font-medium text-slate-500">Chờ duyệt nghiệm thu</div>
-            <div className="mt-1 text-2xl font-bold text-[#D97706]">{summary.pendingReview}</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">Cần xác nhận hoàn thành</div>
-          </div>
-          <div className="p-4 col-span-2 sm:col-span-1">
-            <div className="text-xs font-medium text-slate-500">Quá hạn xử lý</div>
-            <div className={`mt-1 text-2xl font-bold ${summary.overdue > 0 ? "text-[#E11D48]" : "text-slate-700"}`}>
-              {summary.overdue}
+
+          <div className="p-3.5 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-5 h-5 text-[#059669]" />
             </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
-              {summary.overdue > 0 ? "Cần đôn đốc ngay" : "Đúng tiến độ"}
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-semibold text-slate-500 truncate">Đã nghiệm thu</div>
+              <div className="flex items-baseline gap-1.5 mt-0.5">
+                <span className="text-xl font-bold text-[#059669] leading-tight">{summary.completed}</span>
+                <span className="text-[11px] font-semibold text-[#059669]">{summary.rate}%</span>
+              </div>
+              <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden mt-1">
+                <div className="h-full bg-[#059669] rounded-full" style={{ width: `${summary.rate}%` }} />
+              </div>
+            </div>
+          </div>
+
+          <div className="p-3.5 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#F0FDFA] border border-teal-200 flex items-center justify-center shrink-0">
+              <Clock className="w-5 h-5 text-[#00736E]" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold text-slate-500 truncate">Đang thực hiện</div>
+              <div className="text-xl font-bold text-[#00736E] leading-tight mt-0.5">{summary.inProgress}</div>
+            </div>
+          </div>
+
+          <div className="p-3.5 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5 text-[#D97706]" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold text-slate-500 truncate">Chờ duyệt</div>
+              <div className="text-xl font-bold text-[#D97706] leading-tight mt-0.5">{summary.pendingReview}</div>
+            </div>
+          </div>
+
+          <div className="p-3.5 col-span-2 sm:col-span-1 flex items-center gap-3">
+            <div
+              className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${
+                summary.overdue > 0
+                  ? "bg-rose-50 border-rose-200"
+                  : "bg-slate-50 border-slate-200"
+              }`}
+            >
+              <AlertTriangle
+                className={`w-5 h-5 ${summary.overdue > 0 ? "text-[#E11D48]" : "text-slate-400"}`}
+              />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold text-slate-500 truncate">Quá hạn</div>
+              <div
+                className={`text-xl font-bold leading-tight mt-0.5 ${
+                  summary.overdue > 0 ? "text-[#E11D48]" : "text-slate-600"
+                }`}
+              >
+                {summary.overdue}
+              </div>
             </div>
           </div>
         </div>
@@ -274,12 +334,10 @@ export function WorkspaceCardsView({
 
       {/* 2. BẢNG TIẾN ĐỘ CÔNG VIỆC THEO NHÓM CHUYÊN MÔN */}
       <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
-        <div className="px-4 py-3.5 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
-          <div className="border-l-4 border-[#003B3A] pl-3">
-            <h2 className="text-sm font-bold text-[#003B3A]">Tiến độ công việc theo nhóm chuyên môn</h2>
-            <p className="text-xs text-slate-500">
-              Theo dõi trực tiếp khối lượng, tỷ lệ nghiệm thu và cảnh báo quá hạn của từng nhóm thuộc Ban KT&amp;ĐBCL.
-            </p>
+        <div className="px-4 py-3 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 border-l-4 border-[#003B3A] pl-3">
+            <Users className="w-4 h-4 text-[#00736E]" />
+            <h2 className="text-sm font-bold text-[#003B3A]">Tiến độ theo nhóm chuyên môn</h2>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -288,7 +346,7 @@ export function WorkspaceCardsView({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-teal-200 bg-[#F0FDFA] hover:bg-teal-100/70 text-[#003B3A] text-xs font-semibold cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5 text-[#008B85]" />
-              Trợ lý gợi ý việc từ SSM
+              Gợi ý AI
             </button>
             {canManage && (
               <button
@@ -325,13 +383,22 @@ export function WorkspaceCardsView({
                   </td>
                 </tr>
               ) : (
-                groupRows.map((g) => (
+                groupRows.map((g) => {
+                  const { Icon: DomainIcon, cls: iconCls } = getGroupDomainIcon(g.name)
+                  return (
                   <tr key={g.id} className="transition-colors align-middle hover:bg-[#F8FAFC]">
                     <td className="py-3 px-3 font-semibold text-[#003B3A]">
-                      <div>{g.name}</div>
-                      {g.memberCount > 0 && (
-                        <div className="text-[11px] font-normal text-slate-500">{g.memberCount} thành viên</div>
-                      )}
+                      <div className="flex items-center gap-2.5">
+                        <span className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${iconCls}`}>
+                          <DomainIcon className="w-4 h-4" />
+                        </span>
+                        <div>
+                          <div>{g.name}</div>
+                          {g.memberCount > 0 && (
+                            <div className="text-[11px] font-normal text-slate-500">{g.memberCount} thành viên</div>
+                          )}
+                        </div>
+                      </div>
                     </td>
                     <td className="py-3 px-3 text-slate-700">{g.leaderName}</td>
                     <td className="py-3 px-3 text-center font-bold text-slate-800">{g.total}</td>
@@ -374,7 +441,7 @@ export function WorkspaceCardsView({
                                   surfaceBg: "#FFFFFF",
                                   illustrationType: "TEAM_HUB",
                                   quickLinks: [],
-                                },
+                                } as any,
                                 g.id
                               )
                             }
@@ -395,7 +462,8 @@ export function WorkspaceCardsView({
                       </div>
                     </td>
                   </tr>
-                ))
+                  )
+                })
               )}
             </tbody>
           </table>

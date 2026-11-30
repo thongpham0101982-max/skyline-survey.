@@ -56,19 +56,15 @@ export function WorkHubShell({ actor, children }: WorkHubShellProps) {
     <div className="min-h-screen bg-[#F8FAFC] p-3 sm:p-5 space-y-4">
       <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-5">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div className="border-l-4 border-[#003B3A] pl-3.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base sm:text-lg font-bold text-[#003B3A]">
-                QA Workspace • KT&amp;ĐBCL — Quản lý công việc
-              </h1>
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-[#F0FDFA] text-[#00736E] border border-teal-200">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                {ROLE_TIER_LABELS[actor.roleTier]}
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {actor.userName} • Không gian điều hành công việc, báo cáo tiến độ nhóm/cá nhân &amp; KPI chuyên biệt Ban KT&amp;ĐBCL
-            </p>
+          <div className="border-l-4 border-[#003B3A] pl-3.5 flex flex-wrap items-center gap-2">
+            <h1 className="text-base sm:text-lg font-bold text-[#003B3A]">
+              QA Workspace • KT&amp;ĐBCL — Quản lý công việc
+            </h1>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-[#F0FDFA] text-[#00736E] border border-teal-200">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              {ROLE_TIER_LABELS[actor.roleTier]}
+            </span>
+            <span className="text-xs text-slate-500 font-medium">• {actor.userName}</span>
           </div>
         </div>
 

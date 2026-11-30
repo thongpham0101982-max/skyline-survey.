@@ -975,18 +975,15 @@ export function TasksClient({
       {/* TOP HEADER BAR — QA WORKSPACE | KT&ĐBCL (Sky-Line Academic Ledger) */}
       <div className="bg-white p-4 sm:p-5 rounded-2xl border border-[#E2E8F0] shadow-xs space-y-3.5 tabular-nums">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="border-l-4 border-[#003B3A] pl-3.5">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-base sm:text-lg font-bold text-[#003B3A]">
-                Điều hành &amp; giao việc — Ban KT&amp;ĐBCL
-              </h1>
-              <span className="text-xs px-2.5 py-0.5 bg-[#F0FDFA] text-[#00736E] border border-teal-200 rounded-lg font-semibold">
-                {stats.total} nhiệm vụ • Nghiệm thu {stats.completionRate}%
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Theo dõi tiến độ nhóm &amp; cá nhân, quản trị nhiệm vụ theo vị trí RACI và điều phối đầu việc Ban KT&amp;ĐBCL.
-            </p>
+          <div className="border-l-4 border-[#003B3A] pl-3.5 flex flex-wrap items-center gap-2.5">
+            <h1 className="text-base sm:text-lg font-bold text-[#003B3A] flex items-center gap-2">
+              <ClipboardList className="w-5 h-5 text-[#00736E]" />
+              Điều hành &amp; giao việc — Ban KT&amp;ĐBCL
+            </h1>
+            <span className="inline-flex items-center gap-1 text-xs px-2.5 py-0.5 bg-[#F0FDFA] text-[#00736E] border border-teal-200 rounded-lg font-semibold">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" />
+              {stats.total} việc • {stats.completionRate}% HT
+            </span>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
