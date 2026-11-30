@@ -145,8 +145,8 @@ export async function getTeachingPlanAuthContext(): Promise<TeachingPlanAuthCont
   ]
 
   const [permCreate, permUpdate, permDelete] = await Promise.all([
-    hasModulePermission(role, ["TEACHING_PLAN", "DU_GIO_K12"], "canCreate").catch(() => false),
-    hasModulePermission(role, ["TEACHING_PLAN", "DU_GIO_K12"], "canUpdate").catch(() => false),
+    hasModulePermission(role, ["TEACHING_PLAN"], "canCreate").catch(() => false),
+    hasModulePermission(role, ["TEACHING_PLAN"], "canUpdate").catch(() => false),
     hasModulePermission(role, ["TEACHING_PLAN"], "canDelete").catch(() => false),
   ])
 
@@ -340,4 +340,223 @@ export async function assertCanLinkClassSubject(params: {
       403
     )
   }
+}
+
+function normalizeScopeLevel(level?: string | null): string {
+  const raw = (level || "").trim()
+  const norm = raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .toLowerCase()
+  if (norm.includes("tieu hoc") || norm === "primary" || norm === "tieu_hoc") return "Tiểu học"
+  if (norm.includes("thcs") || norm === "middle") return "THCS"
+  if (norm.includes("thpt") || norm === "high") return "THPT"
+  if (norm.includes("mam non") || norm === "preschool" || norm === "mam_non") return "Mầm non"
+  return raw
+}
+
+function normalizeScopeGrade(grade?: string | null): string {
+  return (grade || "")
+    .trim()
+    .replace(/^khối\s*/i, "")
+    .replace(/^k\s*/i, "")
+    .trim()
+}
+
+export interface TeacherAssignedPlanScope {
+  hasAnyAssignment: boolean
+  levels: Set<string>
+  gradesByLevel: Map<string, Set<string>>
+  subjectIdsByGrade: Map<string, Set<string>>
+  subjectCodesByGrade: Map<string, Set<string>>
+  /** Exact pairs: `${subjectId}::${grade}` */
+  subjectGradePairs: Set<string>
+  /** Exact pairs: `${subjectCodeUpper}::${grade}` */
+  subjectCodeGradePairs: Set<string>
+  /** Grades where teacher is homeroom of Tiểu học or Mầm non (sees all subjects of that grade) */
+  homeroomGeneralGrades: Set<string>
+}
+
+/**
+ * Resolves the exact (level, grade, subject) combinations assigned to a teacher
+ * from TeachingAssignment, active TimetableSlot, SpecialTeachingAssignment, and Primary/Preschool homeroom classes.
+ */
+export async function getTeacherAssignedPlanScope(
+  teacherId: string | null,
+  academicYearId?: string | null
+): Promise<TeacherAssignedPlanScope> {
+  const levels = new Set<string>()
+  const gradesByLevel = new Map<string, Set<string>>()
+  const subjectIdsByGrade = new Map<string, Set<string>>()
+  const subjectCodesByGrade = new Map<string, Set<string>>()
+  const subjectGradePairs = new Set<string>()
+  const subjectCodeGradePairs = new Set<string>()
+  const homeroomGeneralGrades = new Set<string>()
+
+  const addScope = (
+    rawLevel?: string | null,
+    rawGrade?: string | null,
+    subjectId?: string | null,
+    subjectCode?: string | null
+  ) => {
+    const lvl = normalizeScopeLevel(rawLevel)
+    const grd = normalizeScopeGrade(rawGrade)
+    if (lvl) levels.add(lvl)
+    if (lvl && grd) {
+      if (!gradesByLevel.has(lvl)) gradesByLevel.set(lvl, new Set())
+      gradesByLevel.get(lvl)!.add(grd)
+    }
+    if (grd && subjectId) {
+      subjectGradePairs.add(`${subjectId}::${grd}`)
+      if (!subjectIdsByGrade.has(grd)) subjectIdsByGrade.set(grd, new Set())
+      subjectIdsByGrade.get(grd)!.add(subjectId)
+    }
+    if (grd && subjectCode) {
+      const codeUpper = subjectCode.trim().toUpperCase()
+      if (codeUpper) {
+        subjectCodeGradePairs.add(`${codeUpper}::${grd}`)
+        if (!subjectCodesByGrade.has(grd)) subjectCodesByGrade.set(grd, new Set())
+        subjectCodesByGrade.get(grd)!.add(codeUpper)
+      }
+    }
+  }
+
+  if (!teacherId) {
+    return {
+      hasAnyAssignment: false,
+      levels,
+      gradesByLevel,
+      subjectIdsByGrade,
+      subjectCodesByGrade,
+      subjectGradePairs,
+      subjectCodeGradePairs,
+      homeroomGeneralGrades,
+    }
+  }
+
+  const [teachingAssignments, timetableSlots, specialAssignments, homeroomClasses] = await Promise.all([
+    prisma.teachingAssignment
+      .findMany({
+        where: {
+          teacherId,
+          ...(academicYearId ? { academicYearId } : {}),
+        },
+        select: {
+          subjectId: true,
+          subject: { select: { subjectCode: true } },
+          class: { select: { level: true, grade: true } },
+        },
+      })
+      .catch(() => []),
+    prisma.timetableSlot
+      .findMany({
+        where: {
+          status: "ACTIVE",
+          ...(academicYearId ? { academicYearId } : {}),
+          OR: [
+            { teacherId },
+            { coTeacherId: teacherId },
+            { altTeacherId: teacherId },
+          ],
+        },
+        select: {
+          subjectId: true,
+          subject: { select: { subjectCode: true } },
+          class: { select: { level: true, grade: true } },
+        },
+      })
+      .catch(() => []),
+    ((prisma as any).specialTeachingAssignment
+      ?.findMany({
+        where: {
+          teacherId,
+          status: "ACTIVE",
+          ...(academicYearId ? { academicYearId } : {}),
+        },
+        select: {
+          subjectId: true,
+          grade: true,
+          subject: { select: { code: true } },
+          class: { select: { level: true, grade: true } },
+        },
+      })
+      .catch(() => []) || Promise.resolve([])),
+    prisma.class
+      .findMany({
+        where: {
+          ...(academicYearId ? { academicYearId } : {}),
+          OR: [
+            { homeroomTeacherId: teacherId },
+            { homeroomTeacherId: { contains: teacherId } },
+          ],
+        },
+        select: { level: true, grade: true },
+      })
+      .catch(() => []),
+  ])
+
+  for (const a of teachingAssignments as any[]) {
+    addScope(a.class?.level, a.class?.grade, a.subjectId, a.subject?.subjectCode)
+  }
+  for (const ts of timetableSlots as any[]) {
+    addScope(ts.class?.level, ts.class?.grade, ts.subjectId, ts.subject?.subjectCode)
+  }
+  for (const sa of specialAssignments as any[]) {
+    const grd = sa.class?.grade || sa.grade
+    const lvl = sa.class?.level || (Number(normalizeScopeGrade(grd)) <= 5 ? "Tiểu học" : Number(normalizeScopeGrade(grd)) <= 9 ? "THCS" : "THPT")
+    addScope(lvl, grd, sa.subjectId, sa.subject?.code)
+  }
+  for (const hc of homeroomClasses as any[]) {
+    const lvl = normalizeScopeLevel(hc.level)
+    const grd = normalizeScopeGrade(hc.grade)
+    if (lvl === "Tiểu học" || lvl === "Mầm non") {
+      if (lvl) levels.add(lvl)
+      if (lvl && grd) {
+        if (!gradesByLevel.has(lvl)) gradesByLevel.set(lvl, new Set())
+        gradesByLevel.get(lvl)!.add(grd)
+        homeroomGeneralGrades.add(grd)
+      }
+    }
+  }
+
+  const hasAnyAssignment =
+    subjectGradePairs.size > 0 ||
+    subjectCodeGradePairs.size > 0 ||
+    homeroomGeneralGrades.size > 0
+
+  return {
+    hasAnyAssignment,
+    levels,
+    gradesByLevel,
+    subjectIdsByGrade,
+    subjectCodesByGrade,
+    subjectGradePairs,
+    subjectCodeGradePairs,
+    homeroomGeneralGrades,
+  }
+}
+
+export function matchesTeacherPlanScope(
+  plan: { level?: string | null; grade?: string | null; subjectId?: string | null; subjectCode?: string | null },
+  scope: TeacherAssignedPlanScope
+): boolean {
+  const grd = normalizeScopeGrade(plan.grade)
+  if (!grd) return false
+
+  if (scope.homeroomGeneralGrades.has(grd)) {
+    const lvl = normalizeScopeLevel(plan.level)
+    if (!lvl || scope.levels.has(lvl)) return true
+  }
+
+  if (plan.subjectId && scope.subjectGradePairs.has(`${plan.subjectId}::${grd}`)) {
+    return true
+  }
+
+  const codeUpper = (plan.subjectCode || "").trim().toUpperCase()
+  if (codeUpper && scope.subjectCodeGradePairs.has(`${codeUpper}::${grd}`)) {
+    return true
+  }
+
+  return false
 }

@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { ensureTeachingPlanSchema } from "@/lib/teaching-plan/schemaInit"
-import { getTeachingPlanAuthContext, TeachingPlanAccessError } from "@/lib/teaching-plan/rbac"
+import {
+  getTeacherAssignedPlanScope,
+  getTeachingPlanAuthContext,
+  matchesTeacherPlanScope,
+  TeachingPlanAccessError,
+} from "@/lib/teaching-plan/rbac"
 import { createTeachingPlan, listTeachingPlans } from "@/lib/teaching-plan/service"
 import { handleTeachingPlanError } from "./_helpers"
 
@@ -79,11 +84,16 @@ export async function GET(req: NextRequest) {
       }))
 
       if (ctx.isTeacherOnly) {
+        const teacherScope = await getTeacherAssignedPlanScope(
+          ctx.teacherId,
+          academicYearId || null
+        )
         items = items.filter(
           (p) =>
             Boolean(p.activePublishedVersionId) &&
             (p.scopeType === "SYSTEM" ||
-              (p.campusId && ctx.allowedCampusIds.includes(p.campusId)))
+              (p.campusId && ctx.allowedCampusIds.includes(p.campusId))) &&
+            matchesTeacherPlanScope(p, teacherScope)
         )
       }
 
