@@ -487,19 +487,27 @@ export function WeeklyReportClient({
       {/* Masthead Sổ cái Học thuật — Gói gọn chuyên biệt trong Bộ phận chuyên môn: Ban KT&ĐBCL */}
       <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-5">
         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-          <div className="border-l-4 border-[#003B3A] pl-4 space-y-1">
+          <div className="border-l-4 border-[#003B3A] pl-4 space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-lg md:text-xl font-bold text-[#003B3A]">
-                Quản trị Chất lượng Công việc & Báo cáo Tuần
+                Báo cáo Tuần &amp; Chất lượng Công việc
               </h1>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-[#F0FDFA] text-[#00736E] border border-teal-200">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                Bộ phận chuyên môn: Ban KT&ĐBCL
+                Ban KT&amp;ĐBCL
               </span>
             </div>
-            <p className="text-xs text-slate-600">
-              Lập Kế hoạch Tuần định kỳ Sáng Thứ Bảy (08:30) • Báo cáo công việc định kỳ Thứ Tư (14:00) • Tự động gửi GĐB Tuần &amp; Tháng • AI Agent phân tích hiệu suất
-            </p>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 tabular-nums">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] font-medium">
+                KH Tuần: T7 08:30
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] font-medium">
+                BC Tuần: T4 14:00
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F0FDFA] border border-teal-200 text-[#00736E] font-medium">
+                GĐB Tuần &amp; Tháng • AI Agent
+              </span>
+            </div>
           </div>
 
           {/* Thanh chọn Kỳ báo cáo gọn gàng (Đã loại bỏ hoàn toàn bộ lọc đa bộ phận toàn trường rườm rà) */}
