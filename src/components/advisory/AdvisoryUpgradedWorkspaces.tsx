@@ -1014,6 +1014,40 @@ export function StudentFeedbackWorkspace({
   const [replyText, setReplyText] = useState('');
   const [actionNote, setActionNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [aiReplySuggestions, setAiReplySuggestions] = useState<string[]>([]);
+  const [loadingAiReply, setLoadingAiReply] = useState(false);
+
+  const handleLoadAiReplySuggestions = async () => {
+    if (!activeItem?.studentId) return;
+    setLoadingAiReply(true);
+    try {
+      const res = await fetch('/api/advisory/ai-advisor/suggest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          studentId: activeItem.studentId,
+          academicYearId: schoolYear || '',
+          mode: 'CONSULTATION_TOPICS',
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const suggestions: string[] = [];
+        if (data?.positivePoints) {
+          suggestions.push(`Thầy/Cô ghi nhận chia sẻ của em. ${data.positivePoints} Em tiếp tục phát huy và nhắn Thầy/Cô ngay nếu cần hỗ trợ thêm nhé.`);
+        }
+        if (Array.isArray(data?.openQuestions) && data.openQuestions.length > 0) {
+          suggestions.push(`Cảm ơn em đã phản hồi rất thẳng thắn. ${data.openQuestions[0]}`);
+        }
+        if (data?.pendingPoints) {
+          suggestions.push(`Thầy/Cô đã nắm thông tin của em. ${data.pendingPoints} Chúng ta sẽ cùng rà soát lại bước thực hiện cho tuần tới nhé.`);
+        }
+        setAiReplySuggestions(suggestions.slice(0, 3));
+      }
+    } finally {
+      setLoadingAiReply(false);
+    }
+  };
 
   const loadFeedbacks = useCallback(async () => {
     if (!classId) return;
@@ -1302,6 +1336,7 @@ export function StudentFeedbackWorkspace({
                           setActionType((item.advisorActionType as any) || 'CONFIRMED');
                           setReplyText(item.advisorReply || '');
                           setActionNote(item.advisorActionNote || '');
+                          setAiReplySuggestions([]);
                         }}
                         className="px-3 py-1.5 rounded-lg bg-[#003B3A] hover:bg-[#00524F] text-white text-xs font-bold inline-flex items-center gap-1"
                       >
@@ -1363,7 +1398,35 @@ export function StudentFeedbackWorkspace({
               </div>
 
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Nội dung phản hồi gửi học sinh</label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label className="block font-bold text-slate-700">Nội dung phản hồi gửi học sinh</label>
+                  <button
+                    type="button"
+                    onClick={handleLoadAiReplySuggestions}
+                    disabled={loadingAiReply}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#008B85] hover:text-[#003B3A] cursor-pointer disabled:opacity-50"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{loadingAiReply ? 'Đang tạo gợi ý...' : 'AI gợi ý câu trả lời'}</span>
+                  </button>
+                </div>
+                {aiReplySuggestions.length > 0 && (
+                  <div className="mb-2 space-y-1.5 p-2.5 rounded-lg bg-[#F0FDFA] border border-teal-200">
+                    <div className="text-[11px] font-semibold text-[#003B3A]">
+                      Chọn nhanh câu trả lời gợi ý:
+                    </div>
+                    {aiReplySuggestions.map((s, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setReplyText(s)}
+                        className="w-full text-left p-2 rounded-md bg-white hover:bg-teal-50/70 border border-teal-100 text-[11px] text-slate-700 leading-relaxed transition-colors cursor-pointer"
+                      >
+                        {s}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <textarea
                   rows={3}
                   required
