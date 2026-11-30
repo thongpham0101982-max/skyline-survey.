@@ -1813,40 +1813,45 @@ export default function TeacherDashboard() {
       {/* 5. NHẮC VIỆC THÔNG MINH CỐ VẤN HỌC TẬP */}
       {viewMode !== "ADMIN" && <AdvisorySmartRemindersPanel />}
 
-      {/* 4. THÔNG BÁO PHÂN CÔNG PHỎNG VẤN ĐỊNH HƯỚNG — BẢNG SỔ CÁI HỌC THUẬT (SKY-LINE ACADEMIC LEDGER TABLE) */}
+      {/* 6. THÔNG BÁO PHÂN CÔNG PHỎNG VẤN ĐỊNH HƯỚNG — ĐIỂM NHẤN NỔI BẬT + BẢNG SỔ CÁI HỌC THUẬT */}
       {entranceBatches.length > 0 && (
-        <section className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#003B3A] shadow-2xs overflow-hidden">
-          {/* Header Strip Sổ cái */}
-          <div className="px-5 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <div className="w-7 h-7 rounded-lg bg-[#003B3A] text-[#5EEAD4] flex items-center justify-center shrink-0">
-                <Compass className="w-4 h-4" />
+        <section className="bg-white rounded-2xl border-2 border-amber-300/90 ring-1 ring-amber-100 shadow-md overflow-hidden">
+          {/* Header Strip Nổi Bật (Amber Gold -> Deep Pine) để GV nhận biết ngay khi được phân công */}
+          <div className="px-5 py-3.5 bg-gradient-to-r from-[#B45309] via-[#D97706] to-[#005854] text-white flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
+              <div className="w-9 h-9 rounded-xl bg-white/20 border border-white/30 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <Compass className="w-5 h-5" />
               </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="text-sm font-bold text-[#003B3A]">
-                  Phân công Phỏng vấn định hướng
-                </h3>
-                <div className="flex items-center gap-1.5 tabular-nums">
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#003B3A] text-white">
-                    {entranceBatches.length} đợt
-                  </span>
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1]">
-                    {finalMetrics.entranceAssignments?.totalStudentCount || 0} HS khảo sát
-                  </span>
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-sm sm:text-base font-extrabold tracking-tight text-white">
+                    Phân công Phỏng vấn định hướng
+                  </h3>
+                  <div className="flex items-center gap-1.5 tabular-nums">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-white text-[#B45309] shadow-2xs">
+                      {entranceBatches.length} đợt được giao
+                    </span>
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#003B3A] text-[#5EEAD4] border border-[#5EEAD4]/40">
+                      {finalMetrics.entranceAssignments?.totalStudentCount || 0} HS khảo sát
+                    </span>
+                  </div>
                 </div>
+                <p className="text-[11px] text-amber-50/95 font-medium mt-0.5">
+                  Thầy/Cô đang có lịch phân công khảo sát & phỏng vấn định hướng đầu vào cần thực hiện
+                </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
               {entrancePeriodTabs.length > 1 && (
-                <div className="inline-flex items-center bg-white p-0.5 rounded-xl border border-[#E2E8F0] max-w-full overflow-x-auto">
+                <div className="inline-flex items-center bg-black/20 p-1 rounded-xl border border-white/20 max-w-full overflow-x-auto">
                   <button
                     type="button"
                     onClick={() => setSelectedEntrancePeriod("ALL")}
-                    className={`px-3 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
+                    className={`px-3 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
                       selectedEntrancePeriod === "ALL"
-                        ? "bg-[#003B3A] text-white"
-                        : "text-slate-600 hover:text-slate-900"
+                        ? "bg-white text-[#003B3A] shadow-2xs"
+                        : "text-white/85 hover:text-white hover:bg-white/10"
                     }`}
                   >
                     Tất cả ({entranceBatches.length})
@@ -1856,10 +1861,10 @@ export default function TeacherDashboard() {
                       key={pt.id}
                       type="button"
                       onClick={() => setSelectedEntrancePeriod(pt.id)}
-                      className={`px-3 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
+                      className={`px-3 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer tabular-nums ${
                         selectedEntrancePeriod === pt.id
-                          ? "bg-[#003B3A] text-white"
-                          : "text-slate-600 hover:text-slate-900"
+                          ? "bg-white text-[#003B3A] shadow-2xs"
+                          : "text-white/85 hover:text-white hover:bg-white/10"
                       }`}
                     >
                       {pt.name} ({pt.batchCount})
@@ -1870,16 +1875,16 @@ export default function TeacherDashboard() {
 
               <Link
                 href={`/teacher/input-assessments?type=${finalMetrics.entranceAssignments?.hasPreschool && !finalMetrics.entranceAssignments?.hasGeneral ? "preschool" : "general"}`}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-semibold text-white bg-[#00A19A] hover:bg-[#00736E] transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#003B3A] bg-white hover:bg-[#F0FDFA] shadow-xs transition-colors whitespace-nowrap"
               >
                 <span>Mở cổng khảo sát</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
+                <ArrowUpRight className="w-3.5 h-3.5 text-[#00A19A]" />
               </Link>
             </div>
           </div>
 
           {/* Bảng Sổ cái Học thuật chuẩn "Kết quả khảo sát theo đợt" */}
-          <div className={isEntranceExpanded ? "max-h-[260px] overflow-y-auto overflow-x-auto" : "overflow-x-auto"}>
+          <div className={isEntranceExpanded ? "max-h-[280px] overflow-y-auto overflow-x-auto" : "overflow-x-auto"}>
             <table className="w-full text-left border-collapse tabular-nums">
               <thead className="bg-[#003B3A] sticky top-0 z-10 border-b border-[#003B3A]">
                 <tr className="text-[11px] font-semibold whitespace-nowrap">
@@ -1898,17 +1903,17 @@ export default function TeacherDashboard() {
                   ].filter(Boolean).join(" • ")
 
                   return (
-                    <tr key={b.key} className="hover:bg-[#F8FAFC] transition-colors align-middle">
+                    <tr key={b.key} className="hover:bg-amber-50/40 transition-colors align-middle">
                       <td className="py-3 pl-4 pr-3 whitespace-nowrap align-middle">
                         <div className="flex items-center gap-2">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
+                          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${
                             b.isPreschool
-                              ? "bg-amber-50 text-amber-800 border-amber-200"
-                              : "bg-[#F0FDFA] text-[#00736E] border-[#CCFBF1]"
+                              ? "bg-amber-100/80 text-amber-900 border-amber-300"
+                              : "bg-[#F0FDFA] text-[#00736E] border-[#99F6E4]"
                           }`}>
                             {b.isPreschool ? "Mầm non" : "Phổ thông"}
                           </span>
-                          <span className="font-semibold text-[#003B3A]">{b.periodName}</span>
+                          <span className="font-bold text-[#003B3A]">{b.periodName}</span>
                         </div>
                       </td>
 
@@ -1924,13 +1929,19 @@ export default function TeacherDashboard() {
                       </td>
 
                       <td className="py-3 px-3 align-middle hidden md:table-cell max-w-[240px]">
-                        <div className="text-slate-600 truncate" title={detailStr}>
+                        <div className="text-slate-600 font-medium truncate" title={detailStr}>
                           {detailStr || "—"}
                         </div>
                       </td>
 
                       <td className="py-3 px-3 text-right whitespace-nowrap align-middle">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 tabular-nums">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border tabular-nums ${
+                            b.studentCount >= 10
+                              ? "bg-[#D97706] text-white border-[#B45309] shadow-2xs"
+                              : "bg-amber-50 text-amber-900 border-amber-300"
+                          }`}
+                        >
                           {b.studentCount} HS
                         </span>
                       </td>
@@ -1938,7 +1949,7 @@ export default function TeacherDashboard() {
                       <td className="py-3 pl-3 pr-4 text-right whitespace-nowrap align-middle">
                         <Link
                           href={`/teacher/input-assessments?type=${b.isPreschool ? "preschool" : "general"}&periodId=${b.periodId}&batchId=${b.batchId || "all"}`}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-semibold bg-[#003B3A] hover:bg-[#00A19A] text-white transition-colors"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-[#00A19A] hover:bg-[#003B3A] text-white shadow-2xs transition-colors"
                         >
                           <span>Vào khảo sát</span>
                           <ChevronRight className="w-3.5 h-3.5" />
@@ -1952,14 +1963,14 @@ export default function TeacherDashboard() {
           </div>
 
           {filteredEntranceBatches.length > INITIAL_VISIBLE_ENTRANCE_ROWS && (
-            <div className="px-5 py-2.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-between gap-2 text-[11px]">
-              <span className="text-slate-600 tabular-nums">
-                Hiển thị <strong className="font-semibold text-[#003B3A]">{visibleEntranceBatches.length}</strong> / <strong className="font-semibold text-[#003B3A]">{filteredEntranceBatches.length}</strong> đợt khảo sát
+            <div className="px-5 py-2.5 bg-amber-50/50 border-t border-amber-200/80 flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-amber-950 font-medium tabular-nums">
+                Hiển thị <strong className="font-bold text-[#B45309]">{visibleEntranceBatches.length}</strong> / <strong className="font-bold text-[#003B3A]">{filteredEntranceBatches.length}</strong> đợt khảo sát được phân công
               </span>
               <button
                 type="button"
                 onClick={() => setIsEntranceExpanded(prev => !prev)}
-                className="inline-flex items-center gap-1 font-semibold text-[#00736E] hover:text-[#003B3A] bg-white hover:bg-[#F0FDFA] px-2.5 py-1 rounded-lg border border-[#E2E8F0] transition-colors cursor-pointer tabular-nums"
+                className="inline-flex items-center gap-1 font-bold text-[#B45309] hover:text-white bg-white hover:bg-[#D97706] px-3 py-1 rounded-lg border border-amber-300 transition-colors cursor-pointer tabular-nums shadow-2xs"
               >
                 {isEntranceExpanded ? (
                   <>
