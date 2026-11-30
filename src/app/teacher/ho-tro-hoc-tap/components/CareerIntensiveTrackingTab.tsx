@@ -124,6 +124,8 @@ export function CareerIntensiveTrackingTab({
   const [statusFilter, setStatusFilter] = useState<"ALL" | "HOLLAND" | "ACTIVE" | "TERMINATED">("ALL")
   const [monthFilter, setMonthFilter] = useState("ALL")
   const [hollandStudents, setHollandStudents] = useState<any[]>([])
+  const [selectedHollandClassId, setSelectedHollandClassId] = useState<string>("")
+  const [selectedHollandStudentId, setSelectedHollandStudentId] = useState<string>("")
 
   // Tự động tải toàn bộ kết quả khảo sát Holland đã hoàn thành để đổ về Sổ Hướng nghiệp chuyên sâu
   useEffect(() => {
@@ -228,6 +230,7 @@ export function CareerIntensiveTrackingTab({
     const q = searchQuery.trim().toLowerCase()
     return careerTargets.filter((t: any) => {
       const isTerminated = t.terminationStatus === "TERMINATED"
+      if (statusFilter === "ALL" && t.isVirtualHolland) return false
       if (statusFilter === "HOLLAND" && !t.hollandResult) return false
       if (statusFilter === "ACTIVE" && (isTerminated || t.isVirtualHolland)) return false
       if (statusFilter === "TERMINATED" && !isTerminated) return false
@@ -261,12 +264,47 @@ export function CareerIntensiveTrackingTab({
     })
   }, [careerTargets, searchQuery, classFilter, statusFilter, monthFilter])
 
+  // Nhóm HS có kết quả Holland theo từng Lớp (phục vụ chế độ Có Holland - Cố vấn học tập)
+  const hollandClassesSummary = useMemo(() => {
+    const map = new Map<string, { classId: string; className: string; items: any[]; consultedCount: number }>()
+    const q = searchQuery.trim().toLowerCase()
+    careerTargets
+      .filter((t: any) => Boolean(t.hollandResult))
+      .forEach((t: any) => {
+        const cid = t.student?.classId || t.student?.class?.id || "UNKNOWN"
+        const cname = t.student?.class?.className || t.student?.className || "Chưa rõ lớp"
+        if (classFilter !== "ALL" && cid !== classFilter && cname !== classFilter) return
+        if (q) {
+          const name = (t.student?.studentName || "").toLowerCase()
+          const code = (t.student?.studentCode || "").toLowerCase()
+          const hCode = (t.hollandResult?.hollandCode || "").toLowerCase()
+          if (!name.includes(q) && !code.includes(q) && !cname.toLowerCase().includes(q) && !hCode.includes(q)) return
+        }
+        const entry = map.get(cid) || { classId: cid, className: cname, items: [], consultedCount: 0 }
+        entry.items.push(t)
+        if ((t.evaluations || []).length > 0) entry.consultedCount += 1
+        map.set(cid, entry)
+      })
+    return Array.from(map.values()).sort((a, b) => a.className.localeCompare(b.className))
+  }, [careerTargets, classFilter, searchQuery])
+
+  const activeHollandClass = useMemo(
+    () => hollandClassesSummary.find(c => c.classId === selectedHollandClassId) || null,
+    [hollandClassesSummary, selectedHollandClassId]
+  )
+
+  const activeHollandStudentTarget = useMemo(
+    () => activeHollandClass?.items.find((t: any) => t.studentId === selectedHollandStudentId) || null,
+    [activeHollandClass, selectedHollandStudentId]
+  )
+
   const stats = useMemo(() => {
-    const total = careerTargets.length
+    const realTargets = careerTargets.filter((t: any) => !t.isVirtualHolland)
+    const total = realTargets.length
     const hollandCount = careerTargets.filter((t: any) => Boolean(t.hollandResult)).length
-    const terminated = careerTargets.filter((t: any) => t.terminationStatus === "TERMINATED").length
-    const active = careerTargets.filter((t: any) => !t.isVirtualHolland && t.terminationStatus !== "TERMINATED").length
-    const totalSessions = careerTargets.reduce((sum: number, t: any) => sum + (t.evaluations?.length || 0), 0)
+    const terminated = realTargets.filter((t: any) => t.terminationStatus === "TERMINATED").length
+    const active = realTargets.filter((t: any) => t.terminationStatus !== "TERMINATED").length
+    const totalSessions = realTargets.reduce((sum: number, t: any) => sum + (t.evaluations?.length || 0), 0)
     return { total, hollandCount, active, terminated, totalSessions }
   }, [careerTargets])
 
@@ -573,11 +611,11 @@ export function CareerIntensiveTrackingTab({
         {/* Unified Ledger Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] pt-4 tabular-nums">
           <div className="px-3 py-1">
-            <div className="text-xs font-medium text-slate-500">Tổng HS theo dõi</div>
+            <div className="text-xs font-medium text-slate-500">Tổng ca đặc thù</div>
             <div className="text-2xl font-bold text-[#003B3A] mt-0.5">{stats.total}</div>
           </div>
           <div className="px-3 py-1">
-            <div className="text-xs font-medium text-slate-500">Có kết quả Holland</div>
+            <div className="text-xs font-medium text-slate-500">Có Holland - Cố vấn học tập</div>
             <div className="text-2xl font-bold text-[#008B85] mt-0.5">{stats.hollandCount}</div>
           </div>
           <div className="px-3 py-1">
@@ -642,17 +680,23 @@ export function CareerIntensiveTrackingTab({
         </div>
 
         {/* Segmented Status Control */}
-        <div className="inline-flex items-center bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0] text-xs">
+        <div className="inline-flex flex-wrap items-center bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0] text-xs">
           {[
             { key: "ALL", label: "Tất cả" },
-            { key: "HOLLAND", label: `Có Holland (${stats.hollandCount})` },
+            { key: "HOLLAND", label: `Có Holland - Cố vấn học tập (${stats.hollandCount})` },
             { key: "ACTIVE", label: "Đang theo dõi" },
             { key: "TERMINATED", label: "Đã kết thúc" }
           ].map((item) => (
             <button
               key={item.key}
               type="button"
-              onClick={() => setStatusFilter(item.key as any)}
+              onClick={() => {
+                setStatusFilter(item.key as any)
+                if (item.key === "HOLLAND") {
+                  setSelectedHollandClassId("")
+                  setSelectedHollandStudentId("")
+                }
+              }}
               className={`px-3 py-1.5 rounded-lg font-semibold transition-colors cursor-pointer ${
                 statusFilter === item.key
                   ? "bg-[#003B3A] text-white"
@@ -665,7 +709,269 @@ export function CareerIntensiveTrackingTab({
         </div>
       </div>
 
-      {/* Sky-Line Academic Ledger Table */}
+      {/* CHẾ ĐỘ RIÊNG: CÓ HOLLAND - CỐ VẤN HỌC TẬP (HIỂN THỊ THEO LỚP -> CLICK LỚP -> CHỌN HS MỚI HIỆN KẾT QUẢ) */}
+      {statusFilter === "HOLLAND" ? (
+        <div className="space-y-4">
+          {!activeHollandClass ? (
+            /* BƯỚC 1: BẢNG DANH SÁCH CÁC LỚP & SỐ LƯỢNG HS CÓ HOLLAND */
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+              <div className="px-4 py-3 border-b border-[#F1F5F9] flex items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-bold text-[#003B3A]">
+                    Danh sách lớp có kết quả Holland — Cố vấn học tập ({hollandClassesSummary.length} lớp)
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    Click vào từng lớp để xem danh sách học sinh và mở kết quả khảo sát Holland chi tiết.
+                  </p>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-[#E2E8F0]">
+                  <thead className="bg-[#003B3A] border-b border-[#003B3A]">
+                    <tr className="text-[11px] font-semibold whitespace-nowrap">
+                      <th className="py-3 px-3 text-left text-teal-100 w-12">TT</th>
+                      <th className="py-3 px-3 text-left text-white">Lớp</th>
+                      <th className="py-3 px-3 text-center text-[#5EEAD4]">Số lượng HS có Holland</th>
+                      <th className="py-3 px-3 text-center text-teal-100">Đã tư vấn chuyên sâu</th>
+                      <th className="py-3 px-3 text-center text-white">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
+                    {hollandClassesSummary.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-10 text-center text-slate-500">
+                          Chưa có học sinh nào hoàn thành khảo sát Holland trong phạm vi lọc hiện tại.
+                        </td>
+                      </tr>
+                    ) : (
+                      hollandClassesSummary.map((cls, idx) => (
+                        <tr
+                          key={cls.classId}
+                          onClick={() => {
+                            setSelectedHollandClassId(cls.classId)
+                            setSelectedHollandStudentId("")
+                          }}
+                          className="transition-colors align-middle hover:bg-[#F8FAFC] cursor-pointer"
+                        >
+                          <td className="py-3 px-3 text-slate-500 font-medium">{idx + 1}</td>
+                          <td className="py-3 px-3 font-bold text-[#003B3A]">{cls.className}</td>
+                          <td className="py-3 px-3 text-center font-bold text-[#008B85]">{cls.items.length} HS</td>
+                          <td className="py-3 px-3 text-center text-slate-700 font-semibold">
+                            {cls.consultedCount} / {cls.items.length} HS
+                          </td>
+                          <td className="py-3 px-3 text-center">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                setSelectedHollandClassId(cls.classId)
+                                setSelectedHollandStudentId("")
+                              }}
+                              className="px-3 py-1.5 rounded-lg bg-[#003B3A] hover:bg-[#00524F] text-white text-xs font-semibold cursor-pointer"
+                            >
+                              Chọn lớp →
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            /* BƯỚC 2: ĐÃ CHỌN LỚP -> CHỌN HS RỒI MỚI HIỆN KẾT QUẢ HOLLAND & TIẾN TRÌNH TƯ VẤN */
+            <div className="space-y-4">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 flex flex-wrap items-center justify-between gap-3 tabular-nums">
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedHollandClassId("")
+                      setSelectedHollandStudentId("")
+                    }}
+                    className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-slate-100 text-[#003B3A] text-xs font-semibold cursor-pointer"
+                  >
+                    ← Danh sách các lớp
+                  </button>
+                  <div>
+                    <h4 className="text-sm font-bold text-[#003B3A]">
+                      Lớp {activeHollandClass.className} — {activeHollandClass.items.length} HS có Holland (Cố vấn học tập)
+                    </h4>
+                    <p className="text-[11px] text-slate-500">
+                      Chọn tên học sinh bên cạnh để mở kết quả khảo sát Holland và tiến trình tư vấn chuyên sâu.
+                    </p>
+                  </div>
+                </div>
+
+                <select
+                  aria-label="Chọn học sinh trong lớp"
+                  value={selectedHollandStudentId}
+                  onChange={(e) => setSelectedHollandStudentId(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-teal-300 bg-[#F0FDFA] text-[#003B3A] font-semibold text-xs outline-none cursor-pointer min-w-[260px]"
+                >
+                  <option value="">-- Vui lòng chọn học sinh ({activeHollandClass.items.length} HS) --</option>
+                  {activeHollandClass.items.map((st: any, i: number) => (
+                    <option key={st.studentId} value={st.studentId}>
+                      {i + 1}. {st.student?.studentName} ({st.student?.studentCode}) — {(st.evaluations || []).length} buổi
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {!activeHollandStudentTarget ? (
+                <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-[#E2E8F0]">
+                      <thead className="bg-[#003B3A] border-b border-[#003B3A]">
+                        <tr className="text-[11px] font-semibold whitespace-nowrap">
+                          <th className="py-3 px-3 text-left text-teal-100 w-12">TT</th>
+                          <th className="py-3 px-3 text-left text-white">Học sinh</th>
+                          <th className="py-3 px-3 text-center text-teal-100">Tiến trình tư vấn</th>
+                          <th className="py-3 px-3 text-center text-white">Thao tác</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
+                        {activeHollandClass.items.map((t: any, idx: number) => (
+                          <tr
+                            key={t.studentId}
+                            onClick={() => setSelectedHollandStudentId(t.studentId)}
+                            className="transition-colors align-middle hover:bg-[#F8FAFC] cursor-pointer"
+                          >
+                            <td className="py-3 px-3 text-slate-500 font-medium">{idx + 1}</td>
+                            <td className="py-3 px-3">
+                              <div className="font-bold text-[#003B3A]">{t.student?.studentName}</div>
+                              <div className="text-[11px] text-slate-500">{t.student?.studentCode}</div>
+                            </td>
+                            <td className="py-3 px-3 text-center font-semibold text-slate-700">
+                              {(t.evaluations || []).length} buổi tư vấn
+                            </td>
+                            <td className="py-3 px-3 text-center">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setSelectedHollandStudentId(t.studentId)
+                                }}
+                                className="px-3 py-1.5 rounded-lg bg-[#003B3A] hover:bg-[#00524F] text-white text-xs font-semibold cursor-pointer"
+                              >
+                                Xem kết quả Holland
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : (
+                /* BƯỚC 3: HIỂN THỊ KẾT QUẢ HOLLAND CHI TIẾT & TIẾN TRÌNH TƯ VẤN CỦA HỌC SINH ĐÃ CHỌN */
+                <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-5 space-y-4 tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1F5F9] pb-3.5">
+                    <div>
+                      <h4 className="text-base font-bold text-[#003B3A]">
+                        {activeHollandStudentTarget.student?.studentName} ({activeHollandStudentTarget.student?.studentCode}) — Lớp {activeHollandClass.className}
+                      </h4>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Mã Holland (RIASEC): <strong className="text-[#008B85] font-mono">{activeHollandStudentTarget.hollandResult?.hollandCode}</strong>
+                        {" · "}Đã ghi <strong>{(activeHollandStudentTarget.evaluations || []).length} buổi tư vấn chuyên sâu</strong>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openSessionModal(activeHollandStudentTarget)}
+                        className="bg-[#003B3A] hover:bg-[#00524F] text-white font-semibold py-2 px-3.5 rounded-xl text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Edit3 className="h-3.5 w-3.5 text-[#5EEAD4]" />
+                        <span>Ghi buổi tư vấn</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedHollandStudentId("")}
+                        className="px-3 py-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+                      >
+                        Chọn HS khác
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Kết quả 6 chiều kích Holland */}
+                  {activeHollandStudentTarget.hollandResult && (
+                    <div className="p-4 rounded-xl bg-[#F0FDFA] border border-teal-200 space-y-3 text-xs">
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                        {(["R", "I", "A", "S", "E", "C"] as const).map(code => {
+                          const labels: Record<string, string> = {
+                            R: "Thực tế",
+                            I: "Nghiên cứu",
+                            A: "Nghệ thuật",
+                            S: "Xã hội",
+                            E: "Quản lý",
+                            C: "Nghiệp vụ"
+                          }
+                          const score = activeHollandStudentTarget.hollandResult.scores?.[code] ?? 0
+                          return (
+                            <div key={code} className="p-2.5 rounded-xl bg-white border border-teal-100 text-center">
+                              <div className="text-xs font-bold text-[#003B3A]">{code} · {labels[code]}</div>
+                              <div className="text-lg font-bold text-[#008B85] mt-0.5">{score}/18</div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                      {activeHollandStudentTarget.hollandResult.combinedInterpretation && (
+                        <p className="text-slate-700 leading-relaxed">
+                          <strong className="text-[#003B3A]">Giải thích tổ hợp:</strong>{" "}
+                          {activeHollandStudentTarget.hollandResult.combinedInterpretation}
+                        </p>
+                      )}
+                      {activeHollandStudentTarget.hollandResult.studentReflection && (
+                        <p className="text-slate-600 italic">
+                          <strong className="text-[#003B3A] not-italic">Tự suy ngẫm của HS:</strong> “{activeHollandStudentTarget.hollandResult.studentReflection}”
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Tiến trình tư vấn Hướng nghiệp chuyên sâu của HS */}
+                  <div className="space-y-2.5">
+                    <div className="text-xs font-bold text-[#003B3A]">
+                      Tiến trình tư vấn Hướng nghiệp chuyên sâu ({(activeHollandStudentTarget.evaluations || []).length} buổi)
+                    </div>
+                    {(activeHollandStudentTarget.evaluations || []).length === 0 ? (
+                      <div className="p-6 rounded-xl bg-[#F8FAFC] border border-dashed border-slate-200 text-center text-xs text-slate-500">
+                        Chưa có buổi tư vấn chuyên sâu nào cho học sinh này. Bấm <strong>Ghi buổi tư vấn</strong> để bắt đầu ghi nhận (kết quả sẽ tự động đồng bộ về GVCN, Học sinh và Phụ huynh).
+                      </div>
+                    ) : (
+                      [...(activeHollandStudentTarget.evaluations || [])]
+                        .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+                        .map((ev: any) => {
+                          const parsed = parseCareerComment(ev.comment || "")
+                          return (
+                            <div key={ev.id} className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5 text-xs">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="font-bold text-[#003B3A]">{ev.periodName}</span>
+                                <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getLevelBadgeClasses(ev.trackingLevel)}`}>
+                                  {ev.trackingLevel}
+                                </span>
+                              </div>
+                              <p className="text-slate-700 leading-relaxed whitespace-pre-line">{parsed.discussion || ev.comment}</p>
+                              {parsed.homework && (
+                                <div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900">
+                                  <strong>Nhiệm vụ sau buổi tư vấn:</strong> {parsed.homework}
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+      /* Sky-Line Academic Ledger Table */
       <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-[#E2E8F0]">
@@ -800,6 +1106,7 @@ export function CareerIntensiveTrackingTab({
           </table>
         </div>
       </div>
+      )}
 
       {/* Modal 1: Thêm ca Hướng nghiệp chuyên sâu */}
       {isAddModalOpen && (
