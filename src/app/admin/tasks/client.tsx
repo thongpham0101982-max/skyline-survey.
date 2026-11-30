@@ -1083,6 +1083,16 @@ export function TasksClient({
               </button>
             )
           })}
+
+          <Link
+            href="/admin/weekly-reports?tab=matrix"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap bg-[#F0FDFA] text-[#00736E] border border-teal-200 hover:bg-teal-100"
+            title="Mở Ma trận tổng quan đầu việc 5 màu theo vị trí gắn với Báo cáo tuần"
+          >
+            <LayoutGrid className="w-3.5 h-3.5 text-[#008B85]" />
+            <span>Ma trận theo vị trí</span>
+            <ArrowRight className="w-3 h-3" />
+          </Link>
         </div>
       </div>
 
