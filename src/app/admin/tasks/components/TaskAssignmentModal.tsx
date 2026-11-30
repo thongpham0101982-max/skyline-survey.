@@ -146,6 +146,67 @@ export function TaskAssignmentModal({
     return list.filter((t) => t.rPositions.includes(selectedPositionCode))
   }, [positionCatalog?.templates, selectedPositionCode])
 
+  // Danh mục nghiệp vụ: lấy đúng theo Nhiệm vụ theo vị trí đã được gán cho nhân sự / vị trí / nhóm đang chọn
+  const positionBoundCategoryTemplates = React.useMemo(() => {
+    const allActive = (positionCatalog?.templates || []).filter((t) => t.isActive)
+    if (allActive.length === 0) return []
+
+    // 1. Ưu tiên theo vị trí đang chọn
+    if (selectedPositionCode) {
+      return allActive.filter((t) => t.rPositions.includes(selectedPositionCode))
+    }
+
+    // 2. Theo vị trí đã được gán của nhân sự phụ trách (hoặc điều phối viên nhóm)
+    const targetStaffId =
+      assignedToUserId ||
+      (assignmentMode === "GROUP"
+        ? taskGroups.find((g) => g.id === taskGroupId)?.leaderUserId || ""
+        : "")
+    if (targetStaffId && positionCatalog?.staffMappings?.length) {
+      const staffPosCodes = Array.from(
+        new Set(
+          positionCatalog.staffMappings
+            .filter((sm) => sm.userId === targetStaffId)
+            .map((sm) => sm.positionCode)
+        )
+      )
+      if (staffPosCodes.length > 0) {
+        const matched = allActive.filter((t) =>
+          t.rPositions.some((rc) => staffPosCodes.includes(rc))
+        )
+        if (matched.length > 0) return matched
+      }
+    }
+
+    // 3. Theo nhóm nhân sự chuyên môn đang chọn
+    if (taskGroupId && positionCatalog?.positions?.length) {
+      const grp = taskGroups.find((g) => g.id === taskGroupId)
+      if (grp?.name) {
+        const gNorm = String(grp.name).trim().toLowerCase()
+        const grpPosCodes = positionCatalog.positions
+          .filter((p) => String(p.taskGroupName || "").trim().toLowerCase() === gNorm)
+          .map((p) => p.positionCode)
+        if (grpPosCodes.length > 0) {
+          const matched = allActive.filter((t) =>
+            t.rPositions.some((rc) => grpPosCodes.includes(rc))
+          )
+          if (matched.length > 0) return matched
+        }
+      }
+    }
+
+    return allActive
+  }, [
+    positionCatalog?.templates,
+    positionCatalog?.staffMappings,
+    positionCatalog?.positions,
+    selectedPositionCode,
+    assignmentMode,
+    assignedToUserId,
+    taskGroupId,
+    taskGroups,
+  ])
+
   const selectedTemplateObj: PositionTaskTemplateRecord | null = React.useMemo(() => {
     if (!selectedTemplateId) return null
     return (positionCatalog?.templates || []).find((t) => t.id === selectedTemplateId) || null
@@ -154,6 +215,7 @@ export function TaskAssignmentModal({
   const applyTemplateToForm = (tpl: PositionTaskTemplateRecord, posCode?: string | null) => {
     setSelectedTemplateId(tpl.id)
     if (posCode) setSelectedPositionCode(posCode)
+    setCategory(`RACI ${tpl.itemCode}`)
     setTitle(tpl.title)
     const descParts = [
       `Nhiệm vụ chính: ${tpl.mainTask}`,
@@ -207,6 +269,25 @@ export function TaskAssignmentModal({
       setTitle(editingTask.title || "")
       setDescription(editingTask.description || "")
       setCategory(editingTask.category || "Khảo thí")
+      const existingTplId =
+        meta?.scopeMeta?.templateId || meta?.scopeMeta?.templateSnapshot?.templateId || ""
+      const existingItemCode =
+        meta?.scopeMeta?.templateItemCode ||
+        meta?.scopeMeta?.templateSnapshot?.itemCode ||
+        (String(editingTask.category || "").match(/^RACI\s+(\d+(?:\.\d+)+)$/i)?.[1] || "")
+      const existingPosCode =
+        meta?.scopeMeta?.templateSnapshot?.selectedPositionCode ||
+        (Array.isArray(meta?.scopeMeta?.positionCodes) ? meta.scopeMeta.positionCodes[0] : "") ||
+        ""
+      if (existingTplId) {
+        setSelectedTemplateId(existingTplId)
+      } else if (existingItemCode && positionCatalog?.templates) {
+        const matchedTpl = positionCatalog.templates.find((t) => t.itemCode === existingItemCode)
+        setSelectedTemplateId(matchedTpl?.id || "")
+      } else {
+        setSelectedTemplateId("")
+      }
+      setSelectedPositionCode(existingPosCode)
       setWorkspaceCardKey(meta.workspaceCardKey || "KHAO_THI")
       setTaskGroupId(editingTask.taskGroupId || "")
       setAssignedToUserId(editingTask.assignedToUserId || "")
@@ -281,7 +362,7 @@ export function TaskAssignmentModal({
       setAssignmentMode("INDIVIDUAL")
       setTitle("")
       setDescription("")
-      setCategory(dbCategories[0]?.name || "Khảo thí")
+      setCategory("")
       setWorkspaceCardKey("KHAO_THI")
       setTaskGroupId(taskGroups[0]?.id || "")
       setAssignedToUserId("")
@@ -381,11 +462,15 @@ export function TaskAssignmentModal({
       let emailsSent = 0
       let createdCount = 1
 
+      const resolvedCategory =
+        category.trim() ||
+        (selectedTemplateObj ? `RACI ${selectedTemplateObj.itemCode}` : editingTask?.category || "Khảo thí")
+
       if (editingTask?.id) {
         const res: any = await updateQaWorkspaceTask(editingTask.id, {
           title,
           description,
-          category,
+          category: resolvedCategory,
           taskGroupId: taskGroupId || null,
           workspaceCardKey,
           assignedToUserId: assignedToUserId || undefined,
@@ -445,7 +530,7 @@ export function TaskAssignmentModal({
         const res: any = await createQaWorkspaceTask({
           title,
           description,
-          category,
+          category: resolvedCategory,
           taskGroupId: taskGroupId || null,
           workspaceCardKey,
           assignmentMode,
@@ -810,20 +895,60 @@ export function TaskAssignmentModal({
 
             <div className="md:col-span-4">
               <label className="block text-xs font-bold text-slate-700 mb-1">
-                Danh mục nghiệp vụ
+                Danh mục nghiệp vụ (theo Nhiệm vụ vị trí)
               </label>
-              <input
-                type="text"
-                list="qa-task-categories-list"
-                value={category}
-                onChange={e => setCategory(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
-              />
-              <datalist id="qa-task-categories-list">
-                {dbCategories.map(c => (
-                  <option key={c.id} value={c.name} />
-                ))}
-              </datalist>
+              <select
+                value={
+                  selectedTemplateObj
+                    ? `RACI ${selectedTemplateObj.itemCode}`
+                    : category
+                }
+                onChange={(e) => {
+                  const val = e.target.value
+                  setCategory(val)
+                  const codeMatch = val.match(/^RACI\s+(\d+(?:\.\d+)+)$/i)
+                  if (codeMatch && positionCatalog?.templates) {
+                    const matchedTpl = positionCatalog.templates.find(
+                      (t) => t.itemCode === codeMatch[1]
+                    )
+                    if (matchedTpl) {
+                      setSelectedTemplateId(matchedTpl.id)
+                      if (!selectedPositionCode && matchedTpl.rPositions[0]) {
+                        setSelectedPositionCode(matchedTpl.rPositions[0])
+                      }
+                      if (!deliverables.trim() && matchedTpl.deliverables) {
+                        setDeliverables(matchedTpl.deliverables)
+                      }
+                    }
+                  } else {
+                    setSelectedTemplateId("")
+                  }
+                }}
+                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] bg-white text-xs font-semibold text-[#003B3A] focus:border-[#00A19A] focus:outline-none"
+              >
+                <option value="">
+                  -- Chọn nhiệm vụ theo vị trí ({positionBoundCategoryTemplates.length} mục) --
+                </option>
+                {category &&
+                  !positionBoundCategoryTemplates.some(
+                    (t) => `RACI ${t.itemCode}` === category
+                  ) && (
+                    <option value={category}>{category} (hiện tại)</option>
+                  )}
+                {positionBoundCategoryTemplates.map((tpl) => {
+                  const cleanTitle = tpl.title
+                    .replace(
+                      new RegExp(`^\\[?${tpl.itemCode.replace(/\./g, "\\.")}\\]?\\.?\\s*`, "i"),
+                      ""
+                    )
+                    .trim()
+                  return (
+                    <option key={tpl.id} value={`RACI ${tpl.itemCode}`}>
+                      [{tpl.itemCode}] {cleanTitle}
+                    </option>
+                  )
+                })}
+              </select>
             </div>
 
             <div className="md:col-span-12">
