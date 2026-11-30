@@ -582,3 +582,283 @@ export async function syncAllAssignmentsToTimetableAction(academicYearId: string
     return { success: false as const, error: e.message || "Lỗi khi đồng bộ sang Thời khóa biểu." }
   }
 }
+
+async function fetchFormattedYearAssignments(academicYearId: string) {
+  const [rows, taMetaRows, teacherGroupRows, teachers] = await Promise.all([
+    prisma.teachingAssignment.findMany({
+      where: { academicYearId },
+      include: { subject: true, class: true },
+    }),
+    typeof (prisma as any).$queryRawUnsafe === "function"
+      ? ((prisma as any)
+          .$queryRawUnsafe(
+            `SELECT "id", "weeklyPeriods", "teacherRole" FROM "TeachingAssignment" WHERE "academicYearId" = ?`,
+            academicYearId
+          )
+          .catch(() => []) as Promise<
+          Array<{ id: string; weeklyPeriods?: number | null; teacherRole?: string | null }>
+        >)
+      : Promise.resolve([]),
+    typeof (prisma as any).$queryRawUnsafe === "function"
+      ? ((prisma as any)
+          .$queryRawUnsafe(`SELECT "id", "teacherGroup" FROM "Teacher"`)
+          .catch(() => []) as Promise<Array<{ id: string; teacherGroup?: string | null }>>)
+      : Promise.resolve([]),
+    prisma.teacher.findMany({ select: { id: true, teacherName: true } }),
+  ])
+
+  const groupRawMap = new Map(teacherGroupRows.map((r) => [r.id, r.teacherGroup || null]))
+  const teacherGroupLookup = new Map(
+    teachers.map((t) => [
+      t.id,
+      resolveTeacherGroup({
+        teacherGroup: groupRawMap.get(t.id),
+        teacherName: t.teacherName,
+      }),
+    ])
+  )
+  const taMetaMap = new Map(
+    taMetaRows.map((m) => [
+      m.id,
+      {
+        weeklyPeriods:
+          m.weeklyPeriods !== null && m.weeklyPeriods !== undefined
+            ? Number(m.weeklyPeriods)
+            : null,
+        teacherRole: m.teacherRole ? String(m.teacherRole) : null,
+      },
+    ])
+  )
+
+  return rows
+    .filter((a) => a.class && a.subject)
+    .map((a) => {
+      const meta = taMetaMap.get(a.id)
+      const role = meta?.teacherRole || teacherGroupLookup.get(a.teacherId) || "GVVN"
+      return {
+        id: a.id,
+        teacherId: a.teacherId,
+        classId: a.classId,
+        className: a.class.className,
+        subjectId: a.subjectId,
+        subjectCode: a.subject.subjectCode || "",
+        subjectName: a.subject.subjectName,
+        academicYearId: a.academicYearId,
+        semester: a.semester,
+        weeklyPeriods: meta?.weeklyPeriods ?? null,
+        teacherRole: role,
+      }
+    })
+}
+
+export async function batchSaveAssignmentsAction(payload: {
+  academicYearId: string
+  additions: Array<{
+    teacherId: string
+    classId: string
+    subjectId: string
+    semester: number
+    weeklyPeriods?: number | null
+  }>
+  removals: Array<{
+    teacherId: string
+    classId: string
+    subjectId: string
+    semester: number
+  }>
+}) {
+  try {
+    const ctx = await requireAdminOrLeadershipSession()
+    if (!ctx) return { success: false as const, error: "Unauthorized" }
+    if (!payload.academicYearId) {
+      return { success: false as const, error: "Thiếu thông tin Năm học." }
+    }
+    await ensureTimetableSchema().catch(() => {})
+
+    const [teachers, teacherGroupRows, subjects] = await Promise.all([
+      prisma.teacher.findMany({ select: { id: true, teacherName: true } }),
+      typeof (prisma as any).$queryRawUnsafe === "function"
+        ? ((prisma as any)
+            .$queryRawUnsafe(`SELECT "id", "teacherGroup" FROM "Teacher"`)
+            .catch(() => []) as Promise<Array<{ id: string; teacherGroup?: string | null }>>)
+        : Promise.resolve([]),
+      prisma.subject.findMany({ select: { id: true, subjectCode: true, subjectName: true } }),
+    ])
+
+    const groupRawMap = new Map(teacherGroupRows.map((r) => [r.id, r.teacherGroup || null]))
+    const teacherRoleById = new Map<string, TeacherGroupCode>(
+      teachers.map((t) => [
+        t.id,
+        resolveTeacherGroup({
+          teacherGroup: groupRawMap.get(t.id),
+          teacherName: t.teacherName,
+        }),
+      ])
+    )
+    const subjectById = new Map(subjects.map((s) => [s.id, s]))
+
+    // 1. Process removals first
+    for (const rem of payload.removals || []) {
+      await prisma.teachingAssignment.deleteMany({
+        where: {
+          teacherId: rem.teacherId,
+          classId: rem.classId,
+          subjectId: rem.subjectId,
+          academicYearId: payload.academicYearId,
+          semester: Number(rem.semester),
+        },
+      })
+    }
+
+    // 2. Process additions (respecting dual GVVN/GVNN subjects)
+    for (const add of payload.additions || []) {
+      const subRow = subjectById.get(add.subjectId)
+      const targetRole: TeacherGroupCode = teacherRoleById.get(add.teacherId) || "GVVN"
+      const hasExplicitPeriods =
+        add.weeklyPeriods !== null &&
+        add.weeklyPeriods !== undefined &&
+        !Number.isNaN(Number(add.weeklyPeriods))
+      const normalizedPeriods = hasExplicitPeriods
+        ? Math.max(0, Math.round(Number(add.weeklyPeriods) * 100) / 100)
+        : null
+
+      const preserveOppositeGroup =
+        hasExplicitPeriods ||
+        isDualGvvnGvnnSubject({
+          subjectCode: subRow?.subjectCode,
+          subjectName: subRow?.subjectName,
+        })
+
+      if (preserveOppositeGroup && typeof (prisma as any).$queryRawUnsafe === "function") {
+        const existingRows = (await (prisma as any)
+          .$queryRawUnsafe(
+            `SELECT ta."id", ta."teacherRole", t."teacherGroup", t."teacherName"
+             FROM "TeachingAssignment" ta
+             LEFT JOIN "Teacher" t ON t."id" = ta."teacherId"
+             WHERE ta."classId" = ? AND ta."subjectId" = ? AND ta."academicYearId" = ? AND ta."semester" = ?`,
+            add.classId,
+            add.subjectId,
+            payload.academicYearId,
+            Number(add.semester)
+          )
+          .catch(() => [])) as Array<{
+          id: string
+          teacherRole?: string | null
+          teacherGroup?: string | null
+          teacherName?: string | null
+        }>
+
+        const idsToReplace = existingRows
+          .filter((r) => {
+            const rRoleUpper = String(r.teacherRole || "").trim().toUpperCase()
+            const rowGroup: TeacherGroupCode =
+              rRoleUpper === "GVNN"
+                ? "GVNN"
+                : rRoleUpper === "GVVN"
+                  ? "GVVN"
+                  : resolveTeacherGroup({
+                      teacherGroup: r.teacherGroup,
+                      teacherName: r.teacherName,
+                    })
+            return rowGroup === targetRole
+          })
+          .map((r) => r.id)
+
+        if (idsToReplace.length > 0) {
+          await prisma.teachingAssignment.deleteMany({
+            where: { id: { in: idsToReplace } },
+          })
+        }
+      } else {
+        await prisma.teachingAssignment.deleteMany({
+          where: {
+            classId: add.classId,
+            subjectId: add.subjectId,
+            academicYearId: payload.academicYearId,
+            semester: Number(add.semester),
+          },
+        })
+      }
+
+      const created = await prisma.teachingAssignment.create({
+        data: {
+          teacherId: add.teacherId,
+          classId: add.classId,
+          subjectId: add.subjectId,
+          academicYearId: payload.academicYearId,
+          semester: Number(add.semester),
+        },
+      })
+
+      if (typeof (prisma as any).$executeRawUnsafe === "function") {
+        await (prisma as any).$executeRawUnsafe(
+          `UPDATE "TeachingAssignment" SET "weeklyPeriods" = ?, "teacherRole" = ? WHERE "id" = ?`,
+          normalizedPeriods,
+          targetRole,
+          created.id
+        )
+      }
+    }
+
+    const updatedYearAssignments = await fetchFormattedYearAssignments(payload.academicYearId)
+
+    revalidatePath('/admin/teaching-assignments')
+    revalidatePath('/admin/thoi-khoa-bieu', 'layout')
+    return {
+      success: true as const,
+      addedCount: (payload.additions || []).length,
+      removedCount: (payload.removals || []).length,
+      yearAssignments: updatedYearAssignments,
+    }
+  } catch (e: any) {
+    return { success: false as const, error: e.message || "Lỗi khi lưu phân công hàng loạt." }
+  }
+}
+
+export async function batchImportAssignmentsAction(payload: {
+  academicYearId: string
+  mode: "REPLACE_TEACHERS" | "MERGE"
+  affectedTeacherIds: string[]
+  items: Array<{
+    teacherId: string
+    classId: string
+    subjectId: string
+    semester: number
+    weeklyPeriods?: number | null
+  }>
+}) {
+  try {
+    const ctx = await requireAdminOrLeadershipSession()
+    if (!ctx) return { success: false as const, error: "Unauthorized" }
+    if (!payload.academicYearId) {
+      return { success: false as const, error: "Thiếu thông tin Năm học." }
+    }
+    await ensureTimetableSchema().catch(() => {})
+
+    if (payload.mode === "REPLACE_TEACHERS" && payload.affectedTeacherIds.length > 0) {
+      await prisma.teachingAssignment.deleteMany({
+        where: {
+          academicYearId: payload.academicYearId,
+          teacherId: { in: payload.affectedTeacherIds },
+        },
+      })
+    }
+
+    const res = await batchSaveAssignmentsAction({
+      academicYearId: payload.academicYearId,
+      additions: payload.items,
+      removals: [],
+    })
+
+    if (!res.success) return res
+
+    return {
+      success: true as const,
+      importedCount: payload.items.length,
+      affectedTeacherCount: payload.affectedTeacherIds.length,
+      yearAssignments: res.yearAssignments,
+    }
+  } catch (e: any) {
+    return { success: false as const, error: e.message || "Lỗi khi nhập phân công từ Excel." }
+  }
+}

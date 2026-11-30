@@ -23,6 +23,7 @@ export default async function TeachingAssignmentsPage() {
         departmentRel: true,
         campus: true,
         departmentAssignments: { select: { departmentId: true } },
+        user: { select: { email: true } },
       }
     }),
     (prisma as any)
@@ -59,6 +60,7 @@ export default async function TeachingAssignmentsPage() {
 
   const teachers = rawTeachers.map((t: any) => ({
     ...t,
+    userEmail: t.user?.email || null,
     teacherGroup: resolveTeacherGroup({
       teacherGroup: groupById.get(t.id),
       teacherName: t.teacherName
@@ -77,9 +79,8 @@ export default async function TeachingAssignmentsPage() {
     }
   }
 
-  const activeYear = years.find(y => y.status === "ACTIVE" && !y.isOff) || years[0]
   const rawClasses = await prisma.class.findMany({ 
-    where: { status: "ACTIVE", ...(activeYear ? { academicYearId: activeYear.id } : {}) },
+    where: { status: "ACTIVE" },
     orderBy: { className: 'asc' } 
   })
   const classes = rawClasses.map(c => {
