@@ -184,7 +184,9 @@ export function deriveMatrixCellStatus(
   const anyOverdue =
     reports.some(
       (r) =>
-        r.isOverdue || r.confirmStatus === "OVERDUE_EXPLANATION_REQUIRED"
+        r.progress === "OVERDUE" ||
+        r.isOverdue ||
+        r.confirmStatus === "OVERDUE_EXPLANATION_REQUIRED"
     ) ||
     tasks.some((t) => t.isOverdue || t.progress === "OVERDUE")
 
@@ -218,7 +220,7 @@ export function deriveMatrixCellStatus(
     return "IN_PROGRESS"
   }
 
-  // Có báo cáo đã hoàn thành một phần + phần khác chưa bắt đầu => Đang thực hiện
+  // Có báo cáo đã hoàn thành một phần + phần khác chưa xong => Đang thực hiện
   const anyCompleted =
     reports.some((r) => r.progress === "COMPLETED") ||
     tasks.some(
@@ -228,8 +230,14 @@ export function deriveMatrixCellStatus(
     return "IN_PROGRESS"
   }
 
-  // Đã có task được giao (PENDING / ASSIGNED) hoặc có dòng báo cáo tuần (NOT_STARTED) => Đã bắt đầu
-  return "STARTED"
+  // Đã bắt đầu: có báo cáo trạng thái STARTED hoặc có task QA đã được giao
+  const anyStarted =
+    reports.some((r) => r.progress === "STARTED") || tasks.length > 0
+  if (anyStarted) {
+    return "STARTED"
+  }
+
+  return "NOT_STARTED"
 }
 
 function summarizeCounts(cells: PositionMatrixCell[]): PositionMatrixStatusCounts {

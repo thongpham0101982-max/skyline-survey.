@@ -666,22 +666,26 @@ export function PositionProgressMatrixView({
                             <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#F1F5F9] text-[11px]">
                               <span
                                 className={`font-semibold ${
-                                  rep.isOverdue
+                                  rep.isOverdue || rep.progress === "OVERDUE"
                                     ? "text-[#E11D48]"
                                     : rep.progress === "COMPLETED"
                                     ? "text-[#059669]"
                                     : rep.progress === "DOING"
-                                    ? "text-[#D97706]"
+                                    ? "text-amber-700"
+                                    : rep.progress === "STARTED"
+                                    ? "text-amber-600"
                                     : "text-slate-500"
                                 }`}
                               >
-                                {rep.isOverdue
+                                {rep.isOverdue || rep.progress === "OVERDUE"
                                   ? "Trễ tiến độ"
                                   : rep.progress === "COMPLETED"
                                   ? "Đã hoàn thành"
                                   : rep.progress === "DOING"
                                   ? "Đang thực hiện"
-                                  : "Đã bắt đầu (Chưa chạy)"}
+                                  : rep.progress === "STARTED"
+                                  ? "Đã bắt đầu"
+                                  : "Chưa thực hiện"}
                               </span>
                               <span className="text-slate-500">
                                 Hạn: {rep.expectedCompletion || "—"}

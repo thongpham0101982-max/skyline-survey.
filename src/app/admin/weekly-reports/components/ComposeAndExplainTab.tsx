@@ -124,12 +124,15 @@ function buildRowFromAssignedTask(
   specialistGroups: string[],
   defaultGroup: string
 ): DraftReportRow {
-  const mappedProgress =
-    task.progress === "COMPLETED"
-      ? "COMPLETED"
-      : task.progress === "IN_PROGRESS"
-      ? "DOING"
-      : "NOT_STARTED"
+  const mappedProgress = task.isOverdue
+    ? "OVERDUE"
+    : task.progress === "COMPLETED"
+    ? "COMPLETED"
+    : task.progress === "IN_PROGRESS"
+    ? "DOING"
+    : task.progress === "PENDING"
+    ? "STARTED"
+    : "NOT_STARTED"
   const displayTitle = task.templateItemCode
     ? formatMtcvLabel(task.templateItemCode, task.title)
     : task.title
@@ -1254,21 +1257,27 @@ export function ComposeAndExplainTab({
                         className="w-full rounded-xl border border-[#E2E8F0] px-2.5 py-2 text-xs text-slate-700 focus:outline-none focus:border-[#00A19A]"
                       />
                     </td>
-                    <td className="py-3 px-3">
+                    <td className="py-3 px-2.5">
                       <select
                         value={row.progress}
                         onChange={(e) => updateRow(idx, { progress: e.target.value })}
-                        className={`w-full rounded-xl border px-2.5 py-2 text-xs font-semibold focus:outline-none ${
+                        className={`w-full rounded-xl border px-2 py-2 text-xs font-semibold focus:outline-none ${
                           row.progress === "COMPLETED"
-                            ? "bg-emerald-50 text-[#059669] border-emerald-200"
+                            ? "bg-emerald-50 text-[#059669] border-emerald-300"
+                            : row.progress === "OVERDUE"
+                            ? "bg-rose-50 text-[#E11D48] border-rose-300"
                             : row.progress === "DOING"
-                            ? "bg-amber-50 text-[#D97706] border-amber-200"
-                            : "bg-slate-50 text-slate-600 border-[#E2E8F0]"
+                            ? "bg-amber-200/80 text-amber-950 border-amber-400"
+                            : row.progress === "STARTED"
+                            ? "bg-amber-50 text-amber-800 border-amber-200"
+                            : "bg-white text-slate-600 border-slate-300"
                         }`}
                       >
-                        <option value="COMPLETED">Hoàn thành</option>
+                        <option value="COMPLETED">Đã hoàn thành</option>
+                        <option value="NOT_STARTED">Chưa thực hiện</option>
+                        <option value="STARTED">Đã bắt đầu</option>
                         <option value="DOING">Đang thực hiện</option>
-                        <option value="NOT_STARTED">Chưa bắt đầu</option>
+                        <option value="OVERDUE">Trễ tiến độ</option>
                       </select>
                     </td>
                     <td className="py-3 px-3">
@@ -1305,13 +1314,19 @@ export function ComposeAndExplainTab({
             </span>
             <span className="text-slate-300">•</span>
             <span className="text-[#059669] font-medium">
-              Hoàn thành: {rows.filter((r) => r.progress === "COMPLETED").length}
+              Đã hoàn thành: {rows.filter((r) => r.progress === "COMPLETED").length}
             </span>
-            <span className="text-[#D97706] font-medium">
+            <span className="text-amber-700 font-medium">
               Đang thực hiện: {rows.filter((r) => r.progress === "DOING").length}
             </span>
+            <span className="text-amber-600 font-medium">
+              Đã bắt đầu: {rows.filter((r) => r.progress === "STARTED").length}
+            </span>
             <span className="text-slate-500 font-medium">
-              Chưa bắt đầu: {rows.filter((r) => r.progress === "NOT_STARTED").length}
+              Chưa thực hiện: {rows.filter((r) => r.progress === "NOT_STARTED").length}
+            </span>
+            <span className="text-[#E11D48] font-medium">
+              Trễ tiến độ: {rows.filter((r) => r.progress === "OVERDUE").length}
             </span>
           </div>
 

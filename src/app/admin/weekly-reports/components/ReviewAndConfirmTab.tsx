@@ -64,21 +64,35 @@ type StatusFilter =
 function renderProgressBadge(progress: string) {
   if (progress === "COMPLETED") {
     return (
-      <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-[#059669] border border-emerald-200">
-        Hoàn thành
+      <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-[#059669] border border-emerald-300">
+        Đã hoàn thành
+      </span>
+    )
+  }
+  if (progress === "OVERDUE") {
+    return (
+      <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-[#E11D48] border border-rose-300">
+        Trễ tiến độ
       </span>
     )
   }
   if (progress === "DOING") {
     return (
-      <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-[#D97706] border border-amber-200">
+      <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-200/80 text-amber-950 border border-amber-400">
         Đang thực hiện
       </span>
     )
   }
+  if (progress === "STARTED") {
+    return (
+      <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+        Đã bắt đầu
+      </span>
+    )
+  }
   return (
-    <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-      Chưa bắt đầu
+    <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white text-slate-600 border border-slate-300">
+      Chưa thực hiện
     </span>
   )
 }
