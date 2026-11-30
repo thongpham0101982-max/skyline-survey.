@@ -21,6 +21,9 @@ import {
   ExternalLink,
   Eye,
   Code2,
+  Mic,
+  MicOff,
+  Wand2,
 } from "lucide-react"
 import type { NlpTaskDraft } from "@/lib/qa-workspace/types"
 import { createQaWorkspaceTask } from "../qa_workspace_actions"
@@ -53,8 +56,129 @@ export function QaAssistantPanel({
   onSelectMember,
 }: QaAssistantPanelProps) {
   const [activeTab, setActiveTab] = useState<
-    "OVERVIEW" | "NLP_DRAFT" | "BLOCKERS" | "REPORT"
+    "OVERVIEW" | "NLP_DRAFT" | "STUDIO" | "BLOCKERS" | "REPORT"
   >("OVERVIEW")
+
+  // Voice-to-Task (Vietnamese Web Speech API) state
+  const [isListeningVoice, setIsListeningVoice] = useState(false)
+  const [voiceError, setVoiceError] = useState<string | null>(null)
+  const voiceRecRef = React.useRef<any>(null)
+
+  const handleToggleVoiceInput = () => {
+    setVoiceError(null)
+    if (isListeningVoice) {
+      try {
+        voiceRecRef.current?.stop()
+      } catch {}
+      setIsListeningVoice(false)
+      return
+    }
+    const SpeechRec =
+      typeof window !== "undefined"
+        ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+        : null
+    if (!SpeechRec) {
+      setVoiceError(
+        "Trình duyệt hiện tại chưa hỗ trợ nhận diện giọng nói. Vui lòng dùng Chrome hoặc Edge."
+      )
+      return
+    }
+    try {
+      const rec = new SpeechRec()
+      rec.lang = "vi-VN"
+      rec.continuous = false
+      rec.interimResults = true
+      rec.onstart = () => setIsListeningVoice(true)
+      rec.onresult = (event: any) => {
+        let transcript = ""
+        for (let i = 0; i < event.results.length; i++) {
+          transcript += event.results[i][0].transcript
+        }
+        if (transcript.trim()) {
+          setPromptInput(transcript.trim())
+        }
+      }
+      rec.onerror = (ev: any) => {
+        setVoiceError(
+          ev?.error === "not-allowed"
+            ? "Trình duyệt chưa được cấp quyền Micro. Vui lòng cho phép Micro rồi thử lại."
+            : "Không nghe rõ giọng nói. Vui lòng thử lại."
+        )
+        setIsListeningVoice(false)
+      }
+      rec.onend = () => {
+        setIsListeningVoice(false)
+      }
+      voiceRecRef.current = rec
+      rec.start()
+    } catch {
+      setVoiceError("Không thể khởi động Micro trên trình duyệt này.")
+      setIsListeningVoice(false)
+    }
+  }
+
+  // AI Studio (Tóm tắt MTCV/Việc • Soạn Email • Soạn Biểu mẫu) state
+  const [studioMode, setStudioMode] = useState<"SUMMARIZE_TASK" | "DRAFT_EMAIL" | "DRAFT_FORM">(
+    "SUMMARIZE_TASK"
+  )
+  const [studioSubTemplate, setStudioSubTemplate] = useState<string>("ASSIGNMENT")
+  const [studioTaskId, setStudioTaskId] = useState<string>("")
+  const [studioCustomText, setStudioCustomText] = useState<string>("")
+  const [studioRecipientLabel, setStudioRecipientLabel] = useState<string>("")
+  const [studioLoading, setStudioLoading] = useState(false)
+  const [studioTitle, setStudioTitle] = useState("")
+  const [studioOutput, setStudioOutput] = useState("")
+  const [studioCopied, setStudioCopied] = useState(false)
+
+  const handleRunAiStudio = async () => {
+    setStudioLoading(true)
+    try {
+      const resp = await fetch("/api/admin/qa-workspace/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "AI_STUDIO_DRAFT",
+          studioMode,
+          subTemplate: studioSubTemplate,
+          taskId: studioTaskId || undefined,
+          customText: studioCustomText || undefined,
+          recipientLabel: studioRecipientLabel || undefined,
+        }),
+      })
+      const json = await resp.json()
+      if (json.success && json.markdown) {
+        setStudioTitle(json.title || "Văn bản AI")
+        setStudioOutput(json.markdown)
+      }
+    } finally {
+      setStudioLoading(false)
+    }
+  }
+
+  const handleExportStudioDoc = () => {
+    if (!studioOutput) return
+    const htmlBody = studioOutput
+      .split("\n")
+      .map((l) => {
+        const safe = l
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+        if (safe.startsWith("### ")) return `<h2 style="color:#003B3A;">${safe.slice(4)}</h2>`
+        if (safe.startsWith("#### ")) return `<h3 style="color:#00736E;">${safe.slice(5)}</h3>`
+        return `<p style="margin:4px 0;">${safe}</p>`
+      })
+      .join("")
+    const docHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${studioTitle}</title></head><body style="font-family:Arial,sans-serif;font-size:13px;line-height:1.6;">${htmlBody}</body></html>`
+    const blob = new Blob(["\ufeff", docHtml], { type: "application/msword;charset=utf-8" })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement("a")
+    a.href = url
+    a.download = `SkyLine_AI_${studioMode}_${new Date().toISOString().slice(0, 10)}.doc`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
 
   const [promptInput, setPromptInput] = useState(
     initialPrompt ||
@@ -444,22 +568,23 @@ export function QaAssistantPanel({
         {/* Navigation Tabs */}
         <div className="px-6 pt-3 bg-slate-50 border-b border-slate-200 flex items-center gap-1.5 overflow-x-auto">
           {[
-            { id: "OVERVIEW", label: "Tổng hợp & Gợi ý" },
-            { id: "NLP_DRAFT", label: "Soạn Phiếu Giao việc AI" },
+            { id: "OVERVIEW", label: "Cảnh báo & Điểm nghẽn" },
+            { id: "NLP_DRAFT", label: "Giao việc AI / Giọng nói" },
+            { id: "STUDIO", label: "AI Tóm tắt, Email & Biểu mẫu" },
             {
               id: "BLOCKERS",
               label: `Vướng mắc (${unresolvedBlockers.length})`,
             },
-            { id: "REPORT", label: "Dự thảo Báo cáo Tuần/Tháng" },
+            { id: "REPORT", label: "Báo cáo Tuần/Tháng" },
           ].map(t => (
             <button
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id as any)}
-              className={`px-3.5 py-2 rounded-t-xl text-xs font-extrabold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+              className={`px-3.5 py-2 rounded-t-xl text-xs font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                 activeTab === t.id
-                  ? "border-teal-200 text-teal-800 bg-white"
-                  : "border-transparent text-slate-600 hover:text-slate-900"
+                  ? "border-[#003B3A] text-[#003B3A] bg-white"
+                  : "border-transparent text-slate-600 hover:text-[#003B3A]"
               }`}
             >
               {t.label}
@@ -596,32 +721,103 @@ export function QaAssistantPanel({
                 ) : null}
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
-                <div className="p-3.5 rounded-xl bg-sky-50 border border-sky-200">
-                  <div className="text-[11px] font-bold text-sky-800">Việc hôm nay</div>
-                  <div className="text-2xl font-black text-sky-900 mt-0.5">
-                    {todayTasks.length}
+              {(() => {
+                const upcomingStartTasks = tasks.filter(
+                  (t) =>
+                    t.progress === "PENDING" ||
+                    t.qaMeta?.workflowStatus === "ASSIGNED" ||
+                    t.qaMeta?.workflowStatus === "DRAFT"
+                )
+                const onTrackTasks = tasks.filter(
+                  (t) =>
+                    t.progress === "IN_PROGRESS" &&
+                    t.deadlineInfo?.status !== "OVERDUE" &&
+                    t.deadlineInfo?.status !== "DUE_SOON"
+                )
+                // AI Bottleneck Detection: overloaded staff (>= 4 open tasks)
+                const loadByUser = new Map<string, { name: string; open: number; overdue: number }>()
+                for (const t of tasks) {
+                  if (t.progress === "COMPLETED" || t.progress === "CANCELLED") continue
+                  const uid = t.assignedToUserId
+                  if (!uid) continue
+                  const name = t.assignedToUser?.fullName || "Nhân sự"
+                  const cur = loadByUser.get(uid) || { name, open: 0, overdue: 0 }
+                  cur.open++
+                  if (t.deadlineInfo?.status === "OVERDUE" || t.progress === "OVERDUE") cur.overdue++
+                  loadByUser.set(uid, cur)
+                }
+                const bottlenecks = Array.from(loadByUser.entries())
+                  .filter(([, v]) => v.overdue > 0 || v.open >= 4)
+                  .sort((a, b) => b[1].overdue - a[1].overdue || b[1].open - a[1].open)
+
+                return (
+                  <div className="space-y-3 tabular-nums">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                      <div className="p-3 rounded-xl bg-sky-50 border border-sky-200">
+                        <div className="text-[11px] font-semibold text-sky-800">Sắp thực hiện</div>
+                        <div className="text-xl font-bold text-sky-900 mt-0.5">
+                          {upcomingStartTasks.length}
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                        <div className="text-[11px] font-semibold text-[#059669]">Đúng hạn</div>
+                        <div className="text-xl font-bold text-[#059669] mt-0.5">
+                          {onTrackTasks.length}
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">
+                        <div className="text-[11px] font-semibold text-[#D97706]">Sắp đến hạn</div>
+                        <div className="text-xl font-bold text-amber-900 mt-0.5">
+                          {dueSoonTasks.length}
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-rose-50 border border-rose-200">
+                        <div className="text-[11px] font-semibold text-[#E11D48]">Quá hạn</div>
+                        <div className="text-xl font-bold text-[#E11D48] mt-0.5">
+                          {overdueTasks.length}
+                        </div>
+                      </div>
+                      <div className="p-3 rounded-xl bg-[#F0FDFA] border border-teal-200">
+                        <div className="text-[11px] font-semibold text-[#00736E]">Chờ duyệt</div>
+                        <div className="text-xl font-bold text-[#003B3A] mt-0.5">
+                          {pendingReviewTasks.length}
+                        </div>
+                      </div>
+                    </div>
+
+                    {bottlenecks.length > 0 && (
+                      <div className="p-3.5 rounded-2xl bg-rose-50/50 border border-rose-200 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#E11D48]">
+                            <ShieldAlert className="w-4 h-4" />
+                            AI Phát hiện điểm nghẽn ({bottlenecks.length} nhân sự cần hỗ trợ điều phối)
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {bottlenecks.slice(0, 4).map(([uid, info]) => (
+                            <button
+                              key={uid}
+                              type="button"
+                              onClick={() => onSelectMember(uid)}
+                              className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-rose-200 hover:border-rose-400 text-left text-xs transition-colors cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-bold text-[#003B3A] truncate">{info.name}</div>
+                                <div className="text-[11px] text-slate-500">
+                                  Đang mở: {info.open} việc • Quá hạn: {info.overdue}
+                                </div>
+                              </div>
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-[#E11D48] border border-rose-200 shrink-0">
+                                {info.overdue > 0 ? "Ưu tiên xử lý" : "Tải cao"}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200">
-                  <div className="text-[11px] font-bold text-amber-800">Sắp đến hạn</div>
-                  <div className="text-2xl font-black text-amber-900 mt-0.5">
-                    {dueSoonTasks.length}
-                  </div>
-                </div>
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200">
-                  <div className="text-[11px] font-bold text-rose-800">Quá hạn</div>
-                  <div className="text-2xl font-black text-rose-900 mt-0.5">
-                    {overdueTasks.length}
-                  </div>
-                </div>
-                <div className="p-3.5 rounded-xl bg-teal-50 border border-teal-200">
-                  <div className="text-[11px] font-bold text-teal-800">Chờ duyệt</div>
-                  <div className="text-2xl font-black text-teal-800 mt-0.5">
-                    {pendingReviewTasks.length}
-                  </div>
-                </div>
-              </div>
+                )
+              })()}
 
               {/* Khung nhắc nhanh sang tạo phiếu NLP */}
               <div className="p-4 rounded-2xl bg-[#F0FDFA] border border-[#CCFBF1] flex items-center justify-between gap-3">
@@ -718,19 +914,47 @@ export function QaAssistantPanel({
             </div>
           )}
 
-          {/* TAB 2: TẠO DỰ THẢO PHIẾU GIAO VIỆC TỪ NGÔN NGỮ TỰ NHIÊN */}
+          {/* TAB 2: TẠO DỰ THẢO PHIẾU GIAO VIỆC BẰNG GIỌNG NÓI / NGÔN NGỮ TỰ NHIÊN */}
           {activeTab === "NLP_DRAFT" && (
             <div className="space-y-5">
               <div>
-                <label className="block text-xs font-extrabold text-slate-800 mb-1.5">
-                  Nhập yêu cầu giao việc bằng ngôn ngữ tự nhiên:
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-bold text-[#003B3A]">
+                    Nói bằng giọng nói hoặc nhập yêu cầu giao việc (tự gắn người nhận &amp; deadline):
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleToggleVoiceInput}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                      isListeningVoice
+                        ? "bg-[#E11D48] text-white border-rose-600"
+                        : "bg-[#F0FDFA] text-[#00736E] border-teal-200 hover:bg-teal-100"
+                    }`}
+                  >
+                    {isListeningVoice ? (
+                      <>
+                        <MicOff className="w-3.5 h-3.5" />
+                        Đang nghe (Bấm để dừng)...
+                      </>
+                    ) : (
+                      <>
+                        <Mic className="w-3.5 h-3.5" />
+                        Nói để giao việc (Tiếng Việt)
+                      </>
+                    )}
+                  </button>
+                </div>
+                {voiceError && (
+                  <div className="mb-2 px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-xs text-[#E11D48] font-medium">
+                    {voiceError}
+                  </div>
+                )}
                 <textarea
                   rows={3}
                   value={promptInput}
                   onChange={e => setPromptInput(e.target.value)}
-                  placeholder="Ví dụ: Giao nhóm Khảo thí rà soát ma trận khối 6 trước 16:00 thứ Sáu; phân công theo môn và nộp bảng tổng hợp điều chỉnh."
-                  className="w-full p-3.5 rounded-xl border border-slate-300 text-sm focus:border-teal-200 focus:outline-none"
+                  placeholder="Ví dụ: Giao cho Dương Thị Hoàng Yến rà soát đánh giá năng lực mầm non hạn 05/12 ưu tiên cao."
+                  className="w-full p-3.5 rounded-xl border border-[#E2E8F0] text-sm focus:border-[#00A19A] focus:outline-none"
                 />
 
                 {/* Các mẫu câu lệnh gợi ý */}
@@ -743,7 +967,7 @@ export function QaAssistantPanel({
                       key={idx}
                       type="button"
                       onClick={() => setPromptInput(sample)}
-                      className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-teal-50 text-slate-600 hover:text-teal-800 transition-colors text-left cursor-pointer"
+                      className="text-[11px] px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-[#F0FDFA] text-slate-600 hover:text-[#00736E] transition-colors text-left cursor-pointer"
                     >
                       Mẫu {idx + 1}: &ldquo;{sample.slice(0, 58)}...&rdquo;
                     </button>
@@ -755,9 +979,9 @@ export function QaAssistantPanel({
                     type="button"
                     disabled={parsing}
                     onClick={handleParseNaturalLanguage}
-                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-500 disabled:opacity-50 text-white text-xs font-extrabold shadow-xs cursor-pointer"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#003B3A] hover:bg-[#005250] disabled:opacity-50 text-white text-xs font-semibold shadow-xs cursor-pointer"
                   >
-                    <Sparkles className="w-4 h-4" />
+                    <Sparkles className="w-4 h-4 text-[#5EEAD4]" />
                     {parsing
                       ? "Đang phân tích ngữ nghĩa & thời gian..."
                       : "Phân tích & Tạo Dự thảo Phiếu"}
@@ -1277,6 +1501,163 @@ export function QaAssistantPanel({
                       </pre>
                     )}
                   </div>
+                </div>
+              )}
+            </div>
+          )}
+          {/* TAB 3: AI TÓM TẮT MÔ TẢ CÔNG VIỆC, SOẠN THẢO EMAIL & BIỂU MẪU */}
+          {activeTab === "STUDIO" && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: "SUMMARIZE_TASK" as const, label: "Tóm tắt mô tả công việc" },
+                  { id: "DRAFT_EMAIL" as const, label: "Soạn thảo Email" },
+                  { id: "DRAFT_FORM" as const, label: "Soạn Biểu mẫu / Biên bản" },
+                ].map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setStudioMode(m.id)
+                      setStudioSubTemplate(
+                        m.id === "DRAFT_EMAIL"
+                          ? "ASSIGNMENT"
+                          : m.id === "DRAFT_FORM"
+                          ? "MEETING_MINUTES"
+                          : "DEFAULT"
+                      )
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                      studioMode === m.id
+                        ? "bg-[#003B3A] text-white border-[#003B3A]"
+                        : "bg-white text-slate-700 border-[#E2E8F0] hover:border-[#00A19A]"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Chọn công việc trên SSM (không bắt buộc)
+                  </label>
+                  <select
+                    value={studioTaskId}
+                    onChange={(e) => setStudioTaskId(e.target.value)}
+                    className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#003B3A] outline-none focus:border-[#00A19A]"
+                  >
+                    <option value="">-- Nhập nội dung tự do bên dưới --</option>
+                    {tasks.slice(0, 60).map((t: any) => (
+                      <option key={t.id} value={t.id}>
+                        {t.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {studioMode === "DRAFT_EMAIL" ? (
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Mẫu Email chuẩn Sky-Line
+                    </label>
+                    <select
+                      value={studioSubTemplate}
+                      onChange={(e) => setStudioSubTemplate(e.target.value)}
+                      className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#003B3A] outline-none focus:border-[#00A19A]"
+                    >
+                      <option value="ASSIGNMENT">Email phân công nhiệm vụ kèm Deadline</option>
+                      <option value="REMINDER">Email đôn đốc tiến độ / nhắc hạn</option>
+                      <option value="MEETING_INVITE">Email mời họp rà soát công việc</option>
+                    </select>
+                  </div>
+                ) : studioMode === "DRAFT_FORM" ? (
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Loại Biểu mẫu chuyên môn
+                    </label>
+                    <select
+                      value={studioSubTemplate}
+                      onChange={(e) => setStudioSubTemplate(e.target.value)}
+                      className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-[#003B3A] outline-none focus:border-[#00A19A]"
+                    >
+                      <option value="MEETING_MINUTES">Biên bản cuộc họp chuyên môn</option>
+                      <option value="ASSIGNMENT_SLIP">Phiếu phân công &amp; kế hoạch triển khai</option>
+                      <option value="ACCEPTANCE_MINUTES">Phiếu nghiệm thu đầu việc</option>
+                    </select>
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Người nhận / Phụ trách (tùy chọn)
+                    </label>
+                    <input
+                      type="text"
+                      value={studioRecipientLabel}
+                      onChange={(e) => setStudioRecipientLabel(e.target.value)}
+                      placeholder="VD: Dương Thị Hoàng Yến"
+                      className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs text-slate-800 outline-none focus:border-[#00A19A]"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Mô tả bổ sung hoặc dán nội dung MTCV / ghi chú cần AI xử lý
+                </label>
+                <textarea
+                  rows={3}
+                  value={studioCustomText}
+                  onChange={(e) => setStudioCustomText(e.target.value)}
+                  placeholder="Dán mô tả công việc dài, yêu cầu phối hợp hoặc ý chính cuộc họp để AI tóm tắt / soạn thảo..."
+                  className="w-full p-3 rounded-xl border border-[#E2E8F0] text-xs text-slate-800 focus:border-[#00A19A] outline-none"
+                />
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={studioLoading}
+                  onClick={handleRunAiStudio}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#003B3A] hover:bg-[#005250] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  <Wand2 className="w-3.5 h-3.5 text-[#5EEAD4]" />
+                  {studioLoading ? "AI đang soạn thảo..." : "Tạo nội dung bằng AI"}
+                </button>
+              </div>
+
+              {studioOutput && (
+                <div className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden">
+                  <div className="px-4 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#003B3A]">{studioTitle}</span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(studioOutput)
+                          setStudioCopied(true)
+                          setTimeout(() => setStudioCopied(false), 1800)
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-[#E2E8F0] text-slate-700 hover:border-[#00A19A] cursor-pointer"
+                      >
+                        {studioCopied ? <Check className="w-3 h-3 text-[#059669]" /> : <Copy className="w-3 h-3" />}
+                        {studioCopied ? "Đã chép" : "Sao chép"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleExportStudioDoc}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F0FDFA] border border-teal-200 text-[#00736E] hover:bg-teal-100 cursor-pointer"
+                      >
+                        <Download className="w-3 h-3" />
+                        Xuất Word (.doc)
+                      </button>
+                    </div>
+                  </div>
+                  <pre className="p-4 whitespace-pre-wrap font-sans text-xs text-slate-700 leading-relaxed max-h-[340px] overflow-y-auto">
+                    {studioOutput}
+                  </pre>
                 </div>
               )}
             </div>

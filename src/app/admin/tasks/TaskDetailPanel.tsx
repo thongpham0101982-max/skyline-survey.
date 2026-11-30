@@ -33,6 +33,8 @@ import {
   Plus,
   ExternalLink,
   Mail,
+  Video,
+  CalendarPlus,
 } from "lucide-react"
 import {
   getTaskDetails,
@@ -214,6 +216,107 @@ export function TaskDetailPanel({
   const [confirming, setConfirming] = useState(false)
   const [rejecting, setRejecting] = useState(false)
   const [resendingEmail, setResendingEmail] = useState(false)
+
+  // Online Meeting Scheduler + AI Task Summary state
+  const [showMeetingModal, setShowMeetingModal] = useState(false)
+  const [meetingTitle, setMeetingTitle] = useState(`Họp rà soát: ${task.title}`)
+  const [meetingDate, setMeetingDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [meetingTime, setMeetingTime] = useState("14:00")
+  const [meetingDurationMin, setMeetingDurationMin] = useState(45)
+  const [meetingLink, setMeetingLink] = useState("")
+  const [meetingAgenda, setMeetingAgenda] = useState("")
+  const [savingMeeting, setSavingMeeting] = useState(false)
+
+  const [aiSummaryLoading, setAiSummaryLoading] = useState(false)
+  const [aiSummaryMarkdown, setAiSummaryMarkdown] = useState<string | null>(null)
+
+  const handleGenerateAiSummary = async () => {
+    setAiSummaryLoading(true)
+    try {
+      const resp = await fetch("/api/admin/qa-workspace/assistant", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "AI_STUDIO_DRAFT",
+          studioMode: "SUMMARIZE_TASK",
+          taskId: task.id,
+        }),
+      })
+      const json = await resp.json()
+      if (json.success && json.markdown) {
+        setAiSummaryMarkdown(json.markdown)
+      } else {
+        setWorkflowMsg({ type: "error", text: json.error || "Không tạo được tóm tắt AI" })
+      }
+    } catch {
+      setWorkflowMsg({ type: "error", text: "Lỗi kết nối dịch vụ AI tóm tắt công việc" })
+    } finally {
+      setAiSummaryLoading(false)
+    }
+  }
+
+  const handleScheduleMeeting = async (downloadIcs: boolean) => {
+    if (!meetingTitle.trim() || !meetingDate || !meetingTime) return
+    setSavingMeeting(true)
+    try {
+      const startDt = new Date(`${meetingDate}T${meetingTime}:00`)
+      const endDt = new Date(startDt.getTime() + meetingDurationMin * 60000)
+      const formattedDate = startDt.toLocaleDateString("vi-VN")
+
+      const commentBody = [
+        `📅 [LỊCH HỌP TRỰC TUYẾN] ${meetingTitle.trim()}`,
+        `• Thời gian: ${meetingTime} ngày ${formattedDate} (${meetingDurationMin} phút)`,
+        meetingLink.trim() ? `• Link / Phòng họp: ${meetingLink.trim()}` : "",
+        meetingAgenda.trim() ? `• Nội dung họp: ${meetingAgenda.trim()}` : "",
+      ]
+        .filter(Boolean)
+        .join("\n")
+
+      const res = await addTaskComment(task.id, commentBody, { commentType: "COOPERATION" })
+      if (res.success) {
+        if (downloadIcs) {
+          const toIcsUtc = (d: Date) =>
+            d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z")
+          const icsContent = [
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//Sky-Line SSM//QA Workspace//VI",
+            "BEGIN:VEVENT",
+            `UID:ssm-meeting-${task.id}-${Date.now()}@skylineschool.edu.vn`,
+            `DTSTAMP:${toIcsUtc(new Date())}`,
+            `DTSTART:${toIcsUtc(startDt)}`,
+            `DTEND:${toIcsUtc(endDt)}`,
+            `SUMMARY:${meetingTitle.trim().replace(/\n/g, " ")}`,
+            `DESCRIPTION:${(meetingAgenda.trim() || task.title).replace(/\n/g, "\\n")}`,
+            meetingLink.trim() ? `LOCATION:${meetingLink.trim()}` : "",
+            "END:VEVENT",
+            "END:VCALENDAR",
+          ]
+            .filter(Boolean)
+            .join("\r\n")
+
+          const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" })
+          const url = URL.createObjectURL(blob)
+          const a = document.createElement("a")
+          a.href = url
+          a.download = `LichHop_${meetingDate}.ics`
+          a.click()
+          URL.revokeObjectURL(url)
+        }
+        setShowMeetingModal(false)
+        setMeetingAgenda("")
+        setWorkflowMsg({
+          type: "success",
+          text: `Đã thiết lập lịch họp "${meetingTitle.trim()}" vào luồng trao đổi công việc.`,
+        })
+        await loadAllDetails()
+      } else {
+        setWorkflowMsg({ type: "error", text: res.error || "Không lưu được lịch họp" })
+      }
+    } finally {
+      setSavingMeeting(false)
+    }
+  }
   const [rejectReasonInput, setRejectReasonInput] = useState("")
   const [showRejectForm, setShowRejectForm] = useState(false)
   const [acceptanceState, setAcceptanceState] = useState<string>(
@@ -602,6 +705,25 @@ export function TaskDetailPanel({
               })()}
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                disabled={aiSummaryLoading}
+                onClick={handleGenerateAiSummary}
+                title="AI tóm tắt mô tả công việc, trao đổi và bước tiếp theo"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/12 hover:bg-white/20 text-[#5EEAD4] text-[11px] font-semibold border border-white/15 cursor-pointer disabled:opacity-50"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>{aiSummaryLoading ? "Đang tóm tắt..." : "AI Tóm tắt"}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowMeetingModal((v) => !v)}
+                title="Thiết lập lịch họp trực tuyến cho công việc này"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/12 hover:bg-white/20 text-[#CCFBF1] text-[11px] font-semibold border border-white/15 cursor-pointer"
+              >
+                <Video className="w-3.5 h-3.5" />
+                <span>Lịch họp</span>
+              </button>
               {isReviewerOrManager && currentWfStatus !== "DRAFT" && (
                 <button
                   type="button"
@@ -685,6 +807,142 @@ export function TaskDetailPanel({
             >
               ✕
             </button>
+          </div>
+        )}
+
+        {/* Khối AI Tóm tắt mô tả công việc */}
+        {aiSummaryMarkdown && (
+          <div className="px-6 py-3.5 bg-[#F0FDFA] border-b border-teal-200 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#003B3A]">
+                <Sparkles className="w-3.5 h-3.5 text-[#008B85]" />
+                AI Tóm tắt mô tả công việc &amp; hiện trạng
+              </span>
+              <button
+                type="button"
+                onClick={() => setAiSummaryMarkdown(null)}
+                className="p-1 rounded-lg hover:bg-teal-100 text-slate-500 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <pre className="whitespace-pre-wrap font-sans text-xs text-slate-700 leading-relaxed max-h-48 overflow-y-auto bg-white p-3 rounded-xl border border-teal-100">
+              {aiSummaryMarkdown}
+            </pre>
+          </div>
+        )}
+
+        {/* Khối Thiết lập Lịch họp trực tuyến ngay trong công việc */}
+        {showMeetingModal && (
+          <div className="px-6 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#003B3A]">
+                <CalendarPlus className="w-4 h-4 text-[#008B85]" />
+                Thiết lập lịch họp trực tuyến cho công việc
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowMeetingModal(false)}
+                className="p-1 rounded-lg hover:bg-slate-200 text-slate-500 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 text-xs">
+              <div className="sm:col-span-6">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Tiêu đề cuộc họp
+                </label>
+                <input
+                  type="text"
+                  value={meetingTitle}
+                  onChange={(e) => setMeetingTitle(e.target.value)}
+                  className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs text-[#003B3A] focus:border-[#00A19A] outline-none"
+                />
+              </div>
+              <div className="sm:col-span-3">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Ngày họp
+                </label>
+                <input
+                  type="date"
+                  value={meetingDate}
+                  onChange={(e) => setMeetingDate(e.target.value)}
+                  className="w-full rounded-xl border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#00A19A] outline-none"
+                />
+              </div>
+              <div className="sm:col-span-3 flex gap-1.5">
+                <div className="flex-1">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Giờ
+                  </label>
+                  <input
+                    type="time"
+                    value={meetingTime}
+                    onChange={(e) => setMeetingTime(e.target.value)}
+                    className="w-full rounded-xl border border-[#E2E8F0] bg-white px-2 py-1.5 text-xs text-slate-700 focus:border-[#00A19A] outline-none"
+                  />
+                </div>
+                <div className="w-16">
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Phút
+                  </label>
+                  <select
+                    value={meetingDurationMin}
+                    onChange={(e) => setMeetingDurationMin(Number(e.target.value))}
+                    className="w-full rounded-xl border border-[#E2E8F0] bg-white px-1.5 py-1.5 text-xs text-slate-700 outline-none"
+                  >
+                    <option value={30}>30</option>
+                    <option value={45}>45</option>
+                    <option value={60}>60</option>
+                    <option value={90}>90</option>
+                  </select>
+                </div>
+              </div>
+              <div className="sm:col-span-6">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Link họp trực tuyến (Google Meet / Teams / Zoom) hoặc Phòng họp
+                </label>
+                <input
+                  type="text"
+                  value={meetingLink}
+                  onChange={(e) => setMeetingLink(e.target.value)}
+                  placeholder="https://meet.google.com/..."
+                  className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-[#00A19A] outline-none"
+                />
+              </div>
+              <div className="sm:col-span-6">
+                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  Nội dung / Chương trình họp
+                </label>
+                <input
+                  type="text"
+                  value={meetingAgenda}
+                  onChange={(e) => setMeetingAgenda(e.target.value)}
+                  placeholder="Rà soát tiến độ, chốt đầu ra, tháo gỡ vướng mắc..."
+                  className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs text-slate-700 focus:border-[#00A19A] outline-none"
+                />
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={savingMeeting}
+                onClick={() => handleScheduleMeeting(false)}
+                className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-[#003B3A] border border-[#E2E8F0] hover:border-[#00A19A] cursor-pointer disabled:opacity-50"
+              >
+                Đăng lịch lên trao đổi
+              </button>
+              <button
+                type="button"
+                disabled={savingMeeting}
+                onClick={() => handleScheduleMeeting(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#003B3A] text-white hover:bg-[#005250] cursor-pointer disabled:opacity-50"
+              >
+                <CalendarPlus className="w-3.5 h-3.5 text-[#5EEAD4]" />
+                {savingMeeting ? "Đang lưu..." : "Lưu lịch họp & Tải file .ics"}
+              </button>
+            </div>
           </div>
         )}
 
