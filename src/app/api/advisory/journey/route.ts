@@ -270,6 +270,8 @@ export async function GET(req: Request) {
       reflections,
       termEvaluations,
       psychRows,
+      hollandRows,
+      studentFeedbackRows,
       gvbmTaskRows,
       parentExchangeRows,
       journeyStateRows
@@ -349,6 +351,22 @@ export async function GET(req: Request) {
         .$queryRawUnsafe<any[]>(
           `SELECT "id", "studentId", "testCode", "status", "primaryResultCode", "submittedAt", "updatedAt"
            FROM "StudentPsychAssessment"
+           WHERE "studentId" IN (${placeholders})`,
+          ...studentIds
+        )
+        .catch(() => []),
+      prisma
+        .$queryRawUnsafe<any[]>(
+          `SELECT "studentId", "status"
+           FROM "StudentHollandAssessment"
+           WHERE "studentId" IN (${placeholders}) AND "status" = 'COMPLETED'`,
+          ...studentIds
+        )
+        .catch(() => []),
+      prisma
+        .$queryRawUnsafe<any[]>(
+          `SELECT "studentId", "feedbackType", "studentStatus"
+           FROM "StudentAdvisoryFeedback"
            WHERE "studentId" IN (${placeholders})`,
           ...studentIds
         )
@@ -515,6 +533,67 @@ export async function GET(req: Request) {
     const termEvalCompletionRate =
       totalStudents > 0 ? Math.round((termEvalCompletionCount / totalStudents) * 100) : 0
 
+    // Số HS đã hoàn thành phiếu mục tiêu (có ít nhất 1 mục tiêu đã nộp)
+    const goalsSubmittedSet = new Set<string>()
+    for (const st of students) {
+      if ((goalsByStudent.get(st.id) || []).length > 0) {
+        goalsSubmittedSet.add(st.id)
+      }
+    }
+    const goalsSubmittedCount = goalsSubmittedSet.size
+    const goalsSubmittedRate =
+      totalStudents > 0 ? Math.round((goalsSubmittedCount / totalStudents) * 100) : 0
+
+    // Số HS đã được tư vấn 1:1 & Số HS đã gửi phản hồi sau tư vấn 1:1
+    const consultedStudentsSet = new Set<string>()
+    const consultFeedbackRespondedSet = new Set<string>()
+    for (const st of students) {
+      const cLogs = consultsByStudent.get(st.id) || []
+      if (cLogs.length > 0) {
+        consultedStudentsSet.add(st.id)
+        const hasLogFeedback = cLogs.some(
+          (c: any) =>
+            Boolean(c.studentReflection && String(c.studentReflection).trim()) ||
+            c.studentFeedbackStatus === "SUBMITTED"
+        )
+        if (hasLogFeedback) {
+          consultFeedbackRespondedSet.add(st.id)
+        }
+      }
+    }
+    for (const fb of studentFeedbackRows || []) {
+      if (
+        fb?.studentId &&
+        (fb.feedbackType === "POST_CONSULTATION" || fb.studentStatus === "SUBMITTED")
+      ) {
+        consultFeedbackRespondedSet.add(fb.studentId)
+      }
+    }
+    const consultedStudentsCount = consultedStudentsSet.size
+    const consultFeedbackRespondedCount = consultFeedbackRespondedSet.size
+    const consultFeedbackRespondedRate =
+      consultedStudentsCount > 0
+        ? Math.round((consultFeedbackRespondedCount / consultedStudentsCount) * 100)
+        : totalStudents > 0
+        ? Math.round((consultFeedbackRespondedCount / totalStudents) * 100)
+        : 0
+
+    // Số HS đã hoàn thành khảo sát Holland (đồng bộ cả 2 bảng StudentPsychAssessment & StudentHollandAssessment)
+    const hollandCompletedSet = new Set<string>()
+    for (const p of psychRows || []) {
+      if (p?.studentId && p.testCode === "HOLLAND" && p.status === "COMPLETED") {
+        hollandCompletedSet.add(p.studentId)
+      }
+    }
+    for (const h of hollandRows || []) {
+      if (h?.studentId && h.status === "COMPLETED") {
+        hollandCompletedSet.add(h.studentId)
+      }
+    }
+    const hollandCompletedCount = hollandCompletedSet.size
+    const hollandCompletedRate =
+      totalStudents > 0 ? Math.round((hollandCompletedCount / totalStudents) * 100) : 0
+
     // Class Breakdown for Admin & Multi-class Teachers
     const classBreakdown = classes.map(cls => {
       const clsJourneys = allStudentJourneys.filter(j => j.classId === cls.id)
@@ -599,6 +678,13 @@ export async function GET(req: Request) {
         planCompletionRate,
         termEvalCompletionCount,
         termEvalCompletionRate,
+        goalsSubmittedCount,
+        goalsSubmittedRate,
+        consultedStudentsCount,
+        consultFeedbackRespondedCount,
+        consultFeedbackRespondedRate,
+        hollandCompletedCount,
+        hollandCompletedRate,
         classBreakdown
       },
       studentJourneys: allStudentJourneys.map(j => ({
