@@ -28,6 +28,7 @@ import TriPartyWorkflowBanner from "@/components/advisory/TriPartyWorkflowBanner
 import ParentExchangeWidget from "@/components/advisory/ParentExchangeWidget"
 import ParentProgressTrackingTable from "@/components/advisory/ParentProgressTrackingTable"
 import ParentGvbmAdvisorySection from "@/components/advisory/ParentGvbmAdvisorySection"
+import HollandAdvisoryOverviewCard from "@/components/advisory/HollandAdvisoryOverviewCard"
 import { AcademicComparisonWidget } from "@/components/advisory/AcademicComparisonWidget"
 
 export default function ParentAdvisoryClient({
@@ -582,6 +583,14 @@ export default function ParentAdvisoryClient({
                 acknowledgedLogs={acknowledgedLogs}
                 primaryColor={campusTheme.primaryColor}
                 darkColor={campusTheme.darkColor}
+              />
+
+              {/* BÁO CÁO KHẢO SÁT HƯỚNG NGHIỆP HOLLAND (RIASEC) ĐƯỢC CÔNG BỐ CHO PHHS */}
+              <HollandAdvisoryOverviewCard
+                studentId={selectedStudentId}
+                studentName={student.studentName || selectedStudent.studentName || "Học sinh"}
+                academicYearId={academicYearId}
+                mode="PARENT"
               />
 
               {/* DANH MỤC TƯ VẤN & ĐỒNG HÀNH HỌC TẬP BỘ MÔN ĐÃ ĐƯỢC CVHT PHÊ DUYỆT */}

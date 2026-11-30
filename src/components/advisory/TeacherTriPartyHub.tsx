@@ -28,7 +28,7 @@ interface TeacherTriPartyHubProps {
   studentCode?: string
   classId?: string
   academicYearId: string
-  stageMode?: "ALL" | "B3_B4" | "B5_B6"
+  stageMode?: "ALL" | "B3_B4" | "B5_B6" | "PARENT_ONLY"
   onRefreshParent?: () => void
 }
 
@@ -318,31 +318,26 @@ export default function TeacherTriPartyHub({
   const pendingExchangesCount = exchanges.filter(e => e.status === "PENDING").length
   const pendingHelpCount = helpRequests.filter(h => h.status === "PENDING").length
 
+  const isParentOnly = stageMode === "PARENT_ONLY"
   const showGoalsAndActions = stageMode === "ALL" || stageMode === "B3_B4"
-  const showCoordinationAndSupport = stageMode === "ALL" || stageMode === "B5_B6"
+  const showCoordinationAndSupport = stageMode === "ALL" || stageMode === "B5_B6" || isParentOnly
+  const showStudentReflectionsAndGvbm = stageMode === "ALL" || stageMode === "B5_B6"
 
   return (
-    <div className="bg-white rounded-3xl p-4 sm:p-5 border border-teal-200/90 shadow-xs space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+    <div className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E2E8F0] shadow-xs space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1F5F9] pb-3">
         <div className="space-y-0.5">
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-[#003B3A] text-amber-300">
-              {stageMode === "B3_B4"
-                ? "Bước 3 & Bước 4 • Mục tiêu SMART & Hành động 7 ngày"
-                : stageMode === "B5_B6"
-                  ? "Bước 5 & Bước 6 • Phối hợp 3 bên (GVBM • PHHS • Phản tư & Hỗ trợ)"
-                  : "Trung tâm điều phối cố vấn 3 bên"}
-            </span>
-            <span className="text-xs font-extrabold text-teal-800">
-              Học sinh: {studentName} {studentCode ? `(${studentCode})` : ""}
-            </span>
+          <div className="text-xs font-medium text-slate-500">
+            Học sinh: <strong className="text-[#003B3A]">{studentName}</strong> {studentCode ? `(${studentCode})` : ""}
           </div>
-          <h3 className="text-sm sm:text-base font-black text-slate-900">
-            {stageMode === "B3_B4"
-              ? "Thẩm Định & Xác Nhận Mục Tiêu SMART • Giao Việc & Theo Dõi Hành Động 7 Ngày"
+          <h3 className="text-sm sm:text-base font-bold text-[#003B3A]">
+            {isParentOnly
+              ? "Phối hợp Phụ huynh — Trao đổi, Lịch hẹn & Công bố kết quả Holland"
+              : stageMode === "B3_B4"
+              ? "Xác nhận Mục tiêu SMART & Hành động 7 ngày"
               : stageMode === "B5_B6"
-                ? "Trao Đổi Phụ Huynh • Phiếu Tự Phản Tư • Hỗ Trợ Tâm Lý • Phối Hợp GV Bộ Môn"
-                : "Xác Nhận Mục Tiêu SMART • Theo Dõi Hành Động 7 Ngày • Phản Tư & Hỗ Trợ • Phối Hợp Phụ Huynh"}
+                ? "Phối hợp 3 bên (Phụ huynh, Tự phản tư & Hỗ trợ)"
+                : "Trung tâm điều phối cố vấn 3 bên"}
           </h3>
         </div>
 
@@ -373,8 +368,8 @@ export default function TeacherTriPartyHub({
         </div>
       )}
 
-      {/* Khảo sát Holland (SKL_PSYCH v2.6.1) – chỉ hiển thị khi stageMode === "ALL" */}
-      {stageMode === "ALL" && studentId && (
+      {/* Khảo sát Holland (SKL_PSYCH v2.6.1) – hiển thị ở chế độ ALL hoặc PARENT_ONLY */}
+      {(stageMode === "ALL" || isParentOnly) && studentId && (
         <HollandAdvisoryOverviewCard
           studentId={studentId}
           studentName={studentName}
@@ -567,20 +562,18 @@ export default function TeacherTriPartyHub({
       {/* KHỐI B5-B6: TRAO ĐỔI PHỤ HUYNH • TỰ PHẢN TƯ • ĐỀ NGHỊ HỖ TRỢ & GVBM */}
       {showCoordinationAndSupport && (
       <>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className={`grid grid-cols-1 ${isParentOnly ? "lg:grid-cols-1" : "lg:grid-cols-3"} gap-4`}>
         {/* CỘT 3: TIẾP NHẬN & PHẢN HỒI YÊU CẦU TRAO ĐỔI TỪ PHỤ HUYNH */}
-        <div className="p-4 rounded-2xl bg-amber-50/40 border border-amber-200/80 space-y-3 flex flex-col justify-between">
+        <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3 flex flex-col justify-between">
           <div className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black text-amber-950 uppercase flex items-center gap-1.5">
-                <MessageSquareHeart className="w-4 h-4 text-amber-600" />
-                <span>3. Yêu Cầu Trao Đổi Từ PHHS</span>
+              <span className="text-xs font-bold text-[#003B3A] flex items-center gap-1.5">
+                <MessageSquareHeart className="w-4 h-4 text-[#008B85]" />
+                <span>Trao đổi & Đề nghị lịch hẹn từ Phụ huynh</span>
               </span>
               <span
-                className={`px-2.5 py-0.5 rounded-full text-[10px] font-black border ${
-                  pendingExchangesCount > 0
-                    ? "bg-rose-100 text-rose-800 border-rose-300 animate-pulse"
-                    : "bg-white text-slate-600 border-slate-200"
+                className={`text-xs font-semibold tabular-nums ${
+                  pendingExchangesCount > 0 ? "text-amber-700" : "text-slate-500"
                 }`}
               >
                 {pendingExchangesCount > 0
@@ -681,6 +674,9 @@ export default function TeacherTriPartyHub({
           </div>
         </div>
 
+        {/* CỘT 4 & 5: CHỈ HIỂN THỊ KHI KHÔNG Ở CHẾ ĐỘ PHỤ HUYNH RIÊNG */}
+        {showStudentReflectionsAndGvbm && (
+        <>
         {/* CỘT 4: PHIẾU TỰ PHẢN TƯ CỦA HỌC SINH & PHẢN HỒI CVHT */}
         <div className="p-4 rounded-2xl bg-teal-50/40 border border-teal-200/80 space-y-3">
           <div className="flex items-center justify-between gap-2">
@@ -913,15 +909,19 @@ export default function TeacherTriPartyHub({
             </div>
           )}
         </div>
+        </>
+        )}
       </div>
 
       {/* KHỐI PHỐI HỢP GVBM & PHÊ DUYỆT NỘI DUNG TƯ VẤN GỬI PHHS */}
-      <GvbmAdvisoryTasksPanel
-        mode="CVHT"
-        studentId={studentId}
-        classId={classId}
-        academicYearId={academicYearId}
-      />
+      {showStudentReflectionsAndGvbm && (
+        <GvbmAdvisoryTasksPanel
+          mode="CVHT"
+          studentId={studentId}
+          classId={classId}
+          academicYearId={academicYearId}
+        />
+      )}
       </>
       )}
 

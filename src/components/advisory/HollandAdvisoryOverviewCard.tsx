@@ -177,8 +177,8 @@ export default function HollandAdvisoryOverviewCard({
   const top3Codes: RiasecCode[] = report?.top3Codes || ["R", "I", "A"]
 
   return (
-    <div className="bg-white rounded-2xl border border-teal-200/90 shadow-2xs overflow-hidden text-xs">
-      {/* Header Banner in Sky-Line Global Purple */}
+    <div className="bg-white rounded-2xl border border-teal-200/90 shadow-2xs overflow-hidden text-xs tabular-nums">
+      {/* Header Banner in Sky-Line Deep Pine */}
       <div
         className="px-4 sm:px-5 py-3.5 text-white flex flex-wrap items-center justify-between gap-2"
         style={{
@@ -192,13 +192,13 @@ export default function HollandAdvisoryOverviewCard({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-xs sm:text-sm font-extrabold">
-                Báo Cáo Khảo Sát Holland (RIASEC) • Mã {assessment.hollandCode}
+                Báo cáo Khảo sát Holland (RIASEC) • Mã {assessment.hollandCode}
               </h3>
-              <span className="px-2 py-0.5 rounded-full bg-white/15 border border-white/25 text-[10px] font-bold text-teal-700">
+              <span className="px-2 py-0.5 rounded-full bg-white/15 border border-white/25 text-[10px] font-bold text-teal-100">
                 {assessment.version || "SKL_PSYCH v2.6.1"} • Minh chứng tham khảo
               </span>
             </div>
-            <p className="text-[11px] text-teal-700/90">
+            <p className="text-[11px] text-teal-100/90">
               {studentName ? `Học sinh: ${studentName} • ` : ""}
               Hoàn thành 108/108 câu ngày{" "}
               {assessment.submittedAt
@@ -228,6 +228,20 @@ export default function HollandAdvisoryOverviewCard({
       )}
 
       <div className="p-4 sm:p-5 space-y-4">
+        {/* Thanh trạng thái phân phối kết quả gọn gàng (Chỉ hiển thị cho Giáo viên) */}
+        {mode === "TEACHER" && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
+            <span className="font-semibold text-[#003B3A]">Kết quả đã đồng bộ tới:</span>
+            <span className="text-emerald-700 font-medium">✓ Học sinh</span>
+            <span className="text-emerald-700 font-medium">✓ GVCN / CVHT</span>
+            <span className="text-emerald-700 font-medium">✓ GVBM &amp; Tổ TLHN</span>
+            <span className="text-emerald-700 font-medium">✓ BGH / KTĐBCL</span>
+            <span className={assessment.isPublishedToParent ? "text-emerald-700 font-medium" : "text-amber-700 font-medium"}>
+              {assessment.isPublishedToParent ? "✓ Phụ huynh (Đã công bố)" : "○ Phụ huynh (Đang tạm ẩn)"}
+            </span>
+          </div>
+        )}
+
         {/* Top 3 & 6 Dimensions Breakdown */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left 7 cols: Top 3 Explanation & Recommended Clusters */}

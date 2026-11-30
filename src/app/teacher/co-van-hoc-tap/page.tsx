@@ -1473,13 +1473,16 @@ export default function TeacherAdvisoryPage() {
                   aria-label="Chuyển học sinh"
                   value={selectedStudentId}
                   onChange={(e) => setSelectedStudentId(e.target.value)}
-                  className="px-2 py-1.5 bg-transparent text-slate-800 font-semibold text-xs focus:outline-none cursor-pointer max-w-[220px] tabular-nums"
+                  className="px-2 py-1.5 bg-transparent text-slate-800 font-semibold text-xs focus:outline-none cursor-pointer max-w-[250px] tabular-nums"
                 >
-                  {students.map(s => (
-                    <option key={s.id} value={s.id}>
-                      {s.studentName} ({s.studentCode})
-                    </option>
-                  ))}
+                  {students.map((s, idx) => {
+                    const isSub = submittedStudentCodes.includes(s.studentCode)
+                    return (
+                      <option key={s.id} value={s.id}>
+                        {isSub ? "✓" : "○"} {idx + 1}. {s.studentName} ({s.studentCode})
+                      </option>
+                    )
+                  })}
                 </select>
                 <button
                   type="button"
@@ -1524,144 +1527,110 @@ export default function TeacherAdvisoryPage() {
             </div>
           </div>
 
-          {/* Single Navigation for Student: Chu trình Cố vấn & Đồng hành 8 bước */}
-          {selectedClassId && selectedStudentId && (
-            <TeacherStudentJourneyBar
-              academicYearId={academicYearId}
-              selectedClassId={selectedClassId}
-              selectedStudentId={selectedStudentId}
-              activeStepNumber={activeStudentStep}
-              compactStudentMode={true}
-              onNavigateAction={(stId, targetTab, actionMode, stepNumber) => {
-                handleNavigateToJourneyAction(stId, targetTab, actionMode, stepNumber)
-              }}
-            />
-          )}
+          {/* Điều hướng phân khu gọn gàng: Tách riêng 3 nhóm Học sinh • Phụ huynh • GVBM & Tổ TLHN */}
+          {selectedClassId && selectedStudentId && (() => {
+            const currentSection: "STUDENT" | "PARENT" | "SCHOOL" =
+              activeTab === "companion_support" && companionSubMode === "tri_party"
+                ? "PARENT"
+                : activeTab === "companion_support" && companionSubMode === "gvbm_tlhn"
+                ? "SCHOOL"
+                : "STUDENT"
 
-          {/* Contextual Support Switch ONLY when a step has 2+ companion tools */}
-          {activeStudentStep === 3 && (
-            <div className="flex items-center gap-1.5 bg-[#F8FAFC] rounded-xl p-1 border border-[#E2E8F0] w-fit">
-              <button
-                type="button"
-                onClick={() => setActiveTab("tracking")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  activeTab === "tracking"
-                    ? "bg-white text-[#003B3A] shadow-2xs border border-[#E2E8F0]"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Phiếu mục tiêu SMART (4 mốc)
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("goal_extended")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  activeTab === "goal_extended"
-                    ? "bg-white text-[#003B3A] shadow-2xs border border-[#E2E8F0]"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Kế hoạch chi tiết & Xác nhận 3 bên
-              </button>
-            </div>
-          )}
+            return (
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xs overflow-hidden">
+                {/* Hàng 1: 3 Phân khu chính tách biệt rõ ràng */}
+                <div className="flex flex-wrap items-center gap-1 p-1.5 bg-[#F8FAFC] border-b border-[#E2E8F0]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveStudentStep(5)
+                      if (currentSection !== "STUDENT") setActiveTab("student_feedback")
+                    }}
+                    className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
+                      currentSection === "STUDENT"
+                        ? "bg-[#003B3A] text-white shadow-2xs"
+                        : "text-slate-600 hover:bg-white hover:text-[#003B3A]"
+                    }`}
+                  >
+                    <User className="w-3.5 h-3.5" />
+                    <span>1. Làm việc với Học sinh</span>
+                  </button>
 
-          {activeStudentStep === 5 && (
-            <div className="flex items-center gap-1.5 bg-[#F8FAFC] rounded-xl p-1 border border-[#E2E8F0] w-fit">
-              <button
-                type="button"
-                onClick={() => setActiveTab("consultations")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  activeTab === "consultations"
-                    ? "bg-white text-[#003B3A] shadow-2xs border border-[#E2E8F0]"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Nhật ký tư vấn 1:1
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("student_feedback")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  activeTab === "student_feedback"
-                    ? "bg-white text-[#003B3A] shadow-2xs border border-[#E2E8F0]"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Phản hồi học sinh sau tư vấn
-              </button>
-            </div>
-          )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveStudentStep(6)
+                      setCompanionSubMode("tri_party")
+                      setActiveTab("companion_support")
+                    }}
+                    className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
+                      currentSection === "PARENT"
+                        ? "bg-[#003B3A] text-white shadow-2xs"
+                        : "text-slate-600 hover:bg-white hover:text-[#003B3A]"
+                    }`}
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>2. Phối hợp Phụ huynh (PHHS)</span>
+                  </button>
 
-          {activeStudentStep === 6 && (
-            <div className="flex flex-wrap items-center gap-1.5 bg-[#F8FAFC] rounded-xl p-1 border border-[#E2E8F0] w-fit">
-              <button
-                type="button"
-                onClick={() => {
-                  setCompanionSubMode("gvbm_tlhn")
-                  setActiveTab("companion_support")
-                }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  activeTab === "companion_support" && companionSubMode === "gvbm_tlhn"
-                    ? "bg-white text-[#003B3A] shadow-2xs border border-[#E2E8F0]"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Phối hợp GVBM & Tổ TLHN
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCompanionSubMode("tri_party")
-                  setActiveTab("companion_support")
-                }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  activeTab === "companion_support" && companionSubMode === "tri_party"
-                    ? "bg-white text-[#003B3A] shadow-2xs border border-[#E2E8F0]"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                Trao đổi & Xác nhận 3 bên (PHHS)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab("requests")
-                  loadClassAdjustmentRequests()
-                }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                  activeTab === "requests"
-                    ? "bg-white text-[#003B3A] shadow-2xs border border-[#E2E8F0]"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                <span>Yêu cầu mở phiếu</span>
-                {pendingAdjustmentCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
-                    {pendingAdjustmentCount}
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveStudentStep(6)
+                      setCompanionSubMode("gvbm_tlhn")
+                      setActiveTab("companion_support")
+                    }}
+                    className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
+                      currentSection === "SCHOOL"
+                        ? "bg-[#003B3A] text-white shadow-2xs"
+                        : "text-slate-600 hover:bg-white hover:text-[#003B3A]"
+                    }`}
+                  >
+                    <Users className="w-3.5 h-3.5" />
+                    <span>3. Phối hợp GVBM &amp; Tổ TLHN</span>
+                  </button>
+                </div>
+
+                {/* Hàng 2: Thanh mục phẳng chỉ hiển thị cho phân khu Học sinh (tối giản, không lồng ghép) */}
+                {currentSection === "STUDENT" && (
+                  <div className="flex items-center gap-1 px-3 overflow-x-auto bg-white">
+                    {[
+                      { id: "student_feedback", label: "Phản hồi HS", step: 5 },
+                      { id: "consultations", label: "Lịch hẹn & Tư vấn 1:1", step: 5 },
+                      { id: "skl_psych", label: "Test Holland", step: 2 },
+                      { id: "tracking", label: "Mục tiêu SMART", step: 3 },
+                      { id: "rubric_eval", label: "Đánh giá Rubric", step: 7 },
+                      { id: "requests", label: pendingAdjustmentCount > 0 ? `Mở phiếu (${pendingAdjustmentCount})` : "Mở phiếu", step: 6 },
+                      { id: "sos", label: helpRequests.length > 0 ? `Hỗ trợ SOS (${helpRequests.length})` : "Hỗ trợ SOS", step: 6 },
+                    ].map(item => {
+                      const isActive = activeTab === item.id || (item.id === "tracking" && (activeTab === "goal_extended" || activeTab === "unlocks"))
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveStudentStep(item.step)
+                            setActiveTab(item.id as any)
+                            if (item.id === "rubric_eval") loadClassTermEvaluations()
+                            if (item.id === "requests") loadClassAdjustmentRequests()
+                          }}
+                          className={`px-3 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                            isActive
+                              ? item.id === "sos"
+                                ? "border-rose-600 text-rose-700"
+                                : "border-[#008B85] text-[#003B3A]"
+                              : "border-transparent text-slate-500 hover:text-slate-800"
+                          }`}
+                        >
+                          {item.label}
+                        </button>
+                      )
+                    })}
+                  </div>
                 )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("sos")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                  activeTab === "sos"
-                    ? "bg-rose-600 text-white"
-                    : "text-slate-600 hover:text-rose-700"
-                }`}
-              >
-                <span>Hỗ trợ khẩn (SOS)</span>
-                {helpRequests.length > 0 && (
-                  <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                    activeTab === "sos" ? "bg-white/25 text-white" : "bg-rose-100 text-rose-700"
-                  }`}>
-                    {helpRequests.length}
-                  </span>
-                )}
-              </button>
-            </div>
-          )}
+              </div>
+            )
+          })()}
         </>
       )}
 
@@ -1869,7 +1838,7 @@ export default function TeacherAdvisoryPage() {
             />
           ) : selectedStudentId ? (
             <TeacherTriPartyHub
-              stageMode="B5_B6"
+              stageMode="PARENT_ONLY"
               studentId={selectedStudentId}
               studentName={activeStudent?.studentName}
               studentCode={activeStudent?.studentCode}
@@ -1914,152 +1883,74 @@ export default function TeacherAdvisoryPage() {
 
       {/* ----------------- TAB 1: THEO DÕI MỤC TIÊU HIỂN THỊ THEO TỪNG HỌC SINH ----------------- */}
       {activeTab === "tracking" && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-6">
-          
-          {/* CLASS SUBMISSION STATS & COLOR-CODED STUDENT SELECTOR */}
-          <div className="bg-white rounded-3xl p-5 border-2 border-slate-200 shadow-sm space-y-4">
-            
-            {/* Executive Class Statistics Bar */}
-            <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-3.5 text-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
+        <div className="bg-white rounded-2xl p-5 border border-[#E2E8F0] shadow-xs space-y-5 tabular-nums">
+
+          {/* Dải tiến độ nộp phiếu gọn 1 dòng — Không lặp lại danh sách chọn HS trên cùng */}
+          <div className="bg-[#F8FAFC] rounded-xl px-4 py-3 border border-[#E2E8F0] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3 min-w-0">
+                <span className="text-xs font-bold text-[#003B3A]">
+                  Tiến độ nộp phiếu lớp {selectedClass?.className}
+                </span>
+                <span className="text-xs text-slate-600">
+                  Đã nộp: <strong className="text-emerald-700">{submittedCount}/{students.length} HS</strong> ({submissionPercent}%)
+                </span>
+                <div className="w-28 h-1.5 bg-slate-200 rounded-full overflow-hidden hidden sm:block">
+                  <div
+                    className="h-full bg-[#008B85] rounded-full transition-all duration-500"
+                    style={{ width: `${submissionPercent}%` }}
+                  />
+                </div>
+                {notSubmittedCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSubmissionFilter(prev => (prev === "NOT_SUBMITTED" ? "ALL" : "NOT_SUBMITTED"))
+                    }
+                    className={`text-xs font-semibold px-2.5 py-1 rounded-lg border transition-colors cursor-pointer ${
+                      submissionFilter === "NOT_SUBMITTED"
+                        ? "bg-amber-600 text-white border-amber-600"
+                        : "bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100"
+                    }`}
+                  >
+                    Chưa nộp: {notSubmittedCount} HS {submissionFilter === "NOT_SUBMITTED" ? "▲" : "▼"}
+                  </button>
+                )}
+              </div>
+
               <a
                 href={`/api/advisory/export-observation-book?classId=${selectedClassId}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-extrabold text-xs shadow-sm transition-all"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#003B3A] hover:bg-[#00524F] text-white font-semibold text-xs transition-colors shrink-0"
               >
-                <span>📖</span> Xuất Sổ Quan Sát GVCN (PDF)
+                <FileText className="w-3.5 h-3.5" />
+                <span>Xuất Sổ Quan Sát GVCN (PDF)</span>
               </a>
-                <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center font-black text-base text-teal-700 shrink-0">
-                  📊
-                </div>
-                <div>
-                  <h3 className="font-black text-sm text-slate-800">
-                    Thống Kê Tiến Độ Nộp Phiếu Mục Tiêu: {selectedClass?.className}
-                  </h3>
-                  <p className="text-xs text-slate-500 font-medium mt-0.5">
-                    Tổng số: <strong>{students.length} học sinh</strong> • Đã nộp: <strong className="text-emerald-700">{submittedCount} HS</strong> ({submissionPercent}%)
-                  </p>
-                </div>
-              </div>
-
-              {/* Stat badges */}
-              <div className="flex items-center gap-2">
-                <div className="bg-emerald-50/90 px-3 py-1.5 rounded-xl border border-emerald-200 text-center min-w-24">
-                  <span className="text-[10px] font-black uppercase text-emerald-700 block">Đã Nộp Phiếu</span>
-                  <span className="text-xs font-black text-emerald-800">{submittedCount} / {students.length} HS</span>
-                </div>
-                <div className="bg-emerald-50/90 px-3 py-1.5 rounded-xl border border-emerald-200 text-center min-w-24">
-                  <span className="text-[10px] font-black uppercase text-amber-700 block">Chưa Nộp</span>
-                  <span className="text-xs font-black text-amber-800">{notSubmittedCount} HS</span>
-                </div>
-              </div>
             </div>
 
-            {/* Visual Progress Bar */}
-            <div className="space-y-1">
-              <div className="flex justify-between text-[11px] font-black text-slate-500 uppercase">
-                <span>Tỷ lệ hoàn thành nộp bài cả lớp</span>
-                <span className="text-teal-700 font-extrabold">{submissionPercent}%</span>
-              </div>
-              <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200">
-                <div 
-                  className="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-700" 
-                  style={{ width: `${submissionPercent}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Quick Filters & Student Color-Coded Pills */}
-            <div className="space-y-3 pt-2 border-t border-slate-100">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                  <User className="w-4 h-4 text-teal-600" />
-                  <span>DANH SÁCH HỌC SINH LỚP ({filteredStudents.length} HS):</span>
-                </span>
-
-                {/* Filter buttons */}
-                <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs font-black">
-                  <button
-                    type="button"
-                    onClick={() => setSubmissionFilter("ALL")}
-                    className={`px-3 py-1 rounded-lg transition-all ${
-                      submissionFilter === "ALL" ? "bg-[#003B3A] text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    Tất cả ({students.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSubmissionFilter("SUBMITTED")}
-                    className={`px-3 py-1 rounded-lg transition-all ${
-                      submissionFilter === "SUBMITTED" ? "bg-emerald-600 text-white shadow-xs" : "text-emerald-800 hover:text-emerald-950"
-                    }`}
-                  >
-                    🟢 Đã nộp ({submittedCount})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSubmissionFilter("NOT_SUBMITTED")}
-                    className={`px-3 py-1 rounded-lg transition-all ${
-                      submissionFilter === "NOT_SUBMITTED" ? "bg-slate-700 text-white shadow-xs" : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    ⚪ Chưa nộp ({notSubmittedCount})
-                  </button>
-                </div>
-              </div>
-
-              {/* Student Color-Coded Pills Grid */}
-              <div className="flex flex-wrap gap-2 pt-1 max-h-56 overflow-y-auto pr-1">
-                {filteredStudents.map((st, idx) => {
-                  const isSubmitted = submittedStudentCodes.includes(st.studentCode)
-                  const isSelected = st.id === selectedStudentId
-
-                  return (
-                    <StudentSnapshotPopover
+            {/* Chỉ xổ danh sách gọn khi GV bấm xem đúng các HS chưa nộp phiếu */}
+            {submissionFilter === "NOT_SUBMITTED" && notSubmittedCount > 0 && (
+              <div className="pt-2 border-t border-[#E2E8F0] flex flex-wrap items-center gap-2 text-xs">
+                <span className="text-slate-500 font-medium">Chọn nhanh HS chưa nộp:</span>
+                {students
+                  .filter(st => !submittedStudentCodes.includes(st.studentCode))
+                  .map(st => (
+                    <button
                       key={st.id}
-                      student={{
-                        id: st.id,
-                        studentCode: st.studentCode,
-                        studentName: st.studentName,
-                        className: activeClass?.name,
-                        grade: String(currentGrade)
-                      }}
-                      targetScore={8.0}
-                      currentScore={isSubmitted ? 8.2 : 7.4}
+                      type="button"
+                      onClick={() => setSelectedStudentId(st.id)}
+                      className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                        st.id === selectedStudentId
+                          ? "bg-[#003B3A] text-white border-[#003B3A]"
+                          : "bg-white text-slate-700 border-slate-200 hover:border-[#008B85]"
+                      }`}
                     >
-                      <button
-                        type="button"
-                        onClick={() => setSelectedStudentId(st.id)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 border shadow-xs cursor-pointer ${
-                          isSelected
-                            ? "ring-2 ring-[#003B3A] shadow-md scale-105 z-10 "
-                            : "hover:scale-102 "
-                        }${
-                          isSubmitted
-                            ? "bg-emerald-100 text-emerald-900 border-emerald-300 hover:bg-emerald-200"
-                            : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"
-                        }`}
-                      >
-                        {isSubmitted ? (
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-label="Đã hoàn thành mục tiêu" />
-                        ) : (
-                          <Circle className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-label="Chưa hoàn thành" />
-                        )}
-                        <span>{idx + 1}. {st.studentName}</span>
-                        {isSubmitted && (
-                          <span className="text-[10px] bg-emerald-600 text-white px-1.5 py-0.5 rounded-full font-black inline-flex items-center">
-                            <Check className="w-2.5 h-2.5" />
-                          </span>
-                        )}
-                      </button>
-                    </StudentSnapshotPopover>
-                  )
-                })}
+                      {st.studentName} ({st.studentCode})
+                    </button>
+                  ))}
               </div>
-            </div>
-
+            )}
           </div>
 
 

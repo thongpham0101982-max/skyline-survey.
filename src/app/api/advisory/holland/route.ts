@@ -212,12 +212,14 @@ export async function GET(req: Request) {
       rel.student.studentCode || ""
     )
 
-    const hydrated = rows.map(r => hydrateAssessmentRow(r, caller.actorRole)).filter(Boolean)
+    const hydrated = rows
+      .map(r => hydrateAssessmentRow(r, caller.actorRole))
+      .filter((r): r is NonNullable<ReturnType<typeof hydrateAssessmentRow>> => Boolean(r))
 
-    // Parent RBAC: Parents see completed assessments (published by CVHT or completed by student)
+    // Parent RBAC: Parents see completed assessments published to parents
     const visibleCompleted =
       caller.actorRole === "PARENT"
-        ? hydrated.filter(r => r.status === "COMPLETED" && (r.isPublishedToParent || r.hollandCode))
+        ? hydrated.filter(r => r.status === "COMPLETED" && Boolean(r.isPublishedToParent))
         : hydrated.filter(r => r.status === "COMPLETED")
 
     const activeDraft =
