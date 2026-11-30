@@ -365,10 +365,14 @@ export function WeeklyReportClient({
       "Dự kiến HT": it.expectedCompletion || "",
       "Tiến độ":
         it.progress === "COMPLETED"
-          ? "Hoàn thành"
+          ? "Đã hoàn thành"
+          : it.progress === "OVERDUE"
+          ? "Trễ tiến độ"
           : it.progress === "DOING"
           ? "Đang thực hiện"
-          : "Chưa bắt đầu",
+          : it.progress === "STARTED"
+          ? "Đã bắt đầu"
+          : "Chưa thực hiện",
       "Trạng thái xác nhận":
         it.meta.confirmStatus === "DIRECTOR_CONFIRMED"
           ? "Giám đốc Ban đã xác nhận"

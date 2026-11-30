@@ -76,18 +76,24 @@ describe("positionProgressMatrix", () => {
 
     // 1. Trắng — Chưa thực hiện
     expect(deriveMatrixCellStatus([], [])).toBe("NOT_STARTED")
-    // 2. Xanh — Đã hoàn thành
-    expect(deriveMatrixCellStatus([baseReport], [])).toBe("COMPLETED")
-    // 3. Vàng lợt — Đã bắt đầu (có task mới giao hoặc báo cáo NOT_STARTED)
-    expect(deriveMatrixCellStatus([], [baseTask])).toBe("STARTED")
     expect(
       deriveMatrixCellStatus([{ ...baseReport, progress: "NOT_STARTED" }], [])
+    ).toBe("NOT_STARTED")
+    // 2. Xanh — Đã hoàn thành
+    expect(deriveMatrixCellStatus([baseReport], [])).toBe("COMPLETED")
+    // 3. Vàng lợt — Đã bắt đầu (có task mới giao hoặc báo cáo STARTED)
+    expect(deriveMatrixCellStatus([], [baseTask])).toBe("STARTED")
+    expect(
+      deriveMatrixCellStatus([{ ...baseReport, progress: "STARTED" }], [])
     ).toBe("STARTED")
     // 4. Vàng đậm — Đang thực hiện
     expect(
       deriveMatrixCellStatus([{ ...baseReport, progress: "DOING" }], [])
     ).toBe("IN_PROGRESS")
     // 5. Đỏ — Trễ tiến độ (ưu tiên cao nhất)
+    expect(
+      deriveMatrixCellStatus([{ ...baseReport, progress: "OVERDUE" }], [])
+    ).toBe("OVERDUE")
     expect(
       deriveMatrixCellStatus(
         [{ ...baseReport, progress: "DOING", isOverdue: true }],
