@@ -463,7 +463,41 @@ export default function StudentHollandCareerHub({
             </div>
           </div>
 
-          {/* Section 1: Periodic Evaluation Basis & Advisor Review */}
+          {/* Section 1: Full Interactive Holland RIASEC Result Viewer */}
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+            <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center gap-2">
+              <BookOpen className="w-4 h-4 text-[#003B3A]" />
+              <h3 className="text-sm font-bold text-[#003B3A]">
+                Chi tiết Kết quả Khảo sát Holland (RIASEC) & Gợi ý Nghề nghiệp ILO
+              </h3>
+            </div>
+            <div className="p-4">
+              {holland ? (
+                <TeacherHollandResultViewer
+                  compactHeader
+                  data={{
+                    studentName: displayName,
+                    studentCode: displayCode,
+                    className: displayClass,
+                    submittedAt: holland.submittedAt,
+                    status: holland.status,
+                    hollandCode: holland.hollandCode,
+                    scores: holland.scores,
+                    maxScorePerGroup: 18,
+                    combinedInterpretation:
+                      holland.reportSummary?.combinedInterpretation || null,
+                    studentReflection: holland.studentReflection || null
+                  }}
+                />
+              ) : (
+                <div className="py-8 text-center text-xs text-slate-500">
+                  Học sinh <span className="font-semibold text-slate-700">{displayName}</span> chưa hoàn thành bài Khảo sát Holland (RIASEC) trên Cổng Học sinh.
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Section 2: Periodic Evaluation Basis & Advisor Review */}
           <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
             <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -776,7 +810,7 @@ export default function StudentHollandCareerHub({
             )}
           </div>
 
-          {/* Section 3: Career Intensive Counseling Log (from Counseling Teacher / Tổ TLHN) */}
+          {/* Section 4: Career Intensive Counseling Log (from Counseling Teacher / Tổ TLHN) */}
           <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
             <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -862,40 +896,6 @@ export default function StudentHollandCareerHub({
                 ))}
               </div>
             )}
-          </div>
-
-          {/* Section 4: Full Interactive Holland RIASEC Result Viewer */}
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
-            <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center gap-2">
-              <BookOpen className="w-4 h-4 text-[#003B3A]" />
-              <h3 className="text-sm font-bold text-[#003B3A]">
-                Chi tiết Kết quả Khảo sát Holland (RIASEC) & Gợi ý Nghề nghiệp ILO
-              </h3>
-            </div>
-            <div className="p-4">
-              {holland ? (
-                <TeacherHollandResultViewer
-                  compactHeader
-                  data={{
-                    studentName: displayName,
-                    studentCode: displayCode,
-                    className: displayClass,
-                    submittedAt: holland.submittedAt,
-                    status: holland.status,
-                    hollandCode: holland.hollandCode,
-                    scores: holland.scores,
-                    maxScorePerGroup: 18,
-                    combinedInterpretation:
-                      holland.reportSummary?.combinedInterpretation || null,
-                    studentReflection: holland.studentReflection || null
-                  }}
-                />
-              ) : (
-                <div className="py-8 text-center text-xs text-slate-500">
-                  Học sinh <span className="font-semibold text-slate-700">{displayName}</span> chưa hoàn thành bài Khảo sát Holland (RIASEC) trên Cổng Học sinh.
-                </div>
-              )}
-            </div>
           </div>
         </div>
       )}
