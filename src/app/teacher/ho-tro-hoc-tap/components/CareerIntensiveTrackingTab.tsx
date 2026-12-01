@@ -17,12 +17,14 @@ import {
   Eye,
   Send,
   AlertCircle,
-  User
+  User,
+  UserPlus
 } from "lucide-react"
 import * as XLSX from "xlsx"
 import toast from "react-hot-toast"
 import { ACADEMIC_MONTHS, MONTH_WEEKS_CONFIG } from "../academic-calendar"
 import TeacherHollandResultViewer from "@/components/advisory/TeacherHollandResultViewer"
+import CareerGuidanceAssignmentPanel from "@/components/advisory/CareerGuidanceAssignmentPanel"
 
 export const isCareerIntensiveTarget = (t: any): boolean => {
   if (!t) return false
@@ -148,6 +150,7 @@ export function CareerIntensiveTrackingTab({
 
   // Add new career case modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
+  const [isAssignModalOpen, setIsAssignModalOpen] = useState(false)
   const [addClassId, setAddClassId] = useState("")
   const [addClassStudents, setAddClassStudents] = useState<any[]>([])
   const [loadingAddStudents, setLoadingAddStudents] = useState(false)
@@ -597,6 +600,14 @@ export function CareerIntensiveTrackingTab({
             >
               <Plus className="h-4 w-4 text-[#5EEAD4]" />
               <span>Thêm ca hướng nghiệp đặc thù</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsAssignModalOpen(true)}
+              className="bg-[#008B85] hover:bg-[#00736E] text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <UserPlus className="h-4 w-4 text-white" />
+              <span>Phân công GV hướng nghiệp</span>
             </button>
             <button
               type="button"
@@ -1591,6 +1602,26 @@ export function CareerIntensiveTrackingTab({
                   })
               )}
             </div>
+          </div>
+        </div>
+      )}
+      {isAssignModalOpen && (
+        <div
+          className="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+          onClick={() => setIsAssignModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-2xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <CareerGuidanceAssignmentPanel
+              academicYearId={academicYearId}
+              isModal
+              onClose={() => setIsAssignModalOpen(false)}
+              onAssigned={() => {
+                onRefresh()
+              }}
+            />
           </div>
         </div>
       )}

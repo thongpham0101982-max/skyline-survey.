@@ -6,6 +6,7 @@ import SklPsychStatsDashboard from "@/components/advisory/SklPsychStatsDashboard
 import AdvisoryJourneyTab from "@/components/advisory/AdvisoryJourneyTab"
 import UnifiedStudentProgressMatrix from "@/components/advisory/UnifiedStudentProgressMatrix"
 import AdminAdvisoryRolePreview, { type AdminRoleViewMode } from "@/components/advisory/AdminAdvisoryRolePreview"
+import CareerGuidanceAssignmentPanel from "@/components/advisory/CareerGuidanceAssignmentPanel"
 import * as XLSX from "xlsx"
 import { 
   Compass,
@@ -1282,16 +1283,19 @@ function AdminAdvisoryDashboardContent() {
       {/* TAB SKL_PSYCH: THỐNG KÊ HƯỚNG NGHIỆP • SKL_PSYCH (5 BỘ CÔNG CỤ CHUẨN HÓA) */}
       {/* ========================================================================= */}
       {activeTab === "skl_psych" && (
-        <SklPsychStatsDashboard
-          role="ADMIN"
-          academicYearId={selectedAcademicYearId}
-          defaultCampusId={selectedCampusId || "ALL"}
-          campusesList={campuses.map((cp: any) => ({
-            id: cp.id,
-            campusName: cp.campusName || cp.name || "Cơ sở",
-            campusCode: cp.campusCode
-          }))}
-        />
+        <div className="space-y-6">
+          <CareerGuidanceAssignmentPanel academicYearId={selectedAcademicYearId} />
+          <SklPsychStatsDashboard
+            role="ADMIN"
+            academicYearId={selectedAcademicYearId}
+            defaultCampusId={selectedCampusId || "ALL"}
+            campusesList={campuses.map((cp: any) => ({
+              id: cp.id,
+              campusName: cp.campusName || cp.name || "Cơ sở",
+              campusCode: cp.campusCode
+            }))}
+          />
+        </div>
       )}
 
       {/* TAB 1: QUẢN LÝ PHIẾU MẪU MỤC TIÊU (K1, K2, K3, K4-5, K6-8, K9-12) */}
