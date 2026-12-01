@@ -4,6 +4,7 @@ import { getStudentSession } from "@/lib/student-session"
 import { matchCategoryKey } from "@/lib/advisory/advisoryWeights"
 import {
   parseStudentGoalTargets,
+  resolveCanonicalSubjectKey,
   resolveTargetForSubject,
   type GoalInputRecord
 } from "@/lib/advisory/goal-target-parser"
@@ -54,6 +55,14 @@ interface SubjectTargetItem {
   note?: string
 }
 
+interface PeriodScoresMap {
+  KSĐN: number | null
+  GK1: number | null
+  CK1: number | null
+  GK2: number | null
+  CK2: number | null
+}
+
 interface ComparisonResult {
   subjectId: string
   subjectName: string
@@ -61,6 +70,10 @@ interface ComparisonResult {
   targetScore: number | null
   targetSource: string
   actualScore: number | null
+  periodScores: PeriodScoresMap
+  periodDelta: number | null
+  periodDeltaLabel: string | null
+  isExplicitGoalSubject: boolean
   componentScores: unknown[]
   benchmarkScore: number
   delta: number | null
@@ -341,6 +354,58 @@ export async function GET(request: Request) {
         }
       }
 
+      // Đọc điểm của đầy đủ 5 đợt kiểm tra (KSĐN, GK1, CK1, GK2, CK2) cho môn học này
+      const getScoreForPeriod = (periodCode: string, checkpointCode: string): number | null => {
+        const matched = gradeEntries.find(e => {
+          if (e.subjectId !== subId) return false
+          const ep = (e.evaluationPeriod || "").toUpperCase().trim()
+          return (
+            ep === periodCode ||
+            ep === checkpointCode ||
+            (periodCode === "KSĐN" && ep === "KSDN") ||
+            (periodCode === "CK2" && ep === "CUOI_KY_2")
+          )
+        })
+        if (matched?.compositeScore == null || Number.isNaN(Number(matched.compositeScore))) return null
+        return Math.round(Number(matched.compositeScore) * 10) / 10
+      }
+
+      const periodScores: PeriodScoresMap = {
+        KSĐN: getScoreForPeriod("KSĐN", "DAU_NAM"),
+        GK1: getScoreForPeriod("GK1", "GIUA_KY_1"),
+        CK1: getScoreForPeriod("CK1", "CUOI_KY_1"),
+        GK2: getScoreForPeriod("GK2", "GIUA_KY_2"),
+        CK2: getScoreForPeriod("CK2", "CUOI_NAM")
+      }
+
+      // Tính Độ lệch (Δ) dựa vào 2 kỳ gần nhất có điểm của môn học
+      const chronologicalScored: Array<{ code: string; score: number }> = []
+      const periodOrder: Array<keyof PeriodScoresMap> = ["KSĐN", "GK1", "CK1", "GK2", "CK2"]
+      for (const pCode of periodOrder) {
+        const val = periodScores[pCode]
+        if (val != null) {
+          chronologicalScored.push({ code: pCode, score: val })
+        }
+      }
+
+      let periodDelta: number | null = null
+      let periodDeltaLabel: string | null = null
+      if (chronologicalScored.length >= 2) {
+        const latest = chronologicalScored[chronologicalScored.length - 1]
+        const prev = chronologicalScored[chronologicalScored.length - 2]
+        periodDelta = Math.round((latest.score - prev.score) * 10) / 10
+        periodDeltaLabel = `${latest.code} vs ${prev.code}`
+      } else if (chronologicalScored.length === 1) {
+        periodDeltaLabel = `Mới có ${chronologicalScored[0].code}`
+      }
+
+      // Xác định môn có gắn trực tiếp với mục tiêu học tập của HS hay không (để highlight nổi bật)
+      const canonicalKey = resolveCanonicalSubjectKey(subName, subCode)
+      const isExplicitGoalSubject = Boolean(
+        (canonicalKey && parsedGoals.mentionedSubjectKeys.includes(canonicalKey)) ||
+          (canonicalKey && parsedGoals.subjectTargets[canonicalKey])
+      )
+
       comparisons.push({
         subjectId: sub.id,
         subjectName: sub.subjectName || sub.name || "Môn học",
@@ -348,6 +413,10 @@ export async function GET(request: Request) {
         targetScore,
         targetSource,
         actualScore,
+        periodScores,
+        periodDelta,
+        periodDeltaLabel,
+        isExplicitGoalSubject,
         componentScores: parsedComponentScores,
         benchmarkScore,
         delta,
@@ -358,8 +427,11 @@ export async function GET(request: Request) {
       })
     })
 
-    // Sắp xếp các môn có điểm trước, môn chưa đạt lên đầu để ưu tiên cố vấn
+    // Sắp xếp: ưu tiên môn gắn trực tiếp với mục tiêu học tập lên đầu, sau đó theo mức ưu tiên cố vấn
     comparisons.sort((a, b) => {
+      if (a.isExplicitGoalSubject !== b.isExplicitGoalSubject) {
+        return a.isExplicitGoalSubject ? -1 : 1
+      }
       const order: Record<string, number> = { ALERT: 1, NEED_EFFORT: 2, NO_DATA: 3, ACHIEVED: 4, SURPASSED: 5 }
       return (order[a.status] || 99) - (order[b.status] || 99)
     })

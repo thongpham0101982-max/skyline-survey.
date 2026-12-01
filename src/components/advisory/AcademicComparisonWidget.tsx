@@ -18,6 +18,14 @@ import {
   Flame
 } from "lucide-react"
 
+interface PeriodScoresMap {
+  KSĐN: number | null
+  GK1: number | null
+  CK1: number | null
+  GK2: number | null
+  CK2: number | null
+}
+
 interface ComparisonItem {
   subjectId: string
   subjectName: string
@@ -25,6 +33,10 @@ interface ComparisonItem {
   targetScore: number | null
   targetSource: string
   actualScore: number | null
+  periodScores?: PeriodScoresMap
+  periodDelta?: number | null
+  periodDeltaLabel?: string | null
+  isExplicitGoalSubject?: boolean
   componentScores: unknown[]
   benchmarkScore: number
   delta: number | null
@@ -117,7 +129,7 @@ export function AcademicComparisonWidget({
   const [loading, setLoading] = useState<boolean>(true)
   const [data, setData] = useState<AcademicComparisonData | null>(null)
   const [error, setError] = useState<string>("")
-  const [filterMode, setFilterMode] = useState<"ALL" | "NOT_ACHIEVED" | "ACHIEVED">("ALL")
+  const [filterMode, setFilterMode] = useState<"ALL" | "GOAL_ONLY" | "NOT_ACHIEVED" | "ACHIEVED">("ALL")
 
   useEffect(() => {
     if (defaultPeriod) {
@@ -163,7 +175,12 @@ export function AcademicComparisonWidget({
     fetchComparison(selectedPeriod)
   }, [fetchComparison, selectedPeriod])
 
+  const explicitGoalSubjectsCount = (data?.comparisons || []).filter(item => item.isExplicitGoalSubject).length
+
   const filteredComparisons = (data?.comparisons || []).filter(item => {
+    if (filterMode === "GOAL_ONLY") {
+      return Boolean(item.isExplicitGoalSubject)
+    }
     if (filterMode === "NOT_ACHIEVED") {
       return item.status === "ALERT" || item.status === "NEED_EFFORT"
     }
@@ -416,7 +433,7 @@ export function AcademicComparisonWidget({
               </div>
 
               {/* Bộ lọc trạng thái */}
-              <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs font-bold">
+              <div className="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs font-bold tabular-nums">
                 <button
                   type="button"
                   onClick={() => setFilterMode("ALL")}
@@ -426,6 +443,20 @@ export function AcademicComparisonWidget({
                 >
                   Tất cả ({data?.comparisons.length || 0})
                 </button>
+                {explicitGoalSubjectsCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setFilterMode("GOAL_ONLY")}
+                    className={`px-3 py-1 rounded-lg transition-all cursor-pointer inline-flex items-center gap-1 ${
+                      filterMode === "GOAL_ONLY"
+                        ? "bg-[#D97706] text-white shadow-2xs font-black"
+                        : "text-amber-800 hover:text-amber-950"
+                    }`}
+                  >
+                    <Target className="w-3 h-3" />
+                    <span>Môn mục tiêu ({explicitGoalSubjectsCount})</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setFilterMode("NOT_ACHIEVED")}
@@ -447,133 +478,252 @@ export function AcademicComparisonWidget({
               </div>
             </div>
 
-            {/* Bảng ma trận đối sánh */}
+            {/* Chú thích màu nhấn môn gắn mục tiêu & cách tính Độ lệch Δ */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+              <div className="flex flex-wrap items-center gap-3">
+                {explicitGoalSubjectsCount > 0 && (
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-amber-900 bg-amber-50 border border-amber-300 px-2.5 py-0.5 rounded-full">
+                    <span className="w-2 h-2 rounded-full bg-[#D97706]" />
+                    <span>Dòng nổi bật màu hổ phách: Môn gắn trực tiếp với mục tiêu học tập ({explicitGoalSubjectsCount} môn)</span>
+                  </span>
+                )}
+                <span className="text-slate-500">
+                  Độ lệch (Δ) được tính giữa <strong>2 kỳ kiểm tra gần nhất có điểm</strong>.
+                </span>
+              </div>
+            </div>
+
+            {/* Bảng ma trận đối sánh (Sky-Line Academic Ledger Table) */}
             {filteredComparisons.length === 0 ? (
               <div className="p-8 text-center bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-slate-400 text-xs font-bold">
                 Không có môn học nào thuộc nhóm lọc này.
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-slate-200 shadow-2xs">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-[#003B3A] text-[11px] text-white border-b border-[#003B3A]">
-                    <tr className="text-[11px] font-semibold whitespace-nowrap">
-                      <th className="p-3.5 pl-4 font-semibold">Môn Học</th>
-                      <th className="p-3.5 text-center font-semibold">Điểm Kiểm Tra</th>
-                      <th className="p-3.5 text-center font-semibold">Độ Lệch (Δ)</th>
-                      <th className="p-3.5 text-center font-semibold">Trạng Thái</th>
-                      <th className="p-3.5 font-semibold">Nhận Xét Của Thầy/Cô Bộ Môn</th>
-                      {isTeacherView && <th className="p-3.5 pr-4 text-center font-semibold">Hành Động Cố Vấn</th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E2E8F0] bg-white">
-                    {filteredComparisons.map((row) => {
-                      const isAlert = row.status === "ALERT"
-                      const isNeedEffort = row.status === "NEED_EFFORT"
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left border-collapse tabular-nums">
+                    <thead className="bg-[#003B3A] border-b border-[#003B3A]">
+                      <tr className="text-[11px] font-semibold whitespace-nowrap">
+                        <th className="py-3 pl-4 pr-3 font-semibold text-white">Môn học</th>
+                        {(["KSĐN", "GK1", "CK1", "GK2", "CK2"] as const).map((pCode) => {
+                          const isCurCol = selectedPeriod === pCode
+                          return (
+                            <th
+                              key={pCode}
+                              className={`py-3 px-2.5 text-center font-semibold ${
+                                isCurCol ? "bg-[#005854] text-[#5EEAD4]" : "text-teal-100"
+                              }`}
+                            >
+                              {pCode}
+                            </th>
+                          )
+                        })}
+                        <th className="py-3 px-3 text-center font-semibold text-[#5EEAD4]">
+                          Độ lệch (Δ)
+                        </th>
+                        <th className="py-3 px-3 text-center font-semibold text-[#5EEAD4]">
+                          Trạng thái
+                        </th>
+                        <th className="py-3 px-3 font-semibold text-teal-100">
+                          Nhận xét của Thầy/Cô bộ môn
+                        </th>
+                        {isTeacherView && (
+                          <th className="py-3 pl-3 pr-4 text-center font-semibold text-white">
+                            Thao tác
+                          </th>
+                        )}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
+                      {filteredComparisons.map((row) => {
+                        const isAlert = row.status === "ALERT"
+                        const isNeedEffort = row.status === "NEED_EFFORT"
+                        const isGoalLinked = Boolean(row.isExplicitGoalSubject)
+                        const pScores = row.periodScores || {
+                          KSĐN: selectedPeriod === "KSĐN" ? row.actualScore : null,
+                          GK1: selectedPeriod === "GK1" ? row.actualScore : null,
+                          CK1: selectedPeriod === "CK1" ? row.actualScore : null,
+                          GK2: selectedPeriod === "GK2" ? row.actualScore : null,
+                          CK2: selectedPeriod === "CK2" ? row.actualScore : null
+                        }
+                        const displayDelta = row.periodDelta !== undefined ? row.periodDelta : null
+                        const displayDeltaLabel = row.periodDeltaLabel || null
 
-                      return (
-                        <tr
-                          key={row.subjectId}
-                          className={`hover:bg-slate-50/80 transition-colors ${
-                            isAlert ? "bg-rose-50/30" : isNeedEffort ? "bg-amber-50/20" : ""
-                          }`}
-                        >
-                          {/* Tên môn */}
-                          <td className="p-3.5 pl-4 font-bold text-slate-900">
-                            <div className="flex items-center gap-2">
-                              <BookOpen className="w-4 h-4 text-teal-600 shrink-0" />
-                              <div>
-                                <span className="text-slate-900 text-xs font-black">{row.subjectName}</span>
-                                {row.benchmarkScore && (
-                                  <span className="text-[10px] text-slate-400 font-medium block">
-                                    Chuẩn trường: {row.benchmarkScore}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </td>
+                        const renderScoreCell = (score: number | null, pCode: string) => {
+                          const isCurCol = selectedPeriod === pCode
+                          if (score == null) {
+                            return (
+                              <span className="text-slate-300 font-normal">—</span>
+                            )
+                          }
+                          const scoreStyle =
+                            score >= 8.0
+                              ? "bg-emerald-50 text-emerald-900 border-emerald-200"
+                              : score >= 6.5
+                              ? "bg-[#F0FDFA] text-[#003B3A] border-[#99F6E4]"
+                              : score >= 5.0
+                              ? "bg-amber-50 text-amber-900 border-amber-200"
+                              : "bg-rose-50 text-rose-900 border-rose-200"
 
-                          {/* Điểm kiểm tra thực tế */}
-                          <td className="p-3.5 text-center font-black">
-                            {row.actualScore != null ? (
-                              <span className={`text-sm px-2.5 py-1 rounded-lg font-black border ${
-                                row.actualScore >= 8.0
-                                  ? "bg-emerald-50 text-emerald-900 border-emerald-200"
-                                  : row.actualScore >= 6.5
-                                  ? "bg-sky-50 text-sky-900 border-sky-200"
-                                  : row.actualScore >= 5.0
-                                  ? "bg-amber-50 text-amber-900 border-amber-200"
-                                  : "bg-rose-50 text-rose-900 border-rose-200"
-                              }`}>
-                                {row.actualScore}
-                              </span>
-                            ) : (
-                              <span className="text-slate-300 font-normal italic">Chờ điểm</span>
-                            )}
-                          </td>
-
-                          {/* Độ lệch Delta */}
-                          <td className="p-3.5 text-center font-black">
-                            {row.delta != null ? (
-                              <span className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-xs ${
-                                row.delta >= 0.5
-                                  ? "text-emerald-700 bg-emerald-100"
-                                  : row.delta >= 0
-                                  ? "text-teal-700 bg-teal-100"
-                                  : row.delta >= -0.9
-                                  ? "text-amber-800 bg-amber-100"
-                                  : "text-rose-700 bg-rose-100 font-black"
-                              }`}>
-                                {row.delta > 0 ? `+${row.delta}` : row.delta}
-                              </span>
-                            ) : (
-                              <span className="text-slate-300">--</span>
-                            )}
-                          </td>
-
-                          {/* Huy hiệu trạng thái */}
-                          <td className="p-3.5 text-center">
-                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-black border ${row.statusBadge}`}>
-                              {row.statusLabel}
+                          return (
+                            <span
+                              className={`inline-flex items-center justify-center min-w-[38px] px-2 py-0.5 rounded-lg text-xs font-bold border ${scoreStyle} ${
+                                isCurCol ? "ring-2 ring-[#00A19A]/40 font-extrabold" : ""
+                              }`}
+                            >
+                              {score}
                             </span>
-                          </td>
+                          )
+                        }
 
-                          {/* Nhận xét của GVBM */}
-                          <td className="p-3.5 text-slate-700 font-medium">
-                            {row.teacherRemark ? (
-                              <div className="flex items-start gap-1.5 max-w-xs">
-                                <MessageSquare className="w-3.5 h-3.5 text-teal-600 shrink-0 mt-0.5" />
-                                <span className="text-[11px] italic leading-tight text-slate-800">
-                                  &ldquo;{row.teacherRemark}&rdquo;
-                                </span>
-                              </div>
-                            ) : (
-                              <span className="text-[11px] text-slate-400 italic">Chưa có nhận xét môn</span>
-                            )}
-                          </td>
-
-                          {/* Hành động Cố vấn dành cho GVCN */}
-                          {isTeacherView && (
-                            <td className="p-3.5 pr-4 text-center">
-                              {(isAlert || isNeedEffort) && onSelectForConsultation ? (
-                                <button
-                                  type="button"
-                                  onClick={() => onSelectForConsultation(row.subjectName, row.delta, row.actualScore, row.targetScore)}
-                                  className="px-2.5 py-1 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-800 text-[11px] font-bold border border-rose-300 transition-all flex items-center gap-1 mx-auto cursor-pointer"
-                                  title="Mở phiên tư vấn 1-1 cho môn này"
+                        return (
+                          <tr
+                            key={row.subjectId}
+                            className={`transition-colors align-middle ${
+                              isGoalLinked
+                                ? "bg-amber-50/75 hover:bg-amber-50 border-l-4 border-l-[#D97706]"
+                                : isAlert
+                                ? "bg-rose-50/35 hover:bg-rose-50/60"
+                                : isNeedEffort
+                                ? "bg-amber-50/20 hover:bg-amber-50/40"
+                                : "hover:bg-[#F8FAFC]"
+                            }`}
+                          >
+                            {/* Tên môn + Highlight mục tiêu */}
+                            <td className="py-3 pl-4 pr-3 font-bold text-slate-900 align-middle">
+                              <div className="flex items-center gap-2.5">
+                                <div
+                                  className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
+                                    isGoalLinked
+                                      ? "bg-[#D97706] text-white shadow-2xs"
+                                      : "bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1]"
+                                  }`}
                                 >
-                                  <Zap className="w-3 h-3 text-rose-600" />
-                                  <span>Tư vấn môn</span>
-                                </button>
+                                  {isGoalLinked ? (
+                                    <Target className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <BookOpen className="w-3.5 h-3.5" />
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span
+                                      className={`text-xs font-extrabold ${
+                                        isGoalLinked ? "text-amber-950" : "text-[#003B3A]"
+                                      }`}
+                                    >
+                                      {row.subjectName}
+                                    </span>
+                                    {isGoalLinked && (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#D97706] text-white shadow-2xs">
+                                        Mục tiêu
+                                      </span>
+                                    )}
+                                  </div>
+                                  <span className="text-[10.5px] text-slate-500 font-medium block mt-0.5">
+                                    Chuẩn trường: {row.benchmarkScore}
+                                    {row.targetScore != null ? ` • Mục tiêu: ${row.targetScore}` : ""}
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+
+                            {/* 5 cột điểm kiểm tra định kỳ: KSĐN, GK1, CK1, GK2, CK2 */}
+                            {(["KSĐN", "GK1", "CK1", "GK2", "CK2"] as const).map((pCode) => (
+                              <td
+                                key={pCode}
+                                className={`py-3 px-2.5 text-center align-middle ${
+                                  selectedPeriod === pCode ? "bg-[#F0FDFA]/50" : ""
+                                }`}
+                              >
+                                {renderScoreCell(pScores[pCode], pCode)}
+                              </td>
+                            ))}
+
+                            {/* Độ lệch (Δ) giữa 2 kỳ gần nhất có điểm */}
+                            <td className="py-3 px-3 text-center align-middle">
+                              {displayDelta != null ? (
+                                <div className="inline-flex flex-col items-center gap-0.5">
+                                  <span
+                                    className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-xs font-extrabold ${
+                                      displayDelta > 0
+                                        ? "text-emerald-700 bg-emerald-100"
+                                        : displayDelta === 0
+                                        ? "text-[#00736E] bg-[#F0FDFA] border border-[#CCFBF1]"
+                                        : displayDelta >= -0.9
+                                        ? "text-amber-800 bg-amber-100"
+                                        : "text-rose-700 bg-rose-100"
+                                    }`}
+                                  >
+                                    {displayDelta > 0 ? `+${displayDelta}` : displayDelta}
+                                  </span>
+                                  {displayDeltaLabel && (
+                                    <span className="text-[10px] font-medium text-slate-400 whitespace-nowrap">
+                                      {displayDeltaLabel}
+                                    </span>
+                                  )}
+                                </div>
                               ) : (
-                                <span className="text-[11px] text-slate-400">Ổn định</span>
+                                <div className="inline-flex flex-col items-center">
+                                  <span className="text-slate-300 font-semibold">—</span>
+                                  {displayDeltaLabel && (
+                                    <span className="text-[10px] font-medium text-slate-400 whitespace-nowrap">
+                                      {displayDeltaLabel}
+                                    </span>
+                                  )}
+                                </div>
                               )}
                             </td>
-                          )}
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
+
+                            {/* Huy hiệu trạng thái */}
+                            <td className="py-3 px-3 text-center align-middle whitespace-nowrap">
+                              <span className={`px-2.5 py-1 rounded-full text-[10.5px] font-bold border ${row.statusBadge}`}>
+                                {row.statusLabel}
+                              </span>
+                            </td>
+
+                            {/* Nhận xét của GVBM */}
+                            <td className="py-3 px-3 text-slate-700 font-medium align-middle">
+                              {row.teacherRemark ? (
+                                <div className="flex items-start gap-1.5 max-w-xs">
+                                  <MessageSquare className="w-3.5 h-3.5 text-[#00A19A] shrink-0 mt-0.5" />
+                                  <span className="text-[11px] italic leading-tight text-slate-800">
+                                    &ldquo;{row.teacherRemark}&rdquo;
+                                  </span>
+                                </div>
+                              ) : (
+                                <span className="text-[11px] text-slate-400 italic">Chưa có nhận xét môn</span>
+                              )}
+                            </td>
+
+                            {/* Hành động Cố vấn dành cho GVCN */}
+                            {isTeacherView && (
+                              <td className="py-3 pl-3 pr-4 text-center align-middle whitespace-nowrap">
+                                {(isAlert || isNeedEffort || isGoalLinked) && onSelectForConsultation ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onSelectForConsultation(row.subjectName, row.delta, row.actualScore, row.targetScore)}
+                                    className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all flex items-center gap-1 mx-auto cursor-pointer ${
+                                      isAlert || isNeedEffort
+                                        ? "bg-rose-100 hover:bg-rose-200 text-rose-800 border-rose-300"
+                                        : "bg-amber-100 hover:bg-amber-200 text-amber-900 border-amber-300"
+                                    }`}
+                                    title="Mở phiên tư vấn 1-1 cho môn này"
+                                  >
+                                    <Zap className={`w-3 h-3 ${isAlert || isNeedEffort ? "text-rose-600" : "text-amber-700"}`} />
+                                    <span>Tư vấn môn</span>
+                                  </button>
+                                ) : (
+                                  <span className="text-[11px] text-slate-400">Ổn định</span>
+                                )}
+                              </td>
+                            )}
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>

@@ -32,6 +32,8 @@ export interface ParsedGoalTargetsResult {
   extractedRulesSummary: string[]
   /** Primary verbatim academic goal text */
   primaryGoalText: string
+  /** Canonical subject keys explicitly mentioned in the student's academic goal text (e.g. "thi hsg lí" -> ["VAT_LI"]) */
+  mentionedSubjectKeys: string[]
 }
 
 export function stripVietnameseAccents(input: string): string {
@@ -338,6 +340,41 @@ export function parseStudentGoalTargets(
     academicGoals.find(g => g.targetText && g.targetText.trim().length > 0)?.targetText?.trim() ||
     "Chưa nhập mục tiêu học tập"
 
+  // Nhận diện các môn học được nhắc đích danh trong nội dung mục tiêu (kể cả khi không ghi điểm số, VD: "thi hsg lí", "ôn thi Toán Anh")
+  const mentionedSet = new Set<string>(Object.keys(subjectTargets))
+  const combinedAcademicGoalText = stripVietnameseAccents(
+    academicGoals
+      .map(g =>
+        [
+          g.targetText,
+          g.smartSpecific,
+          g.metaTargetValue,
+          g.metaActionPlanText,
+          ...(g.actionTexts || [])
+        ]
+          .filter(Boolean)
+          .join(" ")
+      )
+      .join(" ")
+  )
+
+  if (combinedAcademicGoalText) {
+    // Tránh bắt nhầm từ phổ thông như "ly do", "tam ly", "su dung", "dia diem", "anh huong", "tin nhan", "sinh hoat", "hoa binh"
+    const cleanedForMention = combinedAcademicGoalText
+      .replace(/\b(ly do|tam ly|quan ly|xu ly|su dung|su kien|dia diem|dia chi|anh huong|tin nhan|thong tin|tu tin|sinh hoat|hoc sinh|thi sinh|hoa binh|van hoa|toan bo|toan dien|toan truong|van de|van dong|nhat ky|chu nhat|thu nhat)\b/gi, " ")
+
+    for (const entry of SUBJECT_ALIASES) {
+      for (const alias of entry.aliases) {
+        const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+        const regex = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, "i")
+        if (regex.test(cleanedForMention)) {
+          mentionedSet.add(entry.canonical)
+          break
+        }
+      }
+    }
+  }
+
   return {
     subjectTargets,
     generalTargetGpa,
@@ -345,7 +382,8 @@ export function parseStudentGoalTargets(
     isSubjectScopedOnly,
     hasAcademicGoal: academicGoals.length > 0,
     extractedRulesSummary,
-    primaryGoalText
+    primaryGoalText,
+    mentionedSubjectKeys: Array.from(mentionedSet)
   }
 }
 
