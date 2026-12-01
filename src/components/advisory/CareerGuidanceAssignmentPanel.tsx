@@ -313,7 +313,7 @@ export default function CareerGuidanceAssignmentPanel({
               {/* Teacher selector */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-700">
-                  1. Chọn Giáo viên phụ trách hướng nghiệp
+                  1. Chọn Giáo viên phụ trách (chỉ GV thuộc Tổ Tâm lý)
                 </label>
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
