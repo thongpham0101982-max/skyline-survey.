@@ -342,27 +342,26 @@ export default function ParentAdvisoryClient({
 
   return (
     <div className="max-w-[1360px] mx-auto space-y-4 font-sans text-slate-800 pb-12">
-      {/* 1. COMPACT MODERN HEADER BANNER */}
-      <div
-        className="rounded-2xl px-5 py-4 text-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3 relative overflow-hidden"
-        style={{ background: campusTheme.headerGradient }}
-      >
+      {/* 1. SKY-LINE ACADEMIC LEDGER MASTHEAD */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#003B3A] px-5 py-4 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-[11px] font-semibold text-teal-100 uppercase tracking-wider">
-            <Compass className="w-3.5 h-3.5 text-amber-300" />
-            <span>Parent Portal • Cố Vấn Học Tập 3 Bên</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#003B3A] text-[#5EEAD4]">
+              <Compass className="w-3.5 h-3.5" />
+              <span>Cổng Phụ huynh • Cố vấn học tập 3 bên</span>
+            </span>
           </div>
-          <h1 className="text-lg sm:text-xl font-bold tracking-tight">
-            Theo Dõi Cố Vấn & Mục Tiêu Đồng Hành
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-[#003B3A]">
+            Theo dõi Cố vấn & Mục tiêu đồng hành
           </h1>
-          <p className="text-xs text-teal-100/90 max-w-2xl">
-            Liên thông dữ liệu giữa <strong className="text-white">Gia Đình ⇄ CVCN ⇄ Học Sinh</strong>: Mục tiêu SMART, Sổ theo dõi tiến độ 1:1 & kế hoạch hành động.
+          <p className="text-xs text-slate-600 max-w-2xl">
+            Liên thông dữ liệu giữa <strong className="text-[#003B3A]">Gia đình ⇄ GVCN ⇄ Học sinh</strong>: Mục tiêu SMART, đối sánh điểm định kỳ, báo cáo Holland và nhật ký tư vấn 1:1.
           </p>
         </div>
 
         <div className="flex items-center gap-2 self-start md:self-center shrink-0">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/95 text-slate-900 shadow-2xs">
-            <School className="w-3.5 h-3.5" style={{ color: campusTheme.primaryColor }} />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#F8FAFC] text-[#003B3A] border border-[#E2E8F0]">
+            <School className="w-3.5 h-3.5 text-[#008B85]" />
             <span>{campusTheme.name}</span>
           </div>
         </div>
@@ -826,7 +825,7 @@ export default function ParentAdvisoryClient({
                 </div>
               ) : (
                 <div className="bg-white rounded-xl border border-slate-200/80 overflow-hidden shadow-2xs">
-                  <table className="w-full text-left border-collapse text-xs">
+                  <table className="w-full text-left border-collapse text-xs tabular-nums">
                     <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
                       <tr className="text-[11px] font-semibold border-b">
                         <th className="py-2.5 px-3 font-semibold">Nhóm Mục Tiêu</th>
@@ -978,8 +977,8 @@ export default function ParentAdvisoryClient({
 
               {trackingLogs.length > 0 && (
                 <div className="bg-white rounded-xl p-4 border border-slate-200/80 shadow-2xs space-y-3">
-                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-                    Nhật Ký Check-in Định Kỳ 4 Mốc Kỳ ({trackingLogs.length})
+                  <h4 className="text-xs font-bold text-[#003B3A]">
+                    Nhật ký check-in định kỳ 4 mốc kỳ ({trackingLogs.length})
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {trackingLogs.map((log: any, idx: number) => (
@@ -1011,9 +1010,9 @@ export default function ParentAdvisoryClient({
 
               {parentHelpRequests.length > 0 && (
                 <div className="bg-white rounded-xl p-4 border border-slate-200/80 shadow-2xs space-y-3">
-                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
+                  <h4 className="text-xs font-bold text-[#003B3A] flex items-center gap-1.5">
                     <Heart className="w-3.5 h-3.5 text-rose-500" />
-                    <span>Yêu Cầu Hỗ Trợ Của Con ({parentHelpRequests.length})</span>
+                    <span>Yêu cầu hỗ trợ của con ({parentHelpRequests.length})</span>
                   </h4>
                   <div className="space-y-2">
                     {parentHelpRequests.map((req: any, idx: number) => (
@@ -1100,7 +1099,7 @@ export default function ParentAdvisoryClient({
                       className="p-3.5 rounded-xl bg-slate-50/60 border border-slate-200/80 space-y-2"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
                           {item.code}
                         </span>
                         <span className="text-xs font-bold text-teal-700">
@@ -1127,7 +1126,7 @@ export default function ParentAdvisoryClient({
 
                 {/* Slim 8-Column Rubric Table */}
                 <div className="overflow-x-auto border border-slate-200/80 rounded-xl">
-                  <table className="w-full text-left border-collapse text-xs">
+                  <table className="w-full text-left border-collapse text-xs tabular-nums">
                     <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
                       <tr className="text-[11px] font-semibold border-b">
                         <th className="py-2.5 px-3 font-semibold">1. Nhóm Mục Tiêu</th>

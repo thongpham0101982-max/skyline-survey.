@@ -470,83 +470,108 @@ export default function StudentGoalPortalPage() {
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6 font-sans text-slate-800 pb-20">
       
-      {/* Top Banner Header */}
-      <div className="bg-gradient-to-r from-[#003B3A] via-[#004D4A] to-[#00A19A] rounded-3xl p-6 text-white shadow-xl space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-black bg-white/20 uppercase tracking-wider">
-            <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-spin" />
-            <span>MỤC TIÊU NĂM HỌC 2026 - 2027 — KHỐI {gradeLevel.replace("K", "")}</span>
+      {/* Sky-Line Academic Ledger Masthead */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#003B3A] p-5 shadow-xs space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#003B3A] text-[#5EEAD4]">
+                <Target className="w-3.5 h-3.5" />
+                <span>Cố vấn học tập • Khối {gradeLevel.replace("K", "")}</span>
+              </span>
+              <span className="text-xs font-semibold text-slate-600">
+                {studentName} {className ? `(${className})` : ""}
+              </span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003B3A]">
+              Kế hoạch phát triển & Mục tiêu cá nhân
+            </h1>
+            <p className="text-xs text-slate-600">
+              Lập mục tiêu SMART năm học, mở khóa hành động 7 ngày và theo dõi đồng hành cùng GVCN & Gia đình.
+            </p>
           </div>
 
-          <div className="flex items-center gap-2 select-grade-level-switcher">
-            <span className="text-xs font-bold text-teal-100">Chuyển xem Khối:</span>
+          <div className="flex flex-wrap items-center gap-2">
             <select
+              aria-label="Chuyển xem khối"
               value={gradeLevel}
               onChange={(e) => {
                 const newG = e.target.value
                 setGradeLevel(newG)
                 if (studentId) fetchGoalsForStudent(studentId, newG)
               }}
-              className="px-3 py-1 rounded-xl bg-white/20 text-white font-extrabold text-xs focus:outline-none border border-white/30 cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] text-[#003B3A] font-semibold text-xs focus:outline-none border border-[#CBD5E1] cursor-pointer"
             >
-              <option value="K1" className="text-slate-800">🎒 Khối 1 (Mẫu Mới)</option>
-              <option value="K2" className="text-slate-800">Khối 2</option>
-              <option value="K3" className="text-slate-800">Khối 3</option>
-              <option value="K4" className="text-slate-800">Khối 4 - 5</option>
-              <option value="K8" className="text-slate-800">Khối 6 - 8</option>
-              <option value="K9" className="text-slate-800">Khối 9 - 12 (Có Mở Khóa)</option>
+              <option value="K1">Khối 1</option>
+              <option value="K2">Khối 2</option>
+              <option value="K3">Khối 3</option>
+              <option value="K4">Khối 4 – 5</option>
+              <option value="K8">Khối 6 – 8</option>
+              <option value="K9">Khối 9 – 12 (Mở khóa SMART)</option>
             </select>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="px-3.5 py-1.5 rounded-xl bg-white/20 text-white font-black text-xs flex items-center gap-1.5 border border-white/30 shadow-xs">
-              🏫 Học sinh: {studentName} {className ? `(${className})` : ""}
-            </span>
 
             <Link
               href="/hocsinh/portal/ho-tro"
-              className="px-3.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-black flex items-center gap-1.5 shadow-md transition-all"
+              className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
             >
-              <Heart className="w-4 h-4 fill-white" />
-              <span>Nút SOS "Em Cần Hỗ Trợ"</span>
+              <Heart className="w-3.5 h-3.5 fill-white" />
+              <span>Hỗ trợ SOS</span>
             </Link>
           </div>
         </div>
 
-        <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">KẾ HOẠCH PHÁT TRIỂN & MỤC TIÊU CÁ NHÂN</h1>
-          <p className="text-xs sm:text-sm text-teal-100 font-medium italic">
-            Hệ thống quản lý mục tiêu học tập, rèn luyện và mở khóa hành động 7 ngày cho học sinh Sky-Line
-          </p>
-        </div>
+        {/* Unified Student Advisory Navigation + Status Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E2E8F0]">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+            <Link
+              href="/hocsinh/portal/muc-tieu"
+              className="px-3 py-1.5 rounded-lg bg-[#003B3A] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+            >
+              <Target className="w-3.5 h-3.5 text-[#5EEAD4]" />
+              <span>1. Mục tiêu SMART</span>
+            </Link>
+            <Link
+              href="/hocsinh/portal/nhat-ky-co-van"
+              className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-white hover:text-[#003B3A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>2. Nhật ký cố vấn & Phản chiếu</span>
+            </Link>
+            <Link
+              href="/hocsinh/portal/khao-sat-holland"
+              className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-white hover:text-[#003B3A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>3. Khảo sát Holland</span>
+            </Link>
+          </div>
 
-        {/* Submission Status Badge */}
-        <div className="flex items-center gap-2 pt-2 flex-wrap">
-          {isSubmitted ? (
-            <span className="px-3.5 py-1.5 rounded-full bg-emerald-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-sm border border-emerald-300">
-              <CheckCircle2 className="w-4 h-4 text-emerald-950" />
-              <span>GIAI ĐOẠN 1: ĐÃ GỬI CHO GVCN ({submittedAt})</span>
-            </span>
-          ) : (
-            <span className="px-3.5 py-1.5 rounded-full bg-amber-400 text-amber-950 font-black text-xs flex items-center gap-1.5 shadow-sm">
-              <Clock className="w-4 h-4" />
-              <span>GIAI ĐOẠN 1: ĐANG DỰ THẢO — CHƯA GỬI</span>
-            </span>
-          )}
-
-          {isHighSchool && (
-            <span className="px-3 py-1.5 rounded-full bg-indigo-500/80 text-white font-black text-xs flex items-center gap-1.5">
-              <Key className="w-3.5 h-3.5 text-amber-300" />
-              <span>Áp dụng Giai đoạn 2: Mở khóa mục tiêu</span>
-            </span>
-          )}
+          <div className="flex items-center gap-2 flex-wrap tabular-nums">
+            {isSubmitted ? (
+              <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold text-xs inline-flex items-center gap-1.5 border border-emerald-200">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Đã gửi GVCN ({submittedAt})</span>
+              </span>
+            ) : (
+              <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 font-semibold text-xs inline-flex items-center gap-1.5 border border-amber-200">
+                <Clock className="w-3.5 h-3.5" />
+                <span>Bản nháp — Chưa gửi</span>
+              </span>
+            )}
+            {isHighSchool && (
+              <span className="px-2.5 py-1 rounded-full bg-[#F0FDFA] text-[#00736E] font-semibold text-xs inline-flex items-center gap-1 border border-[#99F6E4]">
+                <Key className="w-3 h-3" />
+                <span>Có Giai đoạn 2: Mở khóa 7 ngày</span>
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-emerald-900 text-xs font-black flex items-center gap-3 animate-bounce shadow-md">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2.5 shadow-xs">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -661,10 +686,10 @@ export default function StudentGoalPortalPage() {
           {isSubmitted && (
             <>
               {isUnlockedForEdit ? (
-                <div className="bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-100 border-2 border-emerald-400 rounded-3xl p-5 text-emerald-950 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-md">
+                <div className="bg-emerald-50 border border-emerald-200 border-l-4 border-l-emerald-600 rounded-2xl p-4 text-emerald-950 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
                   <div className="flex items-center gap-3">
-                    <div className="p-3 bg-emerald-600 text-white rounded-2xl shrink-0 shadow-sm">
-                      <Sparkles className="w-6 h-6 animate-spin" />
+                    <div className="p-2.5 bg-emerald-600 text-white rounded-xl shrink-0">
+                      <CheckCircle2 className="w-5 h-5" />
                     </div>
                     <div>
                       <h3 className="font-black text-sm uppercase text-emerald-950 flex items-center gap-2">
@@ -743,7 +768,7 @@ export default function StudentGoalPortalPage() {
                   <button
                     type="button"
                     onClick={() => setShowRequestModal(true)}
-                    className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white rounded-2xl font-black text-xs shrink-0 shadow-md hover:scale-105 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-500 hover:from-amber-600 hover:to-amber-600 text-white rounded-2xl font-black text-xs shrink-0 shadow-md hover:scale-105 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
                   >
                     <Edit3 className="w-4 h-4" />
                     <span>Yêu Cầu Mở Phiếu Để Hiệu Chỉnh</span>
@@ -1123,16 +1148,16 @@ export default function StudentGoalPortalPage() {
                         <button
                           type="button"
                           onClick={() => setShowRequestModal(true)}
-                          className="w-full sm:w-auto px-6 py-3.5 rounded-2xl font-black text-xs bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-md hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                          className="w-full sm:w-auto px-6 py-3.5 rounded-2xl font-black text-xs bg-gradient-to-r from-amber-500 to-amber-500 hover:from-amber-600 hover:to-amber-600 text-white shadow-md hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
                         >
                           <Edit3 className="w-4 h-4" />
                           <span>YÊU CẦU MỞ PHIẾU ĐỂ HIỆU CHỈNH</span>
                         </button>
                       ) : (
                         <div className="flex items-center gap-2">
-                          <span className="px-4 py-3 rounded-2xl font-black text-xs bg-amber-100 text-amber-900 border border-amber-300 flex items-center gap-2">
-                            <Clock className="w-4 h-4 text-amber-700 animate-spin" />
-                            <span>ĐANG CHỜ GVCN PHÊ DUYỆT MỞ PHIẾU</span>
+                          <span className="px-4 py-2.5 rounded-xl font-semibold text-xs bg-amber-50 text-amber-900 border border-amber-200 inline-flex items-center gap-2">
+                            <Clock className="w-4 h-4 text-amber-600" />
+                            <span>Đang chờ GVCN phê duyệt mở phiếu</span>
                           </span>
                           <button
                             type="button"
@@ -1150,10 +1175,10 @@ export default function StudentGoalPortalPage() {
                       type="button"
                       onClick={handleSaveGoals}
                       disabled={saving}
-                      className="w-full sm:w-auto px-8 py-3.5 rounded-2xl font-black text-xs bg-gradient-to-r from-emerald-600 to-teal-700 hover:from-emerald-700 hover:to-teal-800 text-white shadow-lg shadow-emerald-950/20 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full sm:w-auto px-6 py-3 rounded-xl font-semibold text-xs bg-[#003B3A] hover:bg-[#005250] text-white shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                     >
-                      <Send className="w-4 h-4 text-emerald-200 animate-bounce" />
-                      <span>{saving ? "Đang lưu..." : "LƯU & GỬI LẠI PHIẾU CHO GVCN 🚀"}</span>
+                      <Send className="w-4 h-4 text-[#5EEAD4]" />
+                      <span>{saving ? "Đang lưu..." : "Lưu & gửi phiếu cho GVCN"}</span>
                     </button>
                   ) : (
                     <button
@@ -1282,7 +1307,7 @@ export default function StudentGoalPortalPage() {
 
           {trackingLogs.length > 0 ? (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
+              <table className="w-full text-xs text-left tabular-nums">
                 <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
                   <tr className="text-[11px] font-semibold whitespace-nowrap">
                     <th className="p-3 rounded-l-xl font-semibold">Mốc kiểm tra</th>
@@ -1307,8 +1332,8 @@ export default function StudentGoalPortalPage() {
                         </td>
                         <td className="p-3 font-medium text-slate-800">{log.targetText}</td>
                         <td className="p-3">
-                          <span className="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider bg-teal-100 text-teal-800 border border-teal-200">
-                            {log.progressStatus || "TIẾN TRIỂN TỐT"}
+                          <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#F0FDFA] text-[#00736E] border border-[#99F6E4]">
+                            {log.progressStatus || "Tiến triển tốt"}
                           </span>
                         </td>
                         <td className="p-3 font-semibold text-slate-700 bg-amber-50/40 rounded-xl">
@@ -1395,7 +1420,7 @@ export default function StudentGoalPortalPage() {
                 type="button"
                 onClick={handleSendAdjustmentRequest}
                 disabled={submittingRequest}
-                className="px-6 py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-amber-500 via-amber-600 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white shadow-md hover:scale-105 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+                className="px-6 py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 hover:from-amber-600 hover:to-amber-600 text-white shadow-md hover:scale-105 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
               >
                 <Send className="w-4 h-4" />
                 <span>{submittingRequest ? "Đang gửi yêu cầu..." : "Gửi Yêu Cầu Tới GVCN"}</span>
