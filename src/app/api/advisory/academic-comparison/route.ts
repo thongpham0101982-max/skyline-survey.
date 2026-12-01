@@ -265,7 +265,8 @@ export async function GET(request: Request) {
     let alertCount = 0
     let surpassedCount = 0
 
-    // Duyệt qua từng môn học để map
+    // Duyệt qua từng môn học để map (chỉ lấy đúng các môn thuộc mục tiêu khi HS chỉ đặt mục tiêu môn cụ thể)
+    const includedSubjectIds = new Set<string>()
     subjectMap.forEach((sub, subId) => {
       const entry = currentPeriodEntries.find(e => e.subjectId === subId)
       const subName = sub.subjectName || sub.name || "Môn học"
@@ -273,6 +274,10 @@ export async function GET(request: Request) {
 
       // Xác định Điểm Mục Tiêu căn cứ từ Nội dung mục tiêu của học sinh
       const resolved = resolveTargetForSubject(subName, subCode, parsedGoals)
+      if (!resolved.isGoalSubject) {
+        return
+      }
+      includedSubjectIds.add(subId)
       const targetScore: number | null = resolved.targetScore
       const targetSource = resolved.targetSource
 
@@ -359,11 +364,13 @@ export async function GET(request: Request) {
       return (order[a.status] || 99) - (order[b.status] || 99)
     })
 
-    // 5. Thống kê theo lịch sử tất cả các đợt (Trend Timeline)
+    // 5. Thống kê theo lịch sử tất cả các đợt (Trend Timeline — chỉ tính trên các môn thuộc mục tiêu)
     const historyTimeline = ALL_PERIODS.map(p => {
       const pEntries = gradeEntries.filter(e => {
         const ep = (e.evaluationPeriod || "").toUpperCase()
-        return ep === p.code || ep === p.checkpoint
+        const periodMatch = ep === p.code || ep === p.checkpoint
+        const subjectMatch = includedSubjectIds.size === 0 || includedSubjectIds.has(e.subjectId)
+        return periodMatch && subjectMatch
       })
       const validScores = pEntries.map(e => e.compositeScore).filter(sc => sc != null && !isNaN(Number(sc))) as number[]
       const avg = validScores.length > 0 ? Math.round((validScores.reduce((a, b) => a + b, 0) / validScores.length) * 10) / 10 : null
@@ -375,7 +382,7 @@ export async function GET(request: Request) {
         hasData: validScores.length > 0,
         subjectsCount: validScores.length,
         averageScore: avg,
-        targetGpa: generalTargetGpa
+        targetGpa: countTargetScore > 0 ? Math.round((totalTargetScore / countTargetScore) * 10) / 10 : generalTargetGpa
       }
     })
 

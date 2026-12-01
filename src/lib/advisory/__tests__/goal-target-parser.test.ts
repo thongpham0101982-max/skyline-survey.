@@ -46,28 +46,67 @@ describe("goal-target-parser", () => {
 
     expect(resolveTargetForSubject("Toán học", "TOAN", parsed)).toEqual({
       targetScore: 8.5,
-      targetSource: "Từ mục tiêu môn"
+      targetSource: "Từ mục tiêu môn",
+      isGoalSubject: true
     })
     expect(resolveTargetForSubject("Vật lí", "VL", parsed)).toEqual({
       targetScore: 8.5,
-      targetSource: "Từ mục tiêu môn"
+      targetSource: "Từ mục tiêu môn",
+      isGoalSubject: true
     })
     expect(resolveTargetForSubject("Hóa học", "HH", parsed)).toEqual({
       targetScore: 8.5,
-      targetSource: "Từ mục tiêu môn"
+      targetSource: "Từ mục tiêu môn",
+      isGoalSubject: true
     })
     expect(resolveTargetForSubject("Ngữ Văn", "NV", parsed)).toEqual({
       targetScore: 7.5,
-      targetSource: "Từ mục tiêu môn"
+      targetSource: "Từ mục tiêu môn",
+      isGoalSubject: true
     })
     expect(resolveTargetForSubject("Tiếng Nhật", "TN", parsed)).toEqual({
       targetScore: 9.0,
-      targetSource: "Từ mục tiêu môn"
+      targetSource: "Từ mục tiêu môn",
+      isGoalSubject: true
     })
     // Unmentioned subject uses general GPA from goal (8.2)
     expect(resolveTargetForSubject("Lịch sử", "LS", parsed)).toEqual({
       targetScore: 8.2,
-      targetSource: "Từ mục tiêu ĐTB (8.2)"
+      targetSource: "Từ mục tiêu ĐTB (8.2)",
+      isGoalSubject: true
+    })
+  })
+
+  it("ONLY includes Tiếng Anh and excludes unrelated subjects when goal is strictly 'Đạt 6.5 IELTS'", () => {
+    const parsed = parseStudentGoalTargets(
+      [
+        {
+          category: "1. Mục tiêu học tập",
+          targetText: "Đạt 6.5 IELTS"
+        }
+      ],
+      "GK1",
+      "GIUA_KY_1",
+      "K12"
+    )
+
+    expect(parsed.isSubjectScopedOnly).toBe(true)
+    expect(parsed.generalTargetGpa).toBeNull()
+
+    expect(resolveTargetForSubject("Tiếng Anh", "TA", parsed)).toEqual({
+      targetScore: 9.0,
+      targetSource: "Từ mục tiêu IELTS 6.5",
+      isGoalSubject: true
+    })
+    expect(resolveTargetForSubject("Hóa học", "HH", parsed)).toEqual({
+      targetScore: null,
+      targetSource: "Không thuộc mục tiêu",
+      isGoalSubject: false
+    })
+    expect(resolveTargetForSubject("Toán học", "TOAN", parsed)).toEqual({
+      targetScore: null,
+      targetSource: "Không thuộc mục tiêu",
+      isGoalSubject: false
     })
   })
 
@@ -90,15 +129,18 @@ describe("goal-target-parser", () => {
 
     expect(resolveTargetForSubject("Toán học", "TOAN", parsed)).toEqual({
       targetScore: 8.8,
-      targetSource: "Mục tiêu môn (SMART)"
+      targetSource: "Mục tiêu môn (SMART)",
+      isGoalSubject: true
     })
     expect(resolveTargetForSubject("Sinh học", "SH", parsed)).toEqual({
       targetScore: 7.5,
-      targetSource: "Mục tiêu môn (SMART)"
+      targetSource: "Mục tiêu môn (SMART)",
+      isGoalSubject: true
     })
     expect(resolveTargetForSubject("Lịch sử", "LS", parsed)).toEqual({
       targetScore: 8.0,
-      targetSource: "Từ mục tiêu: HS Giỏi"
+      targetSource: "Từ mục tiêu: HS Giỏi",
+      isGoalSubject: true
     })
   })
 
@@ -117,11 +159,13 @@ describe("goal-target-parser", () => {
 
     expect(resolveTargetForSubject("Tiếng Nhật", "TN", parsed)).toEqual({
       targetScore: 9.0,
-      targetSource: "Từ mục tiêu JLPT N3"
+      targetSource: "Từ mục tiêu JLPT N3",
+      isGoalSubject: true
     })
     expect(resolveTargetForSubject("Toán học", "TOAN", parsed)).toEqual({
       targetScore: 7.0,
-      targetSource: "Từ mục tiêu: HS Khá"
+      targetSource: "Từ mục tiêu: HS Khá",
+      isGoalSubject: true
     })
   })
 
@@ -130,7 +174,8 @@ describe("goal-target-parser", () => {
     expect(parsed.hasAcademicGoal).toBe(false)
     expect(resolveTargetForSubject("Toán học", "TOAN", parsed)).toEqual({
       targetScore: 8.0,
-      targetSource: "Mặc định chuẩn trường"
+      targetSource: "Mặc định chuẩn trường",
+      isGoalSubject: true
     })
   })
 })

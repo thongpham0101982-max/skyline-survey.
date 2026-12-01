@@ -20,10 +20,12 @@ export interface GoalInputRecord {
 export interface ParsedGoalTargetsResult {
   /** Map keyed by canonical subject key (e.g. "TOAN", "TIENG_ANH") or normalized lowercase subject name */
   subjectTargets: Record<string, ParsedSubjectTarget>
-  /** General GPA / target score derived from goal text (null if no academic goal gave a target) */
-  generalTargetGpa: number
+  /** General GPA / target score derived from goal text (null when student only set specific subject goals) */
+  generalTargetGpa: number | null
   /** Label explaining where generalTargetGpa came from */
   generalTargetSource: string
+  /** True when student set specific subject goal(s) ONLY without an all-subject/GPA/rank goal */
+  isSubjectScopedOnly: boolean
   /** True if at least one academic goal text was found and parsed */
   hasAcademicGoal: boolean
   /** Summary of extracted rules for UI transparency */
@@ -327,17 +329,14 @@ export function parseStudentGoalTargets(
     }
   }
 
-  // Nếu học sinh đã đặt mục tiêu riêng cho nhiều môn nhưng không ghi ĐTB chung, lấy trung bình các môn đã đặt làm mốc chung tham chiếu
-  if (generalTargetGpa === null) {
-    const explicitScores = Object.values(subjectTargets).map(t => t.targetScore)
-    if (explicitScores.length > 0) {
-      const avg = Math.round((explicitScores.reduce((a, b) => a + b, 0) / explicitScores.length) * 10) / 10
-      generalTargetGpa = avg
-      generalTargetSource = `Từ TB mục tiêu môn (${avg})`
-    } else {
-      generalTargetGpa = 8.0
-      generalTargetSource = academicGoals.length > 0 ? "Mục tiêu chung (chưa ghi điểm)" : "Mặc định chuẩn trường"
-    }
+  // Nếu học sinh CHỈ đặt mục tiêu cho 1 hoặc vài môn cụ thể (VD: "Đạt 6.5 IELTS", "Toán 8.5, Lý 8.0")
+  // mà KHÔNG đặt ĐTB chung / danh hiệu toàn diện, KHÔNG suy diễn điểm cho các môn khác!
+  const explicitCount = Object.keys(subjectTargets).length
+  const isSubjectScopedOnly = generalTargetGpa === null && explicitCount > 0
+
+  if (generalTargetGpa === null && !isSubjectScopedOnly) {
+    generalTargetGpa = 8.0
+    generalTargetSource = academicGoals.length > 0 ? "Mục tiêu chung (chưa ghi điểm)" : "Mặc định chuẩn trường"
   }
 
   const primaryGoalText =
@@ -348,6 +347,7 @@ export function parseStudentGoalTargets(
     subjectTargets,
     generalTargetGpa,
     generalTargetSource,
+    isSubjectScopedOnly,
     hasAcademicGoal: academicGoals.length > 0,
     extractedRulesSummary,
     primaryGoalText
@@ -361,12 +361,13 @@ export function resolveTargetForSubject(
   subjectName: string,
   subjectCode: string,
   parsed: ParsedGoalTargetsResult
-): { targetScore: number; targetSource: string } {
+): { targetScore: number | null; targetSource: string; isGoalSubject: boolean } {
   const canonical = resolveCanonicalSubjectKey(subjectName, subjectCode)
   if (canonical && parsed.subjectTargets[canonical]) {
     return {
       targetScore: parsed.subjectTargets[canonical].targetScore,
-      targetSource: parsed.subjectTargets[canonical].targetSource
+      targetSource: parsed.subjectTargets[canonical].targetSource,
+      isGoalSubject: true
     }
   }
 
@@ -375,12 +376,21 @@ export function resolveTargetForSubject(
   for (const [key, val] of Object.entries(parsed.subjectTargets)) {
     const normKey = stripVietnameseAccents(key)
     if (normName === normKey || normCode === normKey || (normKey.length >= 3 && normName.includes(normKey))) {
-      return { targetScore: val.targetScore, targetSource: val.targetSource }
+      return { targetScore: val.targetScore, targetSource: val.targetSource, isGoalSubject: true }
+    }
+  }
+
+  if (parsed.isSubjectScopedOnly || parsed.generalTargetGpa === null) {
+    return {
+      targetScore: null,
+      targetSource: "Không thuộc mục tiêu",
+      isGoalSubject: false
     }
   }
 
   return {
     targetScore: parsed.generalTargetGpa,
-    targetSource: parsed.generalTargetSource
+    targetSource: parsed.generalTargetSource,
+    isGoalSubject: true
   }
 }
