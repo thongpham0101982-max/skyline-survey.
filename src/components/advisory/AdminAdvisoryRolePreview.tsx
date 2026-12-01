@@ -21,7 +21,9 @@ import {
   Layers,
   TrendingUp,
   AlertCircle,
-  ClipboardCheck
+  ClipboardCheck,
+  ExternalLink,
+  Search
 } from "lucide-react"
 import AdvisoryJourneyTab from "@/components/advisory/AdvisoryJourneyTab"
 import StudentHollandCareerHub from "@/components/advisory/StudentHollandCareerHub"
@@ -116,8 +118,10 @@ export default function AdminAdvisoryRolePreview({
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // GVCN sub-tab
+  // GVCN sub-tab & quick class search
   const [gvcnTab, setGvcnTab] = useState<"journey" | "holland" | "academic" | "goals_consultations">("journey")
+  const [classSearch, setClassSearch] = useState("")
+  const [showClassPicker, setShowClassPicker] = useState(true)
 
   // Load classes catalog
   const loadCatalog = useCallback(async () => {
@@ -221,6 +225,16 @@ export default function AdminAdvisoryRolePreview({
     () => classes.find(c => c.id === selectedClassId) || null,
     [classes, selectedClassId]
   )
+  const filteredClasses = useMemo(() => {
+    const q = classSearch.trim().toLowerCase()
+    if (!q) return classes
+    return classes.filter(
+      c =>
+        c.className.toLowerCase().includes(q) ||
+        c.homeroomTeacherName.toLowerCase().includes(q) ||
+        c.campusName.toLowerCase().includes(q)
+    )
+  }, [classes, classSearch])
   const selectedStudentIdx = useMemo(
     () => students.findIndex(s => s.id === selectedStudentId),
     [students, selectedStudentId]
@@ -279,6 +293,25 @@ export default function AdminAdvisoryRolePreview({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {roleView === "GVCN" && selectedClassId && (
+              <a
+                href={`/teacher/co-van-hoc-tap?classId=${encodeURIComponent(selectedClassId)}&adminPreview=1`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#008B85] hover:bg-[#00736E] text-white text-xs font-semibold transition-colors shadow-2xs"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Mở giao diện Giáo viên đầy đủ ({selectedClass?.className || "Lớp"})</span>
+              </a>
+            )}
+            {roleView === "GVCN" && (
+              <button
+                type="button"
+                onClick={() => setShowClassPicker(v => !v)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#008B85]/40 bg-[#F0FDFA] hover:bg-[#CCFBF1]/70 text-xs font-semibold text-[#003B3A] cursor-pointer"
+              >
+                <Users className="w-3.5 h-3.5 text-[#008B85]" />
+                <span>{showClassPicker ? "Ẩn danh sách lớp" : `Chọn từ danh sách ${classes.length} lớp`}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={loadStudentDetail}
@@ -391,6 +424,71 @@ export default function AdminAdvisoryRolePreview({
         <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-center gap-2 text-xs text-rose-700">
           <AlertCircle className="w-4 h-4 shrink-0" />
           <span>{error}</span>
+        </div>
+      )}
+
+      {/* Quick Class Picker Grid for GVCN Mode */}
+      {roleView === "GVCN" && (showClassPicker || !selectedClassId) && classes.length > 0 && (
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+          <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-[#003B3A]">
+                Chọn 1 lớp để xem giao diện Giáo viên chủ nhiệm
+              </h3>
+              <p className="text-xs text-slate-500">
+                Chọn lớp để xem nhanh ngay bên dưới hoặc bấm &quot;Mở giao diện GV&quot; để vào toàn màn hình Cố vấn học tập của lớp đó.
+              </p>
+            </div>
+            <div className="relative w-full sm:w-64">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={classSearch}
+                onChange={e => setClassSearch(e.target.value)}
+                placeholder="Tìm tên lớp, GVCN, cơ sở..."
+                className="w-full rounded-xl border border-[#CBD5E1] bg-white pl-8 pr-3 py-1.5 text-xs text-slate-800 focus:outline-none focus:border-[#008B85]"
+              />
+            </div>
+          </div>
+          <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-80 overflow-y-auto tabular-nums">
+            {filteredClasses.map(c => {
+              const isCurrent = c.id === selectedClassId
+              return (
+                <div
+                  key={c.id}
+                  onClick={() => {
+                    setSelectedClassId(c.id)
+                    setShowClassPicker(false)
+                  }}
+                  className={`rounded-xl border p-3 transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                    isCurrent
+                      ? "bg-[#F0FDFA] border-[#008B85]"
+                      : "bg-white border-[#E2E8F0] hover:border-[#008B85]/60 hover:bg-[#F8FAFC]"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-bold text-[#003B3A]">{c.className}</span>
+                      <span className="px-1.5 py-0.5 rounded-md bg-slate-100 text-[10px] font-semibold text-slate-600">
+                        {c.studentCount} HS
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-600 truncate mt-0.5">
+                      GVCN: {c.homeroomTeacherName}
+                    </div>
+                  </div>
+                  <a
+                    href={`/teacher/co-van-hoc-tap?classId=${encodeURIComponent(c.id)}&adminPreview=1`}
+                    onClick={e => e.stopPropagation()}
+                    className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#003B3A] hover:bg-[#005250] text-white text-[11px] font-semibold transition-colors"
+                  >
+                    <span>Mở giao diện GV</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+              )
+            })}
+          </div>
         </div>
       )}
 

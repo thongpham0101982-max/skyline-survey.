@@ -52,6 +52,12 @@ export default function TeacherAdvisoryPage() {
     }
     return ""
   })
+  const [isAdminPreview] = useState(() => {
+    if (typeof window !== "undefined") {
+      return new URLSearchParams(window.location.search).get("adminPreview") === "1"
+    }
+    return false
+  })
   const [students, setStudents] = useState<any[]>([]); const [submittedStudentCodes, setSubmittedStudentCodes] = useState<string[]>([]); const [submissionFilter, setSubmissionFilter] = useState<"ALL" | "SUBMITTED" | "NOT_SUBMITTED">("ALL")
   const [selectedStudentId, setSelectedStudentId] = useState("")
   
@@ -649,7 +655,7 @@ export default function TeacherAdvisoryPage() {
     }
 
     setLoading(true)
-    const url = `/api/classes?isGVCN=true${year ? `&academicYearId=${year}` : ""}&_v=${Date.now()}`
+    const url = `/api/classes?isGVCN=true${isAdminPreview ? "&adminPreview=1" : ""}${year ? `&academicYearId=${year}` : ""}&_v=${Date.now()}`
     fetch(url, { cache: "no-store" })
       .then(r => r.json())
       .then(data => {
@@ -1147,6 +1153,44 @@ export default function TeacherAdvisoryPage() {
       </div>
 
       {/* ===================================================================== */}
+      {/* THANH BÁO CHẾ ĐỘ QUẢN TRỊ XEM GIAO DIỆN GIÁO VIÊN                     */}
+      {/* ===================================================================== */}
+      {isAdminPreview && (
+        <div className="bg-[#003B3A] text-white rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#5EEAD4] text-[#003B3A]">
+              <Eye className="w-3.5 h-3.5" />
+              <span>Chế độ Quản trị xem giao diện Giáo viên</span>
+            </span>
+            <span className="text-xs text-teal-100">
+              Đang xem lớp: <strong className="text-white">{selectedClass?.className || "—"}</strong>
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Đổi lớp xem giao diện Giáo viên"
+              value={selectedClassId}
+              onChange={(e) => setSelectedClassId(e.target.value)}
+              className="rounded-xl bg-white/15 border border-white/25 px-3 py-1.5 text-xs font-semibold text-white focus:outline-none cursor-pointer"
+            >
+              {classes.map((c: any) => (
+                <option key={c.id} value={c.id} className="text-slate-900">
+                  Lớp {c.className} {c.homeroomTeacher?.teacherName ? `— ${c.homeroomTeacher.teacherName}` : ""}
+                </option>
+              ))}
+            </select>
+            <a
+              href="/admin/co-van-hoc-tap?view=gvcn"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white text-[#003B3A] hover:bg-teal-50 text-xs font-semibold transition-colors"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+              <span>Quay lại Quản trị</span>
+            </a>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
       {/* THANH CHUYỂN ĐỔI 2 KHU VỰC RÕ MÀU SẮC (DESKTOP >= 768px)              */}
       {/* ===================================================================== */}
       <div className="hidden md:grid grid-cols-1 md:grid-cols-2 gap-3 tabular-nums">
@@ -1540,7 +1584,7 @@ export default function TeacherAdvisoryPage() {
                 Vui lòng chọn tên học sinh để bắt đầu cố vấn
               </h3>
               <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Chọn một học sinh ở ô <strong>-- Vui lòng chọn tên học sinh --</strong> phía trên để xem phản hồi HS, lịch hẹn 1:1, kết quả Test Holland, mục tiêu SMART và phối hợp Phụ huynh.
+                Chọn một học sinh ở ô <strong>-- Vui lòng chọn tên học sinh --</strong> phía trên để xem phản hồi HS, lịch hẹn 1:1, Khảo sát Holland &amp; Tư vấn Hướng nghiệp, mục tiêu SMART và phối hợp Phụ huynh.
               </p>
             </div>
           )}
@@ -1615,7 +1659,7 @@ export default function TeacherAdvisoryPage() {
                     {[
                       { id: "student_feedback", label: "Phản hồi HS", step: 5 },
                       { id: "consultations", label: "Lịch hẹn & Tư vấn 1:1", step: 5 },
-                      { id: "skl_psych", label: "Test Holland", step: 2 },
+                      { id: "skl_psych", label: "Khảo sát Holland & Tư vấn Hướng nghiệp", step: 2 },
                       { id: "tracking", label: "Mục tiêu SMART", step: 3 },
                       { id: "rubric_eval", label: "Đánh giá Rubric", step: 7 },
                       { id: "requests", label: pendingAdjustmentCount > 0 ? `Mở phiếu (${pendingAdjustmentCount})` : "Mở phiếu", step: 6 },

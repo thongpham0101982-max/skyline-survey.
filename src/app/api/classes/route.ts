@@ -12,6 +12,11 @@ export async function GET(req: Request) {
     const academicYearId = searchParams.get('academicYearId');
     const isGVCNOnly = searchParams.get('isGVCN') === 'true';
     const scope = searchParams.get('scope'); // 'my_teaching_classes' | 'all'
+    const adminPreview = searchParams.get('adminPreview') === '1';
+    const sessionRole = String((session?.user as any)?.role || '').toUpperCase().trim();
+    const isAdminPreviewAllowed =
+      adminPreview &&
+      ['ADMIN', 'SUPER_ADMIN', 'ADMINISTRATOR', 'BGH', 'BAN_GIAM_HIEU', 'KT_DBCL', 'KTDBCL', 'KHAO_THI', 'GDCS', 'GD_CS', 'TRUONG_KHOI', 'GIAO_VU', 'GIAO_VU_CS'].includes(sessionRole);
 
     // Cookie fallback if academicYearId not in query params
     let cookieYearId: string | undefined;
@@ -53,7 +58,7 @@ export async function GET(req: Request) {
         }).catch(() => null);
       }
 
-      if (teacher) {
+      if (teacher && !isAdminPreviewAllowed) {
         if (isGVCNOnly) {
           const homeroomClasses = await prisma.class.findMany({
             where: {
