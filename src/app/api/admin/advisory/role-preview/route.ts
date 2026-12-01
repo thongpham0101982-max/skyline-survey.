@@ -48,7 +48,10 @@ export async function GET(req: Request) {
         where,
         include: {
           campus: { select: { id: true, campusName: true, campusCode: true } },
-          homeroomTeacher: { select: { id: true, teacherName: true, teacherCode: true } },
+          teachers: {
+            where: { roleInClass: "GVCN" },
+            include: { teacher: { select: { id: true, teacherName: true, teacherCode: true } } }
+          },
           _count: {
             select: {
               students: {
@@ -60,21 +63,46 @@ export async function GET(req: Request) {
         orderBy: [{ grade: "asc" }, { className: "asc" }]
       })
 
+      const hrIds = Array.from(
+        new Set(classes.map(c => c.homeroomTeacherId).filter((v): v is string => Boolean(v)))
+      )
+      const hrTeachers =
+        hrIds.length > 0
+          ? await prisma.teacher
+              .findMany({
+                where: {
+                  OR: [{ id: { in: hrIds } }, { teacherCode: { in: hrIds } }]
+                },
+                select: { id: true, teacherName: true, teacherCode: true }
+              })
+              .catch(() => [])
+          : []
+      const teacherByIdOrCode = new Map<string, { id: string; teacherName: string; teacherCode: string }>()
+      for (const t of hrTeachers) {
+        teacherByIdOrCode.set(t.id, t)
+        if (t.teacherCode) teacherByIdOrCode.set(t.teacherCode, t)
+      }
+
       return jsonResponse({
         success: true,
         academicYearId,
-        classes: classes.map(c => ({
-          id: c.id,
-          className: c.className,
-          grade: c.grade,
-          campusId: c.campusId,
-          campusName: c.campus?.campusName || "",
-          campusCode: c.campus?.campusCode || "",
-          homeroomTeacherId: c.homeroomTeacher?.id || null,
-          homeroomTeacherName: c.homeroomTeacher?.teacherName || "Chưa gán GVCN",
-          homeroomTeacherCode: c.homeroomTeacher?.teacherCode || "",
-          studentCount: c._count.students
-        }))
+        classes: classes.map(c => {
+          const fromAssign = c.teachers?.[0]?.teacher || null
+          const fromId = c.homeroomTeacherId ? teacherByIdOrCode.get(c.homeroomTeacherId) || null : null
+          const gvcn = fromAssign || fromId
+          return {
+            id: c.id,
+            className: c.className,
+            grade: c.grade,
+            campusId: c.campusId,
+            campusName: c.campus?.campusName || "",
+            campusCode: c.campus?.campusCode || "",
+            homeroomTeacherId: gvcn?.id || c.homeroomTeacherId || null,
+            homeroomTeacherName: gvcn?.teacherName || "Chưa gán GVCN",
+            homeroomTeacherCode: gvcn?.teacherCode || "",
+            studentCount: c._count.students
+          }
+        })
       })
     }
 
@@ -171,7 +199,10 @@ export async function GET(req: Request) {
           class: {
             include: {
               campus: { select: { id: true, campusName: true } },
-              homeroomTeacher: { select: { id: true, teacherName: true, teacherCode: true } }
+              teachers: {
+                where: { roleInClass: "GVCN" },
+                include: { teacher: { select: { id: true, teacherName: true, teacherCode: true } } }
+              }
             }
           },
           parents: {
@@ -185,6 +216,21 @@ export async function GET(req: Request) {
 
       if (!student) {
         return jsonResponse({ error: "Không tìm thấy học sinh" }, 404)
+      }
+
+      let gvcnTeacher = student.class?.teachers?.[0]?.teacher || null
+      if (!gvcnTeacher && student.class?.homeroomTeacherId) {
+        gvcnTeacher = await prisma.teacher
+          .findFirst({
+            where: {
+              OR: [
+                { id: student.class.homeroomTeacherId },
+                { teacherCode: student.class.homeroomTeacherId }
+              ]
+            },
+            select: { id: true, teacherName: true, teacherCode: true }
+          })
+          .catch(() => null)
       }
 
       // Resolve all IDs for same studentCode (cross-year / duplicate safety)
@@ -341,9 +387,9 @@ export async function GET(req: Request) {
           className: student.class?.className || "",
           grade: student.class?.grade || "",
           campusName: student.class?.campus?.campusName || "",
-          homeroomTeacherId: student.class?.homeroomTeacher?.id || null,
-          homeroomTeacherName: student.class?.homeroomTeacher?.teacherName || "Chưa phân công GVCN",
-          homeroomTeacherCode: student.class?.homeroomTeacher?.teacherCode || ""
+          homeroomTeacherId: gvcnTeacher?.id || student.class?.homeroomTeacherId || null,
+          homeroomTeacherName: gvcnTeacher?.teacherName || "Chưa phân công GVCN",
+          homeroomTeacherCode: gvcnTeacher?.teacherCode || ""
         },
         parents: student.parents
           .filter(l => l.parent)
