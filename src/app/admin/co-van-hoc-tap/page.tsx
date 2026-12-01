@@ -86,6 +86,8 @@ function AdminAdvisoryDashboardContent() {
     const view = (searchParams.get("view") || "").toUpperCase()
     if (view === "GVCN" || view === "PHHS" || view === "HOC_SINH") {
       setRoleViewMode(view as AdminRoleViewMode)
+    } else {
+      setRoleViewMode("ADMIN")
     }
     const tab = searchParams.get("tab")
     if (tab === "consultations" || tab === "reports" || tab === "bao-cao-tong-hop" || tab === "bao-cao") {

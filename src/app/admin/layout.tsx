@@ -11,6 +11,7 @@ import { MobileMenuTrigger } from "@/components/MobileMenuTrigger"
 import { NotificationBell } from "@/components/NotificationBell"
 import { auth } from "@/lib/auth"
 import { UserMenu } from "@/components/UserMenu"
+import { AdminRoleViewSwitcher } from "@/components/admin/AdminRoleViewSwitcher"
 import { AcademicYearSelector } from "@/components/AcademicYearSelector"
 import { LanguageSwitcher } from "@/components/LanguageSwitcher"
 import { prisma } from "@/lib/db"
@@ -91,11 +92,24 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     if (session?.user?.id) {
       const teacher = await prisma.teacher.findUnique({
         where: { userId: session.user.id },
-        select: { position: true, id: true }
+        select: {
+          position: true,
+          id: true,
+          departmentAssignments: { select: { position: true } },
+        }
       }).catch(() => null)
       if (teacher) {
         hasTeacherProfile = true
-        isTTCM = teacher?.position === "TTCM"
+        const posUp = String(teacher.position || "").toUpperCase()
+        isTTCM =
+          posUp.includes("TTCM") ||
+          posUp.includes("TPCM") ||
+          (teacher.departmentAssignments || []).some((da: any) =>
+            ["TTCM", "TPCM", "TO_TRUONG"].includes(String(da.position || "").toUpperCase())
+          )
+        if (!readableModules.includes("DEPARTMENT_TEACHER_QUALITY")) {
+          readableModules.push("DEPARTMENT_TEACHER_QUALITY")
+        }
       }
     }
   } catch (error) {
@@ -103,6 +117,21 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   const isTeacherUser = ["TEACHER", "GV_MN", "GVNN", "GV", "GIAO_VIEN"].includes(upperRole) || hasTeacherProfile;
+  const canUseAdminRoleView = [
+    "ADMIN",
+    "SUPER_ADMIN",
+    "ADMINISTRATOR",
+    "BGH",
+    "BAN_GIAM_HIEU",
+    "KT_DBCL",
+    "KTDBCL",
+    "KHAO_THI",
+    "GDCS",
+    "GD_CS",
+    "TRUONG_KHOI",
+    "GIAO_VU",
+    "GIAO_VU_CS"
+  ].includes(upperRole);
 
   // Redirect teachers without specific admin permissions to the teacher workspace
   if (["TEACHER", "GV_MN", "GVNN", "GV", "GIAO_VIEN"].includes(upperRole) && !["ADMIN", "SUPER_ADMIN"].includes(upperRole)) {
@@ -110,10 +139,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     const currentPath = reqHeaders?.get("x-pathname") || ""
     const isSharedTaskRoute =
       currentPath.startsWith("/admin/tasks") ||
+      currentPath.startsWith("/admin/phan-tich-tong-hop/chat-luong-to-bo-mon") ||
       (isKtdbclWeeklyAllowed &&
         (currentPath.startsWith("/admin/weekly-reports") ||
           currentPath.startsWith("/admin/workhub")))
-    const adminOnlyModules = readableModules.filter(m => !["TASKS", "WEEKLY_REPORTS"].includes(m) && !m.startsWith("WORKHUB_"))
+    const adminOnlyModules = readableModules.filter(m => !["TASKS", "WEEKLY_REPORTS", "DEPARTMENT_TEACHER_QUALITY"].includes(m) && !m.startsWith("WORKHUB_"))
     if (adminOnlyModules.length === 0 && !isSharedTaskRoute) {
       redirect("/teacher")
     }
@@ -149,6 +179,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                 <span className="md:hidden text-[9px] text-[#00736E] font-semibold leading-none mt-0.5">Quản trị</span>
               </div>
             </div>
+            {canUseAdminRoleView && <AdminRoleViewSwitcher />}
+
             {isTeacherUser && (
               <Link 
                 href="/teacher" 
