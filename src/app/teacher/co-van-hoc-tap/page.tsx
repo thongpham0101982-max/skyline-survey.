@@ -6,6 +6,7 @@ import MultiLevelAdvisoryDashboard from "@/components/advisory/MultiLevelAdvisor
 import AiAdvisorModal, { AiModalMode } from "@/components/advisory/AiAdvisorModal";
 import TeacherTriPartyHub from "@/components/advisory/TeacherTriPartyHub";
 import SklPsychStatsDashboard from "@/components/advisory/SklPsychStatsDashboard";
+import StudentHollandCareerHub from "@/components/advisory/StudentHollandCareerHub";
 import AdvisoryJourneyTab, { TeacherStudentJourneyBar } from "@/components/advisory/AdvisoryJourneyTab";
 import type { TeacherAdvisoryTab } from "@/lib/advisory/advisory-journey-engine";
 import UnifiedStudentProgressMatrix from "@/components/advisory/UnifiedStudentProgressMatrix";
@@ -1720,10 +1721,13 @@ export default function TeacherAdvisoryPage() {
         />
       )}
 
-      {/* ================= NỘI DUNG CẤP HỌC SINH: BƯỚC 1 & 2 (HỒ SƠ & SKL_PSYCH) ================= */}
+      {/* ================= NỘI DUNG CẤP HỌC SINH: BƯỚC 1 & 2 (HỒ SƠ HOLLAND, TƯ VẤN HƯỚNG NGHIỆP & MAP MỤC TIÊU) ================= */}
       {workspaceMode === "STUDENT" && activeTab === "skl_psych" && selectedStudentId && (
-        <SklPsychStatsDashboard
-          role="TEACHER"
+        <StudentHollandCareerHub
+          studentId={selectedStudentId}
+          studentCode={activeStudent?.studentCode}
+          studentName={activeStudent?.studentName}
+          className={activeStudent?.className || classes.find((c: any) => c.id === selectedClassId)?.className}
           academicYearId={academicYearId}
           defaultClassId={selectedClassId || "ALL"}
           classesList={classes.map((c: any) => ({
@@ -1731,6 +1735,20 @@ export default function TeacherAdvisoryPage() {
             className: c.className || c.name || "Lớp",
             gradeLevel: c.grade
           }))}
+          onNavigateTab={(tab) => {
+            if (tab === "tracking") {
+              setActiveStudentStep(3)
+              setActiveTab("tracking")
+            } else if (tab === "rubric_eval") {
+              setActiveStudentStep(7)
+              setActiveTab("rubric_eval")
+              loadClassTermEvaluations()
+            }
+          }}
+          onGoalUpdated={() => {
+            loadStudentTracking()
+            loadClassSubmissionStatus()
+          }}
         />
       )}
 
