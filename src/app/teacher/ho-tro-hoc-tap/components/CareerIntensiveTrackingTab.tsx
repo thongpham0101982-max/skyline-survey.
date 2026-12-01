@@ -127,10 +127,11 @@ export function CareerIntensiveTrackingTab({
   const [statusFilter, setStatusFilter] = useState<"ALL" | "HOLLAND" | "ACTIVE" | "TERMINATED">("ALL")
   const [monthFilter, setMonthFilter] = useState("ALL")
   const [hollandStudents, setHollandStudents] = useState<any[]>([])
+  const [myCareerAssignments, setMyCareerAssignments] = useState<any[]>([])
   const [selectedHollandClassId, setSelectedHollandClassId] = useState<string>("")
   const [selectedHollandStudentId, setSelectedHollandStudentId] = useState<string>("")
 
-  // Tự động tải toàn bộ kết quả khảo sát Holland đã hoàn thành để đổ về Sổ Hướng nghiệp chuyên sâu
+  // Tự động tải toàn bộ kết quả khảo sát Holland & thông báo phân công hướng nghiệp của GV
   useEffect(() => {
     let cancelled = false
     const qs = new URLSearchParams({ mode: "career_intensive_list", _t: String(Date.now()) })
@@ -143,6 +144,18 @@ export function CareerIntensiveTrackingTab({
         }
       })
       .catch(() => {})
+
+    const assignQs = new URLSearchParams()
+    if (academicYearId) assignQs.set("academicYearId", academicYearId)
+    fetch(`/api/advisory/career-assignments?${assignQs.toString()}`, { cache: "no-store" })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (!cancelled && Array.isArray(data?.myAssignments)) {
+          setMyCareerAssignments(data.myAssignments)
+        }
+      })
+      .catch(() => {})
+
     return () => {
       cancelled = true
     }
@@ -637,6 +650,79 @@ export function CareerIntensiveTrackingTab({
           </div>
         </div>
       </div>
+
+      {/* Thông báo chi tiết khi GV thuộc Tổ Tâm lý được phân công phụ trách Hướng nghiệp chuyên sâu */}
+      {myCareerAssignments.length > 0 && (
+        <div className="bg-[#F0FDFA] rounded-2xl border border-[#99F6E4] border-l-4 border-l-[#003B3A] p-4 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#003B3A] text-[#5EEAD4]">
+                Phân công phụ trách
+              </span>
+              <h4 className="text-sm font-bold text-[#003B3A]">
+                Bạn được phân công phụ trách Hướng nghiệp chuyên sâu ({myCareerAssignments.length} phân công)
+              </h4>
+            </div>
+            <span className="text-[11px] text-[#00736E] font-semibold">
+              Học sinh thuộc phạm vi đã được tự động gán vào Sổ theo dõi bên dưới
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 tabular-nums">
+            {myCareerAssignments.map((a: any) => (
+              <div
+                key={a.id}
+                className="bg-white rounded-xl border border-[#CCFBF1] p-3 flex items-start justify-between gap-3"
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-bold text-[#003B3A]">
+                      {a.scopeType === "CLASS"
+                        ? `Lớp ${a.className}`
+                        : `${a.studentName} (${a.studentCode}) • Lớp ${a.className}`}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                      {a.autoSyncedCount} HS đã gán
+                    </span>
+                    {a.scopeType === "CLASS" && (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                        {a.onlyHolland ? "Chỉ HS có Holland" : "Toàn bộ lớp"}
+                      </span>
+                    )}
+                  </div>
+                  {a.note && (
+                    <p className="text-[11px] text-slate-700">
+                      <span className="font-semibold">Chi tiết: </span>
+                      {a.note}
+                    </p>
+                  )}
+                  <div className="text-[11px] text-slate-500">
+                    {a.assignedByName ? `Người phân công: ${a.assignedByName}` : "Phân công từ hệ thống"}
+                    {a.createdAt
+                      ? ` • Ngày ${new Date(a.createdAt).toLocaleDateString("vi-VN")}`
+                      : ""}
+                  </div>
+                </div>
+                {a.classId && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setClassFilter(a.className || "ALL")
+                      if (statusFilter === "HOLLAND") {
+                        setSelectedHollandClassId(a.classId)
+                        setSelectedHollandStudentId(a.studentId || "")
+                      }
+                    }}
+                    className="shrink-0 px-2.5 py-1.5 rounded-lg bg-[#003B3A] hover:bg-[#005250] text-white text-[11px] font-semibold cursor-pointer transition-colors"
+                  >
+                    Xem chi tiết →
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Filter Toolbar */}
       <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 flex flex-wrap items-center justify-between gap-3">

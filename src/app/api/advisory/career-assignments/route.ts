@@ -4,6 +4,7 @@ import { resolveAdvisoryCaller, isManagementRole } from "@/lib/advisory/rbac-gua
 import {
   ensureCareerGuidanceAssignmentTable,
   createCareerGuidanceAssignment,
+  isPsychologyDepartmentTeacher,
   normalizeRow
 } from "@/lib/advisory/career-guidance-assignments"
 
@@ -78,6 +79,9 @@ export async function GET(req: Request) {
         )
 
     const assignments = (rows || []).map(normalizeRow)
+    const myAssignments = caller.teacherId
+      ? assignments.filter(a => a.teacherId === caller.teacherId)
+      : []
 
     let teachers: any[] = []
     let classes: any[] = []
@@ -86,7 +90,16 @@ export async function GET(req: Request) {
       const [teacherList, classList] = await Promise.all([
         prisma.teacher.findMany({
           where: { status: "ACTIVE" },
-          include: { departmentRel: { select: { name: true, code: true } } },
+          include: {
+            departmentRel: { select: { name: true, code: true } },
+            departmentAssignments: {
+              include: { department: { select: { name: true, code: true } } }
+            },
+            mainSubjectRel: { select: { subjectName: true, subjectCode: true } },
+            TeachingAssignment: {
+              include: { subject: { select: { subjectName: true, subjectCode: true } } }
+            }
+          },
           orderBy: { teacherName: "asc" }
         }),
         prisma.class.findMany({
@@ -103,14 +116,19 @@ export async function GET(req: Request) {
         })
       ])
 
-      teachers = teacherList.map(t => ({
-        id: t.id,
-        teacherCode: t.teacherCode,
-        teacherName: t.teacherName,
-        departmentName: t.departmentRel?.name || "",
-        departmentCode: t.departmentRel?.code || "",
-        position: t.position || ""
-      }))
+      teachers = teacherList
+        .filter(t => isPsychologyDepartmentTeacher(t))
+        .map(t => ({
+          id: t.id,
+          teacherCode: t.teacherCode,
+          teacherName: t.teacherName,
+          departmentName:
+            t.departmentRel?.name ||
+            t.departmentAssignments?.find(da => da.department?.name)?.department?.name ||
+            "Tổ Tâm lý – Hướng nghiệp",
+          departmentCode: t.departmentRel?.code || "",
+          position: t.position || ""
+        }))
 
       classes = classList.map(c => ({
         id: c.id,
@@ -126,6 +144,7 @@ export async function GET(req: Request) {
       academicYearId,
       canManage,
       assignments,
+      myAssignments,
       ...(includeOptions ? { teachers, classes } : {})
     })
   } catch (error: any) {

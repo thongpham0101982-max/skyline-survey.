@@ -219,6 +219,52 @@ export async function syncStudentsToCareerIntensiveForTeacher(params: {
   }
 }
 
+export function isPsychologyDepartmentTeacher(teacher: {
+  departmentRel?: { name?: string | null; code?: string | null } | null
+  departmentAssignments?: Array<{ department?: { name?: string | null; code?: string | null } | null }>
+  mainSubjectRel?: { subjectName?: string | null; subjectCode?: string | null } | null
+  TeachingAssignment?: Array<{ subject?: { subjectName?: string | null; subjectCode?: string | null } | null }>
+}): boolean {
+  const matchDept = (name?: string | null, code?: string | null) => {
+    const n = (name || "").toLowerCase()
+    const c = (code || "").toUpperCase()
+    return (
+      c.includes("TLHN") ||
+      c.includes("TAM_LY") ||
+      c === "TLY" ||
+      n.includes("tâm lý") ||
+      n.includes("tam ly") ||
+      n.includes("tlhn") ||
+      n.includes("tham vấn") ||
+      n.includes("hướng nghiệp")
+    )
+  }
+
+  if (matchDept(teacher.departmentRel?.name, teacher.departmentRel?.code)) return true
+  if (
+    (teacher.departmentAssignments || []).some(da =>
+      matchDept(da.department?.name, da.department?.code)
+    )
+  ) {
+    return true
+  }
+
+  const matchSubj = (name?: string | null, code?: string | null) => {
+    const n = (name || "").toLowerCase()
+    const c = (code || "").toUpperCase()
+    return c === "TLY" || n.includes("tâm lý") || n.includes("tam ly") || n.includes("psychology")
+  }
+  if (matchSubj(teacher.mainSubjectRel?.subjectName, teacher.mainSubjectRel?.subjectCode)) return true
+  if (
+    (teacher.TeachingAssignment || []).some(ta =>
+      matchSubj(ta.subject?.subjectName, ta.subject?.subjectCode)
+    )
+  ) {
+    return true
+  }
+  return false
+}
+
 export async function createCareerGuidanceAssignment(params: {
   academicYearId: string
   teacherId: string
@@ -234,10 +280,26 @@ export async function createCareerGuidanceAssignment(params: {
 
   const teacher = await prisma.teacher.findUnique({
     where: { id: params.teacherId },
-    select: { id: true, teacherName: true, teacherCode: true }
+    select: {
+      id: true,
+      userId: true,
+      teacherName: true,
+      teacherCode: true,
+      departmentRel: { select: { name: true, code: true } },
+      departmentAssignments: {
+        include: { department: { select: { name: true, code: true } } }
+      },
+      mainSubjectRel: { select: { subjectName: true, subjectCode: true } },
+      TeachingAssignment: {
+        include: { subject: { select: { subjectName: true, subjectCode: true } } }
+      }
+    }
   })
   if (!teacher) {
     throw new Error("Không tìm thấy giáo viên được phân công")
+  }
+  if (!isPsychologyDepartmentTeacher(teacher)) {
+    throw new Error("Chức năng Phân công GV hướng nghiệp chỉ áp dụng cho Giáo viên thuộc Tổ Tâm lý – Hướng nghiệp.")
   }
 
   let targetYearId = params.academicYearId
@@ -353,6 +415,28 @@ export async function createCareerGuidanceAssignment(params: {
       )
     }
 
+    // Send in-app notification to the assigned Psychology teacher
+    if (teacher.userId) {
+      const scopeDetail = params.onlyHolland
+        ? "Chỉ học sinh đã hoàn thành khảo sát Holland"
+        : "Toàn bộ học sinh của lớp"
+      await prisma.notification
+        .create({
+          data: {
+            userId: teacher.userId,
+            title: `Phân công phụ trách Hướng nghiệp chuyên sâu — Lớp ${cls.className}`,
+            message: `Bạn được phân công phụ trách Hướng nghiệp chuyên sâu Lớp ${cls.className} (${syncRes.syncedCount} học sinh đã tự động gán vào tab 5. Hướng nghiệp chuyên sâu). Phạm vi: ${scopeDetail}.${params.note ? ` Ghi chú: ${params.note}.` : ""} Người phân công: ${params.assignedByName || "Quản trị viên"}.`,
+            link: "/teacher/ho-tro-hoc-tap",
+            type: "ASSIGNMENT",
+            category: "CAREER_GUIDANCE",
+            priority: "HIGH",
+            sourceModule: "CAREER_GUIDANCE_ASSIGNMENT",
+            sourceId: assignmentId
+          }
+        })
+        .catch(() => {})
+    }
+
     return {
       assignmentId,
       scopeLabel: `Lớp ${cls.className}`,
@@ -425,6 +509,30 @@ export async function createCareerGuidanceAssignment(params: {
         nowIso
       )
     }
+  }
+
+  if (teacher.userId && students.length > 0) {
+    const classNames = Array.from(new Set(students.map(s => s.class?.className).filter(Boolean)))
+    const studentPreview = students
+      .slice(0, 5)
+      .map(s => `${s.studentName} (${s.studentCode})`)
+      .join(", ")
+    const moreSuffix = students.length > 5 ? ` và ${students.length - 5} HS khác` : ""
+    await prisma.notification
+      .create({
+        data: {
+          userId: teacher.userId,
+          title: `Phân công phụ trách Hướng nghiệp chuyên sâu — ${classNames.length > 0 ? `Lớp ${classNames.join(", ")}` : `${students.length} học sinh`}`,
+          message: `Bạn được phân công phụ trách Hướng nghiệp chuyên sâu cho ${students.length} học sinh${classNames.length > 0 ? ` (Lớp ${classNames.join(", ")})` : ""}: ${studentPreview}${moreSuffix}.${params.note ? ` Ghi chú: ${params.note}.` : ""} Người phân công: ${params.assignedByName || "Quản trị viên"}.`,
+          link: "/teacher/ho-tro-hoc-tap",
+          type: "ASSIGNMENT",
+          category: "CAREER_GUIDANCE",
+          priority: "HIGH",
+          sourceModule: "CAREER_GUIDANCE_ASSIGNMENT",
+          sourceId: students[0].id
+        }
+      })
+      .catch(() => {})
   }
 
   return {
