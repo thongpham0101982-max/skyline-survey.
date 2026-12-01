@@ -604,17 +604,6 @@ export function CareerIntensiveTrackingTab({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setAssignModalDefaultClassId("")
-                setIsAssignModalOpen(true)
-              }}
-              className="bg-[#008B85] hover:bg-[#00736E] text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <UserPlus className="h-4 w-4 text-white" />
-              <span>Phân công GV hướng nghiệp</span>
-            </button>
-            <button
-              type="button"
               onClick={handleExportExcel}
               className="bg-white hover:bg-[#F8FAFC] text-[#003B3A] border border-[#E2E8F0] px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
             >
