@@ -464,99 +464,43 @@ export default function ParentAdvisoryClient({
             </div>
           </div>
 
-          {/* 3. SLIM 8-STEP WORKFLOW STEPPER */}
-          <TriPartyWorkflowBanner
-            goals={allGoals}
-            consultations={consultations}
-            reflections={profile?.reflections || []}
-            termEvaluations={termEvals}
-            parentExchanges={profile?.parentExchanges || []}
-            viewerRole="PARENT"
-            compact
-            onStepClick={stepNum => {
-              if (stepNum === 1 || stepNum === 2) setActiveTab("goals")
-              else if (stepNum === 3 || stepNum === 4 || stepNum === 5) setActiveTab("tracking")
-              else if (stepNum === 6 || stepNum === 7) setActiveTab("consultations")
-              else if (stepNum === 8) setActiveTab("evaluations")
-            }}
-          />
-
-          {/* 3B. THANH THAO TÁC PHỐI HỢP GIA ĐÌNH ⇄ NHÀ TRƯỜNG (MỤC X) */}
-          {selectedStudentId && (
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-xl border border-slate-200 shadow-2xs">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold text-[#003B3A] mr-1">Phối hợp Gia đình ⇄ Nhà trường:</span>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("consultations")}
-                  className="px-3 py-1.5 rounded-lg bg-[#003B3A] hover:bg-[#00524F] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <MessageSquareText className="w-3.5 h-3.5 text-teal-300" />
-                  <span>Gửi ý kiến</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("consultations")}
-                  className="px-3 py-1.5 rounded-lg border border-teal-200 bg-teal-50 hover:bg-teal-100 text-[#008B85] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Cập nhật quan sát tại nhà</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("consultations")}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Users className="w-3.5 h-3.5 text-[#008B85]" />
-                  <span>Đề nghị trao đổi</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* 4. SLEEK SEGMENTED TAB BAR (MỤC X - 5 TAB CHUẨN PHHS) */}
-          <div className="bg-white rounded-xl p-1 border border-slate-200/80 shadow-2xs flex flex-wrap items-center gap-1">
+          {/* 3. THANH ĐIỀU HƯỚNG 4 TAB GỌN GÀNG, KHÔNG CHỒNG CHÉO */}
+          <div className="bg-white rounded-xl p-1 border border-[#E2E8F0] shadow-2xs flex flex-wrap items-center gap-1 tabular-nums">
             {[
               {
                 id: "goals",
-                label: "1. Tổng quan & Mục tiêu",
-                icon: Compass
-              },
-              {
-                id: "tracking",
-                label: `2. Mục tiêu & Kế hoạch (${allGoals.length})`,
+                label: `1. Mục tiêu & Ký đồng hành (${allGoals.length})`,
                 icon: Target
               },
               {
+                id: "tracking",
+                label: `2. Check-in & Hỗ trợ (${trackingLogs.length})`,
+                icon: Compass
+              },
+              {
                 id: "consultations",
-                label: `3. Con tự đánh giá & Phản hồi (${consultations.length})`,
+                label: `3. Phản hồi & Trao đổi GVCN (${consultations.length})`,
                 icon: MessageSquareText
               },
               {
-                id: "gvbm_advisory",
-                label: "4. Giáo viên đồng hành",
-                icon: BookOpen
-              },
-              {
                 id: "evaluations",
-                label: "5. Kết quả tiến bộ",
+                label: "4. Kết quả tiến bộ & GVBM",
                 icon: Award
               }
             ].map(tab => {
               const Icon = tab.icon
-              const isActive = activeTab === tab.id
+              const isActive = activeTab === tab.id || (tab.id === "evaluations" && activeTab === "gvbm_advisory")
               return (
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                  className={`px-3.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                     isActive
-                      ? "text-white shadow-2xs"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                      ? "bg-[#003B3A] text-white shadow-2xs"
+                      : "text-slate-600 hover:text-[#003B3A] hover:bg-[#F8FAFC]"
                   }`}
-                  style={isActive ? { backgroundColor: campusTheme.darkColor } : {}}
                 >
-                  <Icon className={`w-3.5 h-3.5 ${isActive ? "text-amber-300" : "text-slate-400"}`} />
+                  <Icon className={`w-3.5 h-3.5 ${isActive ? "text-[#5EEAD4]" : "text-slate-400"}`} />
                   <span>{tab.label}</span>
                 </button>
               )
@@ -1243,24 +1187,15 @@ export default function ParentAdvisoryClient({
           )}
 
           {/* ========================================================================= */}
-          {/* TAB 5: TƯ VẤN & ĐỒNG HÀNH HỌC TẬP (GVBM ĐÃ ĐƯỢC CVHT PHÊ DUYỆT) */}
+          {/* ĐỒNG HÀNH CỦA GIÁO VIÊN BỘ MÔN (GỘP GỌN TRONG TAB 4: KẾT QUẢ TIẾN BỘ & GVBM) */}
           {/* ========================================================================= */}
-          {activeTab === "gvbm_advisory" && (
+          {(activeTab === "evaluations" || activeTab === "gvbm_advisory") && (
             <div className="space-y-4">
               <ParentGvbmAdvisorySection
                 studentId={selectedStudentId}
                 studentName={student.studentName || selectedStudent.studentName || "con"}
                 academicYearId={academicYearId}
                 homeroomTeacherName={homeroomTeacherName}
-              />
-
-              <ParentExchangeWidget
-                studentId={selectedStudentId}
-                studentName={student.studentName || selectedStudent.studentName || "con"}
-                academicYearId={academicYearId}
-                homeroomTeacherName={homeroomTeacherName}
-                primaryColor={campusTheme.primaryColor}
-                darkColor={campusTheme.darkColor}
               />
             </div>
           )}

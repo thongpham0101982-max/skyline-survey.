@@ -309,45 +309,6 @@ export default function StudentConsultationDiaryPage() {
         </div>
       )}
 
-      {/* Tiến trình 8 bước đồng bộ Cố vấn 3 bên */}
-      {studentId && (
-        <TriPartyWorkflowBanner
-          studentId={studentId}
-          academicYearId={academicYearId}
-          viewerRole="STUDENT"
-          compact
-        />
-      )}
-
-      {/* Tiện ích Khảo sát Holland & Định hướng phát triển (Sky-Line Academic Ledger) */}
-      <div className="p-4 rounded-2xl bg-white border border-slate-200 border-l-4 border-l-[#003B3A] text-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center text-[#008B85] shrink-0">
-            <Sparkles className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-[10px] font-bold text-[#008B85]">
-                Định hướng phát triển • RIASEC
-              </span>
-              <h3 className="text-xs sm:text-sm font-extrabold text-[#003B3A]">
-                Khảo sát Holland – Khám phá sở thích nghề nghiệp & Định hướng phát triển
-              </h3>
-            </div>
-            <p className="text-[11px] text-slate-600 mt-0.5">
-              Làm bài khảo sát 108 câu, xem điểm 6 nhóm RIASEC, liên kết hồ sơ Định hướng phát triển và đăng ký Tư vấn 1:1 cùng GVCN / Tổ TLHN.
-            </p>
-          </div>
-        </div>
-        <Link
-          href="/hocsinh/portal/khao-sat-holland"
-          className="px-4 py-2 rounded-xl bg-[#003B3A] hover:bg-[#00524F] text-white text-xs font-extrabold flex items-center gap-1.5 shrink-0 self-start sm:self-auto shadow-xs"
-        >
-          <span>Mở Khảo sát Holland</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
-      </div>
-
       {/* Lịch hẹn 1:1 & Nhắc việc từ CVHT */}
       {consultations.length > 0 && (
         <div className="bg-gradient-to-r from-teal-50 via-emerald-50/70 to-amber-50/60 rounded-3xl p-4 sm:p-5 border border-teal-200 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
