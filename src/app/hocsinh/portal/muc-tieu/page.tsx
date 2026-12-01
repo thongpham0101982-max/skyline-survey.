@@ -492,24 +492,6 @@ export default function StudentGoalPortalPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Chuyển xem khối"
-              value={gradeLevel}
-              onChange={(e) => {
-                const newG = e.target.value
-                setGradeLevel(newG)
-                if (studentId) fetchGoalsForStudent(studentId, newG)
-              }}
-              className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] text-[#003B3A] font-semibold text-xs focus:outline-none border border-[#CBD5E1] cursor-pointer"
-            >
-              <option value="K1">Khối 1</option>
-              <option value="K2">Khối 2</option>
-              <option value="K3">Khối 3</option>
-              <option value="K4">Khối 4 – 5</option>
-              <option value="K8">Khối 6 – 8</option>
-              <option value="K9">Khối 9 – 12 (Mở khóa SMART)</option>
-            </select>
-
             <Link
               href="/hocsinh/portal/ho-tro"
               className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
@@ -575,12 +557,6 @@ export default function StudentGoalPortalPage() {
           <span>{toastMessage}</span>
         </div>
       )}
-
-      {/* BẢNG ĐỒNG BỘ CHU TRÌNH CỐ VẤN 3 BÊN (8 BƯỚC) */}
-      <TriPartyWorkflowBanner
-        goals={rawGoalsList}
-        viewerRole="STUDENT"
-      />
 
       {/* 3-STAGE PROGRESS STEPPER */}
       <div className="bg-white rounded-2xl p-2 border border-slate-200 shadow-xs flex flex-wrap items-center gap-2">
@@ -655,33 +631,6 @@ export default function StudentGoalPortalPage() {
       {/* ========================================================================= */}
       {activeStage === 1 && (
         <div className="space-y-6">
-          {/* Quick CTA banner to Stage 2 if High School and Submitted */}
-          {isHighSchool && isSubmitted && (
-            <div className="bg-gradient-to-r from-teal-900 to-sky-900 rounded-2xl p-4 text-white flex flex-col sm:flex-row items-center justify-between gap-3 shadow-md border border-teal-700">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center shrink-0 font-bold">
-                  <Key className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="font-black text-xs uppercase tracking-wider text-amber-300">GIAI ĐOẠN 2 SẴN SÀNG</h4>
-                  <p className="text-xs text-teal-100 font-medium">
-                    Phiếu mục tiêu năm học đã nộp. Em có thể bước vào <strong>Giai đoạn 2: Mở khóa mục tiêu (Sprint 7 ngày)</strong> bất kỳ lúc nào!
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => {
-                  setActiveStage(2)
-                  setShowWizard(false)
-                }}
-                className="px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs rounded-xl transition-all shrink-0 flex items-center gap-1.5 shadow-sm"
-              >
-                <span>Chuyển sang Giai đoạn 2</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
           {/* Lock & Adjustment Status Banners */}
           {isSubmitted && (
             <>

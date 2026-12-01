@@ -1377,26 +1377,13 @@ export default function TeacherAdvisoryPage() {
               type="button"
               onClick={() => switchToClassOverview("journey")}
               className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
-                classViewTab === "journey"
+                classViewTab === "journey" || classViewTab === "dashboard"
                   ? "bg-[#003B3A] text-white"
                   : "text-slate-600 hover:bg-[#F8FAFC] hover:text-slate-900"
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>Tổng quan 8 bước cả lớp</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => switchToClassOverview("dashboard")}
-              className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap ${
-                classViewTab === "dashboard"
-                  ? "bg-[#003B3A] text-white"
-                  : "text-slate-600 hover:bg-[#F8FAFC] hover:text-slate-900"
-              }`}
-            >
-              <Compass className="w-3.5 h-3.5" />
-              <span>Cảnh báo sớm & Việc cần làm</span>
+              <span>Tổng quan 8 bước &amp; Việc cần làm</span>
             </button>
 
             <button
@@ -1657,13 +1644,17 @@ export default function TeacherAdvisoryPage() {
                 {currentSection === "STUDENT" && (
                   <div className="flex items-center gap-1 px-3 overflow-x-auto bg-white">
                     {[
-                      { id: "student_feedback", label: "Phản hồi HS", step: 5 },
-                      { id: "consultations", label: "Lịch hẹn & Tư vấn 1:1", step: 5 },
-                      { id: "skl_psych", label: "Khảo sát Holland & Tư vấn Hướng nghiệp", step: 2 },
-                      { id: "tracking", label: "Mục tiêu SMART", step: 3 },
-                      { id: "rubric_eval", label: "Đánh giá Rubric", step: 7 },
-                      { id: "requests", label: pendingAdjustmentCount > 0 ? `Mở phiếu (${pendingAdjustmentCount})` : "Mở phiếu", step: 6 },
-                      { id: "sos", label: helpRequests.length > 0 ? `Hỗ trợ SOS (${helpRequests.length})` : "Hỗ trợ SOS", step: 6 },
+                      { id: "tracking", label: "1. Mục tiêu SMART & Điểm", step: 3 },
+                      { id: "skl_psych", label: "2. Holland & Hướng nghiệp", step: 2 },
+                      { id: "consultations", label: "3. Tư vấn 1:1", step: 5 },
+                      { id: "student_feedback", label: "4. Phản hồi HS", step: 5 },
+                      { id: "rubric_eval", label: "5. Đánh giá Rubric", step: 7 },
+                      ...(pendingAdjustmentCount > 0
+                        ? [{ id: "requests", label: `Mở phiếu (${pendingAdjustmentCount})`, step: 6 }]
+                        : []),
+                      ...(helpRequests.length > 0
+                        ? [{ id: "sos", label: `Hỗ trợ SOS (${helpRequests.length})`, step: 6 }]
+                        : []),
                     ].map(item => {
                       const isActive = activeTab === item.id || (item.id === "tracking" && (activeTab === "goal_extended" || activeTab === "unlocks"))
                       return (
