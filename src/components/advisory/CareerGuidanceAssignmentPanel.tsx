@@ -15,6 +15,7 @@ import {
 
 interface CareerGuidanceAssignmentPanelProps {
   academicYearId?: string
+  defaultClassId?: string
   onAssigned?: () => void
   onClose?: () => void
   isModal?: boolean
@@ -57,6 +58,7 @@ interface AssignmentRecord {
 
 export default function CareerGuidanceAssignmentPanel({
   academicYearId = "",
+  defaultClassId = "",
   onAssigned,
   onClose,
   isModal = false
@@ -70,7 +72,7 @@ export default function CareerGuidanceAssignmentPanel({
   const [teacherSearch, setTeacherSearch] = useState("")
   const [selectedTeacherId, setSelectedTeacherId] = useState("")
   const [scopeType, setScopeType] = useState<"CLASS" | "STUDENT">("CLASS")
-  const [selectedClassId, setSelectedClassId] = useState("")
+  const [selectedClassId, setSelectedClassId] = useState(defaultClassId)
   const [onlyHolland, setOnlyHolland] = useState(false)
   const [note, setNote] = useState("")
 
@@ -105,6 +107,13 @@ export default function CareerGuidanceAssignmentPanel({
       setLoading(false)
     }
   }, [academicYearId])
+
+  useEffect(() => {
+    if (defaultClassId) {
+      setScopeType("CLASS")
+      setSelectedClassId(defaultClassId)
+    }
+  }, [defaultClassId])
 
   useEffect(() => {
     loadData()

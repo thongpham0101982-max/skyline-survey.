@@ -151,6 +151,7 @@ export function CareerIntensiveTrackingTab({
   // Add new career case modal
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [isAssignModalOpen, setIsAssignModalOpen] = useState(false)
+  const [assignModalDefaultClassId, setAssignModalDefaultClassId] = useState("")
   const [addClassId, setAddClassId] = useState("")
   const [addClassStudents, setAddClassStudents] = useState<any[]>([])
   const [loadingAddStudents, setLoadingAddStudents] = useState(false)
@@ -603,7 +604,10 @@ export function CareerIntensiveTrackingTab({
             </button>
             <button
               type="button"
-              onClick={() => setIsAssignModalOpen(true)}
+              onClick={() => {
+                setAssignModalDefaultClassId("")
+                setIsAssignModalOpen(true)
+              }}
               className="bg-[#008B85] hover:bg-[#00736E] text-white px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
             >
               <UserPlus className="h-4 w-4 text-white" />
@@ -771,18 +775,32 @@ export function CareerIntensiveTrackingTab({
                           <td className="py-3 px-3 text-center text-slate-700 font-semibold">
                             {cls.consultedCount} / {cls.items.length} HS
                           </td>
-                          <td className="py-3 px-3 text-center">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setSelectedHollandClassId(cls.classId)
-                                setSelectedHollandStudentId("")
-                              }}
-                              className="px-3 py-1.5 rounded-lg bg-[#003B3A] hover:bg-[#00524F] text-white text-xs font-semibold cursor-pointer"
-                            >
-                              Chọn lớp →
-                            </button>
+                          <td className="py-3 px-3 text-center whitespace-nowrap">
+                            <div className="inline-flex items-center justify-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setSelectedHollandClassId(cls.classId)
+                                  setSelectedHollandStudentId("")
+                                }}
+                                className="px-3 py-1.5 rounded-lg bg-[#003B3A] hover:bg-[#00524F] text-white text-xs font-semibold cursor-pointer"
+                              >
+                                Chọn lớp →
+                              </button>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  setAssignModalDefaultClassId(cls.classId)
+                                  setIsAssignModalOpen(true)
+                                }}
+                                className="px-3 py-1.5 rounded-lg bg-[#008B85] hover:bg-[#00736E] text-white text-xs font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <UserPlus className="h-3.5 w-3.5" />
+                                <span>Phân công GV</span>
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -1616,6 +1634,7 @@ export function CareerIntensiveTrackingTab({
           >
             <CareerGuidanceAssignmentPanel
               academicYearId={academicYearId}
+              defaultClassId={assignModalDefaultClassId}
               isModal
               onClose={() => setIsAssignModalOpen(false)}
               onAssigned={() => {
