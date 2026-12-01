@@ -19,6 +19,7 @@ import {
   fetchAllCompletedHollandStudents,
   fetchCareerIntensiveGuidanceForStudents
 } from "@/lib/advisory/career-intensive-sync"
+import { mapGoalsWithHollandAndCareer } from "@/lib/advisory/holland-goal-mapping"
 
 export const dynamic = "force-dynamic"
 
@@ -246,20 +247,100 @@ export async function GET(req: Request) {
         ? null
         : hydrated.find(r => r.status === "DRAFT") || null
 
-    const latestCompleted = visibleCompleted[0] || null
+    // Fallback: if no completed record in StudentHollandAssessment, check StudentPsychAssessment (HOLLAND)
+    let latestCompleted: any = visibleCompleted[0] || null
+    if (!latestCompleted) {
+      const psychRows = await prisma
+        .$queryRawUnsafe<any[]>(
+          `SELECT * FROM "StudentPsychAssessment"
+           WHERE "testCode" = 'HOLLAND'
+             AND "status" = 'COMPLETED'
+             AND ("studentId" IN (${placeholders}) OR ("studentCode" IS NOT NULL AND "studentCode" = ?))
+           ORDER BY "updatedAt" DESC
+           LIMIT 3`,
+          ...allIds,
+          rel.student.studentCode || ""
+        )
+        .catch(() => [])
 
-    // Fetch student's orientation/career goals to show linkage
+      if (psychRows.length > 0) {
+        const p = psychRows[0]
+        let scoresSummary: any = {}
+        let profileAnalysis: any = {}
+        try {
+          scoresSummary = p.scoresSummaryJson ? JSON.parse(p.scoresSummaryJson) : {}
+        } catch {}
+        try {
+          profileAnalysis = p.profileAnalysisJson ? JSON.parse(p.profileAnalysisJson) : {}
+        } catch {}
+        const sc = scoresSummary?.HOLLAND?.scores || scoresSummary?.scores || {}
+        latestCompleted = {
+          id: p.id,
+          sourceTable: "StudentPsychAssessment",
+          studentId: p.studentId,
+          studentCode: p.studentCode || rel.student.studentCode || "",
+          studentName: p.studentName || rel.student.studentName || "",
+          classId: p.classId || rel.student.classId || "",
+          className: p.className || rel.student.class?.className || "",
+          academicYearId: p.academicYearId || rel.student.academicYearId || "",
+          status: "COMPLETED",
+          hollandCode: p.primaryResultCode || scoresSummary?.HOLLAND?.top3Code || "",
+          scores: {
+            R: Number(sc.R || 0),
+            I: Number(sc.I || 0),
+            A: Number(sc.A || 0),
+            S: Number(sc.S || 0),
+            E: Number(sc.E || 0),
+            C: Number(sc.C || 0)
+          },
+          top3: scoresSummary?.HOLLAND?.top3 || [],
+          reportSummary: {
+            combinedInterpretation:
+              profileAnalysis?.combinedInterpretation || profileAnalysis?.summary || "",
+            recommendedCareerClusters: Array.isArray(profileAnalysis?.recommendedCareerClusters)
+              ? profileAnalysis.recommendedCareerClusters
+              : []
+          },
+          studentReflection: p.studentReflection || "",
+          advisorReviewNote: p.advisorReviewNote || "",
+          advisorName: p.advisorName || "",
+          linkedGoalIds: [],
+          isPublishedToParent: true,
+          submittedAt: p.submittedAt || p.updatedAt || p.createdAt || null,
+          updatedAt: p.updatedAt || null
+        }
+      }
+    }
+
+    // Fetch student's goals with actions to map against Holland & Career Counseling
     const orientationGoals = await prisma.studentGoal
       .findMany({
         where: {
           studentId: { in: allIds }
         },
+        include: {
+          actions: { orderBy: { createdAt: "asc" } }
+        },
         orderBy: { createdAt: "desc" },
-        take: 15
+        take: 30
       })
       .catch(() => [])
 
     const careerIntensiveGuidance = await fetchCareerIntensiveGuidanceForStudents(allIds).catch(() => null)
+
+    const { mappedGoals, periodicEvaluationBasis } = mapGoalsWithHollandAndCareer({
+      goals: orientationGoals,
+      holland: latestCompleted
+        ? {
+            hollandCode: latestCompleted.hollandCode,
+            scores: latestCompleted.scores,
+            linkedGoalIds: latestCompleted.linkedGoalIds || [],
+            recommendedCareerClusters:
+              latestCompleted.reportSummary?.recommendedCareerClusters || []
+          }
+        : null,
+      careerGuidance: careerIntensiveGuidance
+    })
 
     return jsonResponse({
       success: true,
@@ -274,8 +355,10 @@ export async function GET(req: Request) {
       },
       latestCompleted,
       activeDraft,
-      history: visibleCompleted,
+      history: visibleCompleted.length > 0 ? visibleCompleted : latestCompleted ? [latestCompleted] : [],
       orientationGoals,
+      mappedGoals,
+      periodicEvaluationBasis,
       careerIntensiveGuidance,
       riasecProfiles: RIASEC_PROFILES,
       ...(includeQuestions ? { questions: HOLLAND_108_QUESTIONS } : {})
@@ -612,11 +695,76 @@ export async function PATCH(req: Request) {
       return jsonResponse({ error: "Thiếu mã bài khảo sát Holland (id)" }, 400)
     }
 
-    const rows = await prisma.$queryRawUnsafe<any[]>(
+    let rows = await prisma.$queryRawUnsafe<any[]>(
       `SELECT * FROM "StudentHollandAssessment" WHERE "id" = ? LIMIT 1`,
       id
     )
-    const record = rows[0]
+    let record = rows[0]
+
+    // Seamless bridge: if the assessment originated from StudentPsychAssessment (HOLLAND), materialize it into StudentHollandAssessment so goal links & advisor remarks persist cleanly
+    if (!record) {
+      const psychRows = await prisma
+        .$queryRawUnsafe<any[]>(
+          `SELECT * FROM "StudentPsychAssessment" WHERE "id" = ? AND "testCode" = 'HOLLAND' LIMIT 1`,
+          id
+        )
+        .catch(() => [])
+      const p = psychRows[0]
+      if (p) {
+        let scoresSummary: any = {}
+        let profileAnalysis: any = {}
+        try {
+          scoresSummary = p.scoresSummaryJson ? JSON.parse(p.scoresSummaryJson) : {}
+        } catch {}
+        try {
+          profileAnalysis = p.profileAnalysisJson ? JSON.parse(p.profileAnalysisJson) : {}
+        } catch {}
+        const sc = scoresSummary?.HOLLAND?.scores || scoresSummary?.scores || {}
+        const nowSeed = new Date().toISOString()
+        await prisma.$executeRawUnsafe(
+          `INSERT INTO "StudentHollandAssessment" (
+            "id", "studentId", "studentCode", "studentName", "classId", "className", "academicYearId",
+            "version", "status", "currentStep", "answersJson",
+            "scoreR", "scoreI", "scoreA", "scoreS", "scoreE", "scoreC",
+            "hollandCode", "top3Json", "reportSummaryJson", "studentReflection",
+            "linkedGoalIdsJson", "isPublishedToParent", "submittedAt", "createdAt", "updatedAt"
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'COMPLETED', 6, '{}', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '[]', 1, ?, ?, ?)`,
+          p.id,
+          p.studentId,
+          p.studentCode || "",
+          p.studentName || "",
+          p.classId || "",
+          p.className || "",
+          p.academicYearId || "",
+          SKL_PSYCH_VERSION,
+          Number(sc.R || 0),
+          Number(sc.I || 0),
+          Number(sc.A || 0),
+          Number(sc.S || 0),
+          Number(sc.E || 0),
+          Number(sc.C || 0),
+          p.primaryResultCode || scoresSummary?.HOLLAND?.top3Code || "",
+          JSON.stringify(scoresSummary?.HOLLAND?.top3 || []),
+          JSON.stringify({
+            combinedInterpretation:
+              profileAnalysis?.combinedInterpretation || profileAnalysis?.summary || "",
+            recommendedCareerClusters: Array.isArray(profileAnalysis?.recommendedCareerClusters)
+              ? profileAnalysis.recommendedCareerClusters
+              : []
+          }),
+          p.studentReflection || "",
+          p.submittedAt || p.updatedAt || nowSeed,
+          p.createdAt || nowSeed,
+          nowSeed
+        )
+        rows = await prisma.$queryRawUnsafe<any[]>(
+          `SELECT * FROM "StudentHollandAssessment" WHERE "id" = ? LIMIT 1`,
+          id
+        )
+        record = rows[0]
+      }
+    }
+
     if (!record) {
       return jsonResponse({ error: "Không tìm thấy bản ghi Khảo sát Holland" }, 404)
     }
@@ -655,22 +803,27 @@ export async function PATCH(req: Request) {
           targetYearId = activeY?.id || ""
         }
 
+        const gradeDigits = String(student.class?.grade || "").replace(/\D/g, "")
+        const gradeLevel = gradeDigits ? `K${gradeDigits}` : "K12"
+
         const newGoal = await prisma.studentGoal.create({
           data: {
             studentId: student.id,
             academicYearId: targetYearId,
+            gradeLevel,
+            semester: "CA_NAM",
             category: createGoalCategory || "DINH_HUONG",
             targetText: `[Holland ${record.hollandCode || "RIASEC"}] ${createGoalTitle.trim()}`,
-            currentSituation: `Dựa trên kết quả Khảo sát Holland (${SKL_PSYCH_VERSION}) với mã sở thích ${record.hollandCode || ""}.`,
-            supportNeeded: createGoalAction || "Cần GVCN/CVHT định hướng thêm lộ trình môn học và hoạt động trải nghiệm.",
+            smartSpecific: createGoalTitle.trim(),
+            smartRelevant: `Dựa trên kết quả Khảo sát Holland (${SKL_PSYCH_VERSION}) với mã sở thích ${record.hollandCode || ""}.`,
+            teacherSupportRequest: createGoalAction || "Cần GVCN/CVHT định hướng thêm lộ trình môn học và hoạt động trải nghiệm.",
             status: "IN_PROGRESS",
             actions: createGoalAction
               ? {
                   create: [
                     {
                       actionText: createGoalAction.trim(),
-                      frequency: "Hàng tuần",
-                      status: "IN_PROGRESS"
+                      status: "PENDING"
                     }
                   ]
                 }
@@ -687,6 +840,22 @@ export async function PATCH(req: Request) {
       await prisma.$executeRawUnsafe(
         `UPDATE "StudentHollandAssessment" SET "linkedGoalIdsJson" = ?, "updatedAt" = ? WHERE "id" = ?`,
         JSON.stringify(existingLinkedIds),
+        nowIso,
+        id
+      )
+    }
+
+    // 2b. UNLINK_STUDENT_GOAL (GVCN/CVHT unlinks a goal from Holland record)
+    else if (action === "UNLINK_STUDENT_GOAL") {
+      let existingLinkedIds: string[] = []
+      try {
+        existingLinkedIds = record.linkedGoalIdsJson ? JSON.parse(record.linkedGoalIdsJson) : []
+      } catch {}
+
+      const nextLinkedIds = existingLinkedIds.filter(gid => gid !== goalId)
+      await prisma.$executeRawUnsafe(
+        `UPDATE "StudentHollandAssessment" SET "linkedGoalIdsJson" = ?, "updatedAt" = ? WHERE "id" = ?`,
+        JSON.stringify(nextLinkedIds),
         nowIso,
         id
       )
