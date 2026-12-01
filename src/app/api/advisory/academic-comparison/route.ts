@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { getStudentSession } from "@/lib/student-session"
+import { matchCategoryKey } from "@/lib/advisory/advisoryWeights"
+import {
+  parseStudentGoalTargets,
+  resolveTargetForSubject,
+  type GoalInputRecord
+} from "@/lib/advisory/goal-target-parser"
 
 export const dynamic = "force-dynamic"
 
@@ -128,86 +134,66 @@ export async function GET(request: Request) {
       academicYearId = student.academicYearId || student.class?.academicYearId || ""
     }
 
-    // 2. Lấy Mục tiêu Học tập của học sinh
-    const academicGoals = await prisma.studentGoal.findMany({
+    // 2. Lấy toàn bộ Mục tiêu của học sinh (chuẩn hóa category qua matchCategoryKey để không bỏ sót "1. Mục tiêu học tập", "Mục tiêu học tập", "HOC_TAP"...)
+    let allStudentGoals = await prisma.studentGoal.findMany({
       where: {
         studentId: { in: targetStudentIds },
-        category: "HOC_TAP",
         ...(academicYearId ? { academicYearId } : {})
       },
       include: { actions: true },
       orderBy: { createdAt: "desc" }
     }).catch(() => [])
 
-    // Phân tích subjectTargets nếu học sinh đã thiết lập chi tiết môn học
-    const parsedSubjectTargets: Record<string, { targetScore: number; note?: string }> = {}
-    let generalTargetGpa: number | null = null
+    if (allStudentGoals.length === 0 && academicYearId) {
+      allStudentGoals = await prisma.studentGoal.findMany({
+        where: { studentId: { in: targetStudentIds } },
+        include: { actions: true },
+        orderBy: { createdAt: "desc" }
+      }).catch(() => [])
+    }
 
-    academicGoals.forEach(g => {
-      // 1. Thử đọc từ smartMeasurable (JSON payload lưu target điểm môn)
-      if (g.smartMeasurable) {
-        try {
-          const parsed = JSON.parse(g.smartMeasurable)
-          if (Array.isArray(parsed)) {
-            parsed.forEach((item: SubjectTargetItem) => {
-              const key = (item.subjectName || item.subjectCode || item.subjectId || "").toLowerCase().trim()
-              let score = item.overallTarget
-              if (item.targetScores && item.targetScores[targetPeriod] !== undefined) {
-                score = Number(item.targetScores[targetPeriod])
-              } else if (item.targetScores && item.targetScores[periodConfig.checkpointCode] !== undefined) {
-                score = Number(item.targetScores[periodConfig.checkpointCode])
-              }
-              if (key && score !== undefined && !isNaN(Number(score))) {
-                parsedSubjectTargets[key] = { targetScore: Number(score), note: item.note }
-              }
-            })
-          } else if (typeof parsed === "object" && parsed !== null) {
-            const obj = parsed as { targets?: SubjectTargetItem[]; targetGpa?: number }
-            if (obj.targets && Array.isArray(obj.targets)) {
-              obj.targets.forEach((item: SubjectTargetItem) => {
-                const key = (item.subjectName || item.subjectCode || item.subjectId || "").toLowerCase().trim()
-                let score = item.overallTarget
-                if (item.targetScores && item.targetScores[targetPeriod] !== undefined) {
-                  score = Number(item.targetScores[targetPeriod])
-                }
-                if (key && score !== undefined && !isNaN(Number(score))) {
-                  parsedSubjectTargets[key] = { targetScore: Number(score), note: item.note }
-                }
-              })
-            }
-            if (obj.targetGpa) generalTargetGpa = Number(obj.targetGpa)
-          }
-        } catch {
-          // Chuỗi thông thường, thử tìm số
-          const numMatch = g.smartMeasurable.match(/(\d+[.,]?\d*)/)
-          if (numMatch) generalTargetGpa = parseFloat(numMatch[1].replace(",", "."))
-        }
+    // Đọc thêm StudentGoalMeta (targetValue, actionPlanText) nếu có
+    const goalMetaMap = new Map<string, { targetValue?: string | null; actionPlanText?: string | null }>()
+    if (allStudentGoals.length > 0) {
+      const goalIds = allStudentGoals.map(g => g.id)
+      const placeholders = goalIds.map(() => "?").join(",")
+      const metaRows = await prisma.$queryRawUnsafe<
+        Array<{ goalId: string; targetValue?: string | null; actionPlanText?: string | null }>
+      >(
+        `SELECT "goalId", "targetValue", "actionPlanText" FROM "StudentGoalMeta" WHERE "goalId" IN (${placeholders})`,
+        ...goalIds
+      ).catch(() => [])
+      for (const m of metaRows) {
+        if (m?.goalId) goalMetaMap.set(m.goalId, m)
       }
+    }
 
-      // 2. Thử đoán điểm từ targetText (ví dụ: "đạt hsg", "Toán 8.5, Văn 8.0, Anh 9.0")
-      if (g.targetText) {
-        const text = g.targetText.toLowerCase()
-        if (text.includes("xuất sắc") || text.includes("xuat sac")) {
-          if (!generalTargetGpa) generalTargetGpa = 9.0
-        } else if (text.includes("hsg") || text.includes("học sinh giỏi") || text.includes("hoc sinh gioi") || text.includes("tốt")) {
-          if (!generalTargetGpa) generalTargetGpa = 8.0
-        }
+    const studentGradeLevel = String(student.grade || student.class?.grade || "K12")
+    const academicGoals = allStudentGoals.filter(
+      g => matchCategoryKey(g.category || "", studentGradeLevel) === "HOC_TAP"
+    )
 
-        // Tìm các cặp môn: điểm như "toán 8.5", "văn: 8.0"
-        const matches = text.matchAll(/(toán|toan|văn|van|ngữ văn|tiếng anh|tieng anh|anh|lý|ly|hóa|hoa|sinh|khtn|tin|lịch sử|dia|địa)\s*[:=-]?\s*(\d+[.,]?\d*)/gi)
-        for (const m of matches) {
-          const sub = m[1].toLowerCase()
-          const sc = parseFloat(m[2].replace(",", "."))
-          if (!isNaN(sc) && sc >= 0 && sc <= 10) {
-            parsedSubjectTargets[sub] = { targetScore: sc }
-          }
-        }
+    const goalInputs: GoalInputRecord[] = allStudentGoals.map(g => {
+      const meta = goalMetaMap.get(g.id)
+      return {
+        id: g.id,
+        category: g.category,
+        targetText: g.targetText,
+        smartSpecific: g.smartSpecific,
+        smartMeasurable: g.smartMeasurable,
+        metaTargetValue: meta?.targetValue || null,
+        metaActionPlanText: meta?.actionPlanText || null,
+        actionTexts: (g.actions || []).map(a => a.actionText).filter(Boolean)
       }
     })
 
-    if (!generalTargetGpa) {
-      generalTargetGpa = 8.0 // Mặc định kỳ vọng mục tiêu mức Khá-Giỏi tại Sky-Line
-    }
+    const parsedGoals = parseStudentGoalTargets(
+      goalInputs,
+      targetPeriod,
+      periodConfig.checkpointCode,
+      studentGradeLevel
+    )
+    const generalTargetGpa = parsedGoals.generalTargetGpa
 
     // 3. Lấy tất cả điểm kiểm tra định kỳ của học sinh từ SubjectGradeEntry
     const gradeEntries = await prisma.subjectGradeEntry.findMany({
@@ -282,26 +268,13 @@ export async function GET(request: Request) {
     // Duyệt qua từng môn học để map
     subjectMap.forEach((sub, subId) => {
       const entry = currentPeriodEntries.find(e => e.subjectId === subId)
-      const subNameLower = (sub.subjectName || sub.name || "").toLowerCase()
-      const subCodeLower = (sub.subjectCode || sub.code || "").toLowerCase()
+      const subName = sub.subjectName || sub.name || "Môn học"
+      const subCode = sub.subjectCode || sub.code || ""
 
-      // Tìm targetScore cho môn
-      let targetScore: number | null = null
-      let targetSource = "Chung"
-
-      // Khớp theo tên môn hoặc mã môn
-      for (const [key, val] of Object.entries(parsedSubjectTargets)) {
-        if (subNameLower.includes(key) || subCodeLower === key || key.includes(subNameLower)) {
-          targetScore = val.targetScore
-          targetSource = "Cá nhân tự đặt"
-          break
-        }
-      }
-
-      if (targetScore === null) {
-        targetScore = generalTargetGpa
-        targetSource = "Mục tiêu chung"
-      }
+      // Xác định Điểm Mục Tiêu căn cứ từ Nội dung mục tiêu của học sinh
+      const resolved = resolveTargetForSubject(subName, subCode, parsedGoals)
+      const targetScore: number | null = resolved.targetScore
+      const targetSource = resolved.targetSource
 
       const actualScore = entry?.compositeScore != null ? Number(entry.compositeScore) : null
       let delta: number | null = null
@@ -465,7 +438,10 @@ export async function GET(request: Request) {
       historyTimeline,
       studentAcademicGoal: {
         goalsCount: academicGoals.length,
-        primaryGoalText: academicGoals[0]?.targetText || "Chưa nhập mục tiêu định tính",
+        primaryGoalText: parsedGoals.primaryGoalText,
+        generalTargetGpa: parsedGoals.generalTargetGpa,
+        generalTargetSource: parsedGoals.generalTargetSource,
+        extractedRulesSummary: parsedGoals.extractedRulesSummary,
         studentCommitment: academicGoals[0]?.studentCommitment || "",
         teacherSupportRequest: academicGoals[0]?.teacherSupportRequest || "",
         parentSupportRequest: academicGoals[0]?.parentSupportRequest || ""
