@@ -41,6 +41,7 @@ import {
 import { UserWelcomeCard } from "@/components/UserWelcomeCard"
 import DeadlineCountdownBanner from "@/components/shared/DeadlineCountdownBanner"
 import { TeacherClassKpiSpotlight } from "@/components/teacher/TeacherClassKpiSpotlight"
+import { AdminTeacherClassMonitorCard } from "@/components/teacher/AdminTeacherClassMonitorCard"
 import AdvisorySmartRemindersPanel from "@/components/advisory/AdvisorySmartRemindersPanel"
 import { useCampusTheme } from "@/hooks/useCampusTheme"
 import type {
@@ -1293,6 +1294,9 @@ export default function TeacherDashboard() {
           )
         })()}
       </section>
+
+      {/* 2B. GIÁM SÁT DỮ LIỆU GVCN THEO LỚP (DÀNH CHO ADMIN / BGH / KT&ĐBCL / QUẢN LÝ) */}
+      {isManager && <AdminTeacherClassMonitorCard />}
 
       {/* 3. ĐIỂM NHẤN CHỨC NĂNG ĐƯỢC GÁN — KHÔNG GIAN PHÂN HỆ CHUYÊN MÔN */}
       <section className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
