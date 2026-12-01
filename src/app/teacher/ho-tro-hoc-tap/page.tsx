@@ -3,6 +3,10 @@ import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import { TeacherSupportClient } from "./client"
 import { getDefaultAcademicYear } from "@/lib/academicYear"
+import {
+  getTeacherCareerGuidanceAssignments,
+  hasTeacherCareerGuidanceAssignment
+} from "@/lib/advisory/career-guidance-assignments"
 
 export const dynamic = "force-dynamic"
 
@@ -124,9 +128,50 @@ export default async function TeacherSupportPage() {
     }
   })
 
+  const [careerAssignments, hasCareerAssignment] = await Promise.all([
+    getTeacherCareerGuidanceAssignments(teacher.id, activeYearId).catch(() => []),
+    hasTeacherCareerGuidanceAssignment(teacher.id, activeYearId).catch(() => false)
+  ])
+
+  const extraCareerClassIds = Array.from(
+    new Set(
+      careerAssignments
+        .map(a => a.classId)
+        .filter((cid): cid is string => Boolean(cid) && !classMap.has(cid))
+    )
+  )
+
+  if (extraCareerClassIds.length > 0) {
+    const extraClasses = await prisma.class
+      .findMany({
+        where: { id: { in: extraCareerClassIds } },
+        select: {
+          id: true,
+          className: true,
+          educationSystem: true,
+          students: {
+            where: { status: { notIn: ["TRANSFERRED_OUT", "TRANSFERRED", "DROPPED"] } },
+            select: { id: true, studentName: true, studentCode: true }
+          }
+        }
+      })
+      .catch(() => [])
+
+    for (const c of extraClasses) {
+      classMap.set(c.id, {
+        id: c.id,
+        className: c.className,
+        isHomeroom: false,
+        educationSystem: c.educationSystem,
+        students: c.students,
+        subjects: []
+      })
+    }
+  }
+
   const initialAssignedClasses = Array.from(classMap.values())
 
-  // Determine whether this teacher is a Psychology / Career Counselor (Tổ TLHN or assigned Tâm lý)
+  // Determine whether this teacher is a Psychology / Career Counselor (Tổ TLHN, teaches Tâm lý, OR assigned Career Guidance)
   const deptName = (teacher.departmentRel?.name || "").toLowerCase()
   const deptCode = (teacher.departmentRel?.code || "").toUpperCase()
   const teachesPsychSubject = teachingAssignments.some((ta: any) => {
@@ -144,7 +189,8 @@ export default async function TeacherSupportPage() {
     deptName.includes("tâm lý") ||
     deptName.includes("tlhn") ||
     deptName.includes("tham vấn") ||
-    teachesPsychSubject
+    teachesPsychSubject ||
+    hasCareerAssignment
 
   return (
     <div className="flex-1 space-y-4 p-8 pt-6">
