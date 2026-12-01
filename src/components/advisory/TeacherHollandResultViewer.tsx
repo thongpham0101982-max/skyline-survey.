@@ -160,34 +160,34 @@ export default function TeacherHollandResultViewer({
     : "—"
 
   return (
-    <div className="space-y-4 tabular-nums">
+    <div className="space-y-2.5 tabular-nums">
       {/* Header thông tin học sinh & lượt khảo sát */}
       {!compactHeader && (
-        <div className="bg-[#003B3A] text-white rounded-2xl px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1">
+        <div className="bg-[#003B3A] text-white rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="space-y-0.5">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-base font-bold">
+              <h3 className="text-sm font-bold">
                 Kết quả Khảo sát Holland — {data.studentName}
               </h3>
               {data.studentCode && (
                 <span className="text-xs text-teal-100 font-medium">({data.studentCode})</span>
               )}
               {data.className && (
-                <span className="px-2 py-0.5 rounded-md bg-white/15 text-teal-100 text-xs font-semibold">
+                <span className="px-2 py-0.5 rounded bg-white/15 text-teal-100 text-[11px] font-semibold">
                   Lớp {data.className}
                 </span>
               )}
             </div>
-            <div className="text-xs text-teal-100/90 flex flex-wrap items-center gap-x-3 gap-y-1">
+            <div className="text-[11px] text-teal-100/90 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
               <span>Đợt khảo sát: <strong className="text-white">{data.surveyBatch || "Khảo sát Holland (SKL_PSYCH v2.6.1)"}</strong></span>
               <span>·</span>
-              <span>Thời điểm nộp bài: <strong className="text-white">{formattedTime}</strong></span>
+              <span>Nộp bài: <strong className="text-white">{formattedTime}</strong></span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             {analysis.displayCode && !isNotCompleted && (
-              <span className="px-3 py-1.5 rounded-xl bg-white text-[#003B3A] font-mono font-bold text-sm">
+              <span className="px-2.5 py-1 rounded-lg bg-white text-[#003B3A] font-mono font-bold text-xs">
                 Mã Holland: {analysis.displayCode}
               </span>
             )}
@@ -195,7 +195,7 @@ export default function TeacherHollandResultViewer({
               <button
                 type="button"
                 onClick={onClose}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
                 aria-label="Đóng"
               >
                 <X className="w-4 h-4" />
@@ -207,14 +207,14 @@ export default function TeacherHollandResultViewer({
 
       {/* Trạng thái Chưa hoàn thành / Chưa có kết quả */}
       {isNotCompleted ? (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 text-center space-y-1.5">
+        <div className="bg-white rounded-xl border border-[#E2E8F0] p-6 text-center space-y-1">
           <p className="text-sm font-bold text-[#003B3A]">Chưa hoàn thành</p>
           <p className="text-xs text-slate-500">
             Học sinh chưa nộp hoàn tất bài khảo sát Holland ở lượt khảo sát này.
           </p>
         </div>
       ) : isNoResult ? (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 text-center space-y-1.5">
+        <div className="bg-white rounded-xl border border-[#E2E8F0] p-6 text-center space-y-1">
           <p className="text-sm font-bold text-amber-800">Chưa có kết quả</p>
           <p className="text-xs text-slate-500">
             Lượt khảo sát đã được ghi nhận nộp nhưng chưa có dữ liệu điểm số hoặc mã Holland.
@@ -222,26 +222,26 @@ export default function TeacherHollandResultViewer({
         </div>
       ) : (
         <>
-          {/* Câu diễn giải chuẩn cho giáo viên dùng khi tư vấn + Thông tin đồng điểm */}
-          <div className="bg-[#F0FDFA] border border-teal-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2 text-[#003B3A]">
-              <Info className="w-4 h-4 text-[#008B85] shrink-0" />
+          {/* Câu diễn giải chuẩn + Thông tin đồng điểm (gọn 1 dòng) */}
+          <div className="bg-[#F0FDFA] border border-teal-200 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center gap-1.5 text-[#003B3A]">
+              <Info className="w-3.5 h-3.5 text-[#008B85] shrink-0" />
               <span className="font-medium">{HOLLAND_COUNSELING_NOTE}</span>
             </div>
             {analysis.tieSummaryText && (
-              <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-semibold text-[11px]">
-                Trạng thái đồng điểm: {analysis.tieSummaryText}
+              <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
+                {analysis.tieSummaryText}
               </span>
             )}
             {analysis.statusLabel === "NO_CODE_FALLBACK" && (
-              <span className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-[11px]">
-                Lượt cũ chưa lưu mã Holland — hiển thị thứ hạng theo điểm từng nhóm
+              <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-semibold">
+                Lượt cũ chưa lưu mã Holland — xếp hạng theo điểm
               </span>
             )}
           </div>
 
-          {/* Điểm chi tiết 6 nhóm RIASEC: Điểm đạt / Tối đa (Tỷ lệ %) + Thứ hạng & Đồng điểm */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          {/* Điểm chi tiết 6 nhóm RIASEC dạng thanh ngang gọn */}
+          <div className="grid grid-cols-3 lg:grid-cols-6 gap-1.5">
             {(["R", "I", "A", "S", "E", "C"] as RiasecCode[]).map(code => {
               const item = rankByCode.get(code)
               if (!item) return null
@@ -251,7 +251,7 @@ export default function TeacherHollandResultViewer({
                   key={code}
                   type="button"
                   onClick={() => setSelectedGroupCode(code)}
-                  className={`text-left p-3 rounded-xl border transition-all cursor-pointer ${
+                  className={`text-left px-2.5 py-2 rounded-xl border transition-all cursor-pointer ${
                     isSelected
                       ? "bg-[#003B3A] text-white border-[#003B3A] shadow-xs"
                       : item.isHighlighted
@@ -260,11 +260,11 @@ export default function TeacherHollandResultViewer({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
-                    <span className={`text-xs font-bold ${isSelected ? "text-[#5EEAD4]" : "text-[#003B3A]"}`}>
+                    <span className={`text-[11px] font-bold truncate ${isSelected ? "text-[#5EEAD4]" : "text-[#003B3A]"}`}>
                       {code} – {item.nameVi}
                     </span>
                     <span
-                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                      className={`text-[10px] font-bold px-1 py-0.5 rounded shrink-0 ${
                         isSelected
                           ? "bg-white/20 text-white"
                           : item.isHighlighted
@@ -275,13 +275,13 @@ export default function TeacherHollandResultViewer({
                       #{item.rank}{item.isTied ? " đồng" : ""}
                     </span>
                   </div>
-                  <div className={`text-base font-bold mt-1.5 ${isSelected ? "text-white" : "text-slate-900"}`}>
-                    {item.score}/{item.maxScore}{" "}
-                    <span className={`text-xs font-semibold ${isSelected ? "text-teal-100" : "text-[#008B85]"}`}>
+                  <div className={`text-xs font-bold mt-1 flex items-baseline gap-1 ${isSelected ? "text-white" : "text-slate-900"}`}>
+                    <span>{item.score}/{item.maxScore}</span>
+                    <span className={`text-[11px] font-semibold ${isSelected ? "text-teal-100" : "text-[#008B85]"}`}>
                       ({item.percentage}%)
                     </span>
                   </div>
-                  <div className={`w-full h-1.5 rounded-full overflow-hidden mt-2 ${isSelected ? "bg-white/20" : "bg-slate-100"}`}>
+                  <div className={`w-full h-1 rounded-full overflow-hidden mt-1.5 ${isSelected ? "bg-white/20" : "bg-slate-100"}`}>
                     <div
                       className="h-full rounded-full"
                       style={{
@@ -295,27 +295,26 @@ export default function TeacherHollandResultViewer({
             })}
           </div>
 
-          {/* VÒNG TRÒN NGHỀ NGHIỆP RIASEC (TRÁI) & CHI TIẾT NHÓM NGÀNH / NGHỀ (PHẢI) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          {/* VÒNG TRÒN NGHỀ NGHIỆP RIASEC (TRÁI - GỌN) & CHI TIẾT NHÓM NGÀNH / NGHỀ (PHẢI) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
             {/* Cột trái: Vòng tròn RIASEC tương tác */}
-            <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E8F0] p-4 space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#003B3A]">
-                  Chạm vào từng múi trên vòng tròn để khám phá khối ngành:
+            <div className="lg:col-span-4 bg-white rounded-xl border border-[#E2E8F0] p-3 flex flex-col justify-between items-center gap-2">
+              <div className="w-full flex items-center justify-between gap-1">
+                <span className="text-[11px] font-bold text-[#003B3A]">
+                  Chạm múi trên vòng tròn để xem ngành
                 </span>
-                <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
-                  6 Nhóm × 6 Khối ngành
+                <span className="text-[10px] font-semibold text-[#00736E] bg-[#F0FDFA] border border-teal-200 px-1.5 py-0.5 rounded">
+                  199 nghề ILO
                 </span>
               </div>
 
-              <div className="flex justify-center">
+              <div className="flex justify-center items-center flex-1 w-full">
                 <svg
                   viewBox="0 0 320 320"
-                  className="w-full max-w-[300px] h-auto select-none"
+                  className="w-full max-w-[248px] h-auto select-none"
                   role="img"
                   aria-label="Vòng tròn nghề nghiệp RIASEC"
                 >
-                  {/* Vòng ngoài nền vàng nhạt tham chiếu EPI */}
                   <circle cx="160" cy="160" r="154" fill="#FEF9C3" stroke="#EAB308" strokeWidth="1.5" />
 
                   {WHEEL_SLICES.map(slice => {
@@ -351,8 +350,6 @@ export default function TeacherHollandResultViewer({
                           stroke={isSelected ? "#003B3A" : "#FFFFFF"}
                           strokeWidth={isSelected ? 2.5 : 1.5}
                         />
-
-                        {/* Tên nhóm & điểm ở vòng trong */}
                         <text
                           x={innerLabelPos.x}
                           y={innerLabelPos.y - 4}
@@ -373,8 +370,6 @@ export default function TeacherHollandResultViewer({
                         >
                           {rk ? `${rk.score}/${rk.maxScore}` : "0/18"}
                         </text>
-
-                        {/* Nhãn mã nhóm ở vành ngoài */}
                         <text
                           x={outerTextPos.x}
                           y={outerTextPos.y + 3}
@@ -385,8 +380,6 @@ export default function TeacherHollandResultViewer({
                         >
                           {grp.shortCodeVi}
                         </text>
-
-                        {/* Huy hiệu thứ hạng nổi bật (#1, #2, #3) */}
                         {isTop && rk && (
                           <g>
                             <circle
@@ -413,7 +406,6 @@ export default function TeacherHollandResultViewer({
                     )
                   })}
 
-                  {/* Tâm vòng tròn hiển thị mã Holland của học sinh */}
                   <circle cx="160" cy="160" r="39" fill="#FFFFFF" stroke="#003B3A" strokeWidth="2" />
                   <text x="160" y="154" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#64748B">
                     HOLLAND
@@ -424,189 +416,143 @@ export default function TeacherHollandResultViewer({
                 </svg>
               </div>
 
-              {/* 6 nút chọn nhanh nhóm bên dưới vòng tròn */}
-              <div className="grid grid-cols-3 gap-1.5">
-                {(["E", "C", "R", "I", "A", "S"] as RiasecCode[]).map(code => {
-                  const grp = RIASEC_HANDBOOK_GROUPS[code]
-                  const rk = rankByCode.get(code)
-                  const isSelected = selectedGroupCode === code
-                  return (
-                    <button
-                      key={code}
-                      type="button"
-                      onClick={() => setSelectedGroupCode(code)}
-                      className={`px-2 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center justify-between gap-1 cursor-pointer transition-colors ${
-                        isSelected
-                          ? "bg-[#003B3A] text-white border-[#003B3A]"
-                          : "bg-[#F8FAFC] text-slate-700 border-[#E2E8F0] hover:border-teal-300"
-                      }`}
-                    >
-                      <span className="truncate flex items-center gap-1">
-                        <span
-                          className="w-2 h-2 rounded-full shrink-0"
-                          style={{ backgroundColor: grp.wheelOuterColor }}
-                        />
-                        {code} ({grp.nameVi})
-                      </span>
-                      {rk?.isHighlighted && (
-                        <span className={isSelected ? "text-amber-300" : "text-amber-500"}>★</span>
-                      )}
-                    </button>
-                  )
-                })}
-              </div>
+              <p className="text-[11px] text-slate-500 text-center">
+                Đang xem: <strong className="text-[#003B3A]">{selectedHandbook.code} – {selectedHandbook.nameVi}</strong> ({totalOccupationsInGroup} nghề)
+              </p>
             </div>
 
             {/* Cột phải: Chi tiết nhóm ngành đang chọn & danh mục nghề */}
-            <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#F1F5F9] pb-3.5">
-                <div className="flex items-start gap-3">
+            <div className="lg:col-span-8 bg-white rounded-xl border border-[#E2E8F0] p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-2.5">
+                <div className="flex items-center gap-2.5">
                   <div
-                    className="w-11 h-11 rounded-xl flex items-center justify-center text-white font-bold text-lg shrink-0"
+                    className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-sm shrink-0"
                     style={{ backgroundColor: selectedHandbook.wheelOuterColor }}
                   >
                     {selectedHandbook.code}
                   </div>
                   <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-xs font-bold text-slate-500">
-                        Nhóm {selectedHandbook.nameVi} ({selectedHandbook.shortCodeVi})
-                      </span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <h4 className="text-sm font-bold text-[#003B3A]">
+                        Khối ngành: {selectedHandbook.sectorName}
+                      </h4>
                       {selectedRank?.isHighlighted && (
-                        <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">
-                          ★ Top #{selectedRank.rank}{selectedRank.isTied ? " (Đồng điểm)" : ""} của học sinh
+                        <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                          ★ Top #{selectedRank.rank}{selectedRank.isTied ? " (Đồng điểm)" : ""}
                         </span>
                       )}
                     </div>
-                    <h4 className="text-base font-bold text-[#003B3A] mt-0.5">
-                      Khối ngành: {selectedHandbook.sectorName}
-                    </h4>
+                    <p className="text-[11px] text-slate-600 line-clamp-1">
+                      {selectedHandbook.description}
+                    </p>
                   </div>
                 </div>
 
                 {selectedRank && (
-                  <div className="px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-right">
-                    <div className="text-[11px] text-slate-500 font-medium">Điểm của học sinh</div>
-                    <div className="text-base font-bold text-[#003B3A]">
+                  <div className="px-2.5 py-1 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-right shrink-0">
+                    <span className="text-xs font-bold text-[#003B3A]">
                       {selectedRank.score}/{selectedRank.maxScore} ({selectedRank.percentage}%)
-                    </div>
+                    </span>
                   </div>
                 )}
               </div>
 
-              <p className="text-xs text-slate-700 leading-relaxed">
-                {selectedHandbook.description}
-              </p>
+              {/* Tổ hợp môn gợi ý + Tìm kiếm nhanh trên 1 dòng gọn */}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1 text-[11px]">
+                  <span className="font-semibold text-[#003B3A]">Tổ hợp:</span>
+                  {selectedHandbook.subjectCombinations.map(combo => (
+                    <span
+                      key={combo}
+                      className="px-1.5 py-0.5 rounded bg-[#F0FDFA] text-[#00736E] border border-teal-200 font-medium"
+                    >
+                      {combo}
+                    </span>
+                  ))}
+                </div>
 
-              {/* Tổ hợp môn gợi ý */}
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="font-semibold text-[#003B3A]">Tổ hợp môn phù hợp:</span>
-                {selectedHandbook.subjectCombinations.map(combo => (
-                  <span
-                    key={combo}
-                    className="px-2 py-0.5 rounded-md bg-[#F0FDFA] text-[#00736E] border border-teal-200 font-medium"
-                  >
-                    {combo}
-                  </span>
-                ))}
-              </div>
-
-              {/* Các nhóm ngành & nghề thuộc nhóm đang chọn */}
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-bold text-[#003B3A]">
-                    Các nhóm ngành &amp; nghề thuộc khối {selectedHandbook.sectorName} ({totalOccupationsInGroup} nghề / 199 nghề ILO)
+                <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
+                  <div className="relative flex-1 sm:w-56">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={careerSearch}
+                      onChange={e => setCareerSearch(e.target.value)}
+                      placeholder={searchAll199 ? "Tìm trong 199 nghề ILO..." : "Lọc nghề, mã ISCO..."}
+                      className="w-full pl-7 pr-6 py-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#008B85] focus:outline-none text-[11px] text-slate-800"
+                    />
+                    {careerSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setCareerSearch("")}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                        aria-label="Xóa từ khóa tìm nghề"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
                   </div>
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
+                  <label className="inline-flex items-center gap-1 text-[11px] text-slate-600 cursor-pointer select-none whitespace-nowrap">
                     <input
                       type="checkbox"
                       checked={searchAll199}
                       onChange={e => setSearchAll199(e.target.checked)}
                       className="rounded border-slate-300 text-[#008B85] focus:ring-[#008B85]"
                     />
-                    <span>Tìm trên cả 199 nghề ILO</span>
+                    <span>Cả 199 nghề</span>
                   </label>
-                </div>
-
-                <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={careerSearch}
-                    onChange={e => setCareerSearch(e.target.value)}
-                    placeholder={
-                      searchAll199
-                        ? "Tìm trong 199 nghề chuẩn ILO theo tên, tiếng Anh hoặc mã ISCO..."
-                        : `Lọc nhanh nghề trong khối ${selectedHandbook.sectorName} (VD: Luật sư, 2611)...`
-                    }
-                    className="w-full pl-8 pr-8 py-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white focus:border-[#008B85] focus:outline-none text-xs text-slate-800"
-                  />
-                  {careerSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setCareerSearch("")}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                      aria-label="Xóa từ khóa tìm nghề"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
-                  {filteredIndustryGroups.length === 0 ? (
-                    <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center text-xs text-slate-500">
-                      Không tìm thấy nghề phù hợp với từ khóa “{careerSearch}”.
-                    </div>
-                  ) : (
-                    filteredIndustryGroups.map(ind => (
-                      <div
-                        key={ind.code}
-                        className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div>
-                            <div className="text-xs font-bold text-[#003B3A]">{ind.name}</div>
-                            {ind.englishName && (
-                              <div className="text-[11px] text-slate-500">{ind.englishName}</div>
-                            )}
-                          </div>
-                          <span className="text-[11px] font-semibold text-slate-500">
-                            {ind.occupations.length} nghề
-                          </span>
-                        </div>
-
-                        <div className="flex flex-wrap gap-2">
-                          {ind.occupations.map(occ => (
-                            <button
-                              key={occ.id}
-                              type="button"
-                              onClick={() => setSelectedOccupation(occ)}
-                              className="px-3 py-1.5 rounded-lg bg-white hover:bg-[#F0FDFA] border border-[#E2E8F0] hover:border-[#008B85] text-xs font-semibold text-slate-800 inline-flex items-center gap-2 transition-colors cursor-pointer"
-                            >
-                              <span>{occ.name}</span>
-                              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[#003B3A] font-mono text-[10px] font-bold">
-                                {occ.hollandCode.replace(/\s*•\s*/g, "")}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    ))
-                  )}
                 </div>
               </div>
 
-              {/* Giải thích tổ hợp & Tự suy ngẫm của HS (nếu có) */}
+              {/* Các nhóm ngành & nghề thuộc nhóm đang chọn */}
+              <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
+                {filteredIndustryGroups.length === 0 ? (
+                  <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-center text-xs text-slate-500">
+                    Không tìm thấy nghề phù hợp với từ khóa “{careerSearch}”.
+                  </div>
+                ) : (
+                  filteredIndustryGroups.map(ind => (
+                    <div
+                      key={ind.code}
+                      className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-[#003B3A]">{ind.name}</span>
+                        <span className="text-[10px] font-semibold text-slate-500">
+                          {ind.occupations.length} nghề
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        {ind.occupations.map(occ => (
+                          <button
+                            key={occ.id}
+                            type="button"
+                            onClick={() => setSelectedOccupation(occ)}
+                            className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#F0FDFA] border border-[#E2E8F0] hover:border-[#008B85] text-[11px] font-semibold text-slate-800 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <span>{occ.name}</span>
+                            <span className="px-1 py-0.5 rounded bg-slate-100 text-[#003B3A] font-mono text-[9.5px] font-bold">
+                              {occ.hollandCode.replace(/\s*•\s*/g, "")}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {/* Giải thích tổ hợp & Tự suy ngẫm của HS (gọn) */}
               {(data.combinedInterpretation || data.studentReflection) && (
-                <div className="pt-2 border-t border-[#F1F5F9] space-y-2 text-xs">
+                <div className="pt-2 border-t border-[#F1F5F9] space-y-1 text-[11px]">
                   {data.combinedInterpretation && (
-                    <p className="text-slate-700 leading-relaxed">
+                    <p className="text-slate-700 leading-snug">
                       <strong className="text-[#003B3A]">Nhận định tổ hợp:</strong> {data.combinedInterpretation}
                     </p>
                   )}
                   {data.studentReflection && (
-                    <p className="text-slate-600 italic">
+                    <p className="text-slate-600 italic leading-snug">
                       <strong className="text-[#003B3A] not-italic">Tự suy ngẫm của học sinh:</strong> “{data.studentReflection}”
                     </p>
                   )}
