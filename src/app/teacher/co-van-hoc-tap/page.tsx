@@ -2213,8 +2213,8 @@ export default function TeacherAdvisoryPage() {
 
           {/* View Mode Switcher & Goal Tracking Cards */}
           <div className="flex items-center justify-between bg-slate-50 p-2.5 rounded-2xl border border-slate-200 mb-4">
-            <span className="text-xs font-black text-slate-700 uppercase tracking-wider pl-2 flex items-center gap-1.5">
-              <Layers className="w-4 h-4 text-teal-600" />
+            <span className="text-xs font-semibold text-slate-700 pl-2 flex items-center gap-1.5">
+              <Layers className="w-4 h-4 text-[#008B85]" />
               <span>Chế độ hiển thị:</span>
             </span>
 
@@ -2394,16 +2394,18 @@ export default function TeacherAdvisoryPage() {
                                     {/* Left Box: Mục tiêu cụ thể & Kế hoạch */}
                                     <div className="space-y-3 bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
                                       <div>
-                                        <span className="text-[11px] font-black text-teal-800 uppercase tracking-wider block mb-1 flex items-center gap-1.5">
-                                          🎯 Nội dung mục tiêu cụ thể của em:
+                                        <span className="text-xs font-semibold text-[#003B3A] mb-1 flex items-center gap-1.5">
+                                          <Target className="w-3.5 h-3.5 text-[#008B85]" />
+                                          <span>Nội dung mục tiêu cụ thể của học sinh:</span>
                                         </span>
                                         <p className="font-bold text-slate-900 leading-relaxed text-xs">{item.targetText}</p>
                                       </div>
 
                                       {item.actionText && (
                                         <div className="pt-2.5 border-t border-slate-100">
-                                          <span className="text-[11px] font-black text-amber-800 uppercase tracking-wider block mb-1 flex items-center gap-1.5">
-                                            ⚡ Em sẽ làm gì để đạt được mục tiêu này (Hành động cụ thể):
+                                          <span className="text-xs font-semibold text-amber-800 mb-1 flex items-center gap-1.5">
+                                            <CheckSquare className="w-3.5 h-3.5 text-amber-600" />
+                                            <span>Hành động cụ thể để đạt mục tiêu:</span>
                                           </span>
                                           <p className="font-semibold text-slate-800 leading-relaxed text-xs">{item.actionText}</p>
                                         </div>
@@ -2452,7 +2454,7 @@ export default function TeacherAdvisoryPage() {
           {/* TABLE VIEW (TABLE GỌN) */}
           {viewMode === "table" && (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left border-collapse border border-slate-200">
+              <table className="w-full text-xs text-left border-collapse border border-[#E2E8F0] tabular-nums">
                 <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
                   <tr className="border-b text-[11px] font-semibold">
                     
@@ -3016,9 +3018,9 @@ export default function TeacherAdvisoryPage() {
                 <div className="lg:col-span-7 bg-slate-50/70 p-4 rounded-2xl border border-slate-200 space-y-3 flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <Target className="w-4 h-4 text-teal-600" />
-                        <span>1. TIẾN ĐỘ TỪNG NHÓM (% ĐẠT VS. % TRỌNG SỐ)</span>
+                      <span className="text-xs font-bold text-[#003B3A] flex items-center gap-1.5">
+                        <Target className="w-4 h-4 text-[#008B85]" />
+                        <span>1. Tiến độ từng nhóm (% đạt so với trọng số)</span>
                       </span>
                       <span className="text-[10px] font-bold text-slate-500">Mục tiêu nhỏ đã lập</span>
                     </div>
@@ -3069,9 +3071,9 @@ export default function TeacherAdvisoryPage() {
                 <div className="lg:col-span-5 bg-slate-50/70 p-4 rounded-2xl border border-slate-200 space-y-3 flex flex-col justify-between">
                   <div>
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <Award className="w-4 h-4 text-amber-500" />
-                        <span>2. THANG ĐO 3 TIÊU CHÍ RUBRIC (1 - 5)</span>
+                      <span className="text-xs font-bold text-[#003B3A] flex items-center gap-1.5">
+                        <Award className="w-4 h-4 text-amber-600" />
+                        <span>2. Thang đo 3 tiêu chí Rubric (1 – 5)</span>
                       </span>
                       <span className="text-[10px] font-bold text-teal-700">Có trọng số</span>
                     </div>
@@ -3185,7 +3187,7 @@ export default function TeacherAdvisoryPage() {
 
               {/* Excel Evaluation Table Format */}
               <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left border-collapse border border-slate-200">
+                <table className="w-full text-xs text-left border-collapse border border-[#E2E8F0] tabular-nums">
                   <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
                     <tr className="border-b text-[11px] font-semibold">
                       <th className="p-3 border-r border-white/15 min-w-[200px] font-semibold">Nhóm mục tiêu (Trọng số)</th>
@@ -3973,9 +3975,9 @@ export default function TeacherAdvisoryPage() {
                       {/* Accordion Timeline: Consultation Sessions of this student */}
                       {isExpanded && st.logs && st.logs.length > 0 && (
                         <div className="pt-3 border-t border-slate-100 space-y-2.5 pl-11">
-                          <p className="text-[11px] font-black text-teal-900 uppercase tracking-wider flex items-center gap-1.5">
-                            <Clock className="w-3.5 h-3.5 text-teal-700" />
-                            <span>LỊCH SỬ THAM VẤN CÁ NHÂN CỦA HỌC SINH ({st.logs.length} BUỔI):</span>
+                          <p className="text-xs font-bold text-[#003B3A] flex items-center gap-1.5">
+                            <Clock className="w-3.5 h-3.5 text-[#008B85]" />
+                            <span>Lịch sử tham vấn cá nhân của học sinh ({st.logs.length} buổi):</span>
                           </p>
 
                           <div className="space-y-2">
@@ -4073,7 +4075,7 @@ export default function TeacherAdvisoryPage() {
           {/* ========================================================================= */}
           {consultationTabMode === "ALL_LOGS" && (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left border-collapse border border-slate-200">
+              <table className="w-full text-xs text-left border-collapse border border-[#E2E8F0] tabular-nums">
                 <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
                   <tr className="border-b text-[11px] font-semibold">
                     <th className="p-3 border-r border-white/15 w-12 text-center font-semibold">STT</th>
@@ -4171,7 +4173,7 @@ export default function TeacherAdvisoryPage() {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse border border-slate-200">
+            <table className="w-full text-xs text-left border-collapse border border-[#E2E8F0] tabular-nums">
               <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
                 <tr className="border-b text-[11px] font-semibold">
                   <th className="p-3.5 border-r border-white/15 w-36 font-semibold">1. Mốc thời gian</th>
@@ -4410,7 +4412,7 @@ export default function TeacherAdvisoryPage() {
 
           {/* Table */}
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse border border-slate-200">
+            <table className="w-full text-xs text-left border-collapse border border-[#E2E8F0] tabular-nums">
               <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
                 <tr className="border-b text-[11px] font-semibold">
                   <th className="p-3 border-r border-white/15 w-12 text-center font-semibold">STT</th>
@@ -4849,7 +4851,7 @@ export default function TeacherAdvisoryPage() {
 
           {/* Table of Requests */}
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse border border-slate-200">
+            <table className="w-full text-xs text-left border-collapse border border-[#E2E8F0] tabular-nums">
               <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
                 <tr className="border-b text-[11px] font-semibold">
                   <th className="p-3.5 border-r border-white/15 w-12 text-center font-semibold">STT</th>
@@ -5103,8 +5105,8 @@ export default function TeacherAdvisoryPage() {
                     <div className="flex items-center gap-2">
                       <span className="p-1.5 rounded-lg bg-teal-600 text-white font-black text-xs">🎯</span>
                       <div>
-                        <h4 className="text-xs font-black text-teal-950 uppercase tracking-tight">
-                          Mục tiêu học tập & rèn luyện của học sinh (Theo khối):
+                        <h4 className="text-xs font-bold text-[#003B3A]">
+                          Mục tiêu học tập & rèn luyện của học sinh (theo khối):
                         </h4>
                         <p className="text-[10px] text-teal-700 font-medium">
                           Bám sát mục tiêu cá nhân đã đăng ký để cố vấn chính xác cho học sinh

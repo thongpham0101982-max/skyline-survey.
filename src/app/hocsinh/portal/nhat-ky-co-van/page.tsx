@@ -5,7 +5,7 @@ import Link from "next/link"
 import {
   BookOpen, Calendar, User, Clock, AlertCircle, CheckCircle2,
   Sparkles, ArrowRight, MessageSquare, ShieldCheck, RefreshCw, ChevronRight, HelpCircle,
-  Table, LayoutGrid, Edit3, Save, X, Feather, Star, Heart, Smile
+  Table, LayoutGrid, Edit3, Save, X, Feather, Star, Heart, Smile, Target
 } from "lucide-react"
 import TriPartyWorkflowBanner from "@/components/advisory/TriPartyWorkflowBanner"
 
@@ -245,39 +245,66 @@ export default function StudentConsultationDiaryPage() {
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6 font-sans text-slate-800 pb-20">
       
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-[#003B3A] via-[#004D4A] to-teal-600 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
-        <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-64 h-64 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-[11px] font-black bg-white/15 text-teal-200 border border-white/20 uppercase tracking-widest backdrop-blur-md">
-              <BookOpen className="w-3.5 h-3.5 text-amber-300" />
-              <span>SỔ NHẬT KÝ CỐ VẤN & TỰ ĐÁNH GIÁ (REFLECTION)</span>
+      {/* Sky-Line Academic Ledger Masthead */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#003B3A] p-5 shadow-xs space-y-4">
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#003B3A] text-[#5EEAD4]">
+                <BookOpen className="w-3.5 h-3.5" />
+                <span>Cố vấn học tập • Nhật ký 1:1 & Tự phản chiếu</span>
+              </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-              Nhật Ký Cố Vấn GVCN & Tự Đánh Giá Học Sinh
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#003B3A]">
+              Nhật ký Cố vấn GVCN & Tự đánh giá học sinh
             </h1>
-            <p className="text-xs sm:text-sm text-teal-100 font-medium max-w-2xl leading-relaxed">
-              Tích hợp 2 trong 1: Xem thông tin 6 trường cố vấn từ GVCN, <strong>Tự đánh giá sau buổi tham vấn</strong> (đồng bộ 2 chiều sang GVCN) và viết <strong>Nhật ký tự phản chiếu cảm xúc (Reflection)</strong>.
+            <p className="text-xs text-slate-600 max-w-2xl leading-relaxed">
+              Theo dõi nội dung các buổi cố vấn 1:1 cùng GVCN, gửi tự đánh giá sau buổi gặp và lưu lại nhật ký phản chiếu học tập.
             </p>
           </div>
 
-          <div className="flex items-center gap-3 bg-white/10 backdrop-blur-md p-4 rounded-2xl border border-white/20 shrink-0">
-            <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-900 flex items-center justify-center font-black text-xl shadow-md">
-              💬
+          <div className="flex items-center gap-3 bg-[#F8FAFC] px-4 py-2.5 rounded-xl border border-[#E2E8F0] shrink-0 tabular-nums">
+            <div className="w-9 h-9 rounded-lg bg-[#003B3A] text-[#5EEAD4] flex items-center justify-center shrink-0">
+              <MessageSquare className="w-4 h-4" />
             </div>
             <div>
-              <span className="text-[10px] text-teal-200 font-bold uppercase block">Buổi gặp / Nhật ký</span>
-              <span className="text-xl font-black text-white">{consultations.length} Buổi tham vấn</span>
+              <span className="text-[11px] text-slate-500 font-medium block">Tổng buổi tham vấn 1:1</span>
+              <span className="text-lg font-bold text-[#003B3A]">{consultations.length} buổi</span>
             </div>
+          </div>
+        </div>
+
+        {/* Unified Student Advisory Navigation Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E2E8F0]">
+          <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+            <Link
+              href="/hocsinh/portal/muc-tieu"
+              className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-white hover:text-[#003B3A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+            >
+              <Target className="w-3.5 h-3.5" />
+              <span>1. Mục tiêu SMART</span>
+            </Link>
+            <Link
+              href="/hocsinh/portal/nhat-ky-co-van"
+              className="px-3 py-1.5 rounded-lg bg-[#003B3A] text-white text-xs font-semibold inline-flex items-center gap-1.5"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[#5EEAD4]" />
+              <span>2. Nhật ký cố vấn & Phản chiếu</span>
+            </Link>
+            <Link
+              href="/hocsinh/portal/khao-sat-holland"
+              className="px-3 py-1.5 rounded-lg text-slate-600 hover:bg-white hover:text-[#003B3A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>3. Khảo sát Holland</span>
+            </Link>
           </div>
         </div>
       </div>
 
       {toastMessage && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-black flex items-center gap-3 animate-bounce shadow-xs">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2.5 shadow-xs">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -562,7 +589,7 @@ export default function StudentConsultationDiaryPage() {
                         #{consultations.length - idx}
                       </span>
                       <div>
-                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block">1. NGÀY GẶP CỐ VẤN</span>
+                        <span className="text-[10px] font-black text-slate-400 block">1. NGÀY GẶP CỐ VẤN</span>
                         <h4 className="text-sm font-black text-slate-900 flex items-center gap-2">
                           <Calendar className="w-4 h-4 text-teal-600" />
                           <span>{item.meetingDate ? new Date(item.meetingDate).toLocaleDateString("vi-VN") : "Chưa có ngày"}</span>
@@ -586,18 +613,18 @@ export default function StudentConsultationDiaryPage() {
                     </div>
 
                     <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80 space-y-1.5">
-                      <span className="text-[10px] font-black text-amber-950 uppercase tracking-wider block">⚠️ 3. KHÓ KHĂN GHI NHẬN:</span>
+                      <span className="text-xs font-semibold text-amber-900 block">3. Khó khăn ghi nhận:</span>
                       <p className="text-xs font-bold text-amber-950 leading-relaxed whitespace-pre-line">{item.difficulties || "Không có khó khăn phát sinh"}</p>
                     </div>
 
                     <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 space-y-1.5">
-                      <span className="text-[10px] font-black text-emerald-950 uppercase tracking-wider block">🚀 4. HÀNH ĐỘNG TIẾP THEO:</span>
+                      <span className="text-xs font-semibold text-emerald-900 block">4. Hành động tiếp theo:</span>
                       <p className="text-xs font-bold text-emerald-950 leading-relaxed whitespace-pre-line">{item.nextActions || "Tiếp tục duy trì kế hoạch"}</p>
                     </div>
 
                     <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-wider">⏱️ 5. THỜI HẠN HOÀN THÀNH:</span>
+                        <span className="text-xs font-semibold text-slate-600">5. Thời hạn hoàn thành:</span>
                         <span className="px-2.5 py-0.5 rounded-md bg-rose-100 text-rose-800 text-[11px] font-black border border-rose-200">
                           {item.deadline ? new Date(item.deadline).toLocaleDateString("vi-VN") : "Theo tiến độ"}
                         </span>
@@ -612,9 +639,9 @@ export default function StudentConsultationDiaryPage() {
                   {/* 7. Student Self Reflection Card */}
                   <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-black text-amber-950 uppercase tracking-wider flex items-center gap-1.5">
+                      <span className="text-xs font-semibold text-amber-900 flex items-center gap-1.5">
                         <Feather className="w-4 h-4 text-amber-600" />
-                        <span>7. TỰ ĐÁNH GIÁ CỦA HỌC SINH SAU BUỔI CỐ VẤN:</span>
+                        <span>7. Tự đánh giá của học sinh sau buổi cố vấn:</span>
                       </span>
 
                       <button
@@ -806,8 +833,8 @@ export default function StudentConsultationDiaryPage() {
 
           {/* Past Reflection Log Entries */}
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-4">
-            <h4 className="text-sm font-black text-[#003B3A] uppercase tracking-wider">
-              Lịch Sử Các Bài Tự Phản Chiếu Cá Nhân & Phản Hồi Từ CVHT ({reflections.length})
+            <h4 className="text-sm font-bold text-[#003B3A]">
+              Lịch sử các bài tự phản chiếu cá nhân & phản hồi từ CVHT ({reflections.length})
             </h4>
 
             {reflections.length === 0 ? (
