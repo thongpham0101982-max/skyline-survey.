@@ -458,7 +458,6 @@ export function AcademicComparisonWidget({
                   <thead className="bg-[#003B3A] text-[11px] text-white border-b border-[#003B3A]">
                     <tr className="text-[11px] font-semibold whitespace-nowrap">
                       <th className="p-3.5 pl-4 font-semibold">Môn Học</th>
-                      <th className="p-3.5 text-center font-semibold">Điểm Mục Tiêu</th>
                       <th className="p-3.5 text-center font-semibold">Điểm Kiểm Tra</th>
                       <th className="p-3.5 text-center font-semibold">Độ Lệch (Δ)</th>
                       <th className="p-3.5 text-center font-semibold">Trạng Thái</th>
@@ -491,38 +490,6 @@ export function AcademicComparisonWidget({
                                 )}
                               </div>
                             </div>
-                          </td>
-
-                          {/* Điểm mục tiêu */}
-                          <td className="p-3.5 text-center font-bold text-slate-700">
-                            {(() => {
-                              const isSpecific =
-                                row.targetSource.startsWith("Từ mục tiêu môn") ||
-                                row.targetSource.startsWith("Mục tiêu môn") ||
-                                row.targetSource.includes("IELTS") ||
-                                row.targetSource.includes("JLPT") ||
-                                row.targetSource.includes("HSK")
-                              return (
-                                <>
-                                  <span
-                                    className={`px-2.5 py-1 rounded-lg border text-xs ${
-                                      isSpecific
-                                        ? "bg-[#F0FDFA] border-teal-300 text-[#003B3A]"
-                                        : "bg-slate-100 border-slate-200 text-slate-700"
-                                    }`}
-                                  >
-                                    {row.targetScore != null ? row.targetScore : "--"}
-                                  </span>
-                                  <span
-                                    className={`block text-[10px] mt-0.5 ${
-                                      isSpecific ? "text-[#00736E] font-semibold" : "text-slate-500 font-normal"
-                                    }`}
-                                  >
-                                    {row.targetSource}
-                                  </span>
-                                </>
-                              )
-                            })()}
                           </td>
 
                           {/* Điểm kiểm tra thực tế */}
