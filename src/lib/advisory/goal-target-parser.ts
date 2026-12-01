@@ -94,7 +94,7 @@ export function resolveCanonicalSubjectKey(subjectName?: string | null, subjectC
 }
 
 function clampScore(val: number): number | null {
-  if (Number.isNaN(val) || val < 1 || val > 10) return null
+  if (Number.isNaN(val) || val < 5 || val > 10) return null
   return Math.round(val * 10) / 10
 }
 
@@ -187,18 +187,13 @@ export function parseStudentGoalTargets(
     }
   }
 
-  // Gom toàn bộ nội dung văn bản mục tiêu học tập (targetText, metaTargetValue, smartMeasurable dạng text, smartSpecific, actions)
+  // Chỉ đọc nội dung Mục tiêu (targetText, metaTargetValue, smartMeasurable dạng text) — KHÔNG đọc kế hoạch hành động/việc làm để tránh nhầm "1 tiếng", "2 bài" thành điểm!
   const academicTextParts: string[] = []
   for (const g of academicGoals) {
     if (g.targetText) academicTextParts.push(g.targetText)
     if (g.metaTargetValue && g.metaTargetValue !== g.targetText) academicTextParts.push(g.metaTargetValue)
     if (g.smartMeasurable && !g.smartMeasurable.trim().startsWith("{") && !g.smartMeasurable.trim().startsWith("[")) {
       academicTextParts.push(g.smartMeasurable)
-    }
-    if (g.smartSpecific) academicTextParts.push(g.smartSpecific)
-    if (g.metaActionPlanText && g.metaActionPlanText !== g.smartSpecific) academicTextParts.push(g.metaActionPlanText)
-    if (Array.isArray(g.actionTexts)) {
-      for (const act of g.actionTexts) if (act) academicTextParts.push(act)
     }
   }
 
