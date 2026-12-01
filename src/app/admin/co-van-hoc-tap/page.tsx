@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation"
 import SklPsychStatsDashboard from "@/components/advisory/SklPsychStatsDashboard"
 import AdvisoryJourneyTab from "@/components/advisory/AdvisoryJourneyTab"
 import UnifiedStudentProgressMatrix from "@/components/advisory/UnifiedStudentProgressMatrix"
+import AdminAdvisoryRolePreview, { type AdminRoleViewMode } from "@/components/advisory/AdminAdvisoryRolePreview"
 import * as XLSX from "xlsx"
 import { 
   Compass,
@@ -49,7 +50,9 @@ import {
   Lock,
   Unlock,
   User,
-  FileCheck
+  FileCheck,
+  GraduationCap,
+  HeartHandshake
 } from "lucide-react"
 import {
   getGradeCategoryWeights,
@@ -75,10 +78,15 @@ export default function AdminAdvisoryDashboard() {
 
 function AdminAdvisoryDashboardContent() {
   const searchParams = useSearchParams()
+  const [roleViewMode, setRoleViewMode] = useState<AdminRoleViewMode>("ADMIN")
   const [activeTab, setActiveTab] = useState<"presets" | "dashboard" | "journey" | "consultations" | "requests" | "skl_psych" | "progress_matrix">("progress_matrix")
 
-  // Đồng bộ tab từ URL searchParams (?tab=consultations / ?tab=dashboard / ?tab=presets)
+  // Đồng bộ tab & chế độ xem theo vai trò từ URL searchParams
   useEffect(() => {
+    const view = (searchParams.get("view") || "").toUpperCase()
+    if (view === "GVCN" || view === "PHHS" || view === "HOC_SINH") {
+      setRoleViewMode(view as AdminRoleViewMode)
+    }
     const tab = searchParams.get("tab")
     if (tab === "consultations" || tab === "reports" || tab === "bao-cao-tong-hop" || tab === "bao-cao") {
       setActiveTab("consultations")
@@ -1014,7 +1022,44 @@ function AdminAdvisoryDashboardContent() {
           </p>
         </div>
 
-        {/* Tab Switcher */}
+        {/* Chế độ xem theo Vai trò (Admin / GVCN / Phụ huynh / Học sinh) */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/15">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs font-semibold text-teal-100 mr-1">Chế độ xem:</span>
+            {([
+              { id: "ADMIN", label: "Quản trị (Toàn hệ thống)", icon: Building2 },
+              { id: "GVCN", label: "Giáo viên chủ nhiệm", icon: UserCheck },
+              { id: "PHHS", label: "Phụ huynh", icon: HeartHandshake },
+              { id: "HOC_SINH", label: "Học sinh", icon: GraduationCap }
+            ] as const).map(item => {
+              const Icon = item.icon
+              const isSelected = roleViewMode === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setRoleViewMode(item.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
+                    isSelected
+                      ? "bg-[#5EEAD4] text-[#003B3A] shadow-sm"
+                      : "bg-white/10 text-white hover:bg-white/20 border border-white/15"
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{item.label}</span>
+                </button>
+              )
+            })}
+          </div>
+          {roleViewMode !== "ADMIN" && (
+            <span className="text-[11px] font-medium text-teal-100">
+              Bộ lọc Năm học &amp; Cơ sở ở trên đang áp dụng cho chế độ xem này
+            </span>
+          )}
+        </div>
+
+        {/* Tab Switcher (chỉ hiển thị ở chế độ Quản trị) */}
+        {roleViewMode === "ADMIN" && (
         <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/15">
           <button
             onClick={() => setActiveTab("dashboard")}
@@ -1100,6 +1145,7 @@ function AdminAdvisoryDashboardContent() {
             <span>6. Yêu Cầu Mở Phiếu</span>
           </button>
         </div>
+        )}
         <div className="hidden">
           <button
             onClick={() => setActiveTab("presets")}
@@ -1184,7 +1230,23 @@ function AdminAdvisoryDashboardContent() {
       )}
 
       {/* ========================================================================= */}
+      {/* CHẾ ĐỘ XEM THEO VAI TRÒ: GIÁO VIÊN CHỦ NHIỆM / PHỤ HUYNH / HỌC SINH       */}
       {/* ========================================================================= */}
+      {roleViewMode !== "ADMIN" && (
+        <AdminAdvisoryRolePreview
+          roleView={roleViewMode}
+          academicYearId={selectedAcademicYearId}
+          campusId={selectedCampusId}
+          onExitRoleView={() => setRoleViewMode("ADMIN")}
+          onSwitchRoleView={setRoleViewMode}
+        />
+      )}
+
+      {/* ========================================================================= */}
+      {/* CHẾ ĐỘ QUẢN TRỊ TOÀN HỆ THỐNG                                             */}
+      {/* ========================================================================= */}
+      {roleViewMode === "ADMIN" && (
+      <>
       {/* TAB PROGRESS_MATRIX: THEO DÕI TIẾN ĐỘ & TIẾN BỘ HỌC SINH (MỤC VIII & XI) */}
       {activeTab === "progress_matrix" && (
         <UnifiedStudentProgressMatrix
@@ -4165,7 +4227,7 @@ function AdminAdvisoryDashboardContent() {
                   placeholder="Tìm theo tên Giáo viên, Lớp học hoặc Cơ sở..."
                   value={teacherPdfSearchTerm}
                   onChange={e => setTeacherPdfSearchTerm(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-white text-slate-800 text-xs font-bold border border-slate-300 outline-none focus:border-teal-400 focus:ring-1 focus:ring-purple-600"
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-white text-slate-800 text-xs font-bold border border-slate-300 outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-600"
                 />
               </div>
 
@@ -4285,6 +4347,8 @@ function AdminAdvisoryDashboardContent() {
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
 
     </div>
