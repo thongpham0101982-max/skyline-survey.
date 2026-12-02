@@ -4,6 +4,14 @@ import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
 import { hasModulePermission } from "@/lib/permissions"
 import { resolveAccountGradebookScope } from "@/lib/gradebook/subjectPermissions"
+import {
+  CURRICULUM_GROUP_META,
+  countSubjectsByCurriculum,
+  filterSubjectsForClassProgram,
+  getClassProgramLabel,
+  resolveClassProgramType,
+  resolveSubjectCurriculumGroup,
+} from "@/lib/gradebook/reportCardCurriculum"
 
 export async function GET(request: Request) {
   try {
@@ -352,7 +360,31 @@ export async function GET(request: Request) {
       })
     }
 
-    let subjectsList = Array.from(subjectsMap.values()).sort((a, b) => (a.orderIndex || 99) - (b.orderIndex || 99))
+    const assignedOrGradedSubjectIds = new Set<string>()
+    teachingAssignments.forEach((ta: any) => {
+      if (ta.subjectId) assignedOrGradedSubjectIds.add(ta.subjectId)
+    })
+    classGradeEntries.forEach((ge: any) => {
+      if (ge.subjectId) assignedOrGradedSubjectIds.add(ge.subjectId)
+    })
+
+    const hasBilingualAssignmentsOrGrades = Array.from(assignedOrGradedSubjectIds).some((subId) => {
+      const subObj = subjectsMap.get(subId)
+      return subObj ? resolveSubjectCurriculumGroup(subObj) === "BILINGUAL" : false
+    })
+
+    const classProgramType = resolveClassProgramType({
+      className: targetClass.className,
+      educationSystem: (targetClass as any).educationSystem,
+      hasBilingualAssignmentsOrGrades,
+    })
+    const classProgramLabel = getClassProgramLabel(classProgramType)
+
+    let subjectsList = filterSubjectsForClassProgram(
+      Array.from(subjectsMap.values()),
+      classProgramType,
+      assignedOrGradedSubjectIds
+    )
     if (
       !isHomeroomTeacher &&
       subjectScope?.isSubjectScoped &&
@@ -1224,6 +1256,8 @@ export async function GET(request: Request) {
       st.isPsychologySupport
     )
 
+    const subjectGroupCounts = countSubjectsByCurriculum(subjectsList)
+
     return NextResponse.json({
       success: true,
       classInfo: {
@@ -1231,6 +1265,9 @@ export async function GET(request: Request) {
         className: targetClass.className,
         grade: targetClass.grade,
         levelCode,
+        educationSystem: (targetClass as any).educationSystem || "",
+        programType: classProgramType,
+        programLabel: classProgramLabel,
         campusName: targetClass.campus?.campusName || targetClass.campus?.name || "Cơ sở",
         campusCode: targetClass.campus?.campusCode || "",
         homeroomTeacherName: homeroomTeacher?.teacherName || teacher?.teacherName || "",
@@ -1242,8 +1279,10 @@ export async function GET(request: Request) {
       evaluationPeriod: rawPeriod,
       scope,
       siblingClassesCount: siblingClasses.length,
+      subjectGroupCounts,
       subjects: subjectsList.map(s => {
         const meta = subjectMetaMap.get(s.id)
+        const curriculumGroup = resolveSubjectCurriculumGroup(s)
         return {
           id: s.id,
           name: s.subjectName,
@@ -1251,6 +1290,8 @@ export async function GET(request: Request) {
           code: s.subjectCode,
           subjectCode: s.subjectCode,
           category: s.category || "MOET",
+          curriculumGroup,
+          curriculumGroupLabel: CURRICULUM_GROUP_META[curriculumGroup].label,
           teacherName: meta?.teacherName || subjectTeacherMap[s.id] || "Chưa phân công",
           config: meta || null
         }

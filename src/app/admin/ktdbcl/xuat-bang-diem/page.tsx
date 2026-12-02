@@ -45,6 +45,7 @@ export default async function XuatBangDiemAdminPage() {
     id: cls.id,
     className: cls.className,
     grade: cls.grade || "",
+    educationSystem: cls.educationSystem || "",
     academicYearId: cls.academicYearId || "",
     campusId: cls.campusId || "",
     campus: cls.campus || null,
