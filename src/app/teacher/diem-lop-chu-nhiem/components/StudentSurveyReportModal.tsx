@@ -363,6 +363,11 @@ export function StudentSurveyReportModal({
     const evalMode = info?.evaluationMode || sub?.config?.evaluationMode || "SCORE"
     const evalModeLabel = info?.evaluationModeLabel || sub?.config?.evaluationModeLabel || "Điểm số & Nhận xét"
     const compList: Array<{ key: string; label: string; value: string }> = info?.formattedComponents || []
+    const configuredColumns: string[] = Array.isArray(sub?.config?.columnsDef) && sub.config.columnsDef.length > 0
+      ? sub.config.columnsDef.map((c: any) => String(c?.label || "").trim()).filter(Boolean)
+      : Array.isArray(sub?.config?.columnNames)
+        ? sub.config.columnNames.map((n: any) => String(n || "").trim()).filter(Boolean)
+        : []
     const gvbmName = info?.teacherName || sub?.teacherName || "Chưa phân công"
     const remark = info?.remark ? String(info.remark).trim() : ""
 
@@ -373,6 +378,7 @@ export function StudentSurveyReportModal({
       evalMode,
       evalModeLabel,
       compList,
+      configuredColumns,
       gvbmName,
       remark,
     }
@@ -409,7 +415,7 @@ export function StudentSurveyReportModal({
     const rowsHtml = subjects
       .map((sub: any, idx: number) => {
         const info = student.subjectGrades?.[sub.id]
-        const { score, rating, evalModeLabel, compList, gvbmName, remark } = formatSubjectScoreAndRating(sub, info)
+        const { score, rating, evalModeLabel, compList, configuredColumns, gvbmName, remark } = formatSubjectScoreAndRating(sub, info)
 
         let resultBadgeHtml = '<span class="score-empty">-</span>'
         if (score !== null && rating) {
@@ -438,7 +444,9 @@ export function StudentSurveyReportModal({
             ? compList
                 .map((c) => `<span class="comp-chip"><b>${c.label}:</b> ${c.value}</span>`)
                 .join(" ")
-            : `<span style="color:#94a3b8; font-size:9px; font-style:italic;">${evalModeLabel}</span>`
+            : configuredColumns.length > 0
+              ? `<span style="color:#64748b; font-size:9px; font-style:italic;">Cột: ${configuredColumns.join(" · ")}</span>`
+              : `<span style="color:#94a3b8; font-size:9px; font-style:italic;">Chưa có điểm thành phần</span>`
 
         const remarkHtml = remark
           ? `<span>${remark}</span>`
@@ -1109,7 +1117,7 @@ export function StudentSurveyReportModal({
 
       const subjectRows = subjects.map((sub: any, idx: number) => {
         const info = st.subjectGrades?.[sub.id]
-        const { score, rating, evalModeLabel, compList, gvbmName, remark } = formatSubjectScoreAndRating(sub, info)
+        const { score, rating, evalModeLabel, compList, configuredColumns, gvbmName, remark } = formatSubjectScoreAndRating(sub, info)
         const compStr = compList.map((c) => `${c.label}: ${c.value}`).join("; ")
         return [
           idx + 1,
@@ -1310,7 +1318,7 @@ export function StudentSurveyReportModal({
             <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
               {subjects.map((sub: any, idx: number) => {
                 const info = student.subjectGrades?.[sub.id]
-                const { score, rating, evalModeLabel, compList, gvbmName, remark } = formatSubjectScoreAndRating(
+                const { score, rating, evalModeLabel, compList, configuredColumns, gvbmName, remark } = formatSubjectScoreAndRating(
                   sub,
                   info
                 )
@@ -1338,19 +1346,30 @@ export function StudentSurveyReportModal({
                     {isDetailed && (
                       <td className="py-2.5 px-3 border-r border-[#E2E8F0]">
                         {compList.length > 0 ? (
-                          <div className="flex flex-wrap gap-1">
+                          <div className="flex flex-wrap gap-1.5">
                             {compList.map((c) => (
                               <span
                                 key={c.key}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10.5px] font-medium text-slate-700"
+                                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] leading-tight"
                               >
-                                <span className="text-slate-500">{c.label}:</span>
-                                <strong className="font-bold text-slate-900">{c.value}</strong>
+                                <span className="font-medium text-slate-600">{c.label}:</span>
+                                <strong className="font-bold text-[#003B3A] tabular-nums">{c.value}</strong>
+                              </span>
+                            ))}
+                          </div>
+                        ) : configuredColumns.length > 0 ? (
+                          <div className="flex flex-wrap items-center gap-1 text-[10.5px] text-slate-500">
+                            {configuredColumns.map((colName, cIdx) => (
+                              <span
+                                key={`${sub.id}-cfg-${cIdx}`}
+                                className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-50 border border-dashed border-slate-200 text-slate-500"
+                              >
+                                {colName}
                               </span>
                             ))}
                           </div>
                         ) : (
-                          <span className="text-[10.5px] text-slate-400 italic">{evalModeLabel}</span>
+                          <span className="text-[10.5px] text-slate-400 italic">Chưa có điểm thành phần</span>
                         )}
                       </td>
                     )}

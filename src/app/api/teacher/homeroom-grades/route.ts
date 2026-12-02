@@ -883,24 +883,78 @@ export async function GET(request: Request) {
         }
 
         // Build formatted component scores array based on subject's specific configuration
+        const normalizeComponentLabel = (rawKeyOrLabel: string, fallbackIndex?: number): string => {
+          const cleaned = String(rawKeyOrLabel || "").trim()
+          const lower = cleaned.toLowerCase().replace(/\s+/g, "")
+
+          if (lower === "tx1" || lower === "ddgtx1" || lower === "đđgtx1" || lower === "đgtx1") return "ĐG thường xuyên 1"
+          if (lower === "tx2" || lower === "ddgtx2" || lower === "đđgtx2" || lower === "đgtx2") return "ĐG thường xuyên 2"
+          if (lower === "tx3" || lower === "ddgtx3" || lower === "đđgtx3" || lower === "đgtx3") return "ĐG thường xuyên 3"
+          if (lower === "tx4" || lower === "ddgtx4" || lower === "đđgtx4" || lower === "đgtx4") return "ĐG thường xuyên 4"
+          if (lower === "gk" || lower === "gk1" || lower === "gk2" || lower === "ddggk" || lower === "đđggk" || lower === "đggk") return "ĐG giữa kỳ"
+          if (lower === "ck" || lower === "ck1" || lower === "ck2" || lower === "ddgck" || lower === "đđgck" || lower === "đgck") return "ĐG cuối kỳ"
+          if (lower === "kt" || lower === "ktdk" || lower === "ktđk" || lower === "kt_ck1" || lower === "kt_ck2") return "Điểm KTĐK"
+          if (lower === "ks" || lower === "ksdn" || lower === "ksđn") return "Điểm Khảo sát"
+          if (lower === "hk1" || lower === "dtbhk1" || lower === "đtbhk1") return "ĐTB Học kỳ 1"
+          if (lower === "hk2" || lower === "dtbhk2" || lower === "đtbhk2") return "ĐTB Học kỳ 2"
+          if (lower === "cn" || lower === "dtbcn" || lower === "đtbcn") return "ĐTB Cả năm"
+
+          const colMatch = lower.match(/^col(\d+)$/)
+          if (colMatch) {
+            const cIdx = parseInt(colMatch[1], 10)
+            if (meta?.columnNames?.[cIdx]) {
+              return normalizeComponentLabel(meta.columnNames[cIdx], cIdx)
+            }
+            if (meta?.configType !== "INTERNAL") {
+              if (cIdx >= 0 && cIdx <= 3) return `ĐG thường xuyên ${cIdx + 1}`
+              if (cIdx === 4) return "ĐG giữa kỳ"
+              if (cIdx === 5) return "ĐG cuối kỳ"
+            }
+            return `Cột điểm ${cIdx + 1}`
+          }
+
+          if (cleaned) return cleaned
+          return fallbackIndex !== undefined ? `Cột điểm ${fallbackIndex + 1}` : "Điểm thành phần"
+        }
+
         const formattedComponents: Array<{ key: string; label: string; value: string }> = []
         if (compScores && typeof compScores === "object") {
           const colNames = meta?.columnNames || []
           const colsDef = meta?.columnsDef || []
           const usedKeys = new Set<string>()
+          const ignoredKeys = new Set([
+            "xl",
+            "rating",
+            "mucDat",
+            "remark",
+            "note",
+            "updatedAt",
+            "teacherId",
+            "locked",
+            "status",
+          ])
+
+          const markSemanticAliasesForCol = (label: string, valStr: string, colIdx: number) => {
+            const norm = label.toLowerCase()
+            if (norm.includes("thường xuyên 1") || colIdx === 0 && String(compScores.tx1 ?? "").trim() === valStr) usedKeys.add("tx1")
+            if (norm.includes("thường xuyên 2") || colIdx === 1 && String(compScores.tx2 ?? "").trim() === valStr) usedKeys.add("tx2")
+            if (norm.includes("thường xuyên 3") || colIdx === 2 && String(compScores.tx3 ?? "").trim() === valStr) usedKeys.add("tx3")
+            if (norm.includes("thường xuyên 4") || colIdx === 3 && String(compScores.tx4 ?? "").trim() === valStr) usedKeys.add("tx4")
+            if (norm.includes("giữa kỳ") || String(compScores.gk ?? "").trim() === valStr) usedKeys.add("gk")
+            if (norm.includes("cuối kỳ") || String(compScores.ck ?? "").trim() === valStr) usedKeys.add("ck")
+          }
 
           if (colsDef.length > 0) {
             colsDef.forEach((cDef: any, idx: number) => {
               const key = cDef.key || `col${idx}`
               const val = compScores[key] ?? compScores[`col${idx}`]
               if (val !== undefined && val !== null && String(val).trim() !== "") {
+                const valStr = String(val).trim()
+                const label = normalizeComponentLabel(cDef.label || colNames[idx] || key, idx)
                 usedKeys.add(key)
                 usedKeys.add(`col${idx}`)
-                formattedComponents.push({
-                  key,
-                  label: cDef.label || colNames[idx] || key,
-                  value: String(val),
-                })
+                markSemanticAliasesForCol(label, valStr, idx)
+                formattedComponents.push({ key, label, value: valStr })
               }
             })
           } else if (colNames.length > 0) {
@@ -908,33 +962,60 @@ export async function GET(request: Request) {
               const key = `col${idx}`
               const val = compScores[key]
               if (val !== undefined && val !== null && String(val).trim() !== "") {
+                const valStr = String(val).trim()
+                const label = normalizeComponentLabel(cName, idx)
                 usedKeys.add(key)
-                formattedComponents.push({
-                  key,
-                  label: cName,
-                  value: String(val),
-                })
+                markSemanticAliasesForCol(label, valStr, idx)
+                formattedComponents.push({ key, label, value: valStr })
               }
             })
           }
 
-          // Also include standard VnEdu keys (tx1..tx4, gk, ck, kt) if present and not yet added
-          const standardKeyLabels: Record<string, string> = {
-            tx1: "ĐĐGtx 1",
-            tx2: "ĐĐGtx 2",
-            tx3: "ĐĐGtx 3",
-            tx4: "ĐĐGtx 4",
-            gk: "ĐĐGgk",
-            ck: "ĐĐGck",
-            kt: "Điểm KTĐK",
-          }
+          // Canonical order for standard vnEdu / Sky-Line semantic keys (and suppress mirrored legacy col0..col5 keys)
+          const canonicalSemanticKeys = ["tx1", "tx2", "tx3", "tx4", "gk", "ck", "kt", "kt_ck1", "kt_ck2", "ks", "hk1", "hk2", "cn"]
+          canonicalSemanticKeys.forEach((semKey) => {
+            if (usedKeys.has(semKey)) return
+            const val = compScores[semKey]
+            if (val !== undefined && val !== null && String(val).trim() !== "") {
+              const valStr = String(val).trim()
+              usedKeys.add(semKey)
+              // Mark mirrored legacy positional keys so col0..col5 are never duplicated
+              if (semKey === "tx1" && String(compScores.col0 ?? "").trim() === valStr) usedKeys.add("col0")
+              if (semKey === "tx2" && String(compScores.col1 ?? "").trim() === valStr) usedKeys.add("col1")
+              if (semKey === "tx3" && String(compScores.col2 ?? "").trim() === valStr) usedKeys.add("col2")
+              if (semKey === "tx4" && String(compScores.col3 ?? "").trim() === valStr) usedKeys.add("col3")
+              if (semKey === "gk") {
+                for (let i = 0; i <= 5; i++) {
+                  if (!usedKeys.has(`col${i}`) && String(compScores[`col${i}`] ?? "").trim() === valStr) {
+                    usedKeys.add(`col${i}`)
+                    break
+                  }
+                }
+              }
+              if (semKey === "ck") {
+                for (let i = 0; i <= 6; i++) {
+                  if (!usedKeys.has(`col${i}`) && String(compScores[`col${i}`] ?? "").trim() === valStr) {
+                    usedKeys.add(`col${i}`)
+                    break
+                  }
+                }
+              }
+              formattedComponents.push({
+                key: semKey,
+                label: normalizeComponentLabel(semKey),
+                value: valStr,
+              })
+            }
+          })
+
+          // Any remaining custom/extra keys (never exposing raw col0..colN)
           Object.entries(compScores).forEach(([k, v]) => {
-            if (usedKeys.has(k) || k === "xl" || k === "rating" || k === "mucDat") return
+            if (usedKeys.has(k) || ignoredKeys.has(k)) return
             if (v !== undefined && v !== null && String(v).trim() !== "") {
               formattedComponents.push({
                 key: k,
-                label: standardKeyLabels[k] || k,
-                value: String(v),
+                label: normalizeComponentLabel(k),
+                value: String(v).trim(),
               })
             }
           })
