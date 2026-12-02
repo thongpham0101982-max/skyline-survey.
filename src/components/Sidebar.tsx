@@ -41,6 +41,7 @@ import {
   QrCode,
   PenTool,
   FileCheck,
+  Search,
   Users
 } from "lucide-react"
 import { APP_CATEGORIES } from "@/config/modules"
@@ -85,7 +86,8 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
   const [generalStudentCount, setGeneralStudentCount] = useState(0)
   const [specialSubjectCodes, setSpecialSubjectCodes] = useState<string[]>(assignedSpecialSubjects || [])
   const [loadingAssignments, setLoadingAssignments] = useState(true)
-  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({ ANALYTICS_HUB: true, SYSTEM_KPIS: true, SPECIAL_SUBJECTS: true, STUDENT_LOOKUP: true, KTDBCL: true, GRADEBOOK_REMARKS: true, COMPETENCY_ASSESSMENT: true, ASSESSMENT: true, TRAINING: true, SYSTEM: true, OTHER: true })
+  const [sidebarSearch, setSidebarSearch] = useState("")
+  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({})
   const [pendingSignatureCount, setPendingSignatureCount] = useState<number>(0)
   const [expandedTeacherGroups, setExpandedTeacherGroups] = useState<Record<string, boolean>>({
     GROUP_01: true,
@@ -302,6 +304,25 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
 
   useEffect(() => {
     if (role === "TEACHER") {
+      // Cache teacher assessment badge counts for 2 minutes to keep navigation instant
+      try {
+        const cachedRaw = sessionStorage.getItem("sqms_teacher_assign_cache")
+        if (cachedRaw) {
+          const cached = JSON.parse(cachedRaw)
+          if (cached && Date.now() - Number(cached.ts || 0) < 120_000) {
+            setHasPreschool(Boolean(cached.hasPre))
+            setHasGeneral(Boolean(cached.hasGen))
+            setPreschoolStudentCount(Number(cached.preCount || 0))
+            setGeneralStudentCount(Number(cached.genCount || 0))
+            if (cached.hasPre || cached.hasGen) {
+              setExpandedTeacherGroups(prev => ({ ...prev, GROUP_05: true }))
+            }
+            setLoadingAssignments(false)
+            return
+          }
+        }
+      } catch {}
+
       fetch("/api/teacher-assessments?action=getAssignments")
         .then(res => res.json())
         .then(data => {
@@ -319,6 +340,9 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
             if (hasPre || hasGen) {
               setExpandedTeacherGroups(prev => ({ ...prev, GROUP_05: true }));
             }
+            try {
+              sessionStorage.setItem("sqms_teacher_assign_cache", JSON.stringify({ ts: Date.now(), hasPre, hasGen, preCount, genCount }))
+            } catch {}
           }
           setLoadingAssignments(false);
         })
@@ -348,6 +372,34 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
     }
   }, [role, assignedSpecialSubjects])
 
+  // Fetch pending digital signature count once per mount (with 2-minute TTL cache) instead of every route change
+  useEffect(() => {
+    if (role !== "TEACHER") return;
+    try {
+      const cachedRaw = sessionStorage.getItem("sqms_pending_sig_cache");
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached && Date.now() - Number(cached.ts || 0) < 120_000) {
+          setPendingSignatureCount(Number(cached.pending || 0));
+          return;
+        }
+      }
+    } catch {}
+
+    fetch("/api/teacher/digital-signature/documents")
+      .then(res => (res.ok ? res.json() : null))
+      .then(data => {
+        if (data?.stats?.pending !== undefined) {
+          const pending = Number(data.stats.pending);
+          setPendingSignatureCount(pending);
+          try {
+            sessionStorage.setItem("sqms_pending_sig_cache", JSON.stringify({ ts: Date.now(), pending }));
+          } catch {}
+        }
+      })
+      .catch(() => {});
+  }, [role])
+
   // Keep active category expanded on load or pathname change
   useEffect(() => {
     APP_CATEGORIES.forEach((cat) => {
@@ -366,18 +418,6 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
   // Auto-expand active group for Teacher Navigation
   useEffect(() => {
     if (role === "TEACHER") {
-      fetch("/api/teacher/digital-signature/documents")
-        .then(res => {
-          if (!res.ok) return null;
-          return res.json();
-        })
-        .then(data => {
-          if (data?.stats?.pending !== undefined) {
-            setPendingSignatureCount(Number(data.stats.pending));
-          }
-        })
-        .catch(() => {});
-
       if (
         pathname === "/teacher" ||
         pathname.startsWith("/teacher/tasks") ||
@@ -489,8 +529,63 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
             </Link>
           )}
 
+          {(role === "ADMIN" || (permissionModules && permissionModules.length > 0)) && !isCollapsed && (
+            <div className="pt-2 pb-1 space-y-1.5">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-white/45 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={sidebarSearch}
+                  onChange={(e) => setSidebarSearch(e.target.value)}
+                  placeholder="Tìm nhanh chức năng..."
+                  className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-white/10 border border-white/10 text-xs text-white placeholder:text-white/45 focus:outline-none focus:border-[#5EEAD4]/60 focus:bg-white/15 transition-colors"
+                />
+                {sidebarSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setSidebarSearch("")}
+                    aria-label="Xóa tìm kiếm"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-white/50 hover:text-white"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+              {!sidebarSearch.trim() && (
+                <div className="flex items-center justify-end gap-2 px-1 text-[11px] text-white/50">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const anyOpen = Object.values(expandedCategories).some(Boolean)
+                      if (anyOpen) {
+                        setExpandedCategories({})
+                      } else {
+                        const allOpen: Record<string, boolean> = {}
+                        APP_CATEGORIES.forEach((c) => { allOpen[c.id] = true })
+                        setExpandedCategories(allOpen)
+                      }
+                    }}
+                    className="hover:text-[#5EEAD4] transition-colors cursor-pointer"
+                  >
+                    {Object.values(expandedCategories).some(Boolean) ? "Thu gọn nhóm" : "Mở tất cả nhóm"}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
           {(role === "ADMIN" || (permissionModules && permissionModules.length > 0)) && APP_CATEGORIES.map((cat) => {
-            const visibleModules = cat.modules.filter((m: any) => checkPermission(m.code, m.requiresAdmin, m.subModules))
+            const normText = (s: string) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+            const qNorm = normText(sidebarSearch.trim())
+            const allPermitted = cat.modules.filter((m: any) => checkPermission(m.code, m.requiresAdmin, m.subModules))
+            const visibleModules = qNorm
+              ? allPermitted.filter((m: any) => {
+                  const catMatch = normText(getCategoryName(cat.id, cat.name, lang)).includes(qNorm)
+                  const modMatch = normText(getModuleName(m.code, m.name, lang)).includes(qNorm)
+                  const subMatch = Array.isArray(m.subModules) && m.subModules.some((sub: any) => normText(getModuleName(sub.code, sub.name, lang)).includes(qNorm))
+                  return catMatch || modMatch || subMatch
+                })
+              : allPermitted
             if (visibleModules.length === 0) return null
 
             // Detect if any module in this category is currently active
@@ -499,19 +594,20 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
               if (m.subModules && m.subModules.some((sub: any) => pathname === sub.href || (sub.href && pathname.startsWith(sub.href + "/")))) return true;
               return false;
             })
+            const isCategoryExpanded = Boolean(qNorm) || (expandedCategories[cat.id] ?? hasActiveChild)
 
             return (
               <div 
                 key={cat.id} 
-                className="pt-4 border-t border-white/10 mt-2 group/cat transition-all duration-300"
+                className="pt-3 border-t border-white/10 mt-1.5 group/cat transition-all duration-300"
               >
                 {/* Category Header */}
                 <div 
                   onClick={() => toggleCategory(cat.id)}
-                  className="px-3 py-2 cursor-pointer select-none flex items-center justify-between text-white/60 hover:text-white/90 transition-colors group"
+                  className="px-3 py-1.5 cursor-pointer select-none flex items-center justify-between text-white/60 hover:text-white/90 transition-colors group"
                 >
                   {!isCollapsed ? (
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
                       <span className="text-[11px] font-semibold text-[#5EEAD4] tracking-tight group-hover:text-teal-200 transition-colors whitespace-nowrap overflow-hidden text-ellipsis">
                         {getCategoryName(cat.id, cat.name, lang)}
                       </span>
@@ -525,8 +621,8 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
                   )}
                   {!isCollapsed && (
                     <ChevronDown 
-                      className={`w-3.5 h-3.5 text-[#48BFE3]/50 group-hover:text-[#48BFE3] transition-transform duration-300 ${
-                        hasActiveChild ? 'rotate-180 text-[#48BFE3]' : ''
+                      className={`w-3.5 h-3.5 shrink-0 text-[#5EEAD4]/60 group-hover:text-[#5EEAD4] transition-transform duration-200 ${
+                        isCategoryExpanded ? 'rotate-180 text-[#5EEAD4]' : ''
                       }`} 
                     />
                   )}
@@ -534,8 +630,8 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
 
                 {/* Sub-items Container */}
                 <div 
-                  className={`overflow-hidden transition-all duration-350 ease-in-out space-y-1 ${
-                    (expandedCategories[cat.id] ?? hasActiveChild)
+                  className={`overflow-hidden transition-all duration-300 ease-in-out space-y-1 ${
+                    isCategoryExpanded
                       ? "max-h-[1400px] opacity-100 visible mt-1" 
                       : "max-h-0 opacity-0 invisible"
                   }`}
@@ -904,8 +1000,8 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
                   >
                     <div className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center transition-all ${isCollapsed ? "mx-auto" : "mr-2.5"} ${
                       pathname.includes("/teacher/ho-so-hoc-sinh") && (!searchParams?.get("tab") || searchParams.get("tab") === "cv")
-                        ? "bg-fuchsia-500/25 border border-fuchsia-400/50 text-fuchsia-300 shadow-[0_0_8px_rgba(217,70,239,0.3)]"
-                        : "bg-white/5 border border-white/10 text-slate-400 group-hover:text-fuchsia-300 group-hover:scale-110"
+                        ? "bg-teal-500/25 border border-teal-400/50 text-teal-300 shadow-[0_0_8px_rgba(217,70,239,0.3)]"
+                        : "bg-white/5 border border-white/10 text-slate-400 group-hover:text-teal-300 group-hover:scale-110"
                     }`}>
                       <Users className="w-4 h-4" />
                     </div>
@@ -1897,121 +1993,165 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
               </div>
             </div>
           )}
-                    {role === "PARENT" && (
-            <div className="space-y-1">
-              <Link 
-                href="/parent" 
-                onClick={() => setIsOpen(false)} 
-                className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2.5 rounded-xl transition-all text-xs font-medium ${
-                  pathname === '/parent' ? "bg-white/20 text-white border border-[#135E5B]/30" : "text-white/70 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <LayoutDashboard className="w-4 h-4 mr-2.5 text-teal-300 shrink-0" />
-                {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.overview[lang]}</span>}
-              </Link>
-
-              <Link 
-                href="/parent/thoi-khoa-bieu" 
-                onClick={() => setIsOpen(false)} 
-                className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2.5 rounded-xl transition-all text-xs font-medium ${
-                  pathname.startsWith('/parent/thoi-khoa-bieu') ? "bg-teal-500/35 text-white border border-teal-400/60" : "text-white/85 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <Calendar className="w-4 h-4 mr-2.5 text-teal-300 shrink-0" />
-                {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.timetable?.[lang] || (lang === "en" ? "Timetable" : "Thời khóa biểu")}</span>}
-              </Link>
-
-              <Link 
-                href="/parent/hanh-trinh-skyline" 
-                onClick={() => setIsOpen(false)} 
-                className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2.5 rounded-xl transition-all text-xs font-medium ${
-                  pathname.startsWith('/parent/hanh-trinh-skyline') ? "bg-amber-500/30 text-white border border-amber-400/60" : "text-white/85 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <Compass className="w-4 h-4 mr-2.5 text-amber-300 shrink-0" />
+          {role === "PARENT" && (
+            <div className="space-y-3">
+              {/* Nhóm 1: Học tập của con */}
+              <div className="space-y-1">
                 {!isCollapsed && (
-                  <span className="whitespace-nowrap overflow-hidden text-ellipsis">
-                    {lang === "en" ? "Sky-Line Learning Journey" : "Hành trình Sky-Line của con"}
-                  </span>
+                  <div className="px-3 pt-1 pb-0.5 text-[11px] font-semibold text-teal-200/70">
+                    {lang === "en" ? "Learning" : "Học tập của con"}
+                  </div>
                 )}
-              </Link>
+                <Link
+                  href="/parent"
+                  onClick={() => setIsOpen(false)}
+                  className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2 rounded-xl transition-all text-xs ${
+                    pathname === '/parent'
+                      ? "bg-[#00A19A]/25 text-white border border-[#5EEAD4]/40 font-semibold"
+                      : "text-white/80 hover:text-white hover:bg-white/10 font-medium"
+                  }`}
+                >
+                  <LayoutDashboard className="w-4 h-4 mr-2.5 text-[#5EEAD4] shrink-0" />
+                  {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.overview[lang]}</span>}
+                </Link>
 
-              <Link 
-                href="/parent/thong-bao" 
-                onClick={() => setIsOpen(false)} 
-                className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2.5 rounded-xl transition-all text-xs font-medium ${
-                  pathname.startsWith('/parent/thong-bao') ? "bg-teal-500/35 text-white border border-teal-400/60" : "text-white/85 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <Bell className="w-4 h-4 mr-2.5 text-teal-300 shrink-0" />
-                {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.notifications?.[lang] || (lang === "en" ? "Notifications & Inbox" : "Thông báo & Liên lạc")}</span>}
-              </Link>
+                <Link
+                  href="/parent/thoi-khoa-bieu"
+                  onClick={() => setIsOpen(false)}
+                  className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2 rounded-xl transition-all text-xs ${
+                    pathname.startsWith('/parent/thoi-khoa-bieu')
+                      ? "bg-[#00A19A]/25 text-white border border-[#5EEAD4]/40 font-semibold"
+                      : "text-white/80 hover:text-white hover:bg-white/10 font-medium"
+                  }`}
+                >
+                  <Calendar className="w-4 h-4 mr-2.5 text-[#5EEAD4] shrink-0" />
+                  {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.timetable?.[lang] || (lang === "en" ? "Timetable" : "Thời khóa biểu")}</span>}
+                </Link>
 
-              <Link 
-                href="/parent/surveys" 
-                onClick={() => setIsOpen(false)} 
-                className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2.5 rounded-xl transition-all text-xs font-medium ${
-                  pathname.startsWith('/parent/surveys') ? "bg-white/20 text-white border border-[#135E5B]/30" : "text-white/70 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <ClipboardList className="w-4 h-4 mr-2.5 text-amber-400 shrink-0" />
-                {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.surveys[lang]}</span>}
-              </Link>
+                <Link
+                  href="/parent/grades"
+                  onClick={() => setIsOpen(false)}
+                  className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2 rounded-xl transition-all text-xs ${
+                    pathname.startsWith('/parent/grades')
+                      ? "bg-[#00A19A]/25 text-white border border-[#5EEAD4]/40 font-semibold"
+                      : "text-white/80 hover:text-white hover:bg-white/10 font-medium"
+                  }`}
+                >
+                  <Award className="w-4 h-4 mr-2.5 text-amber-300 shrink-0" />
+                  {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.grades[lang]}</span>}
+                </Link>
 
-              <Link 
-                href="/parent/grades" 
-                onClick={() => setIsOpen(false)} 
-                className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2.5 rounded-xl transition-all text-xs font-medium ${
-                  pathname.startsWith('/parent/grades') ? "bg-white/20 text-white border border-[#135E5B]/30" : "text-white/70 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <Award className="w-4 h-4 mr-2.5 text-amber-300 shrink-0" />
-                {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.grades[lang]}</span>}
-              </Link>
+                <Link
+                  href="/parent/children/profile"
+                  onClick={() => setIsOpen(false)}
+                  className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2 rounded-xl transition-all text-xs ${
+                    pathname.startsWith('/parent/children/profile')
+                      ? "bg-[#00A19A]/25 text-white border border-[#5EEAD4]/40 font-semibold"
+                      : "text-white/80 hover:text-white hover:bg-white/10 font-medium"
+                  }`}
+                >
+                  <GraduationCap className="w-4 h-4 mr-2.5 text-teal-200 shrink-0" />
+                  {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.profile[lang]}</span>}
+                </Link>
+              </div>
 
-              <Link 
-                href="/parent/children/profile" 
-                onClick={() => setIsOpen(false)} 
-                className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2.5 rounded-xl transition-all text-xs font-medium ${
-                  pathname.startsWith('/parent/children/profile') ? "bg-white/20 text-white border border-[#135E5B]/30" : "text-white/70 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <GraduationCap className="w-4 h-4 mr-2.5 text-sky-300 shrink-0" />
-                {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.profile[lang]}</span>}
-              </Link>
+              {/* Nhóm 2: Cố vấn & Đồng hành */}
+              <div className="space-y-1 pt-2 border-t border-white/10">
+                {!isCollapsed && (
+                  <div className="px-3 pb-0.5 text-[11px] font-semibold text-teal-200/70">
+                    {lang === "en" ? "Advisory & Growth" : "Cố vấn & Đồng hành"}
+                  </div>
+                )}
+                <Link
+                  href="/parent/children/advisory"
+                  onClick={() => setIsOpen(false)}
+                  className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2 rounded-xl transition-all text-xs ${
+                    pathname.startsWith('/parent/children/advisory')
+                      ? "bg-[#00A19A]/25 text-white border border-[#5EEAD4]/40 font-semibold"
+                      : "text-white/80 hover:text-white hover:bg-white/10 font-medium"
+                  }`}
+                >
+                  <Compass className="w-4 h-4 mr-2.5 text-emerald-300 shrink-0" />
+                  {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.advisory[lang]}</span>}
+                </Link>
 
-              <Link 
-                href="/parent/children/advisory" 
-                onClick={() => setIsOpen(false)} 
-                className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2.5 rounded-xl transition-all text-xs font-medium ${
-                  pathname.startsWith('/parent/children/advisory') ? "bg-white/20 text-white border border-[#135E5B]/30" : "text-white/70 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <Compass className="w-4 h-4 mr-2.5 text-emerald-300 shrink-0" />
-                {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.advisory[lang]}</span>}
-              </Link>
+                <Link
+                  href="/parent/hanh-trinh-skyline"
+                  onClick={() => setIsOpen(false)}
+                  className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2 rounded-xl transition-all text-xs ${
+                    pathname.startsWith('/parent/hanh-trinh-skyline')
+                      ? "bg-[#00A19A]/25 text-white border border-[#5EEAD4]/40 font-semibold"
+                      : "text-white/80 hover:text-white hover:bg-white/10 font-medium"
+                  }`}
+                >
+                  <Compass className="w-4 h-4 mr-2.5 text-amber-300 shrink-0" />
+                  {!isCollapsed && (
+                    <span className="whitespace-nowrap overflow-hidden text-ellipsis">
+                      {lang === "en" ? "Sky-Line Journey" : "Hành trình Sky-Line"}
+                    </span>
+                  )}
+                </Link>
 
-              <Link 
-                href="/parent/trao-doi-dong-hanh" 
-                onClick={() => setIsOpen(false)} 
-                className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2.5 rounded-xl transition-all text-xs font-medium ${
-                  pathname.startsWith('/parent/trao-doi-dong-hanh') ? "bg-teal-500/30 text-white border border-teal-400/50" : "text-white/80 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <MessageSquare className="w-4 h-4 mr-2.5 text-teal-300 shrink-0" />
-                {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{lang === "en" ? "Exchange & Companion" : "Trao đổi & Đồng hành"}</span>}
-              </Link>
+                <Link
+                  href="/parent/trao-doi-dong-hanh"
+                  onClick={() => setIsOpen(false)}
+                  className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2 rounded-xl transition-all text-xs ${
+                    pathname.startsWith('/parent/trao-doi-dong-hanh')
+                      ? "bg-[#00A19A]/25 text-white border border-[#5EEAD4]/40 font-semibold"
+                      : "text-white/80 hover:text-white hover:bg-white/10 font-medium"
+                  }`}
+                >
+                  <MessageSquare className="w-4 h-4 mr-2.5 text-[#5EEAD4] shrink-0" />
+                  {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{lang === "en" ? "Exchange & Companion" : "Trao đổi & Đồng hành"}</span>}
+                </Link>
+              </div>
 
-              <Link 
-                href="/parent/hop-phu-huynh" 
-                onClick={() => setIsOpen(false)} 
-                className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2.5 rounded-xl transition-all text-xs font-medium ${
-                  pathname.startsWith('/parent/hop-phu-huynh') ? "bg-teal-500/30 text-white border border-teal-400/50" : "text-white/80 hover:text-white hover:bg-white/10"
-                }`}
-              >
-                <QrCode className="w-4 h-4 mr-2.5 text-teal-300 shrink-0" />
-                {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.meetings?.[lang] || (lang === "en" ? "Parent Meetings" : "Họp Phụ huynh")}</span>}
-              </Link>
+              {/* Nhóm 3: Liên lạc & Khảo sát */}
+              <div className="space-y-1 pt-2 border-t border-white/10">
+                {!isCollapsed && (
+                  <div className="px-3 pb-0.5 text-[11px] font-semibold text-teal-200/70">
+                    {lang === "en" ? "Communication" : "Liên lạc & Khảo sát"}
+                  </div>
+                )}
+                <Link
+                  href="/parent/thong-bao"
+                  onClick={() => setIsOpen(false)}
+                  className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2 rounded-xl transition-all text-xs ${
+                    pathname.startsWith('/parent/thong-bao')
+                      ? "bg-[#00A19A]/25 text-white border border-[#5EEAD4]/40 font-semibold"
+                      : "text-white/80 hover:text-white hover:bg-white/10 font-medium"
+                  }`}
+                >
+                  <Bell className="w-4 h-4 mr-2.5 text-[#5EEAD4] shrink-0" />
+                  {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.notifications?.[lang] || (lang === "en" ? "Notifications & Inbox" : "Thông báo & Liên lạc")}</span>}
+                </Link>
+
+                <Link
+                  href="/parent/hop-phu-huynh"
+                  onClick={() => setIsOpen(false)}
+                  className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2 rounded-xl transition-all text-xs ${
+                    pathname.startsWith('/parent/hop-phu-huynh')
+                      ? "bg-[#00A19A]/25 text-white border border-[#5EEAD4]/40 font-semibold"
+                      : "text-white/80 hover:text-white hover:bg-white/10 font-medium"
+                  }`}
+                >
+                  <QrCode className="w-4 h-4 mr-2.5 text-[#5EEAD4] shrink-0" />
+                  {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.meetings?.[lang] || (lang === "en" ? "Parent Meetings" : "Họp Phụ huynh")}</span>}
+                </Link>
+
+                <Link
+                  href="/parent/surveys"
+                  onClick={() => setIsOpen(false)}
+                  className={`group relative flex items-center ${isCollapsed ? 'justify-center px-2' : 'px-3'} py-2 rounded-xl transition-all text-xs ${
+                    pathname.startsWith('/parent/surveys')
+                      ? "bg-[#00A19A]/25 text-white border border-[#5EEAD4]/40 font-semibold"
+                      : "text-white/80 hover:text-white hover:bg-white/10 font-medium"
+                  }`}
+                >
+                  <ClipboardList className="w-4 h-4 mr-2.5 text-amber-300 shrink-0" />
+                  {!isCollapsed && <span className="whitespace-nowrap overflow-hidden text-ellipsis">{SIDEBAR_TRANSLATIONS.parentNav.surveys[lang]}</span>}
+                </Link>
+              </div>
             </div>
           )}
         </nav>
