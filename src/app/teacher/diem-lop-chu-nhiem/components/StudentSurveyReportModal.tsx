@@ -35,13 +35,13 @@ export type ReportTemplateType = "DETAILED_CONFIG" | "SUMMARY_STANDARD" | "CIRCU
 
 export const REPORT_PERIOD_OPTIONS = [
   { code: "KSĐN", label: "Khảo sát đầu năm (KSĐN)" },
-  { code: "GK1", label: "Giữa Học kỳ 1 (GK1)" },
-  { code: "CK1", label: "Cuối Học kỳ 1 (CK1)" },
-  { code: "HK1", label: "Tổng kết Học kỳ 1 (HK1)" },
-  { code: "GK2", label: "Giữa Học kỳ 2 (GK2)" },
-  { code: "CK2", label: "Cuối Học kỳ 2 (CK2)" },
-  { code: "HK2", label: "Tổng kết Học kỳ 2 (HK2)" },
-  { code: "CN", label: "Tổng kết Cả năm (CN)" },
+  { code: "HK1", label: "Học kỳ 1 (HK1)" },
+  { code: "GK1", label: "Giữa kỳ 1 (GK1)" },
+  { code: "CK1", label: "Cuối kỳ 1 (CK1)" },
+  { code: "HK2", label: "Học kỳ 2 (HK2)" },
+  { code: "GK2", label: "Giữa kỳ 2 (GK2)" },
+  { code: "CK2", label: "Cuối kỳ 2 (CK2)" },
+  { code: "CN", label: "Cả năm (CN)" },
 ]
 
 export const REPORT_TEMPLATE_OPTIONS: Array<{
