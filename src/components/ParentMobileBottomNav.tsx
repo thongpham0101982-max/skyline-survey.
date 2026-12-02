@@ -116,7 +116,7 @@ export function ParentMobileBottomNav() {
           <div className={`p-1.5 rounded-xl transition-all ${isGrades ? "bg-teal-50 text-[#003B3A] shadow-xs" : ""}`}>
             <Award className="w-4 h-4" />
           </div>
-          <span>Điểm</span>
+          <span>Kết quả</span>
         </Link>
 
         <Link

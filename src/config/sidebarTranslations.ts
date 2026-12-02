@@ -276,7 +276,7 @@ export const SIDEBAR_TRANSLATIONS: SidebarTranslations = {
     notifications: { vi: "Thông báo & Liên lạc", en: "Notifications & Inbox" },
     meetings: { vi: "Họp Phụ huynh", en: "Parent Meetings" },
     surveys: { vi: "Khảo sát định kỳ", en: "Periodic Surveys" },
-    grades: { vi: "Điểm kiểm tra", en: "Assessment Grades" },
+    grades: { vi: "Kết quả học tập", en: "Academic Results" },
     profile: { vi: "Hồ sơ học sinh", en: "Student Profile" },
     advisory: { vi: "Cố vấn học tập", en: "Academic Advisory" },
   },
