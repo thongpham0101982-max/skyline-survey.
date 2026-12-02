@@ -898,42 +898,66 @@ export function DiemNhanXetTeacherClient({
   const hasNoAssignments = filteredClasses.length === 0 || assignedSubjects.length === 0
 
   return (
-    <div className="space-y-6">
-      {/* Top Header Card */}
-      <div className="group/card relative overflow-hidden bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] rounded-3xl p-6 text-white shadow-xl">
-        {/* Ảnh minh họa trường học Sky-Line khớp khung phải & mờ dần */}
-        <div
-          className="hidden sm:block absolute top-0 right-0 bottom-0 sm:w-[54%] md:w-[48%] z-0 pointer-events-none select-none overflow-hidden"
-          style={{
-            WebkitMaskImage:
-              "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.12) 15%, rgba(0,0,0,0.45) 40%, rgba(0,0,0,0.8) 75%, rgba(0,0,0,0.95) 100%)",
-            maskImage:
-              "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.12) 15%, rgba(0,0,0,0.45) 40%, rgba(0,0,0,0.8) 75%, rgba(0,0,0,0.95) 100%)"
-          }}
-        >
-          <img
-            src="/images/skyline-campus-banner.png"
-            alt="Sky-Line Campus"
-            className="w-full h-full object-cover object-[center_65%] opacity-35 mix-blend-luminosity"
-          />
-        </div>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-medium text-teal-200 mb-2">
-              <Sparkles className="w-3.5 h-3.5 text-teal-300" />
-              Công tác Giáo viên Bộ môn
+    <div className="space-y-3">
+      {/* Compact Sky-Line Academic Ledger Masthead & Inline Filter Strip */}
+      <div className="bg-[#003B3A] rounded-2xl p-4 text-white shadow-sm border border-[#003B3A]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-base sm:text-lg font-bold tracking-tight text-white">
+                  Sổ điểm Lớp &amp; Nhận xét
+                </h1>
+                <span className="px-2 py-0.5 rounded-md bg-white/10 border border-white/15 text-[11px] font-medium text-[#5EEAD4]">
+                  {teacherName}
+                </span>
+              </div>
             </div>
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">Sổ điểm & Nhận xét – Chương trình Bộ GD&ĐT</h1>
-            <p className="text-teal-100 text-xs md:text-sm mt-1">
-              Xin chào <strong className="text-white">{teacherName}</strong>, danh sách môn và lớp giảng dạy tự động bám sát theo <strong className="text-amber-300">Phân công giảng dạy</strong> được giao.
-            </p>
+
+            {!hasNoAssignments && (
+              <div className="inline-flex items-center gap-1 bg-black/20 p-1 rounded-xl border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("grades")}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-semibold text-xs transition-colors cursor-pointer ${
+                    activeTab === "grades"
+                      ? "bg-white text-[#003B3A]"
+                      : "text-teal-100 hover:text-white hover:bg-white/10"
+                  }`}
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>Sổ điểm</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("coordination")}
+                  className={`flex items-center gap-1.5 px-3 py-1 rounded-lg font-semibold text-xs transition-colors cursor-pointer ${
+                    activeTab === "coordination"
+                      ? "bg-white text-[#003B3A]"
+                      : "text-teal-100 hover:text-white hover:bg-white/10"
+                  }`}
+                >
+                  <MessageSquare className="w-3.5 h-3.5" />
+                  <span>Ý kiến PHHS &amp; GVCN</span>
+                  {coordStudents.all.length > 0 && (
+                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums ${
+                      coordStudents.pending.length > 0
+                        ? "bg-amber-400 text-amber-950"
+                        : "bg-teal-500/30 text-teal-100"
+                    }`}>
+                      {coordStudents.all.length}
+                    </span>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <select
               value={selectedYearId}
               onChange={(e) => setSelectedYearId(e.target.value)}
-              className="bg-white/10 border border-white/20 text-white rounded-xl px-4 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-400"
+              className="bg-white/10 border border-white/20 text-white rounded-xl px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#5EEAD4]"
             >
               {academicYears.map((y) => (
                 <option key={y.id} value={y.id} className="text-slate-800">
@@ -944,19 +968,19 @@ export function DiemNhanXetTeacherClient({
           </div>
         </div>
 
-        {/* Selection Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-6 gap-3 mt-6 bg-black/20 p-4 rounded-xl backdrop-blur-md border border-white/10">
+        {/* Compact Single-Row Selection Bar */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mt-3 bg-black/20 p-2.5 rounded-xl border border-white/10">
           <div>
-            <label className="block text-[11px] font-bold text-teal-200 mb-1">Bậc học:</label>
+            <label className="block text-[10.5px] font-medium text-teal-100 mb-0.5">Bậc học</label>
             <select
               value={selectedLevelFilter}
               onChange={(e) => {
                 setSelectedLevelFilter(e.target.value)
                 setSelectedGradeFilter("ALL")
               }}
-              className="w-full bg-white text-slate-800 font-bold rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-teal-300 outline-none"
+              className="w-full bg-white text-slate-800 font-semibold rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-[#5EEAD4] outline-none"
             >
-              <option value="ALL">-- Tất cả Bậc --</option>
+              <option value="ALL">Tất cả Bậc</option>
               <option value="TieuHoc">Tiểu học (1-5)</option>
               <option value="THCS">THCS (6-9)</option>
               <option value="THPT">THPT (10-12)</option>
@@ -965,13 +989,13 @@ export function DiemNhanXetTeacherClient({
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-teal-200 mb-1">Khối học:</label>
+            <label className="block text-[10.5px] font-medium text-teal-100 mb-0.5">Khối</label>
             <select
               value={selectedGradeFilter}
               onChange={(e) => setSelectedGradeFilter(e.target.value)}
-              className="w-full bg-white text-slate-800 font-bold rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-teal-300 outline-none"
+              className="w-full bg-white text-slate-800 font-semibold rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-[#5EEAD4] outline-none"
             >
-              <option value="ALL">-- Tất cả Khối --</option>
+              <option value="ALL">Tất cả Khối</option>
               {selectedLevelFilter === "TieuHoc" && ["Khối 1", "Khối 2", "Khối 3", "Khối 4", "Khối 5"].map(g => (
                 <option key={g} value={g}>{g}</option>
               ))}
@@ -988,13 +1012,13 @@ export function DiemNhanXetTeacherClient({
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-teal-200 mb-1">Hệ học:</label>
+            <label className="block text-[10.5px] font-medium text-teal-100 mb-0.5">Hệ học</label>
             <select
               value={selectedSystemFilter}
               onChange={(e) => setSelectedSystemFilter(e.target.value)}
-              className="w-full bg-white text-slate-800 font-bold rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-teal-300 outline-none"
+              className="w-full bg-white text-slate-800 font-semibold rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-[#5EEAD4] outline-none"
             >
-              <option value="ALL">-- Tất cả Hệ --</option>
+              <option value="ALL">Tất cả Hệ</option>
               {educationSystemOptions.map(sys => (
                 <option key={sys} value={sys}>{sys}</option>
               ))}
@@ -1002,15 +1026,15 @@ export function DiemNhanXetTeacherClient({
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-teal-200 mb-1">Lớp giảng dạy ({filteredClasses.length}):</label>
+            <label className="block text-[10.5px] font-medium text-teal-100 mb-0.5">Lớp giảng dạy ({filteredClasses.length})</label>
             <select
               value={selectedClassId}
               onChange={(e) => setSelectedClassId(e.target.value)}
               disabled={filteredClasses.length === 0}
-              className="w-full bg-white text-slate-800 font-bold rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-teal-300 outline-none disabled:bg-slate-100 disabled:text-slate-400"
+              className="w-full bg-white text-slate-800 font-bold rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-[#5EEAD4] outline-none disabled:bg-slate-100 disabled:text-slate-400"
             >
               {filteredClasses.length === 0 ? (
-                <option value="">-- Đang chờ phân công --</option>
+                <option value="">Đang chờ phân công</option>
               ) : (
                 filteredClasses.map(c => (
                   <option key={c.id} value={c.id}>{c.className} ({c.grade || c.level})</option>
@@ -1020,15 +1044,15 @@ export function DiemNhanXetTeacherClient({
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-teal-200 mb-1">Môn giảng dạy:</label>
+            <label className="block text-[10.5px] font-medium text-teal-100 mb-0.5">Môn giảng dạy</label>
             <select
               value={selectedSubjectId}
               onChange={(e) => setSelectedSubjectId(e.target.value)}
               disabled={assignedSubjects.length === 0}
-              className="w-full bg-white text-slate-800 font-bold rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-teal-300 outline-none disabled:bg-slate-100 disabled:text-slate-400"
+              className="w-full bg-white text-slate-800 font-bold rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-[#5EEAD4] outline-none disabled:bg-slate-100 disabled:text-slate-400"
             >
               {assignedSubjects.length === 0 ? (
-                <option value="">-- Đang chờ phân công --</option>
+                <option value="">Đang chờ phân công</option>
               ) : (
                 assignedSubjects.map(s => (
                   <option key={s.id} value={s.id}>{s.subjectName} ({s.subjectCode})</option>
@@ -1038,11 +1062,11 @@ export function DiemNhanXetTeacherClient({
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-teal-200 mb-1">Kỳ đánh giá:</label>
+            <label className="block text-[10.5px] font-medium text-teal-100 mb-0.5">Kỳ đánh giá</label>
             <select
               value={selectedPeriod}
               onChange={(e) => setSelectedPeriod(e.target.value)}
-              className="w-full bg-teal-100 text-teal-950 font-extrabold rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-teal-300 outline-none"
+              className="w-full bg-[#F0FDFA] text-[#003B3A] font-bold rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-[#5EEAD4] outline-none"
             >
               {EVAL_PERIODS.map(p => (
                 <option key={p.code} value={p.code}>{p.name}</option>
@@ -1053,27 +1077,33 @@ export function DiemNhanXetTeacherClient({
       </div>
 
       {/* Main Gradebook Container */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-sm space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-[#48BFE3]">
-              <FileSpreadsheet className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-800">
-                {hasNoAssignments
-                  ? "Sổ điểm & Nhận xét"
-                  : `Sổ điểm Lớp ${currentClass?.className || "Lớp"} - Môn ${currentSubject?.subjectName || "Môn"}`}
-              </h2>
-              <p className="text-xs text-slate-500 font-medium">
-                Đang làm việc tại Kỳ: <strong className="text-teal-700">{selectedPeriod} (Học kỳ {targetSemester})</strong> | Tổng số học sinh: <strong>{gradeSheetData.students.length}</strong>
-              </p>
-            </div>
+      <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-xs space-y-3">
+        {/* Unified Subject Summary & Action Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#F1F5F9] pb-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="text-sm font-bold text-[#003B3A]">
+              {hasNoAssignments
+                ? "Sổ điểm & Nhận xét"
+                : `Lớp ${currentClass?.className || "—"} · ${currentSubject?.subjectName || "—"}`}
+            </span>
+            {!hasNoAssignments && (
+              <>
+                <span className="px-2 py-0.5 rounded-md bg-[#F0FDFA] border border-[#CCFBF1] text-[#00736E] font-semibold text-[11px] tabular-nums">
+                  {selectedPeriod} · {gradeSheetData.students.length} HS
+                </span>
+                {isSheetLocked && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-800 font-semibold text-[11px]">
+                    <Lock className="w-3 h-3" />
+                    <span>Đã khóa (Chỉ xem)</span>
+                  </span>
+                )}
+              </>
+            )}
           </div>
 
-          {/* Action buttons */}
+          {/* Compact Action Buttons (Single Source of Truth) */}
           {!hasNoAssignments && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <input
                 type="file"
                 ref={fileInputRef}
@@ -1084,18 +1114,19 @@ export function DiemNhanXetTeacherClient({
 
               <Link
                 href={`/teacher/phan-tich-chat-luong?subjectId=${selectedSubjectId}&evaluationPeriod=${selectedPeriod}`}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 rounded-xl text-xs font-bold transition-all shadow-2xs"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] rounded-lg text-xs font-semibold transition-colors"
               >
-                <BarChart3 className="w-3.5 h-3.5 text-sky-600" />
-                <span>Đối sánh chất lượng</span>
+                <BarChart3 className="w-3.5 h-3.5 text-[#008B85]" />
+                <span>Đối sánh</span>
               </Link>
+
               <button
                 type="button"
                 onClick={handleExportExcel}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-all"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
-                Xuất Excel Mẫu
+                <span>Xuất mẫu</span>
               </button>
 
               <button
@@ -1108,148 +1139,88 @@ export function DiemNhanXetTeacherClient({
                   setPendingVnEduFiles([])
                   setIsVnEduImportOpen(true)
                 }}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-[#008B85] hover:bg-[#00736E] text-white rounded-xl text-xs font-semibold shadow-xs transition-all"
+                disabled={isSheetLocked}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#008B85] hover:bg-[#00736E] text-white rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
                 title="Import 1 hoặc nhiều file Excel nhiều sheet (mỗi sheet là 1 môn học)"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" />
-                Import Excel (Nhiều sheet / Các môn)
+                <span>Import Excel</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => { if (isSheetLocked) { alert("Sổ điểm đã bị khóa, không thể upload điểm mới!"); return; } fileInputRef.current?.click(); }}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 rounded-xl text-xs font-bold transition-all"
+                disabled={isSheetLocked}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
               >
-                <Upload className="w-3.5 h-3.5" />
-                Upload Excel
+                <Upload className="w-3.5 h-3.5 text-[#008B85]" />
+                <span>Upload</span>
               </button>
+
+              <Link
+                href={`/teacher/ho-so-cho-ky?classId=${selectedClassId}&subjectId=${selectedSubjectId}`}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F0FDFA] hover:bg-[#CCFBF1]/70 text-[#003B3A] border border-[#CCFBF1] rounded-lg text-xs font-semibold transition-colors"
+              >
+                <PenTool className="w-3.5 h-3.5 text-[#008B85]" />
+                <span>Hồ sơ chờ ký</span>
+              </Link>
 
               <button
                 type="button"
                 onClick={handleSaveGradeSheet}
                 disabled={savingEntries || isSheetLocked}
-                className="flex items-center gap-1.5 px-5 py-2 bg-[#48BFE3] hover:bg-[#008c82] text-white rounded-xl text-xs font-bold shadow-lg shadow-teal-500/20 transition-all disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#003B3A] hover:bg-[#005B58] text-white rounded-lg text-xs font-semibold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
               >
-                {savingEntries ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                Lưu Sổ Điểm
+                {savingEntries ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5 text-[#5EEAD4]" />}
+                <span>Lưu sổ điểm</span>
               </button>
-
-              <Link
-                href={`/teacher/ho-so-cho-ky?classId=${selectedClassId}&subjectId=${selectedSubjectId}`}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-[#003B3A] hover:bg-[#002B2A] text-white rounded-xl text-xs font-bold shadow-md transition-all"
-              >
-                <PenTool className="w-3.5 h-3.5 text-teal-300" />
-                <span>Hồ sơ chờ ký</span>
-              </Link>
             </div>
           )}
         </div>
 
-        {/* Navigation Tabs (Tag chọn chế độ) */}
-        {!hasNoAssignments && (
-          <div className="flex items-center gap-2 border-b border-slate-200 pb-2 overflow-x-auto">
-            <button
-              type="button"
-              onClick={() => setActiveTab("grades")}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === "grades"
-                  ? "bg-teal-700 text-white shadow-md shadow-teal-700/20"
-                  : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-              }`}
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-              <span>Sổ Điểm & Đánh Giá Môn Học</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("coordination")}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs transition-all cursor-pointer whitespace-nowrap ${
-                activeTab === "coordination"
-                  ? "bg-teal-700 text-white shadow-md shadow-teal-700/20"
-                  : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-              }`}
-            >
-              <MessageSquare className="w-4 h-4" />
-              <span>Ý Kiến Phản Hồi PHHS & Trao Đổi GVCN</span>
-              {coordStudents.all.length > 0 && (
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                  coordStudents.pending.length > 0
-                    ? "bg-amber-400 text-amber-950 animate-pulse"
-                    : "bg-teal-100 text-teal-800"
-                }`}>
-                  {coordStudents.all.length} {coordStudents.pending.length > 0 ? `(${coordStudents.pending.length} chờ)` : ""}
-                </span>
-              )}
-            </button>
-          </div>
-        )}
-
         {/* TAB 1: SỔ ĐIỂM & ĐÁNH GIÁ MÔN HỌC */}
         {activeTab === "grades" && (
-          <div className="space-y-6">
+          <div className="space-y-3">
 
-        {/* CẢNH BÁO SỔ ĐIỂM ĐÃ BỊ KHÓA & NÚT YÊU CẦU MỞ SỔ */}
+        {/* Slim Single-Line Lock Notice & Unlock Request */}
         {isSheetLocked && !hasNoAssignments && (
-          <div className="bg-teal-50 border-2 border-teal-200 p-4 rounded-2xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm animate-fadeIn">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-800 flex items-center justify-center shrink-0 mt-0.5">
-                <Lock className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="text-xs font-black text-teal-800 uppercase tracking-wide flex flex-wrap items-center gap-1.5">
-                  <span>SỔ ĐIỂM ĐÃ BỊ KHÓA BỞI BAN KHẢO THÍ & ĐBCL</span>
-                  {sheetLockInfo?.lockedBy && (
-                    <span className="text-[11px] font-normal text-teal-800">
-                      ({sheetLockInfo.lockedBy})
-                    </span>
-                  )}
-                </div>
-                <div className="text-xs text-teal-800 mt-0.5">
-                  Sổ điểm môn này trong Kỳ {EVAL_PERIODS.find(p => p.code === selectedPeriod)?.name || selectedPeriod} hiện đang ở trạng thái Khóa. Điểm số được bảo lưu và ở chế độ chỉ xem.
-                </div>
-
-                {/* Status indicator: Pending unlock request */}
-                {unlockRequest && unlockRequest.status === "PENDING" && (
-                  <div className="mt-2.5 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-100/90 border border-amber-300 text-amber-900 text-xs font-semibold shadow-xs">
-                    <Clock className="w-4 h-4 text-amber-600 animate-spin shrink-0" />
-                    <span>
-                      Đã gửi yêu cầu mở sổ: <span className="font-normal italic">"{unlockRequest.reason}"</span> ({new Date(unlockRequest.requestedAt).toLocaleDateString("vi-VN")}) - Đang chờ Admin duyệt
-                    </span>
-                  </div>
-                )}
-
-                {/* Status indicator: Rejected unlock request */}
-                {unlockRequest && unlockRequest.status === "REJECTED" && (
-                  <div className="mt-2.5 inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-100/90 border border-rose-300 text-rose-900 text-xs font-medium shadow-xs">
-                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                    <span>
-                      Yêu cầu mở sổ bị từ chối bởi {unlockRequest.resolvedBy || "Khảo thí"}: <span className="font-semibold italic">"{unlockRequest.resolvedNote || "Chưa phù hợp"}"</span>
-                    </span>
-                  </div>
-                )}
-              </div>
+          <div className="bg-amber-50/70 border border-amber-200 px-3.5 py-2 rounded-xl flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-amber-900">
+              <Lock className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+              <span className="font-semibold">
+                Sổ điểm kỳ {EVAL_PERIODS.find(p => p.code === selectedPeriod)?.name || selectedPeriod} đang khóa bởi {sheetLockInfo?.lockedBy || "KT&ĐBCL"} — điểm số được bảo lưu ở chế độ chỉ xem.
+              </span>
+              {unlockRequest && unlockRequest.status === "PENDING" && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-amber-300 text-amber-900 text-[11px] font-medium">
+                  <Clock className="w-3 h-3 text-amber-600" />
+                  Đang chờ duyệt mở sổ ({new Date(unlockRequest.requestedAt).toLocaleDateString("vi-VN")})
+                </span>
+              )}
+              {unlockRequest && unlockRequest.status === "REJECTED" && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-rose-800 text-[11px] font-medium">
+                  Từ chối mở sổ: &ldquo;{unlockRequest.resolvedNote || "Chưa phù hợp"}&rdquo;
+                </span>
+              )}
             </div>
 
-            {/* Unlock Action Button */}
-            <div className="shrink-0 flex items-center gap-2 self-end md:self-center">
+            <div className="shrink-0">
               {(!unlockRequest || unlockRequest.status !== "PENDING") ? (
                 <button
                   type="button"
                   onClick={handleOpenUnlockModal}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white bg-[#003B3A] hover:bg-[#003B3A] shadow-md shadow-purple-500/20 active:scale-95 transition-all"
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold text-white bg-[#003B3A] hover:bg-[#005B58] transition-colors cursor-pointer"
                 >
-                  <Unlock className="w-4 h-4" />
-                  {unlockRequest?.status === "REJECTED" ? "Gửi lại yêu cầu mở sổ" : "Yêu cầu mở sổ"}
+                  <Unlock className="w-3.5 h-3.5 text-[#5EEAD4]" />
+                  {unlockRequest?.status === "REJECTED" ? "Gửi lại yêu cầu" : "Yêu cầu mở sổ"}
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={handleCancelUnlockRequest}
                   disabled={cancellingUnlock}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-amber-900 bg-white border border-amber-300 hover:bg-amber-50 active:scale-95 transition-all"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-amber-900 bg-white border border-amber-300 hover:bg-amber-50 transition-colors cursor-pointer"
                 >
-                  {cancellingUnlock ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <X className="w-3.5 h-3.5 text-amber-700" />}
+                  {cancellingUnlock ? <RefreshCw className="w-3 h-3 animate-spin" /> : <X className="w-3 h-3" />}
                   Hủy yêu cầu
                 </button>
               )}
@@ -1324,52 +1295,52 @@ export function DiemNhanXetTeacherClient({
           </div>
         ) : (
           /* Table view */
-          <div className="space-y-4">
-            {/* Thanh chọn loại sổ điểm & tìm kiếm học sinh */}
-            <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="space-y-2.5">
+            {/* Compact Source Mode Switcher & Search */}
+            <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-[#E2E8F0]">
+                <div className="inline-flex items-center gap-1 bg-white p-0.5 rounded-lg border border-[#E2E8F0]">
                   <button
                     type="button"
                     disabled={isKsdnSelected || isSelectedSubjectInternalOnly}
                     onClick={() => setGradebookSourceMode("VNEDU")}
-                    className={`px-3 py-1.5 rounded-lg font-semibold transition-all ${
+                    className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer ${
                       effectiveGradebookSourceMode === "VNEDU"
-                        ? "bg-[#003B3A] text-white shadow-xs"
+                        ? "bg-[#003B3A] text-white"
                         : isKsdnSelected || isSelectedSubjectInternalOnly
                         ? "text-slate-400 cursor-not-allowed"
                         : "text-slate-600 hover:text-slate-900"
                     }`}
-                    title={isKsdnSelected ? "Kỳ Khảo sát đầu năm (KSĐN) lấy cấu hình theo 2. Đánh giá nội bộ Sky-Line" : "Sổ điểm theo vnEdu (Môn Bộ GD&ĐT)"}
+                    title={isKsdnSelected ? "Kỳ Khảo sát đầu năm (KSĐN) lấy cấu hình theo Đánh giá nội bộ Sky-Line" : "Sổ điểm theo vnEdu (Môn Bộ GD&ĐT)"}
                   >
-                    1. Sổ điểm theo vnEdu (Môn Bộ GD&amp;ĐT)
+                    1. Sổ điểm vnEdu (CT Bộ)
                   </button>
                   <button
                     type="button"
                     onClick={() => setGradebookSourceMode("INTERNAL")}
-                    className={`px-3 py-1.5 rounded-lg font-semibold transition-all ${
+                    className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer ${
                       effectiveGradebookSourceMode === "INTERNAL"
-                        ? "bg-[#003B3A] text-white shadow-xs"
+                        ? "bg-[#003B3A] text-white"
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    2. Sổ điểm riêng: Đánh giá nội bộ Sky-Line (Môn Song ngữ &amp; Quốc tế)
+                    2. Đánh giá nội bộ Sky-Line
                   </button>
                 </div>
                 {isKsdnSelected && (
-                  <span className="px-2.5 py-1 rounded-lg bg-teal-50 text-[#003B3A] border border-teal-200 text-[11px] font-semibold">
-                    KSĐN lấy cấu hình các môn theo 2. Đánh giá nội bộ Sky-Line
+                  <span className="px-2 py-0.5 rounded-md bg-teal-50 text-[#003B3A] border border-teal-200 text-[11px] font-medium">
+                    KSĐN dùng cấu hình nội bộ
                   </span>
                 )}
               </div>
-              <div className="relative flex-1 max-w-sm">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+              <div className="relative flex-1 max-w-xs">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
                 <input
                   type="text"
                   value={gradebookSearch}
                   onChange={(e) => setGradebookSearch(e.target.value)}
-                  placeholder="Tìm theo Mã HS, Mã vnEdu hoặc Họ tên..."
-                  className="w-full border border-[#E2E8F0] rounded-xl pl-8 pr-3 py-1.5 text-xs bg-white focus:ring-2 focus:ring-[#003B3A] outline-none"
+                  placeholder="Tìm mã HS hoặc họ tên..."
+                  className="w-full border border-[#E2E8F0] rounded-lg pl-8 pr-2.5 py-1 text-xs bg-white focus:ring-2 focus:ring-[#00A19A]/40 focus:border-[#00A19A] outline-none"
                 />
               </div>
             </div>
@@ -1406,12 +1377,6 @@ export function DiemNhanXetTeacherClient({
                       entries: updater(prev.entries),
                     }))
                   }
-                  onOpenMultiSheetImport={() => {
-                    setPendingVnEduFiles([])
-                    setIsVnEduImportOpen(true)
-                  }}
-                  onSave={handleSaveGradeSheet}
-                  saving={savingEntries}
                 />
               )
             ) : effectiveGradebookSourceMode === "VNEDU" &&
@@ -1445,12 +1410,6 @@ export function DiemNhanXetTeacherClient({
                       entries: updater(prev.entries),
                     }))
                   }
-                  onOpenMultiSheetImport={() => {
-                    setPendingVnEduFiles([])
-                    setIsVnEduImportOpen(true)
-                  }}
-                  onSave={handleSaveGradeSheet}
-                  saving={savingEntries}
                 />
               )
             ) : (
@@ -1571,7 +1530,7 @@ export function DiemNhanXetTeacherClient({
                                   disabled={isSheetLocked}
                                   value={val}
                                   onChange={(e) => handleScoreChange(st.id, cIdx, e.target.value)}
-                                  className="w-full text-center border border-slate-200 rounded-lg py-1 text-xs font-extrabold text-slate-800 bg-teal-50/60 focus:ring-2 focus:ring-purple-500 outline-none"
+                                  className="w-full text-center border border-slate-200 rounded-lg py-1 text-xs font-extrabold text-slate-800 bg-teal-50/60 focus:ring-2 focus:ring-teal-500 outline-none"
                                 >
                                   <option value="">-- Quốc tế --</option>
                                   {INTL_OPTIONS.map(opt => (
@@ -1993,7 +1952,7 @@ export function DiemNhanXetTeacherClient({
                   value={unlockReason}
                   onChange={(e) => setUnlockReason(e.target.value)}
                   placeholder="Ví dụ: Cần cập nhật bổ sung điểm kiểm tra bù cho học sinh vắng thi, điều chỉnh nhận xét định tính theo yêu cầu BGH..."
-                  className="w-full border border-slate-300 rounded-xl p-3 text-xs text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none resize-none"
+                  className="w-full border border-slate-300 rounded-xl p-3 text-xs text-slate-800 placeholder:text-slate-400 focus:ring-2 focus:ring-teal-500 focus:border-transparent outline-none resize-none"
                 />
                 <p className="text-[11px] text-slate-500 italic">
                   * Yêu cầu sẽ được gửi trực tiếp đến Ban Khảo thí & ĐBCL. Bạn sẽ nhận được thông báo ngay khi yêu cầu được phê duyệt.
@@ -2012,7 +1971,7 @@ export function DiemNhanXetTeacherClient({
                 <button
                   type="submit"
                   disabled={submittingUnlock}
-                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#003B3A] hover:bg-[#003B3A] shadow-md shadow-purple-500/20 active:scale-95 transition-all disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold text-white bg-[#003B3A] hover:bg-[#003B3A] shadow-md shadow-teal-500/20 active:scale-95 transition-all disabled:opacity-50"
                 >
                   {submittingUnlock ? (
                     <>
