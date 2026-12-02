@@ -435,7 +435,6 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
         setExpandedTeacherGroups(prev => ({ ...prev, GROUP_02: true }));
       } else if (
         pathname.startsWith("/teacher/classes") ||
-        pathname.startsWith("/teacher/diem-lop-chu-nhiem") ||
         pathname.startsWith("/teacher/nps-tu-hao-skl")
       ) {
         setExpandedTeacherGroups(prev => ({ ...prev, GROUP_03: true }));
@@ -450,6 +449,7 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
       ) {
         setExpandedTeacherGroups(prev => ({ ...prev, GROUP_06: true }));
       } else if (
+        pathname.startsWith("/teacher/diem-lop-chu-nhiem") ||
         pathname.startsWith("/teacher/so-diem-nhan-xet") ||
         pathname.startsWith("/teacher/so-diem-ctqt") ||
         pathname.startsWith("/teacher/phan-tich-chat-luong")
@@ -1155,27 +1155,7 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
                       {!isCollapsed && <span className="break-words leading-tight py-0.5">{lang === "en" ? "Homeroom Class" : "Lớp chủ nhiệm"}</span>}
                     </Link>
 
-                    {/* 2. Điểm lớp chủ nhiệm */}
-                    <Link
-                      href="/teacher/diem-lop-chu-nhiem"
-                      onClick={() => setIsOpen(false)}
-                      className={`group relative flex items-center ${isCollapsed ? "justify-center px-2" : "px-3"} py-2 rounded-xl transition-all duration-300 text-xs font-medium ${
-                        pathname.includes("/teacher/diem-lop-chu-nhiem")
-                          ? "bg-gradient-to-r from-teal-500/30 to-emerald-500/20 border border-teal-500/40 text-white shadow-md shadow-black/10"
-                          : "text-white/75 hover:text-white hover:bg-white/10 hover:translate-x-1"
-                      }`}
-                    >
-                      <div className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center transition-all ${isCollapsed ? "mx-auto" : "mr-2.5"} ${
-                        pathname.includes("/teacher/diem-lop-chu-nhiem")
-                          ? "bg-teal-500/25 border border-teal-400/50 text-teal-300 shadow-[0_0_8px_rgba(20,184,166,0.25)]"
-                          : "bg-white/5 border border-white/10 text-slate-400 group-hover:text-teal-300 group-hover:scale-110"
-                      }`}>
-                        <BarChart3 className="w-4 h-4" />
-                      </div>
-                      {!isCollapsed && <span className="break-words leading-tight py-0.5">{lang === "en" ? "Homeroom Grades" : "Điểm lớp chủ nhiệm"}</span>}
-                    </Link>
-
-                    {/* 3. NPS Tự hào Học sinh SKL */}
+                    {/* 2. NPS Tự hào Học sinh SKL */}
                     <Link
                       href="/teacher/nps-tu-hao-skl"
                       onClick={() => setIsOpen(false)}
@@ -1564,6 +1544,35 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
                     expandedTeacherGroups.GROUP_07 || isCollapsed ? "max-h-[800px] opacity-100 visible mt-1" : "max-h-0 opacity-0 invisible"
                   }`}
                 >
+                  {/* Điểm lớp chủ nhiệm (GVCN) */}
+                  {isGVCN && (
+                    <Link
+                      href="/teacher/diem-lop-chu-nhiem"
+                      onClick={() => setIsOpen(false)}
+                      className={`group relative flex items-center ${isCollapsed ? "justify-center px-2" : "px-3"} py-2 rounded-xl transition-all duration-300 text-xs font-medium ${
+                        pathname.includes("/teacher/diem-lop-chu-nhiem")
+                          ? "bg-gradient-to-r from-teal-500/30 to-emerald-500/20 border border-teal-500/40 text-white shadow-md shadow-black/10"
+                          : "text-white/75 hover:text-white hover:bg-white/10 hover:translate-x-1"
+                      }`}
+                    >
+                      <div className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center transition-all ${isCollapsed ? "mx-auto" : "mr-2.5"} ${
+                        pathname.includes("/teacher/diem-lop-chu-nhiem")
+                          ? "bg-teal-500/25 border border-teal-400/50 text-teal-300 shadow-[0_0_8px_rgba(20,184,166,0.25)]"
+                          : "bg-white/5 border border-white/10 text-slate-400 group-hover:text-teal-300 group-hover:scale-110"
+                      }`}>
+                        <BarChart3 className="w-4 h-4" />
+                      </div>
+                      {!isCollapsed && (
+                        <div className="flex items-center justify-between flex-1 min-w-0">
+                          <span className="break-words leading-tight py-0.5">{lang === "en" ? "Homeroom Grades" : "Điểm lớp chủ nhiệm"}</span>
+                          <span className="text-[9px] bg-teal-500/25 text-teal-200 px-1.5 py-0.5 rounded-full font-bold ml-1 shrink-0">
+                            GVCN
+                          </span>
+                        </div>
+                      )}
+                    </Link>
+                  )}
+
                   {/* Sổ điểm – Nhận xét (CT Bộ) */}
                   <Link
                     href="/teacher/so-diem-nhan-xet"
