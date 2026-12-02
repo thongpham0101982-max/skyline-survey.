@@ -22,18 +22,18 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: false, error: "Thiếu mã lớp học (classId)" }, { status: 400 })
     }
 
-    // Normalize evaluation period variants
+    // Normalize evaluation period variants (strict milestone mapping + vnEdu semester fallback)
     let periodVariants = [rawPeriod, "ALL"]
     if (rawPeriod === "KSDN" || rawPeriod === "KSĐN") {
       periodVariants = ["KSĐN", "KSDN", "ALL"]
     } else if (rawPeriod === "GK1" || rawPeriod === "GIUA_KY_1") {
-      periodVariants = ["GK1", "GIUA_KY_1", "ALL"]
+      periodVariants = ["GK1", "GIUA_KY_1", "HK1", "ALL"]
     } else if (rawPeriod === "CK1" || rawPeriod === "CUOI_KY_1") {
       periodVariants = ["CK1", "CUOI_KY_1", "HK1", "ALL"]
     } else if (rawPeriod === "HK1" || rawPeriod === "HOC_KY_1") {
       periodVariants = ["HK1", "CK1", "CUOI_KY_1", "ALL"]
     } else if (rawPeriod === "GK2" || rawPeriod === "GIUA_KY_2") {
-      periodVariants = ["GK2", "GIUA_KY_2", "ALL"]
+      periodVariants = ["GK2", "GIUA_KY_2", "HK2", "ALL"]
     } else if (rawPeriod === "CK2" || rawPeriod === "CUOI_KY_2") {
       periodVariants = ["CK2", "CUOI_KY_2", "HK2", "ALL"]
     } else if (rawPeriod === "HK2" || rawPeriod === "HOC_KY_2") {
@@ -438,26 +438,68 @@ export async function GET(request: Request) {
 
       // Resolve GVBM name for this subject
       let resolvedTeacher = subjectTeacherMap[sub.id] || ""
-      if (!resolvedTeacher && levelCode === "TIEU_HOC") {
-        const isPrimaryHomeroomSubj =
-          ["TVI", "TOA", "SCI", "LSU", "TN-XH", "GCD", "HDTNHN"].includes(subCodeUpper) ||
-          subNameLower.includes("tiếng việt") ||
-          subNameLower.includes("toán") ||
-          subNameLower.includes("khoa học") ||
-          subNameLower.includes("lịch sử") ||
-          subNameLower.includes("tự nhiên") ||
-          subNameLower.includes("đạo đức") ||
-          subNameLower.includes("trải nghiệm")
-        if (isPrimaryHomeroomSubj) {
-          resolvedTeacher = `${homeroomDefaultTeacherName} (GVCN)`
+      const isPrimaryHomeroomSubj =
+        ["TVI", "TOA", "SCI", "LSU", "TN-XH", "GCD", "HDTNHN"].includes(subCodeUpper) ||
+        subNameLower.includes("tiếng việt") ||
+        subNameLower.includes("toán") ||
+        subNameLower.includes("khoa học") ||
+        subNameLower.includes("lịch sử") ||
+        subNameLower.includes("tự nhiên") ||
+        subNameLower.includes("đạo đức") ||
+        subNameLower.includes("trải nghiệm")
+      if (!resolvedTeacher && levelCode === "TIEU_HOC" && isPrimaryHomeroomSubj) {
+        resolvedTeacher = `${homeroomDefaultTeacherName} (GVCN)`
+      }
+
+      // Determine TX count for THCS/THPT vnEdu ledger (default 4)
+      let txCount = 4
+      if (colNames.length > 0) {
+        const txMatches = colNames.filter((n: string) => /tx|thường xuyên/i.test(String(n || "")))
+        if (txMatches.length >= 2 && txMatches.length <= 4) {
+          txCount = txMatches.length
         }
       }
+
+      // Primary (TT27) periodic test column visibility
+      const isPrimaryCoreTestSubj =
+        ["TVI", "TOA"].includes(subCodeUpper) ||
+        subNameLower.includes("tiếng việt") ||
+        subNameLower.includes("toán")
+      const isPrimaryUpperTestSubj =
+        num >= 4 &&
+        (["SCI", "LSU", "TA", "TAV", "ICT", "TIN_HOC"].includes(subCodeUpper) ||
+          subNameLower.includes("khoa học") ||
+          subNameLower.includes("lịch sử") ||
+          subNameLower.includes("tiếng anh") ||
+          subNameLower.includes("tin học"))
+      const isPrimaryMidterm = rawPeriod === "GK1" || rawPeriod === "GK2"
+      const hasPrimaryTestColumn =
+        levelCode === "TIEU_HOC"
+          ? isPrimaryMidterm
+            ? num >= 4 && isPrimaryCoreTestSubj && Boolean(rawCfg?.hasCompositeColumn)
+            : !isCommentOnlySubj && (isPrimaryCoreTestSubj || isPrimaryUpperTestSubj || Boolean(rawCfg?.hasCompositeColumn))
+          : false
+
+      const isAssignedTeacher = Boolean(
+        teacher &&
+          teachingAssignments.some((ta: any) => ta.subjectId === sub.id && ta.teacherId === teacher.id)
+      )
+      const canEdit = Boolean(
+        isAdmin ||
+          isAssignedTeacher ||
+          (levelCode === "TIEU_HOC" && isHomeroomTeacher && isPrimaryHomeroomSubj)
+      )
 
       return {
         configId: rawCfg?.id || null,
         configType,
         evaluationMode,
         evaluationModeLabel,
+        isCommentOnly: isCommentOnlySubj,
+        txCount,
+        hasPrimaryTestColumn,
+        isLocked: Boolean(rawCfg?.isLocked),
+        canEdit,
         columnNames: colNames,
         columnTypes: colTypes,
         columnMaxScores: colMaxScores,
@@ -576,9 +618,28 @@ export async function GET(request: Request) {
     })
 
     // 10. Process Class Statistics & Comparative Metrics per subject
+    // Prefer exact period match over fallback period when multiple entries exist
     const classEntryMap: Record<string, any> = {}
+    const hk2RemarkMap: Record<string, string> = {}
+    const periodPriority = (p: string): number => {
+      const up = String(p || "").toUpperCase().trim()
+      const target = String(rawPeriod || "").toUpperCase().trim()
+      if (up === target) return 3
+      if ((target === "KSĐN" || target === "KSDN") && (up === "KSĐN" || up === "KSDN")) return 3
+      if ((target === "GK1" && up === "GIUA_KY_1") || (target === "GK2" && up === "GIUA_KY_2")) return 3
+      if ((target === "CK1" && up === "CUOI_KY_1") || (target === "CK2" && up === "CUOI_KY_2")) return 3
+      return 1
+    }
     classGradeEntries.forEach(ge => {
-      classEntryMap[`${ge.studentId}_${ge.subjectId}`] = ge
+      const k = `${ge.studentId}_${ge.subjectId}`
+      const pUp = String(ge.evaluationPeriod || "").toUpperCase().trim()
+      if ((pUp === "HK2" || pUp === "CK2" || pUp === "CUOI_KY_2") && ge.remark && !hk2RemarkMap[k]) {
+        hk2RemarkMap[k] = ge.remark
+      }
+      const existing = classEntryMap[k]
+      if (!existing || periodPriority(ge.evaluationPeriod) > periodPriority(existing.evaluationPeriod)) {
+        classEntryMap[k] = ge
+      }
     })
 
     const subjectComparisons = subjectsList.map(sub => {
@@ -719,7 +780,7 @@ export async function GET(request: Request) {
       prisma.studentTermScore.findMany({
         where: {
           studentId: { in: studentIds },
-          semester: mappedSemester
+          semester: { in: ["HK1", "HK2", "CN", mappedSemester] }
         },
         include: { subject: true }
       }).catch(() => []),
@@ -732,8 +793,13 @@ export async function GET(request: Request) {
     ])
 
     const termScoreMap = new Map<string, any>()
+    const termScoreBySemMap = new Map<string, any>()
     termScores.forEach((ts: any) => {
-      termScoreMap.set(`${ts.studentId}_${ts.subjectId}`, ts)
+      const semUp = String(ts.semester || "").toUpperCase().trim()
+      termScoreBySemMap.set(`${ts.studentId}_${ts.subjectId}_${semUp}`, ts)
+      if (semUp === String(mappedSemester || "").toUpperCase().trim()) {
+        termScoreMap.set(`${ts.studentId}_${ts.subjectId}`, ts)
+      }
     })
 
     const termSummaryMap = new Map<string, any>()
@@ -840,6 +906,17 @@ export async function GET(request: Request) {
         const meta = subjectMetaMap.get(sub.id)
         const entry = classEntryMap[`${st.id}_${sub.id}`]
         const tScore = termScoreMap.get(`${st.id}_${sub.id}`)
+        const hk1TermScore = termScoreBySemMap.get(`${st.id}_${sub.id}_HK1`)
+        const hk2TermScore = termScoreBySemMap.get(`${st.id}_${sub.id}_HK2`)
+        const cnTermScore = termScoreBySemMap.get(`${st.id}_${sub.id}_CN`)
+        const parseNum = (v: any): number | null => {
+          if (v === undefined || v === null) return null
+          const s = String(v).trim().replace(",", ".")
+          if (!s) return null
+          const n = Number(s)
+          return !isNaN(n) ? n : null
+        }
+
         let score: number | null = null
         let ratingValue: string | null = null
         let compScores: any = {}
@@ -856,21 +933,36 @@ export async function GET(request: Request) {
           if (!ratingValue && compScores && typeof compScores === "object") {
             ratingValue = compScores.xl || compScores.rating || compScores.mucDat || null
           }
-          if (entry.compositeScore !== null && entry.compositeScore !== undefined) {
-            const num = Number(entry.compositeScore)
-            if (!isNaN(num)) {
-              score = num
-            }
-          }
         }
 
-        // Supplement from StudentTermScore if score or ratingValue is missing (for HK1/HK2/CN/CK1/CK2)
-        if (tScore) {
-          if (score === null && tScore.score !== null && tScore.score !== undefined) {
-            const num = Number(tScore.score)
-            if (!isNaN(num)) score = num
+        const tbHk1 = parseNum(hk1TermScore?.score ?? compScores?.hk1 ?? compScores?.tbHk1)
+        const tbHk2 = parseNum(hk2TermScore?.score ?? compScores?.hk2 ?? compScores?.tbHk2)
+        const tbCn = parseNum(cnTermScore?.score ?? compScores?.cn ?? compScores?.tbCn ?? (rawPeriod === "CN" ? entry?.compositeScore : null))
+        const retestScore = parseNum(compScores?.ktl ?? compScores?.retestScore ?? compScores?.kt_cn_ktl ?? compScores?.diemKtl)
+        const retestRating = compScores?.xl_ktl || compScores?.retestRating || compScores?.xl_cn_ktl || null
+        const noteText = compScores?.note || compScores?.ghiChu || ""
+        const hk2Remark = hk2RemarkMap[`${st.id}_${sub.id}`] || ""
+
+        // Strict milestone score resolution per vnEdu specification
+        if (levelCode !== "TIEU_HOC" && (rawPeriod === "GK1" || rawPeriod === "GK2")) {
+          // Giữa kỳ THCS/THPT: strictly ĐĐGgk (never composite average of TX)
+          score = parseNum(compScores?.gk ?? compScores?.ĐĐGgk ?? compScores?.col4)
+        } else if (levelCode !== "TIEU_HOC" && (rawPeriod === "CK1" || rawPeriod === "CK2")) {
+          // Cuối kỳ THCS/THPT: strictly ĐĐGck when vnEdu entry; fallback to compositeScore only for standalone CK entry
+          const ckVal = parseNum(compScores?.ck ?? compScores?.ĐĐGck ?? compScores?.col5)
+          const hasTxKeys = Boolean(compScores?.tx1 || compScores?.tx2 || compScores?.tx3 || compScores?.tx4)
+          score = ckVal !== null ? ckVal : !hasTxKeys ? parseNum(entry?.compositeScore) : null
+        } else if (rawPeriod === "CN") {
+          score = tbCn !== null ? tbCn : parseNum(entry?.compositeScore)
+          if (!ratingValue && cnTermScore?.evaluationGrade) {
+            ratingValue = cnTermScore.evaluationGrade
           }
-          if (!ratingValue && tScore.evaluationGrade) {
+        } else {
+          score = parseNum(entry?.compositeScore)
+          if (score === null && tScore && tScore.score !== null && tScore.score !== undefined) {
+            score = parseNum(tScore.score)
+          }
+          if (!ratingValue && tScore?.evaluationGrade) {
             ratingValue = tScore.evaluationGrade
           }
         }
@@ -1031,6 +1123,17 @@ export async function GET(request: Request) {
           componentScores: compScores,
           formattedComponents,
           remark,
+          notes: noteText,
+          tbHk1,
+          tbHk2,
+          tbCn,
+          retestScore,
+          retestRating,
+          hk2Remark,
+          entryId: entry?.id || null,
+          configId: meta?.configId || entry?.configId || null,
+          isLocked: Boolean(meta?.isLocked || entry?.status === "LOCKED" || entry?.isLocked),
+          canEdit: Boolean(meta?.canEdit) && !Boolean(meta?.isLocked || entry?.status === "LOCKED" || entry?.isLocked),
           teacherName: meta?.teacherName || subjectTeacherMap[sub.id] || "Chưa phân công",
           evaluationMode: meta?.evaluationMode || "SCORE",
           evaluationModeLabel: meta?.evaluationModeLabel || "Điểm số & Nhận xét",
@@ -1038,7 +1141,7 @@ export async function GET(request: Request) {
           isBelowBenchmark,
           benchmark,
           gap
-        }
+        } as any
       })
 
       const gpa = scoreCount > 0 ? Math.round((totalScoreSum / scoreCount) * 10) / 10 : null

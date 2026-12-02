@@ -1,4 +1,5 @@
 "use client"
+import { SkylineBannerOverlay } from "@/components/ui/SkylineBannerOverlay"
 
 import Link from "next/link"
 import { useState, useEffect, useMemo } from "react"
@@ -51,18 +52,19 @@ import toast from "react-hot-toast"
 import { StudentSurveyReportModal } from "./components/StudentSurveyReportModal"
 import { HomeroomFeedbackModal } from "./components/HomeroomFeedbackModal"
 import { ForwardToGvbmModal } from "./components/ForwardToGvbmModal"
+import { VnEduSingleSubjectLedger } from "./components/VnEduSingleSubjectLedger"
 import { TermGradesTab } from "@/app/admin/ktdbcl/diem-nhan-xet/term-grades-tab"
 import { CtqtClassSubjectSummary } from "@/components/ctqt/CtqtClassSubjectSummary"
 
 const EVAL_PERIODS = [
   { code: "KSĐN", label: "Khảo sát đầu năm (KSĐN)", short: "KSĐN" },
+  { code: "HK1", label: "Học kỳ 1 (HK1)", short: "HK1" },
   { code: "GK1", label: "Giữa kỳ 1 (GK1)", short: "GK1" },
   { code: "CK1", label: "Cuối kỳ 1 (CK1)", short: "CK1" },
-  { code: "HK1", label: "Tổng kết Học kỳ 1 (HK1)", short: "HK1" },
+  { code: "HK2", label: "Học kỳ 2 (HK2)", short: "HK2" },
   { code: "GK2", label: "Giữa kỳ 2 (GK2)", short: "GK2" },
   { code: "CK2", label: "Cuối kỳ 2 (CK2)", short: "CK2" },
-  { code: "HK2", label: "Tổng kết Học kỳ 2 (HK2)", short: "HK2" },
-  { code: "CN", label: "Tổng kết Cả năm (CN)", short: "CN" }
+  { code: "CN", label: "Cả năm (CN)", short: "CN" }
 ]
 
 interface Props {
@@ -85,8 +87,10 @@ export function HomeroomGradesClient({
   // Filters
   const [selectedYearId, setSelectedYearId] = useState(activeYearId)
   const [selectedClassId, setSelectedClassId] = useState<string>(homeroomClasses[0]?.id || "")
+  const [selectedSubjectId, setSelectedSubjectId] = useState<string>("ALL")
   const [selectedPeriod, setSelectedPeriod] = useState<string>("KSĐN")
   const [selectedScope, setSelectedScope] = useState<string>("campus") // "campus" | "all"
+  const [refreshTick, setRefreshTick] = useState<number>(0)
   const [activeTab, setActiveTab] = useState<"matrix" | "term-grades" | "ctqt-summary" | "comparative" | "tracking" | "feedback">("matrix")
   const [ctqtSemester, setCtqtSemester] = useState<number>(2)
   const [ctqtData, setCtqtData] = useState<any>(null)
@@ -261,7 +265,7 @@ export function HomeroomGradesClient({
 
   useEffect(() => {
     fetchData()
-  }, [selectedClassId, selectedYearId, selectedPeriod, selectedScope])
+  }, [selectedClassId, selectedYearId, selectedPeriod, selectedScope, refreshTick])
 
   // Current selected class object
   const currentClass = useMemo(() => {
@@ -474,40 +478,59 @@ export function HomeroomGradesClient({
     return { bestDiff, lowestDiff }
   }, [data?.subjectComparisons])
 
-  // Helper score color
-  const getScoreBadge = (score: number | null, benchmark: number) => {
-    if (score === null || score === undefined) {
-      return <span className="text-slate-300 font-semibold">-</span>
+  // Helper score or rating badge (preserves 0, C, CĐ as valid recorded results)
+  const getScoreBadge = (score: number | null | undefined, benchmark: number, ratingValue?: string | null) => {
+    if (score !== null && score !== undefined && !Number.isNaN(Number(score))) {
+      const num = Number(score)
+      let bg = "bg-slate-100 text-slate-700"
+      let border = "border-slate-200"
+
+      if (num >= 8.0) {
+        bg = "bg-emerald-50 text-emerald-700 font-bold"
+        border = "border-emerald-200"
+      } else if (num >= 6.5) {
+        bg = "bg-sky-50 text-sky-700 font-bold"
+        border = "border-sky-200"
+      } else if (num >= 5.0) {
+        bg = "bg-amber-50 text-amber-700 font-bold"
+        border = "border-amber-200"
+      } else {
+        bg = "bg-rose-50 text-rose-700 font-bold"
+        border = "border-rose-300"
+      }
+
+      const isBelowBm = num < benchmark
+
+      return (
+        <span
+          className={`inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-lg text-xs border tabular-nums ${bg} ${border} shadow-2xs transition-transform hover:scale-105`}
+        >
+          <span>{num.toFixed(1)}</span>
+          {isBelowBm && (
+            <span className="w-1.5 h-1.5 rounded-full bg-rose-500" title={`Dưới chuẩn (${benchmark}đ)`} />
+          )}
+        </span>
+      )
     }
-    let bg = "bg-slate-100 text-slate-700"
-    let border = "border-slate-200"
 
-    if (score >= 8.0) {
-      bg = "bg-emerald-50 text-emerald-700 font-black"
-      border = "border-emerald-200"
-    } else if (score >= 6.5) {
-      bg = "bg-sky-50 text-sky-700 font-black"
-      border = "border-sky-200"
-    } else if (score >= 5.0) {
-      bg = "bg-amber-50 text-amber-700 font-bold"
-      border = "border-amber-200"
-    } else {
-      bg = "bg-rose-50 text-rose-700 font-black"
-      border = "border-rose-300"
+    if (ratingValue && String(ratingValue).trim() !== "") {
+      const up = String(ratingValue).trim().toUpperCase()
+      const cls =
+        up === "T" || up === "Đ" || up === "DAT"
+          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+          : up === "H"
+            ? "bg-[#F0FDFA] text-[#00736E] border-[#CCFBF1]"
+            : up === "C" || up === "CĐ" || up === "CD"
+              ? "bg-rose-50 text-rose-700 border-rose-200"
+              : "bg-slate-100 text-slate-700 border-slate-200"
+      return (
+        <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded-lg text-xs font-bold border ${cls}`}>
+          {ratingValue}
+        </span>
+      )
     }
 
-    const isBelowBm = score < benchmark
-
-    return (
-      <span
-        className={`inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-lg text-xs border ${bg} ${border} shadow-2xs transition-transform hover:scale-105`}
-      >
-        <span>{score.toFixed(1)}</span>
-        {isBelowBm && (
-          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" title={`Dưới chuẩn (${benchmark}đ)`} />
-        )}
-      </span>
-    )
+    return <span className="text-slate-300 font-semibold">—</span>
   }
 
   // Export Matrix Excel
@@ -653,8 +676,9 @@ export function HomeroomGradesClient({
   return (
     <div className="space-y-6 animate-fadeIn pb-12">
       {/* Header Banner */}
-      <div className="bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] rounded-2xl p-6 text-white shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="relative overflow-hidden bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] rounded-3xl p-6 text-white shadow-xl">
+        <SkylineBannerOverlay />
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-medium text-teal-200 mb-2">
               <Sparkles className="w-3.5 h-3.5 text-teal-300" />
@@ -702,16 +726,19 @@ export function HomeroomGradesClient({
           </div>
         </div>
 
-        {/* Filter Bar */}
+        {/* Unified Filter Bar: Năm học · Lớp chủ nhiệm · Môn học · Kỳ đánh giá / Học kỳ · Tìm kiếm */}
         {activeTab !== "term-grades" && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-6 bg-black/20 p-4 rounded-xl backdrop-blur-md border border-white/10 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mt-5 bg-black/20 p-3.5 rounded-xl backdrop-blur-md border border-white/10 text-xs">
             {/* Homeroom Class selector */}
             <div>
-              <label className="block text-[11px] font-bold text-teal-200 mb-1">Lớp chủ nhiệm:</label>
+              <label className="block text-[11px] font-semibold text-teal-100 mb-1">Lớp chủ nhiệm</label>
               <select
                 value={selectedClassId}
-                onChange={(e) => setSelectedClassId(e.target.value)}
-                className="w-full bg-white text-slate-800 font-extrabold rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-teal-300 outline-none"
+                onChange={(e) => {
+                  setSelectedClassId(e.target.value)
+                  setSelectedSubjectId("ALL")
+                }}
+                className="w-full bg-white text-slate-800 font-bold rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-teal-300 outline-none"
               >
                 {homeroomClasses.map(c => (
                   <option key={c.id} value={c.id}>
@@ -721,9 +748,29 @@ export function HomeroomGradesClient({
               </select>
             </div>
 
-            {/* Evaluation Period selector */}
+            {/* Subject selector (Tất cả môn / 1 môn chi tiết) */}
             <div>
-              <label className="block text-[11px] font-bold text-teal-200 mb-1">Kỳ đánh giá / Học kỳ:</label>
+              <label className="block text-[11px] font-semibold text-teal-100 mb-1">Môn học</label>
+              <select
+                value={selectedSubjectId}
+                onChange={(e) => {
+                  setSelectedSubjectId(e.target.value)
+                  if (activeTab !== "matrix") setActiveTab("matrix")
+                }}
+                className="w-full bg-white text-slate-800 font-bold rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-teal-300 outline-none"
+              >
+                <option value="ALL">Tất cả môn ({data?.subjects?.length || 0} môn)</option>
+                {(data?.subjects || []).map((sub: any) => (
+                  <option key={sub.id} value={sub.id}>
+                    {sub.name}{sub.code ? ` (${sub.code})` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Evaluation Period selector (Locked order) */}
+            <div>
+              <label className="block text-[11px] font-semibold text-teal-100 mb-1">Kỳ đánh giá / Học kỳ</label>
               <select
                 value={selectedPeriod}
                 onChange={(e) => setSelectedPeriod(e.target.value)}
@@ -739,20 +786,20 @@ export function HomeroomGradesClient({
 
             {/* Comparative Scope */}
             <div>
-              <label className="block text-[11px] font-bold text-teal-200 mb-1">Phạm vi đối sánh Khối:</label>
+              <label className="block text-[11px] font-semibold text-teal-100 mb-1">Phạm vi đối sánh Khối</label>
               <select
                 value={selectedScope}
                 onChange={(e) => setSelectedScope(e.target.value)}
-                className="w-full bg-white text-slate-800 font-bold rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-teal-300 outline-none"
+                className="w-full bg-white text-slate-800 font-semibold rounded-xl px-3 py-2 text-xs focus:ring-2 focus:ring-teal-300 outline-none"
               >
                 <option value="campus">Khối cùng Cơ sở ({currentClass?.campus?.name || "Cơ sở"})</option>
-                <option value="all">Toàn bộ Khối trong Hệ thống (Toàn trường)</option>
+                <option value="all">Toàn bộ Khối trong Hệ thống</option>
               </select>
             </div>
 
             {/* Search */}
             <div>
-              <label className="block text-[11px] font-bold text-teal-200 mb-1">Tìm học sinh:</label>
+              <label className="block text-[11px] font-semibold text-teal-100 mb-1">Tìm học sinh</label>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
                 <input
@@ -866,9 +913,11 @@ export function HomeroomGradesClient({
             }`}
           >
             <FileSpreadsheet className="w-4 h-4 text-teal-600" />
-            <span>Bảng Điểm Tổng Hợp Các Môn</span>
+            <span>Sổ điểm Tổng hợp</span>
             <span className="px-1.5 py-0.2 bg-teal-100 text-teal-800 rounded-full text-[10px]">
-              {data?.subjects?.length || 0} môn
+              {selectedSubjectId === "ALL"
+                ? `${data?.subjects?.length || 0} môn`
+                : (data?.subjects || []).find((s: any) => s.id === selectedSubjectId)?.name || "1 môn"}
             </span>
           </button>
 
@@ -876,7 +925,7 @@ export function HomeroomGradesClient({
             onClick={() => setActiveTab("term-grades")}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-extrabold transition-all ${
               activeTab === "term-grades"
-                ? "bg-white text-teal-800 shadow-xs ring-1 ring-indigo-200"
+                ? "bg-white text-teal-800 shadow-xs ring-1 ring-teal-200"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
@@ -1034,8 +1083,29 @@ export function HomeroomGradesClient({
         </div>
       ) : (
         <>
-          {/* TAB 1: BẢNG ĐIỂM TỔNG HỢP CÁC MÔN */}
-          {activeTab === "matrix" && (
+          {/* TAB 1: SỔ ĐIỂM TỔNG HỢP (TẤT CẢ MÔN HOẶC 1 MÔN CHI TIẾT CHUẨN VNEDU) */}
+          {activeTab === "matrix" && (() => {
+            const focusedSubject =
+              selectedSubjectId !== "ALL"
+                ? (data?.subjects || []).find((s: any) => s.id === selectedSubjectId)
+                : null
+
+            if (focusedSubject) {
+              return (
+                <VnEduSingleSubjectLedger
+                  classInfo={data?.classInfo || currentClass}
+                  subject={focusedSubject}
+                  students={filteredStudents}
+                  selectedPeriod={selectedPeriod}
+                  periodLabel={EVAL_PERIODS.find((p) => p.code === selectedPeriod)?.label || selectedPeriod}
+                  academicYearId={selectedYearId}
+                  onBackToAllSubjects={() => setSelectedSubjectId("ALL")}
+                  onSaved={() => setRefreshTick((t) => t + 1)}
+                />
+              )
+            }
+
+            return (
             <div className="space-y-4">
               <div className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-4 flex-wrap">
@@ -1073,22 +1143,24 @@ export function HomeroomGradesClient({
                   <table className="w-full text-left border-collapse text-xs">
                     <thead className="bg-[#003B3A] sticky top-0 z-20 text-white shadow-xs border-b border-[#003B3A]">
                       <tr className="text-[11px] font-semibold whitespace-nowrap">
-                        <th className="py-3 px-3 w-12 text-center border-r border-slate-700 font-semibold">STT</th>
-                        <th className="py-3 px-3 w-28 border-r border-slate-700 font-semibold">Mã HS</th>
-                        <th className="py-3 px-3 min-w-[170px] border-r border-slate-700 font-semibold">Họ và tên</th>
-                        <th className="py-3 px-3 w-20 text-center border-r border-slate-700 font-semibold">Ngày sinh</th>
+                        <th className="py-2.5 px-2.5 w-11 text-center sticky left-0 z-30 bg-[#003B3A] border-r border-white/10 font-semibold">STT</th>
+                        <th className="py-2.5 px-2.5 w-24 sticky left-11 z-30 bg-[#003B3A] border-r border-white/10 font-semibold">Mã HS</th>
+                        <th className="py-2.5 px-3 min-w-[175px] sticky left-[140px] z-30 bg-[#003B3A] border-r border-white/10 font-semibold">Họ và tên</th>
+                        <th className="py-2.5 px-2.5 w-24 text-center border-r border-white/15 font-semibold">Ngày sinh</th>
 
                         {data?.subjects?.map((sub: any) => {
                           const sc = data?.subjectComparisons?.find((c: any) => c.subjectId === sub.id)
                           return (
                             <th
                               key={sub.id}
-                              className="py-2.5 px-3 text-center border-r border-slate-700 bg-[#003B3A] min-w-[100px] font-semibold"
+                              onClick={() => setSelectedSubjectId(sub.id)}
+                              title={`Bấm để mở Sổ điểm chi tiết môn ${sub.name}`}
+                              className="py-2 px-2.5 text-center border-r border-white/10 bg-[#003B3A] hover:bg-[#005B58] min-w-[96px] font-semibold cursor-pointer transition-colors"
                             >
-                              <div className="font-extrabold truncate max-w-[110px]" title={sub.name}>
+                              <div className="font-bold truncate max-w-[105px] text-white">
                                 {sub.name}
                               </div>
-                              <div className="text-[10px] font-normal text-teal-300">
+                              <div className="text-[10px] font-normal text-[#5EEAD4]">
                                 Chuẩn: {sc?.benchmark || 6.0}đ
                               </div>
                             </th>
@@ -1129,20 +1201,20 @@ export function HomeroomGradesClient({
                         filteredStudents.map((st: any, idx: number) => {
                           return (
                             <tr key={st.studentId} className="hover:bg-teal-50/40 transition-colors">
-                              <td className="py-2.5 px-3 text-center font-bold text-slate-500 border-r border-slate-200">
+                              <td className="py-2 px-2.5 text-center font-semibold text-slate-500 sticky left-0 z-10 bg-white border-r border-slate-200 tabular-nums">
                                 {idx + 1}
                               </td>
-                              <td className="py-2.5 px-3 font-semibold text-slate-700 border-r border-slate-200">
+                              <td className="py-2 px-2.5 font-medium text-slate-700 sticky left-11 z-10 bg-white border-r border-slate-200 tabular-nums">
                                 {st.studentCode}
                               </td>
-                              <td className="py-2.5 px-3 font-bold text-slate-900 border-r border-slate-200 whitespace-nowrap">
+                              <td className="py-2 px-3 font-bold text-[#003B3A] sticky left-[140px] z-10 bg-white border-r border-slate-200 whitespace-nowrap">
                                 <div className="flex items-center justify-between gap-2">
                                   <span>{st.studentName}</span>
                                   <a
                                     href={`/teacher/co-van-hoc-tap?classId=${selectedClassId}&studentId=${st.studentId}`}
                                     target="_blank"
                                     rel="noreferrer"
-                                    className="px-1.5 py-0.5 rounded-md bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-[10px] font-black inline-flex items-center gap-1 shadow-2xs cursor-pointer"
+                                    className="px-1.5 py-0.5 rounded-md bg-teal-50 hover:bg-teal-100 text-teal-700 border border-teal-200 text-[10px] font-bold inline-flex items-center gap-1 shadow-2xs cursor-pointer"
                                     title="Xem đối sánh mục tiêu & cố vấn học tập"
                                   >
                                     <Target className="w-3 h-3 text-teal-600" />
@@ -1150,8 +1222,8 @@ export function HomeroomGradesClient({
                                   </a>
                                 </div>
                               </td>
-                              <td className="py-2.5 px-3 text-center text-slate-600 border-r border-slate-200 whitespace-nowrap text-[11px]">
-                                {st.dateOfBirth ? new Date(st.dateOfBirth).toLocaleDateString("vi-VN") : "-"}
+                              <td className="py-2 px-2.5 text-center text-slate-600 border-r border-slate-200 whitespace-nowrap text-[11px] tabular-nums">
+                                {st.dateOfBirth ? new Date(st.dateOfBirth).toLocaleDateString("vi-VN") : "—"}
                               </td>
 
                               {/* Subject scores */}
@@ -1161,10 +1233,10 @@ export function HomeroomGradesClient({
                                   <td
                                     key={sub.id}
                                     onClick={() => setSelectedCellDetail({ student: st, subject: sub, gradeInfo: info })}
-                                    className="py-2 px-2 text-center border-r border-slate-200 cursor-pointer hover:bg-teal-100/50 transition-colors"
-                                    title="Bấm để xem chi tiết nhận xét của GVBM"
+                                    className="py-1.5 px-2 text-center border-r border-slate-200 cursor-pointer hover:bg-teal-100/50 transition-colors"
+                                    title="Bấm để xem chi tiết nhận xét & điểm thành phần từ GVBM"
                                   >
-                                    {getScoreBadge(info?.score, info?.benchmark || 6.0)}
+                                    {getScoreBadge(info?.score, info?.benchmark || 6.0, info?.ratingValue)}
                                   </td>
                                 )
                               })}
@@ -1342,7 +1414,8 @@ export function HomeroomGradesClient({
                 </div>
               </div>
             </div>
-          )}
+            )
+          })()}
 
           {/* TAB 2: THỐNG KÊ CHẤT LƯỢNG & ĐỐI SÁNH KHỐI */}
           {activeTab === "comparative" && (
@@ -2162,9 +2235,9 @@ export function HomeroomGradesClient({
             className="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] sm:max-h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200 animate-scaleUp my-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-gradient-to-r from-slate-900 to-teal-950 p-4 text-white flex items-center justify-between shrink-0">
+            <div className="bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#00736E] p-4 text-white flex items-center justify-between shrink-0">
               <div>
-                <span className="text-[10px] font-extrabold text-teal-400 uppercase tracking-widest block">
+                <span className="text-[10px] font-extrabold text-teal-400 block">
                   Chi Tiết Điểm Môn Học
                 </span>
                 <h3 className="text-base font-black">
@@ -2201,15 +2274,16 @@ export function HomeroomGradesClient({
                 <span className="font-black text-teal-950">{selectedCellDetail.gradeInfo?.benchmark || 6.0}đ</span>
               </div>
 
-              {/* Component scores breakdown */}
-              {selectedCellDetail.gradeInfo?.componentScores && Object.keys(selectedCellDetail.gradeInfo.componentScores).length > 0 ? (
+              {/* Component scores breakdown (clean formatted labels) */}
+              {Array.isArray(selectedCellDetail.gradeInfo?.formattedComponents) &&
+              selectedCellDetail.gradeInfo.formattedComponents.length > 0 ? (
                 <div>
-                  <div className="font-extrabold text-slate-800 mb-2">Điểm thành phần:</div>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {Object.entries(selectedCellDetail.gradeInfo.componentScores).map(([k, v]: any) => (
-                      <div key={k} className="bg-slate-100 p-2.5 rounded-xl text-center border border-slate-200">
-                        <div className="text-[10px] font-bold text-slate-500 uppercase">{k}</div>
-                        <div className="text-sm font-black text-slate-900 mt-0.5">{String(v) || "-"}</div>
+                  <div className="font-bold text-[#003B3A] mb-2">Điểm thành phần (Cấu hình kỳ):</div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 tabular-nums">
+                    {selectedCellDetail.gradeInfo.formattedComponents.map((fc: any) => (
+                      <div key={fc.key} className="bg-[#F8FAFC] p-2.5 rounded-xl text-center border border-[#E2E8F0]">
+                        <div className="text-[11px] font-semibold text-slate-500">{fc.label}</div>
+                        <div className="text-sm font-bold text-[#003B3A] mt-0.5">{fc.value || "—"}</div>
                       </div>
                     ))}
                   </div>
@@ -2222,12 +2296,31 @@ export function HomeroomGradesClient({
 
               {/* Remark */}
               <div>
-                <div className="font-extrabold text-slate-800 mb-1">Nhận xét của Giáo viên Bộ môn:</div>
-                <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-slate-800 leading-relaxed font-medium min-h-[50px]">
+                <div className="font-bold text-[#003B3A] mb-1">Nhận xét của Giáo viên Bộ môn:</div>
+                <div className="bg-[#F8FAFC] p-3 rounded-xl border border-[#E2E8F0] text-slate-800 leading-relaxed font-medium min-h-[50px]">
                   {selectedCellDetail.gradeInfo?.remark || (
                     <span className="text-slate-400 italic">Chưa có nhận xét từ GVBM</span>
                   )}
                 </div>
+              </div>
+
+              {/* Jump to Single-Subject vnEdu Ledger */}
+              <div className="pt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const subId = selectedCellDetail.subject?.id
+                    setSelectedCellDetail(null)
+                    if (subId) {
+                      setSelectedSubjectId(subId)
+                      setActiveTab("matrix")
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#003B3A] hover:bg-[#005B58] text-white text-xs font-semibold transition-colors cursor-pointer"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-[#5EEAD4]" />
+                  <span>Mở sổ điểm chi tiết môn {selectedCellDetail.subject?.name}</span>
+                </button>
               </div>
             </div>
 
