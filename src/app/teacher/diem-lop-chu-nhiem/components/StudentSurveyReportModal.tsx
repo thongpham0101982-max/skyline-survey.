@@ -440,10 +440,23 @@ export function StudentSurveyReportModal({
     return Array.from(colMap.values()).sort((a, b) => a.order - b.order)
   })()
 
-  const componentLegendText = componentColumns
-    .filter((c) => c.shortLabel !== c.fullLabel)
-    .map((c) => `${c.shortLabel}: ${c.fullLabel}`)
-    .join(" • ")
+  const isVnEduGrid = !isPrimaryClass && selectedPeriod !== "KSĐN"
+  const isMidtermPeriod = selectedPeriod === "GK1" || selectedPeriod === "GK2"
+  const vnEduTxCols = [
+    { id: "tx1", shortLabel: "TX1", fullLabel: "ĐĐGtx 1" },
+    { id: "tx2", shortLabel: "TX2", fullLabel: "ĐĐGtx 2" },
+    { id: "tx3", shortLabel: "TX3", fullLabel: "ĐĐGtx 3" },
+    { id: "tx4", shortLabel: "TX4", fullLabel: "ĐĐGtx 4" },
+  ]
+
+  const componentLegendText = isVnEduGrid
+    ? isMidtermPeriod
+      ? "ĐĐGtx: Điểm đánh giá thường xuyên (TX1–TX4) • ĐĐGgk: Điểm đánh giá giữa kỳ (Khớp chuẩn Sổ điểm vnEdu – Thông tư 22)"
+      : "ĐĐGtx: Điểm đánh giá thường xuyên (TX1–TX4) • ĐĐGgk: Điểm đánh giá giữa kỳ • ĐĐGck: Điểm đánh giá cuối kỳ • ĐTBmhk: Điểm trung bình môn học kỳ (Khớp chuẩn Sổ điểm vnEdu – Thông tư 22)"
+    : componentColumns
+        .filter((c) => c.shortLabel !== c.fullLabel)
+        .map((c) => `${c.shortLabel}: ${c.fullLabel}`)
+        .join(" • ")
 
   const formatSubjectScoreAndRating = (sub: any, info: any) => {
     const score = info?.score !== null && info?.score !== undefined && !isNaN(Number(info.score)) ? Number(info.score) : null
@@ -484,10 +497,30 @@ export function StudentSurveyReportModal({
     const sigSerial = sigProfile?.serialNumber || `SKL-DS-${(currentClass?.className || "CLS").replace(/\W/g, "")}`
 
     const isDetailed = reportTemplate === "DETAILED_CONFIG"
-    const hideCompositeCol = isDetailed && (selectedPeriod === "GK1" || selectedPeriod === "GK2")
+    const hideCompositeCol = isDetailed && isMidtermPeriod
 
     const tableHeaderHtml = isDetailed
-      ? `
+      ? isVnEduGrid
+        ? `
+        <tr>
+          <th rowspan="2" class="text-center" style="width: 32px;">STT</th>
+          <th rowspan="2" style="width: 145px;">Môn học & Đặc thù</th>
+          <th rowspan="2" style="width: 105px;">GVBM giảng dạy</th>
+          <th colspan="4" class="text-center">ĐĐGtx</th>
+          <th rowspan="2" class="text-center" style="width: 54px;">ĐĐGgk</th>
+          ${isMidtermPeriod ? "" : '<th rowspan="2" class="text-center" style="width: 54px;">ĐĐGck</th><th rowspan="2" class="text-center" style="width: 66px;">ĐTBmhk</th>'}
+          <th rowspan="2">Nhận xét của GVBM</th>
+        </tr>
+        <tr>
+          ${vnEduTxCols
+            .map(
+              (col) =>
+                `<th class="text-center" style="width: 44px; background-color: #004A48; color: #CCFBF1; font-size: 9.5px; padding: 4px 2px;">${col.shortLabel}</th>`
+            )
+            .join("")}
+        </tr>
+      `
+        : `
         <tr>
           <th rowspan="2" class="text-center" style="width: 32px;">STT</th>
           <th rowspan="2" style="width: 145px;">Môn học & Đặc thù</th>
@@ -542,14 +575,34 @@ export function StudentSurveyReportModal({
           resultBadgeHtml = `<span class="score-badge score-good">${rating}</span>`
         }
 
-        const compCellsHtml = componentColumns
-          .map((col) => {
-            const val = compValueById[col.id]
-            return val !== undefined && val !== ""
-              ? `<td style="text-align:center; font-weight:700; color:#003B3A; font-variant-numeric:tabular-nums;">${val}</td>`
-              : `<td style="text-align:center; color:#cbd5e1;">—</td>`
-          })
-          .join("")
+        const compCellsHtml = isVnEduGrid
+          ? [
+              ...vnEduTxCols.map((col) => {
+                const val = compValueById[col.id]
+                return val !== undefined && val !== ""
+                  ? `<td style="text-align:center; font-weight:600; color:#003B3A; font-variant-numeric:tabular-nums;">${val}</td>`
+                  : `<td style="text-align:center; color:#cbd5e1;">—</td>`
+              }),
+              compValueById.gk !== undefined && compValueById.gk !== ""
+                ? `<td style="text-align:center; font-weight:700; color:#003B3A; font-variant-numeric:tabular-nums;">${compValueById.gk}</td>`
+                : `<td style="text-align:center; color:#cbd5e1;">—</td>`,
+              ...(isMidtermPeriod
+                ? []
+                : [
+                    compValueById.ck !== undefined && compValueById.ck !== ""
+                      ? `<td style="text-align:center; font-weight:700; color:#003B3A; font-variant-numeric:tabular-nums;">${compValueById.ck}</td>`
+                      : `<td style="text-align:center; color:#cbd5e1;">—</td>`,
+                    `<td class="score">${resultBadgeHtml}</td>`,
+                  ]),
+            ].join("")
+          : componentColumns
+              .map((col) => {
+                const val = compValueById[col.id]
+                return val !== undefined && val !== ""
+                  ? `<td style="text-align:center; font-weight:700; color:#003B3A; font-variant-numeric:tabular-nums;">${val}</td>`
+                  : `<td style="text-align:center; color:#cbd5e1;">—</td>`
+              })
+              .join("")
 
         const remarkHtml = remark
           ? `<span>${remark}</span>`
@@ -565,7 +618,7 @@ export function StudentSurveyReportModal({
               </td>
               <td class="gvbm-cell">${gvbmName}</td>
               ${compCellsHtml}
-              ${hideCompositeCol ? "" : `<td class="score">${resultBadgeHtml}</td>`}
+              ${isVnEduGrid || hideCompositeCol ? "" : `<td class="score">${resultBadgeHtml}</td>`}
               <td class="remark-cell">${remarkHtml}</td>
             </tr>
           `
@@ -1211,16 +1264,20 @@ export function StudentSurveyReportModal({
           "Môn học",
           "Đặc thù cấu hình môn",
           "GVBM giảng dạy",
-          ...componentColumns.map((c) => c.shortLabel),
-          ...(reportTemplate === "DETAILED_CONFIG" && (selectedPeriod === "GK1" || selectedPeriod === "GK2")
-            ? []
-            : ["Điểm tổng hợp", "Mức đạt / Xếp loại"]),
+          ...(isVnEduGrid
+            ? ["TX1", "TX2", "TX3", "TX4", "ĐĐGgk", ...(isMidtermPeriod ? [] : ["ĐĐGck", "ĐTBmhk"])]
+            : [
+                ...componentColumns.map((c) => c.shortLabel),
+                ...(reportTemplate === "DETAILED_CONFIG" && isMidtermPeriod
+                  ? []
+                  : ["Điểm tổng hợp", "Mức đạt / Xếp loại"]),
+              ]),
           "Nhận xét của GVBM",
         ],
       ]
 
       const hideCompositeInExcel =
-        reportTemplate === "DETAILED_CONFIG" && (selectedPeriod === "GK1" || selectedPeriod === "GK2")
+        reportTemplate === "DETAILED_CONFIG" && isMidtermPeriod
 
       const subjectRows = subjects.map((sub: any, idx: number) => {
         const info = st.subjectGrades?.[sub.id]
@@ -1230,8 +1287,21 @@ export function StudentSurveyReportModal({
           sub.code ? `${sub.name} (${sub.code})` : sub.name,
           evalModeLabel,
           gvbmName,
-          ...componentColumns.map((c) => compValueById[c.id] ?? ""),
-          ...(hideCompositeInExcel ? [] : [score !== null ? score : "-", rating || "-"]),
+          ...(isVnEduGrid
+            ? [
+                compValueById.tx1 ?? "",
+                compValueById.tx2 ?? "",
+                compValueById.tx3 ?? "",
+                compValueById.tx4 ?? "",
+                compValueById.gk ?? "",
+                ...(isMidtermPeriod
+                  ? []
+                  : [compValueById.ck ?? "", score !== null ? score : rating || "-"]),
+              ]
+            : [
+                ...componentColumns.map((c) => compValueById[c.id] ?? ""),
+                ...(hideCompositeInExcel ? [] : [score !== null ? score : "-", rating || "-"]),
+              ]),
           remark || "-",
         ]
       })
@@ -1275,8 +1345,9 @@ export function StudentSurveyReportModal({
         { wch: 26 },
         { wch: 24 },
         { wch: 22 },
-        ...componentColumns.map(() => ({ wch: 11 })),
-        ...(hideCompositeInExcel ? [] : [{ wch: 14 }, { wch: 16 }]),
+        ...(isVnEduGrid
+          ? [{ wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 10 }, ...(isMidtermPeriod ? [] : [{ wch: 10 }, { wch: 11 }])]
+          : [...componentColumns.map(() => ({ wch: 11 })), ...(hideCompositeInExcel ? [] : [{ wch: 14 }, { wch: 16 }])]),
         { wch: 38 },
       ]
 
@@ -1419,7 +1490,42 @@ export function StudentSurveyReportModal({
                 >
                   GVBM giảng dạy
                 </th>
-                {isDetailed && (
+                {isDetailed && isVnEduGrid && (
+                  <>
+                    <th
+                      colSpan={4}
+                      className="py-2 px-2 text-center text-teal-100 border-r border-b border-white/10"
+                    >
+                      ĐĐGtx
+                    </th>
+                    <th
+                      rowSpan={2}
+                      title="Điểm đánh giá giữa kỳ"
+                      className="py-2.5 px-2.5 text-center w-16 text-[#5EEAD4] border-r border-white/10 align-middle"
+                    >
+                      ĐĐGgk
+                    </th>
+                    {!isMidtermPeriod && (
+                      <>
+                        <th
+                          rowSpan={2}
+                          title="Điểm đánh giá cuối kỳ"
+                          className="py-2.5 px-2.5 text-center w-16 text-[#5EEAD4] border-r border-white/10 align-middle"
+                        >
+                          ĐĐGck
+                        </th>
+                        <th
+                          rowSpan={2}
+                          title="Điểm trung bình môn học kỳ"
+                          className="py-2.5 px-2.5 text-center w-20 text-[#5EEAD4] border-r border-white/10 align-middle"
+                        >
+                          ĐTBmhk
+                        </th>
+                      </>
+                    )}
+                  </>
+                )}
+                {isDetailed && !isVnEduGrid && (
                   <th
                     colSpan={componentColumns.length}
                     className="py-2 px-3 text-center text-teal-100 border-r border-b border-white/10"
@@ -1427,7 +1533,7 @@ export function StudentSurveyReportModal({
                     Điểm thành phần (Cấu hình kỳ)
                   </th>
                 )}
-                {!(isDetailed && (selectedPeriod === "GK1" || selectedPeriod === "GK2")) && (
+                {!(isDetailed && (isVnEduGrid || isMidtermPeriod)) && (
                   <th
                     rowSpan={isDetailed ? 2 : 1}
                     className="py-2.5 px-3 text-center w-24 text-[#5EEAD4] border-r border-white/10 align-middle"
@@ -1444,11 +1550,11 @@ export function StudentSurveyReportModal({
               </tr>
               {isDetailed && (
                 <tr className="text-[10.5px] font-semibold whitespace-nowrap bg-[#004A48]">
-                  {componentColumns.map((col) => (
+                  {(isVnEduGrid ? vnEduTxCols : componentColumns).map((col) => (
                     <th
                       key={col.id}
                       title={col.fullLabel}
-                      className="py-1.5 px-2 text-center text-[#CCFBF1] border-r border-white/10 min-w-[58px]"
+                      className="py-1.5 px-2 text-center text-[#CCFBF1] border-r border-white/10 min-w-[48px]"
                     >
                       {col.shortLabel}
                     </th>
@@ -1484,7 +1590,77 @@ export function StudentSurveyReportModal({
                       {gvbmName}
                     </td>
 
-                    {isDetailed &&
+                    {isDetailed && isVnEduGrid && (
+                      <>
+                        {vnEduTxCols.map((col) => {
+                          const val = compValueById[col.id]
+                          return (
+                            <td
+                              key={`${sub.id}-${col.id}`}
+                              title={val ? `${col.fullLabel}: ${val}` : col.fullLabel}
+                              className="py-2.5 px-2 text-center border-r border-[#E2E8F0] tabular-nums"
+                            >
+                              {val !== undefined && val !== "" ? (
+                                <span className="font-semibold text-[#003B3A]">{val}</span>
+                              ) : (
+                                <span className="text-slate-300">—</span>
+                              )}
+                            </td>
+                          )
+                        })}
+                        <td
+                          title={compValueById.gk ? `ĐĐGgk: ${compValueById.gk}` : "ĐĐGgk"}
+                          className="py-2.5 px-2 text-center border-r border-[#E2E8F0] tabular-nums bg-[#F8FAFC]/60"
+                        >
+                          {compValueById.gk !== undefined && compValueById.gk !== "" ? (
+                            <span className="font-bold text-[#003B3A]">{compValueById.gk}</span>
+                          ) : (
+                            <span className="text-slate-300">—</span>
+                          )}
+                        </td>
+                        {!isMidtermPeriod && (
+                          <>
+                            <td
+                              title={compValueById.ck ? `ĐĐGck: ${compValueById.ck}` : "ĐĐGck"}
+                              className="py-2.5 px-2 text-center border-r border-[#E2E8F0] tabular-nums bg-[#F8FAFC]/60"
+                            >
+                              {compValueById.ck !== undefined && compValueById.ck !== "" ? (
+                                <span className="font-bold text-[#003B3A]">{compValueById.ck}</span>
+                              ) : (
+                                <span className="text-slate-300">—</span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-2.5 text-center border-r border-[#E2E8F0]">
+                              <div className="flex flex-col items-center justify-center gap-1">
+                                {score !== null && (
+                                  <span
+                                    className={`inline-block px-2 py-0.5 rounded-md border text-[11px] font-bold ${
+                                      score >= 8.0
+                                        ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                                        : score >= 6.5
+                                          ? "bg-sky-50 text-sky-700 border-sky-300"
+                                          : score >= 5.0
+                                            ? "bg-amber-50 text-amber-700 border-amber-300"
+                                            : "bg-rose-50 text-rose-700 border-rose-300"
+                                    }`}
+                                  >
+                                    {score.toFixed(1)}
+                                  </span>
+                                )}
+                                {rating && (
+                                  <span className="inline-block px-2 py-0.5 rounded bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1] text-[10.5px] font-bold">
+                                    {rating}
+                                  </span>
+                                )}
+                                {score === null && !rating && <span className="text-slate-300">—</span>}
+                              </div>
+                            </td>
+                          </>
+                        )}
+                      </>
+                    )}
+
+                    {isDetailed && !isVnEduGrid &&
                       componentColumns.map((col) => {
                         const val = compValueById[col.id]
                         return (
@@ -1502,7 +1678,7 @@ export function StudentSurveyReportModal({
                         )
                       })}
 
-                    {!(isDetailed && (selectedPeriod === "GK1" || selectedPeriod === "GK2")) && (
+                    {!(isDetailed && (isVnEduGrid || isMidtermPeriod)) && (
                       <td className="py-2.5 px-3 text-center border-r border-[#E2E8F0]">
                         <div className="flex flex-col items-center justify-center gap-1">
                           {score !== null && (
