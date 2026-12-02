@@ -16,6 +16,29 @@ import {
   Check
 } from "lucide-react"
 
+const ACTION_CATEGORY_MAP: Record<string, { label: string; cls: string }> = {
+  HOC_TAP: { label: "Học tập", cls: "bg-[#F0FDFA] text-[#00736E] border-[#99F6E4]" },
+  THOI_QUEN: { label: "Thói quen", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  THOI_QUEN_SUC_KHOE: { label: "Thói quen & Sức khỏe", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  KY_NANG_CAM_XUC: { label: "Kỹ năng & Cảm xúc", cls: "bg-amber-50 text-amber-800 border-amber-200" },
+  KY_NANG_SO_THICH: { label: "Kỹ năng & Sở thích", cls: "bg-amber-50 text-amber-800 border-amber-200" },
+  DINH_HUONG: { label: "Định hướng", cls: "bg-[#003B3A] text-[#5EEAD4] border-[#003B3A]" },
+  HUONG_NGHIEP: { label: "Hướng nghiệp", cls: "bg-[#003B3A] text-[#5EEAD4] border-[#003B3A]" },
+  PHAM_CHAT: { label: "Phẩm chất", cls: "bg-slate-100 text-slate-700 border-slate-200" }
+}
+
+function parseActionDescription(raw?: string) {
+  const text = (raw || "").trim()
+  const match = text.match(/^\[([A-Z0-9_]+)\]\s*(.*)$/)
+  if (match) {
+    const meta = ACTION_CATEGORY_MAP[match[1]]
+    if (meta) {
+      return { badge: meta, body: match[2] || text }
+    }
+  }
+  return { badge: null, body: text }
+}
+
 interface ParentProgressTrackingTableProps {
   studentId: string
   studentName: string
@@ -129,28 +152,28 @@ export default function ParentProgressTrackingTable({
 
   return (
     <div className="space-y-4">
-      {/* 1. THANH CHỈ SỐ TIẾN ĐỘ TỔNG HỢP (SLIM 4-METRIC STRIP) */}
+      {/* 1. THANH CHỈ SỐ TIẾN ĐỘ TỔNG HỢP (SLIM 4-METRIC STRIP WITH PROGRESS BARS) */}
       {!hideKpiStrip && (
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] tabular-nums">
           {/* Metric 1 */}
           <div className="px-4 py-3 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#F0FDFA] text-[#008B85] border border-[#CCFBF1] flex items-center justify-center shrink-0">
               <Target className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                1. Mục tiêu SMART
+              <div className="text-[11px] font-semibold text-slate-500">
+                Mục tiêu SMART
               </div>
-              <div className="flex items-baseline gap-2 mt-0.5">
-                <span className="text-sm font-bold text-slate-900">
+              <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
+                <span className="text-sm font-bold text-[#003B3A]">
                   {validGoalsCount > 0 ? `${validGoalsCount} mục tiêu` : "Chưa tạo"}
                 </span>
                 <span
-                  className={`text-[10px] font-semibold px-1.5 py-0.2 rounded ${
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                     isGoalConfirmed
                       ? "bg-emerald-50 text-emerald-700"
                       : isGoalNeedsAdj
-                      ? "bg-amber-50 text-amber-700"
+                      ? "bg-amber-50 text-amber-800"
                       : "bg-slate-100 text-slate-600"
                   }`}
                 >
@@ -166,15 +189,15 @@ export default function ParentProgressTrackingTable({
 
           {/* Metric 2 */}
           <div className="px-4 py-3 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200/70 flex items-center justify-center shrink-0">
               <Calendar className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                2. Phiên tư vấn 1:1
+              <div className="text-[11px] font-semibold text-slate-500">
+                Phiên tư vấn 1:1
               </div>
-              <div className="flex items-baseline gap-2 mt-0.5">
-                <span className="text-sm font-bold text-slate-900">
+              <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
+                <span className="text-sm font-bold text-[#003B3A]">
                   {consultations.length} buổi
                 </span>
                 <span className="text-[11px] text-slate-500 truncate">
@@ -186,44 +209,54 @@ export default function ParentProgressTrackingTable({
 
           {/* Metric 3 */}
           <div className="px-4 py-3 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/70 flex items-center justify-center shrink-0">
               <Zap className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                3. Hành động 7 ngày
-              </div>
-              <div className="flex items-baseline gap-2 mt-0.5">
-                <span className="text-sm font-bold text-slate-900">
-                  {completedActionsCount}/{totalActionsCount} việc
-                </span>
-                <span className="text-[11px] text-slate-500">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-semibold text-slate-500">Hành động 7 ngày</span>
+                <span className="text-[11px] font-bold text-[#008B85]">
                   {totalActionsCount > 0
-                    ? `(${Math.round((completedActionsCount / totalActionsCount) * 100)}%)`
-                    : "Theo dõi 1:1"}
+                    ? `${Math.round((completedActionsCount / totalActionsCount) * 100)}%`
+                    : "0%"}
                 </span>
+              </div>
+              <div className="text-sm font-bold text-[#003B3A] mt-0.5">
+                {completedActionsCount}/{totalActionsCount} việc hoàn thành
+              </div>
+              <div className="w-full h-1.5 rounded-full bg-slate-100 mt-1.5 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#008B85] transition-all"
+                  style={{
+                    width: `${
+                      totalActionsCount > 0
+                        ? Math.round((completedActionsCount / totalActionsCount) * 100)
+                        : 0
+                    }%`
+                  }}
+                />
               </div>
             </div>
           </div>
 
           {/* Metric 4 */}
           <div className="px-4 py-3 flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-rose-50 text-rose-500 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 border border-rose-200/70 flex items-center justify-center shrink-0">
               <Heart className="w-4 h-4" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                4. Phối hợp Gia đình
+              <div className="text-[11px] font-semibold text-slate-500">
+                Phối hợp Gia đình
               </div>
-              <div className="flex items-baseline gap-2 mt-0.5">
-                <span className="text-sm font-bold text-slate-900">
+              <div className="flex items-baseline gap-2 mt-0.5 flex-wrap">
+                <span className="text-sm font-bold text-[#003B3A]">
                   {acknowledgedSessionsCount}/{consultations.length} phiên
                 </span>
                 <span
-                  className={`text-[10px] font-semibold px-1.5 py-0.2 rounded ${
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
                     signedByParent
                       ? "bg-emerald-50 text-emerald-700"
-                      : "bg-amber-50 text-amber-700"
+                      : "bg-amber-50 text-amber-800"
                   }`}
                 >
                   {signedByParent ? "Đã ký cam kết" : "Chờ ký"}
@@ -586,35 +619,65 @@ export default function ParentProgressTrackingTable({
 
       {/* 3. BẢNG THEO DÕI KẾ HOẠCH HÀNH ĐỘNG 7 NGÀY & MINH CHỨNG CỦA CON */}
       {actionItems.length > 0 && (
-        <div className="bg-white rounded-xl border border-slate-200/80 shadow-2xs overflow-hidden">
-          <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+          <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Zap className="w-4 h-4 text-amber-500" />
-              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
-                Kế Hoạch Hành Động 7 Ngày & Minh Chứng ({completedActionsCount}/{totalActionsCount} hoàn thành)
+              <Zap className="w-4 h-4 text-amber-600" />
+              <h4 className="text-xs font-bold text-[#003B3A]">
+                Kế hoạch hành động 7 ngày & Minh chứng ({completedActionsCount}/{totalActionsCount} hoàn thành)
               </h4>
+            </div>
+            <div className="flex items-center gap-2 min-w-[140px] tabular-nums">
+              <div className="flex-1 h-2 rounded-full bg-slate-200 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-[#008B85] transition-all"
+                  style={{
+                    width: `${
+                      totalActionsCount > 0
+                        ? Math.round((completedActionsCount / totalActionsCount) * 100)
+                        : 0
+                    }%`
+                  }}
+                />
+              </div>
+              <span className="text-[11px] font-bold text-[#003B3A]">
+                {totalActionsCount > 0
+                  ? `${Math.round((completedActionsCount / totalActionsCount) * 100)}%`
+                  : "0%"}
+              </span>
             </div>
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse">
+            <table className="w-full text-xs text-left border-collapse tabular-nums">
               <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
-                <tr className="text-[11px] font-semibold border-b">
-                  <th className="py-2 px-3 w-10 text-center font-semibold">#</th>
-                  <th className="py-2 px-3 font-semibold">Nội dung hành động 7 ngày</th>
-                  <th className="py-2 px-3 w-28 text-center font-semibold">Hạn</th>
-                  <th className="py-2 px-3 w-36 text-center font-semibold">Trạng thái</th>
-                  <th className="py-2 px-3 font-semibold">Minh chứng kết quả</th>
+                <tr className="text-[11px] font-semibold">
+                  <th className="py-2.5 px-3 w-10 text-center text-teal-100 font-semibold">#</th>
+                  <th className="py-2.5 px-3 text-white font-semibold">Nội dung hành động 7 ngày</th>
+                  <th className="py-2.5 px-3 w-28 text-center text-teal-100 font-semibold">Hạn</th>
+                  <th className="py-2.5 px-3 w-36 text-center text-[#5EEAD4] font-semibold">Trạng thái</th>
+                  <th className="py-2.5 px-3 text-white font-semibold">Minh chứng kết quả</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0] text-slate-700">
-                {actionItems.map((act: any, idx: number) => (
-                  <tr key={act.id || idx} className="hover:bg-slate-50/60">
+              <tbody className="divide-y divide-[#E2E8F0] text-slate-700 bg-white">
+                {actionItems.map((act: any, idx: number) => {
+                  const parsed = parseActionDescription(act.actionDescription)
+                  return (
+                  <tr key={act.id || idx} className="hover:bg-[#F8FAFC] transition-colors align-middle">
                     <td className="py-2.5 px-3 text-center text-slate-400 font-semibold">
                       {idx + 1}
                     </td>
                     <td className="py-2.5 px-3 font-medium text-slate-900">
-                      {act.actionDescription}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {parsed.badge && (
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${parsed.badge.cls}`}
+                          >
+                            {parsed.badge.label}
+                          </span>
+                        )}
+                        <span>{parsed.body}</span>
+                      </div>
                     </td>
                     <td className="py-2.5 px-3 text-center text-slate-500 whitespace-nowrap">
                       {act.deadline
@@ -657,7 +720,8 @@ export default function ParentProgressTrackingTable({
                       )}
                     </td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
           </div>

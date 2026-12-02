@@ -29,6 +29,7 @@ import ParentExchangeWidget from "@/components/advisory/ParentExchangeWidget"
 import ParentProgressTrackingTable from "@/components/advisory/ParentProgressTrackingTable"
 import ParentGvbmAdvisorySection from "@/components/advisory/ParentGvbmAdvisorySection"
 import HollandAdvisoryOverviewCard from "@/components/advisory/HollandAdvisoryOverviewCard"
+import ParentCareerTrackingSection from "@/components/advisory/ParentCareerTrackingSection"
 import { AcademicComparisonWidget } from "@/components/advisory/AcademicComparisonWidget"
 
 export default function ParentAdvisoryClient({
@@ -50,14 +51,16 @@ export default function ParentAdvisoryClient({
   const [termEvals, setTermEvals] = useState<any[]>([])
 
   const [activeTab, setActiveTab] = useState<
-    "goals" | "tracking" | "evaluations" | "consultations" | "gvbm_advisory"
+    "goals" | "career" | "tracking" | "evaluations" | "consultations" | "gvbm_advisory"
   >("goals")
 
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search)
       const tabParam = (params.get("tab") || "").toLowerCase()
-      if (tabParam === "tracking") {
+      if (tabParam === "career" || tabParam === "holland" || tabParam === "huong-nghiep") {
+        setActiveTab("career")
+      } else if (tabParam === "tracking") {
         setActiveTab("tracking")
       } else if (tabParam === "evaluations") {
         setActiveTab("evaluations")
@@ -403,14 +406,14 @@ export default function ParentAdvisoryClient({
                     onClick={() => setSelectedStudentId(c.id)}
                     className={`flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                       isSelected
-                        ? "text-white shadow-2xs"
+                        ? "bg-[#003B3A] text-white shadow-2xs"
                         : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
                     }`}
-                    style={isSelected ? { backgroundColor: campusTheme.darkColor } : {}}
                   >
                     <span
-                      className="w-1.5 h-1.5 rounded-full"
-                      style={{ backgroundColor: isSelected ? "#5EEAD4" : cTheme.primaryColor }}
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        isSelected ? "bg-[#5EEAD4]" : "bg-[#008B85]"
+                      }`}
                     />
                     <span>
                       {c.studentName} ({c.class?.className || "Chưa xếp lớp"})
@@ -464,27 +467,32 @@ export default function ParentAdvisoryClient({
             </div>
           </div>
 
-          {/* 3. THANH ĐIỀU HƯỚNG 4 TAB GỌN GÀNG, KHÔNG CHỒNG CHÉO */}
+          {/* 3. THANH ĐIỀU HƯỚNG 5 TAB GỌN GÀNG, BỔ SUNG THEO DÕI HƯỚNG NGHIỆP */}
           <div className="bg-white rounded-xl p-1 border border-[#E2E8F0] shadow-2xs flex flex-wrap items-center gap-1 tabular-nums">
             {[
               {
                 id: "goals",
-                label: `1. Mục tiêu & Ký đồng hành (${allGoals.length})`,
+                label: `1. Mục tiêu & Tiến độ (${allGoals.length})`,
                 icon: Target
               },
               {
-                id: "tracking",
-                label: `2. Check-in & Hỗ trợ (${trackingLogs.length})`,
+                id: "career",
+                label: "2. Theo dõi Hướng nghiệp",
                 icon: Compass
               },
               {
+                id: "tracking",
+                label: `3. Check-in & Hỗ trợ (${trackingLogs.length})`,
+                icon: CheckCircle2
+              },
+              {
                 id: "consultations",
-                label: `3. Phản hồi & Trao đổi GVCN (${consultations.length})`,
+                label: `4. Trao đổi GVCN (${consultations.length})`,
                 icon: MessageSquareText
               },
               {
                 id: "evaluations",
-                label: "4. Kết quả tiến bộ & GVBM",
+                label: "5. Kết quả & GVBM",
                 icon: Award
               }
             ].map(tab => {
@@ -506,6 +514,19 @@ export default function ParentAdvisoryClient({
               )
             })}
           </div>
+
+          {/* ========================================================================= */}
+          {/* TAB 2: THEO DÕI HƯỚNG NGHIỆP (HOLLAND RIASEC + TƯ VẤN CHUYÊN SÂU + MỤC TIÊU) */}
+          {/* ========================================================================= */}
+          {activeTab === "career" && selectedStudentId && (
+            <ParentCareerTrackingSection
+              studentId={selectedStudentId}
+              studentCode={student.studentCode || selectedStudent?.studentCode || ""}
+              studentName={student.studentName || selectedStudent?.studentName || "Học sinh"}
+              className={student.class?.className || selectedStudent?.class?.className || ""}
+              homeroomTeacherName={homeroomTeacherName}
+            />
+          )}
 
           {/* ========================================================================= */}
           {/* TAB 1: PHIẾU MỤC TIÊU NĂM HỌC & BẢNG THEO DÕI TIẾN ĐỘ 1:1 */}
