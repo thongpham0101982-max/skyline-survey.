@@ -448,6 +448,28 @@ function UniversalSpecialSubjectEvaluationContent() {
     toast.success(`Đã gán nhanh tất cả tiêu chuẩn thành "${batchScore === 'TOT' ? 'Tốt' : batchScore === 'HOAN_THANH' ? 'Hoàn thành' : 'Cần cố gắng'}"`);
   };
 
+  // Quick-fill 1 criterion column for all present students
+  const handleColumnQuickFill = (criterionId: string, score: "TOT" | "HOAN_THANH" | "CAN_CO_GANG") => {
+    if (isLocked) return;
+    setStudents(prev => prev.map(s => {
+      if (s.attendanceStatus === "ABSENT") return s;
+      const nextRubric = { ...s.rubricDetails, [criterionId]: score };
+      const vals = Object.values(nextRubric).filter(Boolean);
+      let nextResult = s.evalResult;
+      if (vals.length > 0) {
+        if (vals.includes("CAN_CO_GANG")) nextResult = "CAN_CO_GANG";
+        else if (vals.every(v => v === "TOT") && currentLesson?.criteria && vals.length >= currentLesson.criteria.length) nextResult = "TOT";
+        else nextResult = "HOAN_THANH";
+      }
+      return {
+        ...s,
+        rubricDetails: nextRubric,
+        evalResult: nextResult
+      };
+    }));
+    setHasUnsavedChanges(true);
+  };
+
   // Save handler (Draft or Completed)
   const handleSave = async (targetStatus: "DRAFT" | "COMPLETED") => {
     if (!selectedAssignmentId || !selectedLessonId) return;
@@ -548,7 +570,7 @@ function UniversalSpecialSubjectEvaluationContent() {
     <div className="min-h-screen bg-slate-50 text-slate-800 pb-16">
       {/* 1. Header with Sky-Line Brand identity */}
       <header className="bg-[#003B3A] text-white border-b border-teal-800 shadow-md sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center space-x-3">
             <Link 
               href="/teacher/phan-cong-giang-day"
@@ -558,25 +580,30 @@ function UniversalSpecialSubjectEvaluationContent() {
               <ArrowLeft className="w-5 h-5" />
             </Link>
             <div className="p-2 rounded-xl bg-teal-600/30 border border-teal-400/30">
-              <ActiveIcon className="w-6 h-6 text-teal-300" />
+              <ActiveIcon className="w-5 h-5 text-[#5EEAD4]" />
             </div>
             <div>
-              <div className="flex items-center space-x-2">
-                <h1 className="text-lg font-bold tracking-tight text-white">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-base sm:text-lg font-bold tracking-tight text-white">
                   Đánh giá {currentActiveSubject.name}
                 </h1>
-                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-teal-500/20 text-teal-200 border border-teal-400/30">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-white/15 text-[#5EEAD4] border border-white/20">
                   {assignedGradeBadge}
                 </span>
-                <Link
-                  href={`/teacher/special-subjects/skyline-journey${activeAssignment?.classId ? `?classId=${activeAssignment.classId}` : ""}`}
-                  className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-sm transition"
-                >
-                  🐦 Hành trình Sky-Line (Đảo Game)
-                </Link>
+                {selectedSubjectCode === "FIN_EDU" &&
+                  ["1", "2", "3", "4", "5", "K1", "K2", "K3", "K4", "K5"].includes(
+                    String(activeAssignment?.class?.grade || "").trim().toUpperCase()
+                  ) && (
+                    <Link
+                      href={`/teacher/special-subjects/skyline-journey${activeAssignment?.classId ? `?classId=${activeAssignment.classId}` : ""}`}
+                      className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-400 hover:bg-amber-300 text-slate-950 transition"
+                    >
+                      Hành trình Sky-Line (Đảo Game)
+                    </Link>
+                  )}
               </div>
-              <p className="text-xs text-teal-200/80">
-                Form đánh giá môn đặc thù được phân công • Chuẩn hóa chương trình 2026–2027
+              <p className="text-xs text-teal-100/80">
+                Sổ đánh giá môn đặc thù theo phân công • Chương trình 2026–2027
               </p>
             </div>
           </div>
@@ -614,7 +641,7 @@ function UniversalSpecialSubjectEvaluationContent() {
           {/* Actions */}
           <div className="flex items-center space-x-2">
             {hasUnsavedChanges && (
-              <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-amber-400/20 text-amber-200 border border-amber-400/30 animate-pulse">
+              <span className="inline-flex items-center px-2 py-1 rounded-md text-xs font-medium bg-amber-400/20 text-amber-200 border border-amber-400/30">
                 Chưa lưu
               </span>
             )}
@@ -639,7 +666,7 @@ function UniversalSpecialSubjectEvaluationContent() {
       </header>
 
       {/* 2. Top Cascading Selector Toolbar: Năm học -> Cơ sở -> Môn -> Khối -> Lớp */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-5">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-5">
         <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 mb-5">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
             {/* Campus Selector (Only assigned campuses) */}
@@ -813,55 +840,93 @@ function UniversalSpecialSubjectEvaluationContent() {
           )}
         </div>
 
-        {/* 3. Session Status & Metrics Banner */}
-        <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 mb-5 tabular-nums">
-          <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-bold text-slate-500">Sĩ số lớp</p>
-              <p className="text-base font-extrabold text-slate-800">{stats.total}</p>
+        {/* 3. Unified Sky-Line Academic Ledger Strip (Progress + Distribution) */}
+        {(() => {
+          const gradedCount = stats.tot + stats.ht + stats.ccg;
+          const pctGraded = stats.total > 0 ? Math.round((gradedCount / stats.total) * 100) : 0;
+          const pctTot = stats.total > 0 ? (stats.tot / stats.total) * 100 : 0;
+          const pctHt = stats.total > 0 ? (stats.ht / stats.total) * 100 : 0;
+          const pctCcg = stats.total > 0 ? (stats.ccg / stats.total) * 100 : 0;
+          return (
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 mb-4 space-y-3 tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-4 text-xs">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-slate-500 font-medium">Tiến độ đánh giá:</span>
+                    <span className="text-sm font-bold text-[#003B3A]">
+                      {gradedCount}/{stats.total} HS ({pctGraded}%)
+                    </span>
+                  </div>
+                  <span className="text-slate-200 hidden sm:inline">|</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                      <span className="w-2 h-2 rounded-full bg-emerald-600" />
+                      <span>Tốt (T): {stats.tot}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F0FDFA] text-[#00736E] border border-[#99F6E4] font-semibold">
+                      <span className="w-2 h-2 rounded-full bg-[#008B85]" />
+                      <span>Hoàn thành (H): {stats.ht}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
+                      <span className="w-2 h-2 rounded-full bg-amber-500" />
+                      <span>Cần cố gắng (C): {stats.ccg}</span>
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-semibold">
+                      <span>Chưa ĐG: {stats.un}</span>
+                      {stats.vang > 0 && <span className="text-rose-600">• {stats.vang} vắng</span>}
+                    </span>
+                  </div>
+                </div>
+
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${
+                    isLocked
+                      ? "bg-rose-50 text-rose-700 border-rose-200"
+                      : sessionStatus === "COMPLETED"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : "bg-[#F0FDFA] text-[#00736E] border-[#99F6E4]"
+                  }`}
+                >
+                  {isLocked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+                  <span>{isLocked ? "Sổ đã khóa" : sessionStatus === "COMPLETED" ? "Đã nộp sổ" : "Đang mở (Nháp)"}</span>
+                </span>
+              </div>
+
+              {/* Multi-segment visual progress bar */}
+              <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden flex">
+                {pctTot > 0 && <div className="h-full bg-emerald-600 transition-all" style={{ width: `${pctTot}%` }} />}
+                {pctHt > 0 && <div className="h-full bg-[#008B85] transition-all" style={{ width: `${pctHt}%` }} />}
+                {pctCcg > 0 && <div className="h-full bg-amber-500 transition-all" style={{ width: `${pctCcg}%` }} />}
+              </div>
+
+              {/* Criteria Reference Legend */}
+              {currentLesson?.criteria && currentLesson.criteria.length > 0 && (
+                <div className="pt-2 border-t border-[#F1F5F9] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  {currentLesson.criteria.map((crit, idx) => (
+                    <div
+                      key={`legend-${crit.id || idx}`}
+                      className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2 text-[11px] leading-snug"
+                    >
+                      <div className="flex items-center justify-between gap-1.5 mb-0.5">
+                        <span className="font-bold text-[#003B3A]">
+                          TC {idx + 1} <span className="font-normal text-slate-500">({crit.code})</span>
+                        </span>
+                        {crit.programLevel && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold">
+                            {crit.programLevel}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-slate-600 line-clamp-2" title={crit.description}>
+                        {crit.description || "Tiêu chuẩn đánh giá theo chương trình"}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-            <GraduationCap className="w-5 h-5 text-slate-400" />
-          </div>
-          <div className="bg-emerald-50 p-3 rounded-xl border border-emerald-200 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-bold text-emerald-700">Hoàn thành tốt (T)</p>
-              <p className="text-base font-extrabold text-emerald-800">{stats.tot}</p>
-            </div>
-            <Sparkles className="w-5 h-5 text-emerald-500" />
-          </div>
-          <div className="bg-teal-50 p-3 rounded-xl border border-teal-200 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-bold text-teal-700">Hoàn thành (H)</p>
-              <p className="text-base font-extrabold text-teal-800">{stats.ht}</p>
-            </div>
-            <CheckCircle2 className="w-5 h-5 text-teal-600" />
-          </div>
-          <div className="bg-amber-50 p-3 rounded-xl border border-amber-200 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-bold text-amber-700">Cần cố gắng (C)</p>
-              <p className="text-base font-extrabold text-amber-800">{stats.ccg}</p>
-            </div>
-            <AlertCircle className="w-5 h-5 text-amber-500" />
-          </div>
-          <div className="bg-slate-100 p-3 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-bold text-slate-600">Chưa nhập / Vắng</p>
-              <p className="text-base font-extrabold text-slate-700">
-                {stats.un} <span className="text-xs font-normal text-rose-600">{stats.vang > 0 ? `(+${stats.vang} vắng)` : ""}</span>
-              </p>
-            </div>
-            <UserX className="w-5 h-5 text-slate-400" />
-          </div>
-          <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-bold text-slate-500">Trạng thái sổ</p>
-              <p className={`text-xs font-bold ${isLocked ? "text-rose-700" : sessionStatus === "COMPLETED" ? "text-emerald-700" : "text-teal-700"}`}>
-                {isLocked ? "ĐÃ KHÓA" : sessionStatus === "COMPLETED" ? "ĐÃ NỘP" : "ĐANG MỞ (NHÁP)"}
-              </p>
-            </div>
-            {isLocked ? <Lock className="w-5 h-5 text-rose-600" /> : <Unlock className="w-5 h-5 text-teal-600" />}
-          </div>
-        </div>
+          );
+        })()}
 
         {/* 4. Filter & Mode Switching Toolbar */}
         <div className="bg-white rounded-2xl p-3 shadow-sm border border-slate-200 mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -937,49 +1002,67 @@ function UniversalSpecialSubjectEvaluationContent() {
           </div>
         ) : viewMode === "MATRIX" ? (
           /* MATRIX GRID VIEW */
-          <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-            <div className="overflow-x-auto max-h-[650px]">
-              <table className="w-full text-left border-collapse text-xs">
+          <div className="bg-white rounded-2xl shadow-xs border border-[#E2E8F0] overflow-hidden">
+            <div className="overflow-x-auto max-h-[680px]">
+              <table className="w-full text-left border-collapse text-xs tabular-nums">
                 <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
-                  <tr className="border-b sticky top-0 z-20 text-[11px] font-semibold">
-                    <th className="py-3 px-3 w-12 text-center bg-[#003B3A] font-semibold">STT</th>
-                    <th className="py-3 px-3 w-28 bg-[#003B3A] font-semibold">Mã HS</th>
-                    <th className="py-3 px-4 min-w-[180px] bg-[#003B3A] font-semibold">Họ và tên</th>
-                    <th className="py-3 px-2 w-24 text-center bg-[#003B3A] font-semibold">Điểm danh</th>
+                  <tr className="sticky top-0 z-20 text-[11px] font-semibold">
+                    <th className="py-3 px-2.5 w-10 text-center bg-[#003B3A] text-teal-100 font-semibold">STT</th>
+                    <th className="py-3 px-2.5 w-24 bg-[#003B3A] text-teal-100 font-semibold">Mã HS</th>
+                    <th className="py-3 px-3 min-w-[165px] bg-[#003B3A] text-white font-semibold">Họ và tên</th>
+                    <th className="py-3 px-2 w-20 text-center bg-[#003B3A] text-teal-100 font-semibold">Điểm danh</th>
 
-                    {/* DYNAMIC CRITERIA HEADERS */}
+                    {/* DYNAMIC CRITERIA HEADERS (High contrast + 1-click column quick-fill) */}
                     {(currentLesson?.criteria || []).map((crit, idx) => (
                       <th 
                         key={`crit-header-${crit.id || idx}-${idx}`} 
-                        className="py-3 px-3 min-w-[140px] text-center border-l border-white/15 group relative cursor-help font-semibold"
+                        className="py-2.5 px-2 min-w-[125px] text-center border-l border-white/15 bg-[#003B3A] group relative cursor-help font-semibold"
+                        title={`${crit.code}: ${crit.description || ""}`}
                       >
-                        <div className="flex flex-col items-center">
-                          <span className="font-extrabold text-teal-800">TC {idx + 1}</span>
-                          <span className="text-[10px] text-slate-500 truncate max-w-[120px] font-mono">
+                        <div className="flex flex-col items-center gap-0.5">
+                          <div className="flex items-center gap-1">
+                            <span className="font-bold text-white">TC {idx + 1}</span>
+                            {crit.programLevel && (
+                              <span className="px-1.5 py-0.2 rounded text-[10px] bg-white/15 text-amber-200 font-semibold">
+                                {crit.programLevel}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[10px] text-[#5EEAD4] truncate max-w-[115px] font-normal">
                             {crit.code}
                           </span>
-                          {crit.programLevel && (
-                            <span className="mt-0.5 px-1.5 py-0.2 rounded text-[9px] bg-amber-100 text-amber-800 font-semibold">
-                              {crit.programLevel}
-                            </span>
+                          {!isLocked && (
+                            <div className="flex items-center gap-0.5 mt-1">
+                              {(
+                                [
+                                  { k: "TOT", label: "T", cls: "hover:bg-emerald-500" },
+                                  { k: "HOAN_THANH", label: "H", cls: "hover:bg-[#00A19A]" },
+                                  { k: "CAN_CO_GANG", label: "C", cls: "hover:bg-amber-500" }
+                                ] as const
+                              ).map(opt => (
+                                <button
+                                  key={opt.k}
+                                  type="button"
+                                  onClick={() => handleColumnQuickFill(crit.id, opt.k)}
+                                  title={`Gán nhanh cả cột TC ${idx + 1} thành ${opt.label}`}
+                                  className={`px-1.5 py-0.2 rounded text-[10px] font-semibold bg-white/10 text-teal-100 hover:text-white ${opt.cls} transition-colors cursor-pointer`}
+                                >
+                                  {opt.label}
+                                </button>
+                              ))}
+                            </div>
                           )}
-                        </div>
-
-                        {/* Tooltip Description */}
-                        <div className="absolute hidden group-hover:block z-50 w-64 p-2.5 bg-slate-900 text-white rounded-xl shadow-xl text-[11px] font-normal leading-relaxed left-1/2 -translate-x-1/2 top-full mt-1 border border-slate-700 pointer-events-none">
-                          <p className="font-bold text-teal-300 mb-1">{crit.code} • {crit.programLevel || 'Chuẩn CT'}</p>
-                          <p>{crit.description}</p>
                         </div>
                       </th>
                     ))}
 
-                    <th className="py-3 px-3 w-28 text-center border-l border-white/15 bg-[#003B3A] font-semibold">
+                    <th className="py-3 px-2.5 w-28 text-center border-l border-white/15 bg-[#003B3A] text-[#5EEAD4] font-semibold">
                       Kết quả bài
                     </th>
-                    <th className="py-3 px-3 min-w-[160px] border-l border-white/15 font-semibold">
+                    <th className="py-3 px-3 min-w-[180px] border-l border-white/15 bg-[#003B3A] text-white font-semibold">
                       Nhận xét của giáo viên
                     </th>
-                    <th className="py-3 px-2 w-12 text-center border-l border-white/15 font-semibold">
+                    <th className="py-3 px-2 w-12 text-center border-l border-white/15 bg-[#003B3A] text-teal-100 font-semibold">
                       Lịch sử
                     </th>
                   </tr>
@@ -1046,10 +1129,10 @@ function UniversalSpecialSubjectEvaluationContent() {
                                 <button
                                   onClick={() => handleScoreChange(st.studentId, crit.id, "HOAN_THANH")}
                                   disabled={isLocked || isAbsent}
-                                  className={`px-2 py-1 text-[11px] font-bold rounded-md transition ${
+                                  className={`px-2 py-1 text-[11px] font-bold rounded-md transition cursor-pointer ${
                                     val === "HOAN_THANH" 
-                                      ? "bg-blue-600 text-white shadow-xs" 
-                                      : "text-slate-600 hover:text-blue-700"
+                                      ? "bg-[#008B85] text-white shadow-xs" 
+                                      : "text-slate-600 hover:text-[#00736E]"
                                   }`}
                                   title="Hoàn thành (Phím tắt: 2)"
                                 >
