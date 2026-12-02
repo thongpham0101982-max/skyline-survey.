@@ -36,6 +36,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import toast from "react-hot-toast";
+import CareerInsightsTab, {
+  type CareerInsightsPayload,
+} from "@/components/special-subjects/CareerInsightsTab";
 
 interface Criterion {
   id: string;
@@ -114,12 +117,17 @@ function UniversalSpecialSubjectEvaluationContent() {
   const [isLocked, setIsLocked] = useState<boolean>(false);
 
   // UI view modes
-  const [viewMode, setViewMode] = useState<"MATRIX" | "CARD">("MATRIX");
+  const [viewMode, setViewMode] = useState<"MATRIX" | "CARD" | "CAREER_INSIGHTS">("MATRIX");
   const [activeStudentIndex, setActiveStudentIndex] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "UNGRADED" | "GRADED" | "ABSENT">("ALL");
   const [saving, setSaving] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
+  // Career Intensive & GV Consultation Logs (for GDHN)
+  const [careerInsights, setCareerInsights] = useState<CareerInsightsPayload | null>(null);
+  const [careerInsightsLoading, setCareerInsightsLoading] = useState(false);
+  const [focusCareerStudentId, setFocusCareerStudentId] = useState<string | null>(null);
 
   // Batch score
   const [batchScore, setBatchScore] = useState<"TOT" | "HOAN_THANH" | "CAN_CO_GANG">("HOAN_THANH");
@@ -253,6 +261,45 @@ function UniversalSpecialSubjectEvaluationContent() {
   const activeAssignment = useMemo(() => {
     return filteredAssignments.find(a => a.id === selectedAssignmentId) || filteredAssignments[0] || null;
   }, [filteredAssignments, selectedAssignmentId]);
+
+  // Fetch Career Intensive & GV Consultation Logs when subject is GDHN
+  useEffect(() => {
+    if (selectedSubjectCode !== "GDHN") {
+      setCareerInsights(null);
+      if (viewMode === "CAREER_INSIGHTS") {
+        setViewMode("MATRIX");
+      }
+      return;
+    }
+    const classId = activeAssignment?.classId || activeAssignment?.class?.id;
+    if (!classId) {
+      setCareerInsights(null);
+      return;
+    }
+
+    let cancelled = false;
+    async function loadCareerInsights() {
+      try {
+        setCareerInsightsLoading(true);
+        const res = await fetch(`/api/special-subjects/career-insights?classId=${encodeURIComponent(classId)}`);
+        const json = await res.json();
+        if (!cancelled && json?.success) {
+          setCareerInsights({
+            summary: json.summary,
+            byStudentId: json.byStudentId || {},
+          });
+        }
+      } catch (err) {
+        console.error("Failed to fetch career insights:", err);
+      } finally {
+        if (!cancelled) setCareerInsightsLoading(false);
+      }
+    }
+    loadCareerInsights();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSubjectCode, activeAssignment?.classId, activeAssignment?.class?.id]);
 
   // 2. Fetch Lessons when activeAssignment changes
   useEffect(() => {
@@ -944,52 +991,93 @@ function UniversalSpecialSubjectEvaluationContent() {
               </button>
               <button
                 onClick={() => setViewMode("CARD")}
-                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                  viewMode === "CARD" ? "bg-white text-teal-700 shadow-sm" : "text-slate-600 hover:text-slate-900"
+                className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  viewMode === "CARD" ? "bg-white text-[#00736E] shadow-sm" : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 <CreditCard className="w-3.5 h-3.5" />
                 <span>Thẻ từng học sinh</span>
               </button>
+              {selectedSubjectCode === "GDHN" && (
+                <button
+                  onClick={() => setViewMode("CAREER_INSIGHTS")}
+                  className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                    viewMode === "CAREER_INSIGHTS"
+                      ? "bg-[#003B3A] text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  <Compass className="w-3.5 h-3.5" />
+                  <span>Hướng nghiệp chuyên sâu & Nhật ký GV</span>
+                  {careerInsights && (
+                    <span
+                      className={`ml-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${
+                        viewMode === "CAREER_INSIGHTS"
+                          ? "bg-white/15 text-[#5EEAD4]"
+                          : "bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1]"
+                      }`}
+                    >
+                      {(careerInsights.summary.careerIntensiveCount || 0) +
+                        (careerInsights.summary.totalConsultationLogs || 0)}
+                    </span>
+                  )}
+                </button>
+              )}
             </div>
 
-            {/* Search Input */}
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                placeholder="Tìm mã hoặc tên học sinh..."
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 w-52"
-              />
-            </div>
+            {/* Search Input (shown for MATRIX and CARD views) */}
+            {viewMode !== "CAREER_INSIGHTS" && (
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Tìm mã hoặc tên học sinh..."
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 w-52"
+                />
+              </div>
+            )}
           </div>
 
           {/* Batch Quick Assign */}
-          <div className="flex items-center space-x-2">
-            <span className="text-xs text-slate-500 font-medium">Gán nhanh cả lớp:</span>
-            <select
-              value={batchScore}
-              onChange={e => setBatchScore(e.target.value as any)}
-              className="text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 text-slate-700 focus:outline-none"
-            >
-              <option value="TOT">Tất cả Tốt (T)</option>
-              <option value="HOAN_THANH">Tất cả Hoàn thành (H)</option>
-              <option value="CAN_CO_GANG">Tất cả Cần cố gắng (C)</option>
-            </select>
-            <button
-              onClick={handleBatchApply}
-              disabled={isLocked || displayedStudents.length === 0}
-              className="px-3 py-1 bg-teal-50 hover:bg-teal-100 text-teal-700 text-xs font-bold rounded-lg border border-teal-200 transition disabled:opacity-50"
-            >
-              Áp dụng
-            </button>
-          </div>
+          {viewMode !== "CAREER_INSIGHTS" && (
+            <div className="flex items-center space-x-2">
+              <span className="text-xs text-slate-500 font-medium">Gán nhanh cả lớp:</span>
+              <select
+                value={batchScore}
+                onChange={e => setBatchScore(e.target.value as any)}
+                className="text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 text-slate-700 focus:outline-none"
+              >
+                <option value="TOT">Tất cả Tốt (T)</option>
+                <option value="HOAN_THANH">Tất cả Hoàn thành (H)</option>
+                <option value="CAN_CO_GANG">Tất cả Cần cố gắng (C)</option>
+              </select>
+              <button
+                onClick={handleBatchApply}
+                disabled={isLocked || displayedStudents.length === 0}
+                className="px-3 py-1 bg-teal-50 hover:bg-teal-100 text-teal-700 text-xs font-bold rounded-lg border border-teal-200 transition disabled:opacity-50"
+              >
+                Áp dụng
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* 5. Main Content: Matrix View or Card View */}
-        {gradebookLoading ? (
+        {/* 5. Main Content: Career Insights Tab, Matrix View, or Card View */}
+        {viewMode === "CAREER_INSIGHTS" && selectedSubjectCode === "GDHN" ? (
+          <CareerInsightsTab
+            students={students.map((s) => ({
+              id: s.studentId,
+              studentCode: s.studentCode,
+              studentName: s.studentName,
+            }))}
+            data={careerInsights}
+            loading={careerInsightsLoading}
+            initialSelectedStudentId={focusCareerStudentId}
+            onClearInitialSelection={() => setFocusCareerStudentId(null)}
+          />
+        ) : gradebookLoading ? (
           <div className="bg-white rounded-2xl p-12 text-center border border-slate-200 shadow-sm">
             <RefreshCcw className="w-8 h-8 text-teal-500 animate-spin mx-auto mb-3" />
             <p className="text-sm font-semibold text-slate-600">Đang tải danh sách học sinh và tiêu chuẩn đánh giá...</p>
@@ -1062,6 +1150,11 @@ function UniversalSpecialSubjectEvaluationContent() {
                     <th className="py-3 px-3 min-w-[180px] border-l border-white/15 bg-[#003B3A] text-white font-semibold">
                       Nhận xét của giáo viên
                     </th>
+                    {selectedSubjectCode === "GDHN" && (
+                      <th className="py-3 px-2.5 min-w-[130px] text-center border-l border-white/15 bg-[#003B3A] text-[#5EEAD4] font-semibold">
+                        HN chuyên sâu & Nhật ký
+                      </th>
+                    )}
                     <th className="py-3 px-2 w-12 text-center border-l border-white/15 bg-[#003B3A] text-teal-100 font-semibold">
                       Lịch sử
                     </th>
@@ -1195,6 +1288,37 @@ function UniversalSpecialSubjectEvaluationContent() {
                             className="w-full text-xs px-2.5 py-1 bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-1 focus:ring-teal-500"
                           />
                         </td>
+
+                        {/* Quick Career Intensive & GV Counseling Log Cell (GDHN only) */}
+                        {selectedSubjectCode === "GDHN" && (() => {
+                          const insight = careerInsights?.byStudentId?.[st.studentId];
+                          const hCode = insight?.holland?.hollandCode;
+                          const sessCount = insight?.careerIntensive?.sessionCount || 0;
+                          const logCount = insight?.consultationLogs?.length || 0;
+                          const hasAny = Boolean(hCode || insight?.careerIntensive || logCount > 0);
+                          return (
+                            <td className="py-2 px-2 text-center border-l border-slate-100">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setFocusCareerStudentId(st.studentId);
+                                  setViewMode("CAREER_INSIGHTS");
+                                }}
+                                title="Xem kết quả Hướng nghiệp chuyên sâu & Nhật ký tư vấn GV"
+                                className={`inline-flex flex-wrap items-center justify-center gap-1 px-2 py-1 rounded-lg text-[10.5px] font-semibold transition-colors cursor-pointer ${
+                                  hasAny
+                                    ? "bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1] hover:bg-[#CCFBF1]/70"
+                                    : "bg-slate-50 text-slate-400 border border-slate-200 hover:text-slate-600"
+                                }`}
+                              >
+                                {hCode && <span className="font-bold text-[#003B3A]">{hCode}</span>}
+                                {sessCount > 0 && <span>• {sessCount} HN</span>}
+                                {logCount > 0 && <span>• {logCount} NK</span>}
+                                {!hasAny && <span>Xem</span>}
+                              </button>
+                            </td>
+                          );
+                        })()}
 
                         {/* Audit Log Drawer Trigger */}
                         <td className="py-2.5 px-2 text-center border-l border-slate-100">
