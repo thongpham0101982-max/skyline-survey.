@@ -1588,6 +1588,86 @@ export async function verifyTeacherClassAccess(params: {
  * Special-Subject Teacher Dashboard: Get classes assigned to this GVBM for special subjects,
  * 15 stages status, and student progress matrix
  */
+const ELEMENTARY_GRADES = new Set(["1", "2", "3", "4", "5", "K1", "K2", "K3", "K4", "K5"]);
+const FIN_EDU_SUBJECT_CODES = new Set(["FIN_EDU", "GDTC", "GDTC_TH", "TC01S", "TC02S", "TC03S", "TC04S", "TC05S"]);
+
+function isElementaryGradeStrict(grade?: string | null): boolean {
+  const g = String(grade || "").trim().toUpperCase().replace(/^KHỐI\s*/i, "").replace(/^LỚP\s*/i, "");
+  return ELEMENTARY_GRADES.has(g);
+}
+
+/**
+ * Returns ONLY Elementary (Khối 1–5) classes where the teacher is either:
+ * 1) Assigned as GVBM for Financial Education (FIN_EDU / GDTC), OR
+ * 2) Assigned as GVCN (Homeroom Teacher) of that Elementary class.
+ */
+export async function getEligibleSkylineJourneyClassMapForTeacher(
+  teacherId: string,
+  academicYearId?: string
+): Promise<Map<string, "SPECIAL_TEACHER" | "GVCN">> {
+  const roleByClass = new Map<string, "SPECIAL_TEACHER" | "GVCN">();
+  if (!teacherId) return roleByClass;
+
+  const teacher = await prisma.teacher
+    .findUnique({
+      where: { id: teacherId },
+      select: { id: true, teacherCode: true }
+    })
+    .catch(() => null);
+
+  if (!teacher) return roleByClass;
+
+  const [specAssigns, homeroomClasses] = await Promise.all([
+    prisma.specialTeachingAssignment.findMany({
+      where: {
+        teacherId: teacher.id,
+        status: "ACTIVE",
+        ...(academicYearId ? { academicYearId } : {})
+      },
+      include: {
+        subject: { select: { id: true, code: true, name: true } },
+        class: { select: { id: true, grade: true, educationSystem: true } }
+      }
+    }),
+    prisma.class.findMany({
+      where: {
+        ...(academicYearId ? { academicYearId } : {}),
+        grade: { in: ["1", "2", "3", "4", "5", "K1", "K2", "K3", "K4", "K5"] },
+        OR: [
+          { homeroomTeacherId: teacher.id },
+          ...(teacher.teacherCode ? [{ homeroomTeacherId: teacher.teacherCode }] : []),
+          { teachers: { some: { teacherId: teacher.id, roleInClass: "GVCN" } } }
+        ]
+      },
+      select: { id: true, grade: true, educationSystem: true }
+    })
+  ]);
+
+  for (const hc of homeroomClasses) {
+    if (isElementaryGradeStrict(hc.grade) && isFinEduApplicableForClass(hc.grade, hc.educationSystem)) {
+      roleByClass.set(hc.id, "GVCN");
+    }
+  }
+
+  for (const sa of specAssigns) {
+    const codeUp = String(sa.subject?.code || "").toUpperCase().trim();
+    const nameLow = String(sa.subject?.name || "").toLowerCase();
+    const isFinSubject =
+      sa.subjectId === "spec_sub_fin_edu" ||
+      FIN_EDU_SUBJECT_CODES.has(codeUp) ||
+      nameLow.includes("tài chính") ||
+      nameLow.includes("tai chinh");
+
+    if (!isFinSubject) continue;
+    if (!sa.class || !isElementaryGradeStrict(sa.class.grade)) continue;
+    if (!isFinEduApplicableForClass(sa.class.grade, sa.class.educationSystem)) continue;
+
+    roleByClass.set(sa.classId, "SPECIAL_TEACHER");
+  }
+
+  return roleByClass;
+}
+
 export async function getTeacherJourneyDashboard(params: {
   userId: string;
   role: string;
@@ -1622,24 +1702,22 @@ export async function getTeacherJourneyDashboard(params: {
       roleByClass.set(c.id, "ADMIN");
     }
   } else if (teacherId) {
-    // Hành trình Sky-Line chỉ dành cho GVBM được phân công dạy học các môn đặc thù
-    const specAssigns = await prisma.specialTeachingAssignment.findMany({
-      where: {
-        teacherId,
-        status: "ACTIVE"
-      }
-    });
-
-    for (const sa of specAssigns) {
-      if (!accessibleClassIds.includes(sa.classId)) {
-        accessibleClassIds.push(sa.classId);
-      }
-      roleByClass.set(sa.classId, "SPECIAL_TEACHER");
+    // Chỉ cho phép GVCN lớp Tiểu học (Khối 1–5) hoặc GVBM được phân công đúng môn Giáo dục Tài chính (Khối 1–5)
+    const eligibleMap = await getEligibleSkylineJourneyClassMapForTeacher(
+      teacherId,
+      params.academicYearId
+    );
+    for (const [cid, r] of eligibleMap.entries()) {
+      accessibleClassIds.push(cid);
+      roleByClass.set(cid, r);
     }
   }
 
   const classes: any[] = await prisma.class.findMany({
-    where: { id: { in: accessibleClassIds } },
+    where: {
+      id: { in: accessibleClassIds },
+      grade: { in: ["1", "2", "3", "4", "5", "K1", "K2", "K3", "K4", "K5"] }
+    },
     include: {
       campus: true,
       academicYear: true,
@@ -1912,7 +1990,7 @@ export async function assignOrToggleStageByTeacher(
     subjectId: "spec_sub_fin_edu"
   });
 
-  if (!access.allowed || (!access.isSubjectTeacher && !access.isAdmin)) {
+  if (!access.allowed || (!access.isSubjectTeacher && !access.isHomeroomTeacher && !access.isAdmin)) {
     throw new Error("FORBIDDEN_TEACHER_CLASS_SCOPE");
   }
 
@@ -2006,7 +2084,7 @@ export async function reviewStudentStageByTeacher(
     subjectId: "spec_sub_fin_edu"
   });
 
-  if (!access.allowed || (!access.isSubjectTeacher && !access.isAdmin)) {
+  if (!access.allowed || (!access.isSubjectTeacher && !access.isHomeroomTeacher && !access.isAdmin)) {
     throw new Error("FORBIDDEN_TEACHER_CLASS_SCOPE");
   }
 

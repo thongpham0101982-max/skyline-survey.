@@ -13,6 +13,7 @@ import { LanguageSwitcher } from "@/components/LanguageSwitcher"
 import { prisma } from "@/lib/db"
 import { APP_CATEGORIES, WORKHUB_MODULE_CODES } from "@/config/modules"
 import { isUserAuthorizedForKtdbclWeeklyReports } from "@/lib/qa-workspace/weeklyReportSchema"
+import { getEligibleSkylineJourneyClassMapForTeacher } from "@/lib/skyline-journey/service"
 import { redirect } from "next/navigation"
 
 export default async function TeacherLayout({ children }: { children: React.ReactNode }) {
@@ -32,79 +33,8 @@ export default async function TeacherLayout({ children }: { children: React.Reac
   let isGVCN = false; let isTTCM = false
   let isPreschoolTeacher = false
   let assignedSpecialSubjects: string[] = []
+  let hasSkylineJourneyAccess = ["ADMIN", "ADMINISTRATOR", "SUPER_ADMIN", "SUPERADMIN", "DIRECTOR", "PRINCIPAL", "VICE_PRINCIPAL", "KT_DBCL", "KTDBCL", "KHAO_THI"].includes(String(roleCode || "").toUpperCase().trim())
   let readableModules: string[] = []
-  try {
-    const pAny = prisma as any
-    if (pAny && pAny.permission) {
-      const normRole = (roleCode || "").trim()
-      const roleVariants = Array.from(new Set([
-        normRole,
-        normRole.toUpperCase(),
-        normRole.toLowerCase(),
-        normRole.replace(/\s+/g, "_"),
-        normRole.replace(/_/g, " "),
-        normRole.toUpperCase().replace(/\s+/g, "_"),
-        normRole.toUpperCase().replace(/_/g, " ")
-      ]))
-
-      const permissions = await pAny.permission.findMany({ 
-        where: { roleCode: { in: roleVariants } } 
-      }).catch(() => [])
-      readableModules = permissions.filter((p: any) => p.canRead).map((p: any) => p.module)
-      const isKtdbclAllowed = await isUserAuthorizedForKtdbclWeeklyReports(session?.user?.id, roleCode).catch(() => false)
-      if (isKtdbclAllowed) {
-        if (!readableModules.includes("WEEKLY_REPORTS")) readableModules.push("WEEKLY_REPORTS")
-        WORKHUB_MODULE_CODES.forEach((code) => {
-          if (!readableModules.includes(code)) readableModules.push(code)
-        })
-      } else {
-        readableModules = readableModules.filter(
-          (m: string) => m !== "WEEKLY_REPORTS" && !m.startsWith("WORKHUB_")
-        )
-      }
-
-      const categories = APP_CATEGORIES
-      categories.forEach((cat: any) => {
-        cat.modules.forEach((m: any) => {
-          if (m.subModules && m.subModules.length > 0) {
-            const hasReadableSub = m.subModules.some((sub: any) => readableModules.includes(sub.code))
-            if (hasReadableSub && !readableModules.includes(m.code)) {
-              readableModules.push(m.code)
-            }
-          }
-        })
-      })
-      if (readableModules.includes("QL_DGNL") || readableModules.includes("COMPETENCY_ASSESSMENT")) {
-        ;["COMPETENCY_IMPORT", "COMPETENCY_SUBJECTS", "COMPETENCY_ALIASES", "COMPETENCY_HISTORY"].forEach((code) => {
-          if (!readableModules.includes(code)) readableModules.push(code)
-        })
-      }
-      if (session?.user?.id) {
-        const subjectScope = await resolveAccountGradebookScope(session.user.id, roleCode).catch(() => null)
-        if (subjectScope?.hasExplicitSubjectAssignment) {
-          ;[
-            "KTDBCL_GRADE_REMARKS",
-            "KTDBCL_GRADE_CTQT",
-            "KTDBCL_THONG_KE_BAO_CAO",
-            "KTDBCL_TK_DIEM_TB",
-            "KTDBCL_TK_TIEN_DO",
-            "KTDBCL_TK_DUYET_MO_SO",
-            "KTDBCL_TK_PHAN_HOI",
-            "KTDBCL_PHAN_TICH_THKQ",
-            "KTDBCL_GIAM_SAT_TIEN_DO",
-            "KTDBCL_GSTD_HS_THIEU_DIEM",
-            "KTDBCL_GSTD_TINH_HINH_NHAP",
-            "KTDBCL_XUAT_BANG_DIEM",
-          ].forEach((code) => {
-            if (!readableModules.includes(code)) readableModules.push(code)
-          })
-        }
-      }
-    }
-  } catch (err) {
-    console.error("Teacher layout permission DB error:", err)
-  }
-
   let unconfirmedTeacherData: {
     teacherId: string;
     teacherName: string;
@@ -120,119 +50,211 @@ export default async function TeacherLayout({ children }: { children: React.Reac
     isNewTeacher: boolean;
   } | null = null;
 
-  if (session?.user?.id) {
-    try {
-      const teacher = await prisma.teacher.findUnique({ 
-        where: { userId: session.user.id },
-        include: { 
-          departmentRel: true,
-          departmentAssignments: true,
-          divisionAssignments: true
-        }
-      }).catch(() => null)
-      if (teacher) {
-        const homeroomClassesCount = await prisma.class.count({
-          where: {
-            OR: [
-              { homeroomTeacherId: teacher.id },
-              { homeroomTeacherId: { contains: teacher.id } }
-            ]
-          }
-        }).catch(() => 0)
-        isGVCN = homeroomClassesCount > 0 || Boolean(teacher.homeroomClass && teacher.homeroomClass.trim())
-        const upperRole = (roleCode || "").toUpperCase().trim()
-        const posLower = (teacher.position || "").toLowerCase().trim()
-        isTTCM =
-          ["TTCM", "TPCM", "TO_TRUONG", "TO_PHO", "NHOM_TRUONG", "NHOM_TRUONG_CM"].includes(upperRole) ||
-          posLower.includes("tổ trưởng") ||
-          posLower.includes("tổ phó") ||
-          posLower.includes("ttcm") ||
-          posLower.includes("tpcm") ||
-          Boolean(
-            teacher.departmentAssignments?.some((da: any) => {
-              const p = String(da.position || "").toLowerCase()
-              return p.includes("tổ trưởng") || p.includes("tổ phó") || p.includes("ttcm") || p.includes("tpcm") || p.includes("nhóm trưởng")
+  try {
+    const pAny = prisma as any
+    const userId = session?.user?.id as string | undefined
+    const normRole = (roleCode || "").trim()
+    const roleVariants = Array.from(new Set([
+      normRole,
+      normRole.toUpperCase(),
+      normRole.toLowerCase(),
+      normRole.replace(/\s+/g, "_"),
+      normRole.replace(/_/g, " "),
+      normRole.toUpperCase().replace(/\s+/g, "_"),
+      normRole.toUpperCase().replace(/_/g, " ")
+    ]))
+
+    // Stage 1: Parallelize all independent layout queries (cuts 5 sequential round-trips to 1)
+    const [permissions, isKtdbclAllowed, subjectScope, teacher, activeYear] = await Promise.all([
+      pAny && pAny.permission
+        ? pAny.permission.findMany({ where: { roleCode: { in: roleVariants } } }).catch(() => [])
+        : Promise.resolve([]),
+      isUserAuthorizedForKtdbclWeeklyReports(userId, roleCode).catch(() => false),
+      userId
+        ? resolveAccountGradebookScope(userId, roleCode).catch(() => null)
+        : Promise.resolve(null),
+      userId
+        ? prisma.teacher
+            .findUnique({
+              where: { userId },
+              include: {
+                departmentRel: true,
+                departmentAssignments: true,
+                divisionAssignments: true,
+              },
             })
-          )
+            .catch(() => null)
+        : Promise.resolve(null),
+      prisma.academicYear.findFirst({ where: { status: "ACTIVE" } }).catch(() => null),
+    ])
 
-        const activeYearForSpecial = await prisma.academicYear.findFirst({ where: { status: "ACTIVE" } }).catch(() => null);
-        const specialAssigns = await (prisma as any).specialTeachingAssignment?.findMany({
-          where: {
-            teacherId: teacher.id,
-            status: "ACTIVE",
-            ...(activeYearForSpecial?.id ? { academicYearId: activeYearForSpecial.id } : {})
-          },
-          select: {
-            subject: {
-              select: { code: true }
+    if (pAny && pAny.permission) {
+      readableModules = permissions.filter((p: any) => p.canRead).map((p: any) => p.module)
+      if (isKtdbclAllowed) {
+        if (!readableModules.includes("WEEKLY_REPORTS")) readableModules.push("WEEKLY_REPORTS")
+        WORKHUB_MODULE_CODES.forEach((code) => {
+          if (!readableModules.includes(code)) readableModules.push(code)
+        })
+      } else {
+        readableModules = readableModules.filter(
+          (m: string) => m !== "WEEKLY_REPORTS" && !m.startsWith("WORKHUB_")
+        )
+      }
+
+      APP_CATEGORIES.forEach((cat: any) => {
+        cat.modules.forEach((m: any) => {
+          if (m.subModules && m.subModules.length > 0) {
+            const hasReadableSub = m.subModules.some((sub: any) => readableModules.includes(sub.code))
+            if (hasReadableSub && !readableModules.includes(m.code)) {
+              readableModules.push(m.code)
             }
           }
-        }).catch(() => []) || [];
-        assignedSpecialSubjects = Array.from(
-          new Set(
-            specialAssigns
-              .map((sa: any) => String(sa.subject?.code || "").toUpperCase().trim())
-              .filter(Boolean)
-          )
-        );
+        })
+      })
+      if (readableModules.includes("QL_DGNL") || readableModules.includes("COMPETENCY_ASSESSMENT")) {
+        ;["COMPETENCY_IMPORT", "COMPETENCY_SUBJECTS", "COMPETENCY_ALIASES", "COMPETENCY_HISTORY"].forEach((code) => {
+          if (!readableModules.includes(code)) readableModules.push(code)
+        })
+      }
+      if (subjectScope?.hasExplicitSubjectAssignment) {
+        ;[
+          "KTDBCL_GRADE_REMARKS",
+          "KTDBCL_GRADE_CTQT",
+          "KTDBCL_THONG_KE_BAO_CAO",
+          "KTDBCL_TK_DIEM_TB",
+          "KTDBCL_TK_TIEN_DO",
+          "KTDBCL_TK_DUYET_MO_SO",
+          "KTDBCL_TK_PHAN_HOI",
+          "KTDBCL_PHAN_TICH_THKQ",
+          "KTDBCL_GIAM_SAT_TIEN_DO",
+          "KTDBCL_GSTD_HS_THIEU_DIEM",
+          "KTDBCL_GSTD_TINH_HINH_NHAP",
+          "KTDBCL_XUAT_BANG_DIEM",
+        ].forEach((code) => {
+          if (!readableModules.includes(code)) readableModules.push(code)
+        })
+      }
+    }
 
-        const blockCMClean = (teacher.departmentRel?.blockCM || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-        const deptNameClean = (teacher.departmentRel?.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-        isPreschoolTeacher = 
-          ['GV_MN', 'BGH_MN', 'MN', 'MAM_NON', 'BGH MAM NON', 'BGH_MAM_NON'].includes((roleCode || '').toUpperCase()) ||
-          blockCMClean.includes("mam non") ||
-          deptNameClean.includes("mam non");
-
-        // Kiểm tra chức vụ: "Chỉ áp dụng cho tài khoản GV không có chức vụ"
-        const NON_CHUC_VU = ["", "gv", "gvbm", "gvcn", "giáo viên", "giao vien", "giáo viên bộ môn", "giáo viên chủ nhiệm", "teacher", "homeroom teacher"];
-        const LEADERSHIP_ROLES = ["ADMIN", "SUPER_ADMIN", "ADMINISTRATOR", "TTCM", "TPCM", "TO_TRUONG", "TO_PHO", "TBP", "TRUONG_BO_PHAN", "PHO_BO_PHAN", "GDCS", "GĐCS", "GD_CS", "GĐ_CS", "GIAM_DOC_CO_SO", "BAN_DHCM", "TB_DHCM", "QLCM", "BGH", "BGH_MN", "KT_DBCL", "KHAO_THI", "ĐBCL", "DBCL", "NHOM_TRUONG", "NHOM_TRUONG_CM"];
-
-        const hasChucVu = 
-          LEADERSHIP_ROLES.includes((roleCode || "").toUpperCase().trim()) ||
-          (teacher.position && !NON_CHUC_VU.includes(teacher.position.toLowerCase().trim())) ||
-          teacher.departmentAssignments?.some((da: any) => da.position && !NON_CHUC_VU.includes(da.position.toLowerCase().trim())) ||
-          (teacher.divisionAssignments && teacher.divisionAssignments.length > 0);
-
-        const activeYear = await prisma.academicYear.findFirst({ where: { status: "ACTIVE" } }).catch(() => null);
-        if (activeYear) {
-          const target = await prisma.teacherAcademicYearTarget.findUnique({
+    if (teacher) {
+      // Stage 2: Parallelize teacher-dependent queries (cuts 3 sequential round-trips to 1)
+      const [homeroomClassesCount, specialAssigns, target] = await Promise.all([
+        prisma.class
+          .count({
             where: {
-              teacherId_academicYearId: {
-                teacherId: teacher.id,
-                academicYearId: activeYear.id
-              }
-            }
-          }).catch(() => null);
+              OR: [
+                { homeroomTeacherId: teacher.id },
+                { homeroomTeacherId: { contains: teacher.id } },
+              ],
+            },
+          })
+          .catch(() => 0),
+        pAny.specialTeachingAssignment
+          ? pAny.specialTeachingAssignment
+              .findMany({
+                where: {
+                  teacherId: teacher.id,
+                  status: "ACTIVE",
+                  ...(activeYear?.id ? { academicYearId: activeYear.id } : {}),
+                },
+                select: {
+                  subject: { select: { code: true } },
+                },
+              })
+              .catch(() => [])
+          : Promise.resolve([]),
+        activeYear
+          ? prisma.teacherAcademicYearTarget
+              .findUnique({
+                where: {
+                  teacherId_academicYearId: {
+                    teacherId: teacher.id,
+                    academicYearId: activeYear.id,
+                  },
+                },
+              })
+              .catch(() => null)
+          : Promise.resolve(null),
+      ])
 
-          if (target?.confirmed && target.observerType) {
-            confirmedTeacherStatus = {
-              teacherName: teacher.teacherName || "",
-              teacherCode: teacher.teacherCode || null,
-              observerType: target.observerType,
-              isNewTeacher: target.observerType === "Giáo viên mới"
-            };
-          }
+      isGVCN = homeroomClassesCount > 0 || Boolean(teacher.homeroomClass && teacher.homeroomClass.trim())
+      const upperRole = (roleCode || "").toUpperCase().trim()
+      const posLower = (teacher.position || "").toLowerCase().trim()
+      isTTCM =
+        ["TTCM", "TPCM", "TO_TRUONG", "TO_PHO", "NHOM_TRUONG", "NHOM_TRUONG_CM"].includes(upperRole) ||
+        posLower.includes("tổ trưởng") ||
+        posLower.includes("tổ phó") ||
+        posLower.includes("ttcm") ||
+        posLower.includes("tpcm") ||
+        Boolean(
+          teacher.departmentAssignments?.some((da: any) => {
+            const p = String(da.position || "").toLowerCase()
+            return p.includes("tổ trưởng") || p.includes("tổ phó") || p.includes("ttcm") || p.includes("tpcm") || p.includes("nhóm trưởng")
+          })
+        )
 
-          // "GV nào đã xác nhận thì không hiển thị"
-          if (!hasChucVu && (!target || !target.confirmed)) {
-            unconfirmedTeacherData = {
-              teacherId: teacher.id,
-              teacherName: teacher.teacherName || "",
-              academicYearName: activeYear.name || "",
-              academicYearId: activeYear.id,
-              currentObserverType: target?.observerType || null
-            };
+      assignedSpecialSubjects = Array.from(
+        new Set(
+          (specialAssigns || [])
+            .map((sa: any) => String(sa.subject?.code || "").toUpperCase().trim())
+            .filter(Boolean)
+        )
+      )
+
+      if (!hasSkylineJourneyAccess) {
+        const eligibleJourneyClasses = await getEligibleSkylineJourneyClassMapForTeacher(
+          teacher.id,
+          activeYear?.id
+        ).catch(() => new Map())
+        hasSkylineJourneyAccess = eligibleJourneyClasses.size > 0
+      }
+
+      const blockCMClean = (teacher.departmentRel?.blockCM || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+      const deptNameClean = (teacher.departmentRel?.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+      isPreschoolTeacher =
+        ['GV_MN', 'BGH_MN', 'MN', 'MAM_NON', 'BGH MAM NON', 'BGH_MAM_NON'].includes((roleCode || '').toUpperCase()) ||
+        blockCMClean.includes("mam non") ||
+        deptNameClean.includes("mam non")
+
+      // Kiểm tra chức vụ: "Chỉ áp dụng cho tài khoản GV không có chức vụ"
+      const NON_CHUC_VU = ["", "gv", "gvbm", "gvcn", "giáo viên", "giao vien", "giáo viên bộ môn", "giáo viên chủ nhiệm", "teacher", "homeroom teacher"]
+      const LEADERSHIP_ROLES = ["ADMIN", "SUPER_ADMIN", "ADMINISTRATOR", "TTCM", "TPCM", "TO_TRUONG", "TO_PHO", "TBP", "TRUONG_BO_PHAN", "PHO_BO_PHAN", "GDCS", "GĐCS", "GD_CS", "GĐ_CS", "GIAM_DOC_CO_SO", "BAN_DHCM", "TB_DHCM", "QLCM", "BGH", "BGH_MN", "KT_DBCL", "KHAO_THI", "ĐBCL", "DBCL", "NHOM_TRUONG", "NHOM_TRUONG_CM"]
+
+      const hasChucVu =
+        LEADERSHIP_ROLES.includes((roleCode || "").toUpperCase().trim()) ||
+        (teacher.position && !NON_CHUC_VU.includes(teacher.position.toLowerCase().trim())) ||
+        teacher.departmentAssignments?.some((da: any) => da.position && !NON_CHUC_VU.includes(da.position.toLowerCase().trim())) ||
+        (teacher.divisionAssignments && teacher.divisionAssignments.length > 0)
+
+      if (activeYear) {
+        if (target?.confirmed && target.observerType) {
+          confirmedTeacherStatus = {
+            teacherName: teacher.teacherName || "",
+            teacherCode: teacher.teacherCode || null,
+            observerType: target.observerType,
+            isNewTeacher: target.observerType === "Giáo viên mới",
           }
+        }
+
+        // "GV nào đã xác nhận thì không hiển thị"
+        if (!hasChucVu && (!target || !target.confirmed)) {
+          unconfirmedTeacherData = {
+            teacherId: teacher.id,
+            teacherName: teacher.teacherName || "",
+            academicYearName: activeYear.name || "",
+            academicYearId: activeYear.id,
+            currentObserverType: target?.observerType || null
+          };
         }
       }
-    } catch (err) {
-      console.error("Error querying teacher in layout:", err)
     }
+  } catch (err) {
+    console.error("Error querying teacher/permissions in layout:", err)
   }
 
   return (
     <div className="teacher-layout-wrapper flex min-h-dvh text-xs font-medium text-slate-800 bg-[#F8FAFC]">
-      <Sidebar role="TEACHER" permissionModules={readableModules} actualRole={roleCode} isGVCN={isGVCN} isTTCM={isTTCM} isPreschoolTeacher={isPreschoolTeacher} assignedSpecialSubjects={assignedSpecialSubjects} />
+      <Sidebar role="TEACHER" permissionModules={readableModules} actualRole={roleCode} isGVCN={isGVCN} isTTCM={isTTCM} isPreschoolTeacher={isPreschoolTeacher} assignedSpecialSubjects={assignedSpecialSubjects} hasSkylineJourneyAccess={hasSkylineJourneyAccess} />
       <main className="flex-1 flex flex-col relative min-w-0 overflow-x-hidden md:overflow-x-auto bg-[#F8FAFC]">
         <header className="teacher-layout-header h-14 md:h-16 border-b border-[#E2E8F0] border-t-2 border-t-[#003B3A] bg-white/95 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between px-3 sm:px-6 shrink-0 shadow-xs">
           <div className="flex items-center gap-3">
