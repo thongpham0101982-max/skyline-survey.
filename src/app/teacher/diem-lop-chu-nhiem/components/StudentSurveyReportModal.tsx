@@ -357,12 +357,105 @@ export function StudentSurveyReportModal({
     }
   }
 
+  const toComponentColDescriptor = (rawLabel: string) => {
+    const cleaned = String(rawLabel || "").trim()
+    const lower = cleaned.toLowerCase().replace(/\s+/g, "")
+    if (lower.includes("thườngxuyên1") || lower === "tx1" || lower === "đđgtx1" || lower === "đgtx1") {
+      return { id: "tx1", shortLabel: "ĐGTX 1", fullLabel: "Đánh giá thường xuyên 1", order: 1 }
+    }
+    if (lower.includes("thườngxuyên2") || lower === "tx2" || lower === "đđgtx2" || lower === "đgtx2") {
+      return { id: "tx2", shortLabel: "ĐGTX 2", fullLabel: "Đánh giá thường xuyên 2", order: 2 }
+    }
+    if (lower.includes("thườngxuyên3") || lower === "tx3" || lower === "đđgtx3" || lower === "đgtx3") {
+      return { id: "tx3", shortLabel: "ĐGTX 3", fullLabel: "Đánh giá thường xuyên 3", order: 3 }
+    }
+    if (lower.includes("thườngxuyên4") || lower === "tx4" || lower === "đđgtx4" || lower === "đgtx4") {
+      return { id: "tx4", shortLabel: "ĐGTX 4", fullLabel: "Đánh giá thường xuyên 4", order: 4 }
+    }
+    if (lower.includes("giữakỳ") || lower === "gk" || lower === "đđggk" || lower === "đggk") {
+      return { id: "gk", shortLabel: "ĐGGK", fullLabel: "Đánh giá giữa kỳ", order: 5 }
+    }
+    if (lower.includes("cuốikỳ") || lower === "ck" || lower === "đđgck" || lower === "đgck") {
+      return { id: "ck", shortLabel: "ĐGCK", fullLabel: "Đánh giá cuối kỳ", order: 6 }
+    }
+    if (lower.includes("ktđk") || lower === "kt" || lower === "ktdk") {
+      return { id: "ktdk", shortLabel: "KTĐK", fullLabel: "Kiểm tra định kỳ", order: 7 }
+    }
+    if (lower.includes("khảosát") || lower === "ks" || lower === "ksđn") {
+      return { id: "ks", shortLabel: "Điểm KS", fullLabel: "Điểm khảo sát", order: 8 }
+    }
+    if (lower.includes("họckỳ1") || lower === "hk1") {
+      return { id: "hk1", shortLabel: "HK1", fullLabel: "ĐTB Học kỳ 1", order: 9 }
+    }
+    if (lower.includes("họckỳ2") || lower === "hk2") {
+      return { id: "hk2", shortLabel: "HK2", fullLabel: "ĐTB Học kỳ 2", order: 10 }
+    }
+    if (lower.includes("cảnăm") || lower === "cn") {
+      return { id: "cn", shortLabel: "Cả năm", fullLabel: "ĐTB Cả năm", order: 11 }
+    }
+    return {
+      id: `custom_${lower}`,
+      shortLabel: cleaned,
+      fullLabel: cleaned,
+      order: 100,
+    }
+  }
+
+  const componentColumns = (() => {
+    const colMap = new Map<string, { id: string; shortLabel: string; fullLabel: string; order: number }>()
+    students.forEach((st: any) => {
+      subjects.forEach((sub: any) => {
+        const fc = st?.subjectGrades?.[sub.id]?.formattedComponents
+        if (Array.isArray(fc)) {
+          fc.forEach((item: any) => {
+            if (!item?.label) return
+            const desc = toComponentColDescriptor(item.label)
+            if (!colMap.has(desc.id)) {
+              colMap.set(desc.id, desc)
+            }
+          })
+        }
+      })
+    })
+
+    if (colMap.size === 0) {
+      if (isPrimaryClass) {
+        colMap.set("ktdk", { id: "ktdk", shortLabel: "KTĐK", fullLabel: "Kiểm tra định kỳ", order: 7 })
+      } else if (selectedPeriod === "KSĐN") {
+        colMap.set("ks", { id: "ks", shortLabel: "Điểm KS", fullLabel: "Điểm khảo sát", order: 8 })
+      } else if (selectedPeriod === "GK1" || selectedPeriod === "GK2") {
+        colMap.set("tx1", { id: "tx1", shortLabel: "ĐGTX 1", fullLabel: "Đánh giá thường xuyên 1", order: 1 })
+        colMap.set("tx2", { id: "tx2", shortLabel: "ĐGTX 2", fullLabel: "Đánh giá thường xuyên 2", order: 2 })
+        colMap.set("gk", { id: "gk", shortLabel: "ĐGGK", fullLabel: "Đánh giá giữa kỳ", order: 5 })
+      } else {
+        colMap.set("tx1", { id: "tx1", shortLabel: "ĐGTX 1", fullLabel: "Đánh giá thường xuyên 1", order: 1 })
+        colMap.set("tx2", { id: "tx2", shortLabel: "ĐGTX 2", fullLabel: "Đánh giá thường xuyên 2", order: 2 })
+        colMap.set("tx3", { id: "tx3", shortLabel: "ĐGTX 3", fullLabel: "Đánh giá thường xuyên 3", order: 3 })
+        colMap.set("tx4", { id: "tx4", shortLabel: "ĐGTX 4", fullLabel: "Đánh giá thường xuyên 4", order: 4 })
+        colMap.set("gk", { id: "gk", shortLabel: "ĐGGK", fullLabel: "Đánh giá giữa kỳ", order: 5 })
+        colMap.set("ck", { id: "ck", shortLabel: "ĐGCK", fullLabel: "Đánh giá cuối kỳ", order: 6 })
+      }
+    }
+
+    return Array.from(colMap.values()).sort((a, b) => a.order - b.order)
+  })()
+
+  const componentLegendText = componentColumns
+    .filter((c) => c.shortLabel !== c.fullLabel)
+    .map((c) => `${c.shortLabel}: ${c.fullLabel}`)
+    .join(" • ")
+
   const formatSubjectScoreAndRating = (sub: any, info: any) => {
     const score = info?.score !== null && info?.score !== undefined && !isNaN(Number(info.score)) ? Number(info.score) : null
     const rating = info?.ratingValue ? String(info.ratingValue).trim() : null
     const evalMode = info?.evaluationMode || sub?.config?.evaluationMode || "SCORE"
     const evalModeLabel = info?.evaluationModeLabel || sub?.config?.evaluationModeLabel || "Điểm số & Nhận xét"
     const compList: Array<{ key: string; label: string; value: string }> = info?.formattedComponents || []
+    const compValueById: Record<string, string> = {}
+    compList.forEach((c) => {
+      const desc = toComponentColDescriptor(c.label)
+      compValueById[desc.id] = c.value
+    })
     const configuredColumns: string[] = Array.isArray(sub?.config?.columnsDef) && sub.config.columnsDef.length > 0
       ? sub.config.columnsDef.map((c: any) => String(c?.label || "").trim()).filter(Boolean)
       : Array.isArray(sub?.config?.columnNames)
@@ -378,6 +471,7 @@ export function StudentSurveyReportModal({
       evalMode,
       evalModeLabel,
       compList,
+      compValueById,
       configuredColumns,
       gvbmName,
       remark,
@@ -394,12 +488,20 @@ export function StudentSurveyReportModal({
     const tableHeaderHtml = isDetailed
       ? `
         <tr>
-          <th class="text-center" style="width: 34px;">STT</th>
-          <th style="width: 155px;">Môn học & Đặc thù</th>
-          <th style="width: 115px;">GVBM giảng dạy</th>
-          <th style="width: 130px;">Điểm thành phần</th>
-          <th class="text-center" style="width: 85px;">Điểm / Mức đạt</th>
-          <th>Nhận xét của GVBM</th>
+          <th rowspan="2" class="text-center" style="width: 32px;">STT</th>
+          <th rowspan="2" style="width: 145px;">Môn học & Đặc thù</th>
+          <th rowspan="2" style="width: 105px;">GVBM giảng dạy</th>
+          <th colspan="${componentColumns.length}" class="text-center">Điểm thành phần (Cấu hình kỳ)</th>
+          <th rowspan="2" class="text-center" style="width: 78px;">Điểm / Mức đạt</th>
+          <th rowspan="2">Nhận xét của GVBM</th>
+        </tr>
+        <tr>
+          ${componentColumns
+            .map(
+              (col) =>
+                `<th class="text-center" style="width: 54px; background-color: #004A48; color: #CCFBF1; font-size: 9.5px; padding: 4px 3px;">${col.shortLabel}</th>`
+            )
+            .join("")}
         </tr>
       `
       : `
@@ -415,7 +517,7 @@ export function StudentSurveyReportModal({
     const rowsHtml = subjects
       .map((sub: any, idx: number) => {
         const info = student.subjectGrades?.[sub.id]
-        const { score, rating, evalModeLabel, compList, configuredColumns, gvbmName, remark } = formatSubjectScoreAndRating(sub, info)
+        const { score, rating, evalModeLabel, compValueById, gvbmName, remark } = formatSubjectScoreAndRating(sub, info)
 
         let resultBadgeHtml = '<span class="score-empty">-</span>'
         if (score !== null && rating) {
@@ -439,14 +541,14 @@ export function StudentSurveyReportModal({
           resultBadgeHtml = `<span class="score-badge score-good">${rating}</span>`
         }
 
-        const compHtml =
-          compList.length > 0
-            ? compList
-                .map((c) => `<span class="comp-chip"><b>${c.label}:</b> ${c.value}</span>`)
-                .join(" ")
-            : configuredColumns.length > 0
-              ? `<span style="color:#64748b; font-size:9px; font-style:italic;">Cột: ${configuredColumns.join(" · ")}</span>`
-              : `<span style="color:#94a3b8; font-size:9px; font-style:italic;">Chưa có điểm thành phần</span>`
+        const compCellsHtml = componentColumns
+          .map((col) => {
+            const val = compValueById[col.id]
+            return val !== undefined && val !== ""
+              ? `<td style="text-align:center; font-weight:700; color:#003B3A; font-variant-numeric:tabular-nums;">${val}</td>`
+              : `<td style="text-align:center; color:#cbd5e1;">—</td>`
+          })
+          .join("")
 
         const remarkHtml = remark
           ? `<span>${remark}</span>`
@@ -461,7 +563,7 @@ export function StudentSurveyReportModal({
                 <div class="subj-meta">${evalModeLabel}</div>
               </td>
               <td class="gvbm-cell">${gvbmName}</td>
-              <td class="comp-cell">${compHtml}</td>
+              ${compCellsHtml}
               <td class="score">${resultBadgeHtml}</td>
               <td class="remark-cell">${remarkHtml}</td>
             </tr>
@@ -1108,7 +1210,7 @@ export function StudentSurveyReportModal({
           "Môn học",
           "Đặc thù cấu hình môn",
           "GVBM giảng dạy",
-          "Điểm thành phần",
+          ...componentColumns.map((c) => c.shortLabel),
           "Điểm tổng hợp",
           "Mức đạt / Xếp loại",
           "Nhận xét của GVBM",
@@ -1117,14 +1219,13 @@ export function StudentSurveyReportModal({
 
       const subjectRows = subjects.map((sub: any, idx: number) => {
         const info = st.subjectGrades?.[sub.id]
-        const { score, rating, evalModeLabel, compList, configuredColumns, gvbmName, remark } = formatSubjectScoreAndRating(sub, info)
-        const compStr = compList.map((c) => `${c.label}: ${c.value}`).join("; ")
+        const { score, rating, evalModeLabel, compValueById, gvbmName, remark } = formatSubjectScoreAndRating(sub, info)
         return [
           idx + 1,
           sub.code ? `${sub.name} (${sub.code})` : sub.name,
           evalModeLabel,
           gvbmName,
-          compStr || "-",
+          ...componentColumns.map((c) => compValueById[c.id] ?? ""),
           score !== null ? score : "-",
           rating || "-",
           remark || "-",
@@ -1170,7 +1271,7 @@ export function StudentSurveyReportModal({
         { wch: 26 },
         { wch: 24 },
         { wch: 22 },
-        { wch: 26 },
+        ...componentColumns.map(() => ({ wch: 11 })),
         { wch: 14 },
         { wch: 16 },
         { wch: 38 },
@@ -1293,32 +1394,67 @@ export function StudentSurveyReportModal({
         </div>
 
         {/* Sky-Line Academic Ledger Table */}
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden overflow-x-auto mb-3.5">
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden overflow-x-auto mb-2">
           <table className="w-full text-left border-collapse">
             <thead className="bg-[#003B3A] border-b border-[#003B3A]">
               <tr className="text-[11px] font-semibold whitespace-nowrap">
-                <th className="py-2.5 px-2.5 text-center w-10 text-white border-r border-white/10">STT</th>
-                <th className="py-2.5 px-3 text-white border-r border-white/10">
+                <th
+                  rowSpan={isDetailed ? 2 : 1}
+                  className="py-2.5 px-2.5 text-center w-10 text-white border-r border-white/10 align-middle"
+                >
+                  STT
+                </th>
+                <th
+                  rowSpan={isDetailed ? 2 : 1}
+                  className="py-2.5 px-3 text-white border-r border-white/10 align-middle"
+                >
                   Môn học & Đặc thù cấu hình
                 </th>
-                <th className="py-2.5 px-3 text-teal-100 border-r border-white/10">
+                <th
+                  rowSpan={isDetailed ? 2 : 1}
+                  className="py-2.5 px-3 text-teal-100 border-r border-white/10 align-middle"
+                >
                   GVBM giảng dạy
                 </th>
                 {isDetailed && (
-                  <th className="py-2.5 px-3 text-teal-100 border-r border-white/10">
+                  <th
+                    colSpan={componentColumns.length}
+                    className="py-2 px-3 text-center text-teal-100 border-r border-b border-white/10"
+                  >
                     Điểm thành phần (Cấu hình kỳ)
                   </th>
                 )}
-                <th className="py-2.5 px-3 text-center w-28 text-[#5EEAD4] border-r border-white/10">
+                <th
+                  rowSpan={isDetailed ? 2 : 1}
+                  className="py-2.5 px-3 text-center w-24 text-[#5EEAD4] border-r border-white/10 align-middle"
+                >
                   Điểm / Mức đạt
                 </th>
-                <th className="py-2.5 px-3 text-white">Nhận xét của GVBM</th>
+                <th
+                  rowSpan={isDetailed ? 2 : 1}
+                  className="py-2.5 px-3 text-white align-middle"
+                >
+                  Nhận xét của GVBM
+                </th>
               </tr>
+              {isDetailed && (
+                <tr className="text-[10.5px] font-semibold whitespace-nowrap bg-[#004A48]">
+                  {componentColumns.map((col) => (
+                    <th
+                      key={col.id}
+                      title={col.fullLabel}
+                      className="py-1.5 px-2 text-center text-[#CCFBF1] border-r border-white/10 min-w-[58px]"
+                    >
+                      {col.shortLabel}
+                    </th>
+                  ))}
+                </tr>
+              )}
             </thead>
             <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
               {subjects.map((sub: any, idx: number) => {
                 const info = student.subjectGrades?.[sub.id]
-                const { score, rating, evalModeLabel, compList, configuredColumns, gvbmName, remark } = formatSubjectScoreAndRating(
+                const { score, rating, evalModeLabel, compValueById, gvbmName, remark } = formatSubjectScoreAndRating(
                   sub,
                   info
                 )
@@ -1343,36 +1479,23 @@ export function StudentSurveyReportModal({
                       {gvbmName}
                     </td>
 
-                    {isDetailed && (
-                      <td className="py-2.5 px-3 border-r border-[#E2E8F0]">
-                        {compList.length > 0 ? (
-                          <div className="flex flex-wrap gap-1.5">
-                            {compList.map((c) => (
-                              <span
-                                key={c.key}
-                                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] leading-tight"
-                              >
-                                <span className="font-medium text-slate-600">{c.label}:</span>
-                                <strong className="font-bold text-[#003B3A] tabular-nums">{c.value}</strong>
-                              </span>
-                            ))}
-                          </div>
-                        ) : configuredColumns.length > 0 ? (
-                          <div className="flex flex-wrap items-center gap-1 text-[10.5px] text-slate-500">
-                            {configuredColumns.map((colName, cIdx) => (
-                              <span
-                                key={`${sub.id}-cfg-${cIdx}`}
-                                className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-50 border border-dashed border-slate-200 text-slate-500"
-                              >
-                                {colName}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-[10.5px] text-slate-400 italic">Chưa có điểm thành phần</span>
-                        )}
-                      </td>
-                    )}
+                    {isDetailed &&
+                      componentColumns.map((col) => {
+                        const val = compValueById[col.id]
+                        return (
+                          <td
+                            key={`${sub.id}-${col.id}`}
+                            title={val ? `${col.fullLabel}: ${val}` : col.fullLabel}
+                            className="py-2.5 px-2 text-center border-r border-[#E2E8F0] tabular-nums"
+                          >
+                            {val !== undefined && val !== "" ? (
+                              <span className="font-bold text-[#003B3A]">{val}</span>
+                            ) : (
+                              <span className="text-slate-300">—</span>
+                            )}
+                          </td>
+                        )
+                      })}
 
                     <td className="py-2.5 px-3 text-center border-r border-[#E2E8F0]">
                       <div className="flex flex-col items-center justify-center gap-1">
@@ -1409,6 +1532,12 @@ export function StudentSurveyReportModal({
             </tbody>
           </table>
         </div>
+
+        {isDetailed && componentLegendText && (
+          <div className="mb-3.5 px-3 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[10.5px] text-slate-600">
+            <span className="font-semibold text-[#003B3A]">Chú thích cột:</span> {componentLegendText}
+          </div>
+        )}
 
         {/* Mẫu 3: Khối Tổng kết Học kỳ / Cả năm theo Thông tư */}
         {reportTemplate === "CIRCULAR_TERM" && (
@@ -1558,7 +1687,7 @@ export function StudentSurveyReportModal({
       }}
     >
       <div
-        className="bg-[#F8FAFC] rounded-2xl max-w-5xl w-full max-h-[95vh] flex flex-col overflow-hidden shadow-2xl border border-[#E2E8F0] my-auto"
+        className="bg-[#F8FAFC] rounded-2xl max-w-6xl w-full max-h-[95vh] flex flex-col overflow-hidden shadow-2xl border border-[#E2E8F0] my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Masthead Bar */}
