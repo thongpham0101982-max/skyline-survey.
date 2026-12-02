@@ -2,6 +2,7 @@
 
 import Link from "next/link"
 import { useState, useEffect, useMemo } from "react"
+import { extractMidtermDggkScore } from "@/lib/grading/periodic-score-extractor"
 import {
   GraduationCap,
   User,
@@ -298,10 +299,13 @@ export default function ParentStudentProfilePage({
         entry.compositeScore !== null && entry.compositeScore !== undefined
           ? Number(entry.compositeScore).toFixed(1)
           : null
+      const dggkVal = extractMidtermDggkScore(entry)
       if (period === "KSĐN" || period === "KSDN" || period.includes("ĐẦU NĂM")) item.ksdn = scoreVal
-      else if (period === "GK1" || period.includes("GIỮA KỲ 1") || period.includes("GIỮA KÌ 1")) item.gk1 = scoreVal
+      else if (period === "GK1" || period.includes("GIỮA KỲ 1") || period.includes("GIỮA KÌ 1")) item.gk1 = dggkVal
+      else if (period === "HK1" || period === "HKI") { if (!item.gk1 && dggkVal) item.gk1 = dggkVal }
       else if (period === "CK1" || period.includes("CUỐI KỲ 1") || period.includes("CUỐI KÌ 1")) item.ck1 = scoreVal
-      else if (period === "GK2" || period.includes("GIỮA KỲ 2") || period.includes("GIỮA KÌ 2")) item.gk2 = scoreVal
+      else if (period === "GK2" || period.includes("GIỮA KỲ 2") || period.includes("GIỮA KÌ 2")) item.gk2 = dggkVal
+      else if (period === "HK2" || period === "HKII") { if (!item.gk2 && dggkVal) item.gk2 = dggkVal }
       else if (period === "CK2" || period.includes("CUỐI KỲ 2") || period.includes("CUỐI KÌ 2")) item.ck2 = scoreVal
     })
 
@@ -800,7 +804,7 @@ export default function ParentStudentProfilePage({
                         {cvViewMode === "all" && (
                           <div className="no-print pdf-hide w-full max-w-[210mm] my-6 flex items-center gap-3 text-slate-400 text-xs font-bold">
                             <div className="flex-1 h-px bg-slate-300" />
-                            <span className="px-4 py-1.5 bg-white rounded-full border border-slate-300 shadow-2xs text-slate-700 uppercase tracking-widest text-[11px] font-black flex items-center gap-2">
+                            <span className="px-4 py-1.5 bg-white rounded-full border border-slate-300 shadow-2xs text-slate-700 text-[11px] font-black flex items-center gap-2">
                               <FileText className="w-3.5 h-3.5 text-[#00A19A]" />
                               Ruột Hồ Sơ Năng Lực Học Sinh 360°
                             </span>
@@ -823,13 +827,13 @@ export default function ParentStudentProfilePage({
                                 <div className="flex items-center gap-3.5">
                                   <img src="/logo.png" alt="Sky-Line School" className="h-11 w-auto object-contain" />
                                   <div>
-                                    <div className="font-black text-[11px] tracking-widest text-[#00A19A] uppercase">
+                                    <div className="font-black text-[11px] text-[#00A19A]">
                                       HỆ THỐNG GIÁO DỤC SKY-LINE
                                     </div>
                                     <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase tracking-tight">
                                       HỒ SƠ NĂNG LỰC HỌC SINH
                                     </h2>
-                                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+                                    <p className="text-[10px] font-bold text-slate-400">
                                       Student Comprehensive Profile &amp; Portfolio
                                     </p>
                                   </div>
@@ -927,7 +931,7 @@ export default function ParentStudentProfilePage({
                                       {enrichedStudent.yearTheme && (
                                         <div className="col-span-1 sm:col-span-2 lg:col-span-3 pt-2.5 mt-0.5 border-t border-teal-100/80">
                                           <div className="inline-flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2.5 bg-gradient-to-r from-teal-50/90 via-emerald-50/40 to-transparent px-3.5 py-2 rounded-xl border-l-3 border-[#00A19A]">
-                                            <span className="text-[10px] text-teal-700 font-extrabold uppercase tracking-widest shrink-0">
+                                            <span className="text-[10px] text-teal-700 font-extrabold shrink-0">
                                               ✦ Chủ đề theo Năm học:
                                             </span>
                                             <span className="text-sm font-bold italic text-[#003B3A]">
@@ -1070,8 +1074,8 @@ export default function ParentStudentProfilePage({
                                       }
                                       if (s === "CAN_CO_GANG") {
                                         return (
-                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black bg-orange-100 text-orange-900 border border-orange-300">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                                             <span>Cần cố gắng (25%)</span>
                                           </span>
                                         )
@@ -1095,11 +1099,11 @@ export default function ParentStudentProfilePage({
                                       <div className="space-y-3 print-section-avoid">
                                         <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
                                           <h3 className="text-xs font-black text-[#003B3A] uppercase tracking-wider flex items-center gap-2">
-                                            <div className="w-2.5 h-2.5 rounded-full bg-indigo-500" />
-                                            <Compass className="w-4 h-4 text-indigo-500" />
+                                            <div className="w-2.5 h-2.5 rounded-full bg-teal-500" />
+                                            <Compass className="w-4 h-4 text-teal-500" />
                                             <span>II. CỐ VẤN HỌC TẬP &amp; NHẬT KÝ THEO DÕI MỤC TIÊU</span>
                                           </h3>
-                                          <span className="text-[9px] font-bold text-indigo-800 bg-indigo-50 px-2 py-0.5 rounded border border-indigo-200">
+                                          <span className="text-[9px] font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
                                             GVCN theo dõi &amp; đánh giá
                                           </span>
                                         </div>
