@@ -3,6 +3,7 @@ import { getAdminSession } from "@/lib/session";
 import { prisma } from "@/lib/db";
 import {
   assignOrToggleStageByTeacher,
+  getEligibleSkylineJourneyClassMapForTeacher,
   getTeacherJourneyDashboard,
   reviewStudentStageByTeacher
 } from "@/lib/skyline-journey/service";
@@ -46,15 +47,10 @@ async function assertSpecialSubjectTeacherOrAdmin(session: Awaited<ReturnType<ty
     return { allowed: false as const, teacherId: null, isAdmin: false };
   }
 
-  const activeSpecialCount = await prisma.specialTeachingAssignment.count({
-    where: {
-      teacherId,
-      status: "ACTIVE"
-    }
-  });
+  const eligibleClassMap = await getEligibleSkylineJourneyClassMapForTeacher(teacherId);
 
   return {
-    allowed: activeSpecialCount > 0,
+    allowed: eligibleClassMap.size > 0,
     teacherId,
     isAdmin: false
   };
@@ -70,7 +66,7 @@ export async function GET(req: NextRequest) {
     const access = await assertSpecialSubjectTeacherOrAdmin(session);
     if (!access.allowed) {
       return NextResponse.json(
-        { error: "Tính năng Hành trình Sky-Line chỉ dành cho GVBM được phân công dạy học các môn đặc thù." },
+        { error: "Chức năng Điều phối Hành trình Sky-Line (Giáo dục Tài chính) chỉ dành cho GVCN hoặc GVBM được phân công đúng lớp Tiểu học (Khối 1–5) và môn phụ trách." },
         { status: 403 }
       );
     }
@@ -107,7 +103,7 @@ export async function POST(req: NextRequest) {
     const access = await assertSpecialSubjectTeacherOrAdmin(session);
     if (!access.allowed) {
       return NextResponse.json(
-        { error: "Tính năng Hành trình Sky-Line chỉ dành cho GVBM được phân công dạy học các môn đặc thù." },
+        { error: "Chức năng Điều phối Hành trình Sky-Line (Giáo dục Tài chính) chỉ dành cho GVCN hoặc GVBM được phân công đúng lớp Tiểu học (Khối 1–5) và môn phụ trách." },
         { status: 403 }
       );
     }

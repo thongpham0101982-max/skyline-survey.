@@ -62,9 +62,10 @@ interface SidebarProps {
   isGVCN?: boolean
   isPreschoolTeacher?: boolean
   assignedSpecialSubjects?: string[]
+  hasSkylineJourneyAccess?: boolean
 }
 
-function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, isTTCM = false, isGVCN = false, isPreschoolTeacher = false, assignedSpecialSubjects }: SidebarProps) {
+function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, isTTCM = false, isGVCN = false, isPreschoolTeacher = false, assignedSpecialSubjects, hasSkylineJourneyAccess = false }: SidebarProps) {
   const rawPathname = usePathname()
   const pathname = rawPathname || ""
   const searchParams = useSearchParams()
@@ -1386,7 +1387,8 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
               {(specialSubjectCodes.includes("CXXH") ||
                 specialSubjectCodes.includes("FIN_EDU") ||
                 specialSubjectCodes.includes("GDHN") ||
-                specialSubjectCodes.includes("GDGT")) && (
+                specialSubjectCodes.includes("GDGT") ||
+                hasSkylineJourneyAccess) && (
                 <div className="border-t border-white/10 pt-2">
                   <div
                     onClick={() => toggleTeacherGroup("GROUP_06")}
@@ -1501,7 +1503,8 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
                       </Link>
                     )}
 
-                    {/* Hành trình Sky-Line (Chỉ dành cho GVBM được phân công dạy các môn đặc thù) */}
+                    {/* Hành trình Sky-Line (Chỉ dành cho GVCN lớp Tiểu học 1–5 hoặc GVBM môn Giáo dục Tài chính Khối 1–5) */}
+                    {hasSkylineJourneyAccess && (
                     <Link
                       href="/teacher/special-subjects/skyline-journey"
                       onClick={() => setIsOpen(false)}
@@ -1527,6 +1530,7 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
                         </div>
                       )}
                     </Link>
+                    )}
                   </div>
                 </div>
               )}
