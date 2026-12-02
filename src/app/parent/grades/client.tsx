@@ -865,15 +865,15 @@ export default function ParentGradesClient({
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] p-5 sm:p-7 text-white shadow-xl">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1.5 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[11px] font-black text-teal-100 uppercase tracking-widest">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[11px] font-black text-teal-100">
               <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-              <span>BẢNG ĐIỂM & ĐIỂM KIỂM TRA ĐỊNH KỲ</span>
+              <span>Kết quả học tập định kỳ</span>
             </div>
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-white">
-              Báo Cáo Điểm & Trao Đổi Cùng Thầy Cô GVCN
+              Kết quả học tập & Trao đổi cùng GVCN
             </h1>
             <p className="text-xs sm:text-sm text-teal-100 font-medium">
-              Theo dõi kết quả các kỳ điểm kiểm tra học tập của con em và gửi ý kiến phản hồi, trao đổi trực tiếp với Giáo viên chủ nhiệm.
+              Theo dõi kết quả học tập các kỳ đánh giá của con và gửi ý kiến phản hồi, trao đổi trực tiếp với Giáo viên chủ nhiệm.
             </p>
           </div>
 
