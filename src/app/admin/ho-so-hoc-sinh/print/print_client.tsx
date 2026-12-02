@@ -3,6 +3,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, useMemo, useRef } from "react";
+import { extractMidtermDggkScore } from "@/lib/grading/periodic-score-extractor";
 import {
   Loader2,
   GraduationCap,
@@ -740,7 +741,7 @@ export default function AdminStudentProfilesPrintPage() {
             <button
               onClick={handleExportZip}
               disabled={isExportingZip || isExportingPDF}
-              className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-teal-600 via-indigo-600 to-teal-600 hover:from-teal-600 hover:to-emerald-600 text-white rounded-xl shadow-xs transition-all cursor-pointer font-extrabold"
+              className="flex items-center gap-1.5 px-4 py-2 bg-gradient-to-r from-teal-600 via-teal-600 to-teal-600 hover:from-teal-600 hover:to-emerald-600 text-white rounded-xl shadow-xs transition-all cursor-pointer font-extrabold"
               title="Xuất file nén ZIP: Thư mục theo Lớp, trong lớp là từng file PDF theo Học sinh (Lớp_MaHS_Hovaten.pdf)"
             >
               {isExportingZip ? (
@@ -861,10 +862,13 @@ export default function AdminStudentProfilesPrintPage() {
             const item = periodicMap.get(key)!;
             const period = String(entry.evaluationPeriod || "").toUpperCase().trim();
             const scoreVal = entry.compositeScore !== null && entry.compositeScore !== undefined ? Number(entry.compositeScore).toFixed(1) : null;
+            const dggkVal = extractMidtermDggkScore(entry);
             if (period === "KSĐN" || period === "KSDN" || period.includes("ĐẦU NĂM")) item.ksdn = scoreVal;
-            else if (period === "GK1" || period.includes("GIỮA KỲ 1") || period.includes("GIỮA KÌ 1")) item.gk1 = scoreVal;
+            else if (period === "GK1" || period.includes("GIỮA KỲ 1") || period.includes("GIỮA KÌ 1")) item.gk1 = dggkVal;
+            else if (period === "HK1" || period === "HKI") { if (!item.gk1 && dggkVal) item.gk1 = dggkVal; }
             else if (period === "CK1" || period.includes("CUỐI KỲ 1") || period.includes("CUỐI KÌ 1")) item.ck1 = scoreVal;
-            else if (period === "GK2" || period.includes("GIỮA KỲ 2") || period.includes("GIỮA KÌ 2")) item.gk2 = scoreVal;
+            else if (period === "GK2" || period.includes("GIỮA KỲ 2") || period.includes("GIỮA KÌ 2")) item.gk2 = dggkVal;
+            else if (period === "HK2" || period === "HKII") { if (!item.gk2 && dggkVal) item.gk2 = dggkVal; }
             else if (period === "CK2" || period.includes("CUỐI KỲ 2") || period.includes("CUỐI KÌ 2")) item.ck2 = scoreVal;
           });
 
@@ -932,7 +936,7 @@ export default function AdminStudentProfilesPrintPage() {
                   <div className="space-y-0.5">
                     <span className="font-black text-xs tracking-wider text-[#00A19A] block uppercase">HỆ THỐNG GIÁO DỤC SKY-LINE</span>
                     <h2 className="text-xl font-black text-slate-800 uppercase tracking-tight">Hồ sơ Năng lực Học sinh</h2>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Student Comprehensive Profile &amp; Portfolio</p>
+                    <p className="text-[10px] font-bold text-slate-400">Student Comprehensive Profile &amp; Portfolio</p>
                   </div>
                 </div>
                 <div className="text-right text-xs text-slate-500 font-semibold space-y-0.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
@@ -1001,7 +1005,7 @@ export default function AdminStudentProfilesPrintPage() {
                     {(student.yearTheme || student.academicYear?.theme) && (
                       <div className="col-span-3 pt-2 mt-0.5 border-t border-teal-100/80">
                         <div className="inline-flex items-baseline gap-2.5 bg-gradient-to-r from-teal-50/90 via-emerald-50/40 to-transparent px-3 py-1.5 rounded-lg border-l-3 border-[#00A19A]">
-                          <span className="text-[10px] text-teal-700 font-extrabold uppercase tracking-widest shrink-0">
+                          <span className="text-[10px] text-teal-700 font-extrabold shrink-0">
                             ✦ Chủ đề theo Năm học:
                           </span>
                           <span
@@ -1570,7 +1574,7 @@ export default function AdminStudentProfilesPrintPage() {
                       <Sparkles className="w-4 h-4 text-teal-600" />
                       <span>PHỤ LỤC: KẾT QUẢ ĐÁNH GIÁ NĂNG LỰC TOÀN DIỆN (RADAR 360°)</span>
                     </h3>
-                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Khung 5 Phẩm chất - 10 Năng lực cốt lõi theo CT GDPT 2018</p>
+                    <p className="text-[9px] font-bold text-slate-400">Khung 5 Phẩm chất - 10 Năng lực cốt lõi theo CT GDPT 2018</p>
                   </div>
                   <div className="text-right text-xs text-slate-500 font-semibold space-y-0.5 bg-slate-50 border border-slate-200 px-3 py-1 rounded-xl">
                     <div>Học sinh: <span className="text-[#00A19A] font-black">{student.studentName}</span></div>

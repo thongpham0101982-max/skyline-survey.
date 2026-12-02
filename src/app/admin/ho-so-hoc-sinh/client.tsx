@@ -4,6 +4,7 @@
 
 import { useState, useEffect, useMemo, useRef } from "react"
 import { StudentCompetencyPortfolio } from "@/components/competency/StudentCompetencyPortfolio"
+import { extractMidtermDggkScore } from "@/lib/grading/periodic-score-extractor"
 import { 
   Users, Loader2, User, UserCheck, Award, Trophy, Medal, Sparkles, Compass, 
   FileText, BookOpen, MessageSquare, ClipboardCheck, ArrowLeftRight,
@@ -590,7 +591,7 @@ export function StudentProfilesAdminClient({
       {/* 1. Selector Bar (Admin filters) */}
       <div className="bg-white border border-slate-200/80 shadow-xs rounded-2xl p-5 space-y-5">
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-          <div className="flex items-center gap-2.5 text-xs font-black text-slate-800 uppercase tracking-wider">
+          <div className="flex items-center gap-2.5 text-xs font-black text-slate-800">
             <div className="p-1.5 bg-[#00A19A]/10 text-[#00A19A] rounded-lg">
               <Building2 className="w-4 h-4" />
             </div>
@@ -605,7 +606,7 @@ export function StudentProfilesAdminClient({
           
           {/* Year selector */}
           <div className="flex flex-col space-y-1.5">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1">
+            <label className="text-[11px] font-black text-slate-400 flex items-center gap-1">
               <Calendar className="w-3.5 h-3.5 text-[#00A19A]" />
               Năm học
             </label>
@@ -622,7 +623,7 @@ export function StudentProfilesAdminClient({
 
           {/* School Block selector */}
           <div className="flex flex-col space-y-1.5">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1">
+            <label className="text-[11px] font-black text-slate-400 flex items-center gap-1">
               <School className="w-3.5 h-3.5 text-[#00A19A]" />
               Bậc học
             </label>
@@ -646,7 +647,7 @@ export function StudentProfilesAdminClient({
 
           {/* Campus selector */}
           <div className="flex flex-col space-y-1.5">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1">
+            <label className="text-[11px] font-black text-slate-400 flex items-center gap-1">
               <Building2 className="w-3.5 h-3.5 text-[#00A19A]" />
               Cơ sở
             </label>
@@ -664,7 +665,7 @@ export function StudentProfilesAdminClient({
 
           {/* Grade selector */}
           <div className="flex flex-col space-y-1.5">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1">
+            <label className="text-[11px] font-black text-slate-400 flex items-center gap-1">
               <Layers className="w-3.5 h-3.5 text-[#00A19A]" />
               Khối lớp
             </label>
@@ -683,7 +684,7 @@ export function StudentProfilesAdminClient({
 
           {/* Class selector */}
           <div className="flex flex-col space-y-1.5">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1">
+            <label className="text-[11px] font-black text-slate-400 flex items-center gap-1">
               <GraduationCap className="w-3.5 h-3.5 text-[#00A19A]" />
               Lớp học
             </label>
@@ -701,7 +702,7 @@ export function StudentProfilesAdminClient({
 
           {/* Student Type selector */}
           <div className="flex flex-col space-y-1.5">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider flex items-center gap-1">
+            <label className="text-[11px] font-black text-slate-400 flex items-center gap-1">
               <Sparkles className="w-3.5 h-3.5 text-[#00A19A]" />
               Diện học sinh
             </label>
@@ -738,7 +739,7 @@ export function StudentProfilesAdminClient({
             <button
               onClick={() => handleBatchPdfExport("class", true)}
               disabled={selectedClassId === "all"}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-teal-600 via-indigo-600 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer shadow-xs font-bold"
+              className="flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-teal-600 via-teal-600 to-teal-600 hover:from-teal-600 hover:to-teal-700 text-white rounded-xl disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer shadow-xs font-bold"
               title="Xuất theo lớp thành thư mục ZIP, bên trong là từng file PDF theo từng học sinh (Lớp_MaHS_Hovaten.pdf)"
             >
               <FolderArchive className="w-3.5 h-3.5" />
@@ -792,7 +793,7 @@ export function StudentProfilesAdminClient({
                 {selectedStudent?.studentName ? selectedStudent.studentName.split(" ").pop()?.charAt(0) : "H"}
               </div>
               <div className="text-left">
-                <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider block">Học sinh đang xem:</span>
+                <span className="text-[11px] text-slate-400 font-bold block">Học sinh đang xem:</span>
                 <span className="font-extrabold text-slate-900 group-hover:text-[#00A19A] text-xs transition-colors">
                   {selectedStudent?.studentName || "Chọn học sinh..."}
                   {selectedStudent?.studentCode && (
@@ -807,7 +808,7 @@ export function StudentProfilesAdminClient({
             {isStudentDropdownOpen && (
               <div className="absolute left-0 top-full mt-2 w-84 max-w-[92vw] bg-white border border-slate-200 rounded-2xl shadow-xl z-50 p-3 space-y-2.5 animate-in fade-in zoom-in-95 duration-100">
                 <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
-                  <span className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="text-xs font-black text-slate-800 flex items-center gap-1.5">
                     <Users className="w-3.5 h-3.5 text-[#00A19A]" />
                     Chọn học sinh
                   </span>
@@ -961,7 +962,7 @@ export function StudentProfilesAdminClient({
             <div className="flex items-center justify-between pb-3 border-b border-slate-200">
               <div className="flex items-center gap-2">
                 <Users className="w-5 h-5 text-[#00A19A]" />
-                <h3 className="font-black text-sm text-slate-900 uppercase tracking-wider">Danh sách học sinh</h3>
+                <h3 className="font-black text-sm text-slate-900">Danh sách học sinh</h3>
               </div>
               <button
                 type="button"
@@ -1063,7 +1064,7 @@ export function StudentProfilesAdminClient({
           <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs space-y-4">
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
-                <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <h3 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
                   <Users className="w-4 h-4 text-[#00A19A]" />
                   Danh sách Học sinh
                 </h3>
@@ -1095,7 +1096,7 @@ export function StudentProfilesAdminClient({
               {loadingStudents ? (
                 <div className="flex flex-col items-center justify-center py-10 space-y-2">
                   <Loader2 className="w-6 h-6 text-[#00A19A] animate-spin opacity-60" />
-                  <span className="text-[10px] text-slate-400 font-bold uppercase">Đang tải...</span>
+                  <span className="text-[11px] text-slate-400 font-bold">Đang tải...</span>
                 </div>
               ) : filteredStudentsList.length === 0 ? (
                 <div className="text-[10px] text-slate-400 font-semibold italic text-center py-8">
@@ -1192,12 +1193,12 @@ export function StudentProfilesAdminClient({
                         {selectedStudent?.studentName}
                       </h3>
                       {selectedStudent?.className && (
-                        <span className="bg-teal-50 text-[#00A19A] border border-teal-200/80 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider">
+                        <span className="bg-teal-50 text-[#00A19A] border border-teal-200/80 px-2.5 py-0.5 rounded-full text-[11px] font-black">
                           Lớp {selectedStudent.className}
                         </span>
                       )}
                       {selectedStudent?.studentType === "GIAO_LUU" ? (
-                        <span className="inline-flex items-center gap-1 bg-teal-50 text-teal-800 border border-teal-400 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider shadow-2xs">
+                        <span className="inline-flex items-center gap-1 bg-teal-50 text-teal-800 border border-teal-400 px-2.5 py-0.5 rounded-full text-[11px] font-black shadow-2xs">
                           <Sparkles className="w-3 h-3 text-teal-800" />
                           Học sinh Giao lưu
                         </span>
@@ -1328,7 +1329,7 @@ export function StudentProfilesAdminClient({
                       const targetParam = targetClassId ? `&classId=${targetClassId}` : "";
                       window.open(`/admin/ho-so-hoc-sinh/print?type=class${targetParam}&academicYearId=${selectedYearId}&mode=${cvViewMode === 'cover' ? 'cover' : (cvViewMode === 'content' ? 'content' : 'all')}&autoexportzip=1`, "_blank");
                     }}
-                    className="flex items-center gap-1.5 bg-gradient-to-r from-teal-600 via-indigo-600 to-[#00A19A] hover:from-teal-600 hover:to-teal-800 text-white px-3.5 py-1.5 rounded-xl text-xs font-black shadow-xs hover:shadow-md transition-all cursor-pointer transform active:scale-95"
+                    className="flex items-center gap-1.5 bg-gradient-to-r from-teal-600 via-teal-600 to-[#00A19A] hover:from-teal-600 hover:to-teal-800 text-white px-3.5 py-1.5 rounded-xl text-xs font-black shadow-xs hover:shadow-md transition-all cursor-pointer transform active:scale-95"
                     title="Xuất theo lớp thành thư mục ZIP, bên trong là từng file PDF theo từng học sinh (Lớp_MaHS_Hovaten.pdf)"
                   >
                     <FolderArchive className="w-3.5 h-3.5 text-teal-700" />
@@ -1467,7 +1468,7 @@ export function StudentProfilesAdminClient({
                           {(cvViewMode === "all" || cvViewMode === "cover") && (
                             <div id="a4-student-cover-wrapper" className="w-full max-w-[210mm] mb-8 space-y-3">
                               <div className="flex items-center justify-between px-2 text-xs font-bold text-slate-500">
-                                <span className="flex items-center gap-1.5 text-[#003B3A] font-extrabold uppercase tracking-wider text-[11px]">
+                                <span className="flex items-center gap-1.5 text-[#003B3A] font-extrabold text-[11px]">
                                   <GraduationCap className="w-4 h-4 text-[#00A19A]" />
                                   Trang Bìa Hồ Sơ Học Sinh (Khổ A4)
                                 </span>
@@ -1483,7 +1484,7 @@ export function StudentProfilesAdminClient({
                           {cvViewMode === "all" && (
                             <div className="no-print pdf-hide w-full max-w-[210mm] my-6 flex items-center gap-3 text-slate-400 text-xs font-bold">
                               <div className="flex-1 h-px bg-slate-300" />
-                              <span className="px-4 py-1.5 bg-white rounded-full border border-slate-300 shadow-2xs text-slate-700 uppercase tracking-widest text-[11px] font-black flex items-center gap-2">
+                              <span className="px-4 py-1.5 bg-white rounded-full border border-slate-300 shadow-2xs text-slate-700 text-[11px] font-black flex items-center gap-2">
                                 <FileText className="w-3.5 h-3.5 text-[#00A19A]" />
                                 Ruột Hồ Sơ Năng Lực Học Sinh 360°
                               </span>
@@ -1503,9 +1504,9 @@ export function StudentProfilesAdminClient({
                               <div className="flex items-center gap-3.5">
                                 <img src="/logo.png" alt="Sky-Line School" className="h-11 w-auto object-contain" />
                                 <div>
-                                  <div className="font-black text-[11px] tracking-widest text-[#00A19A] uppercase">HỆ THỐNG GIÁO DỤC SKY-LINE</div>
-                                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 uppercase tracking-tight">HỒ SƠ NĂNG LỰC HỌC SINH</h2>
-                                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Student Comprehensive Profile &amp; Portfolio</p>
+                                  <div className="font-black text-[11px] text-[#00A19A]">HỆ THỐNG GIÁO DỤC SKY-LINE</div>
+                                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">HỒ SƠ NĂNG LỰC HỌC SINH</h2>
+                                  <p className="text-[10px] font-bold text-slate-400">Student Comprehensive Profile &amp; Portfolio</p>
                                 </div>
                               </div>
                               <div className="bg-slate-50 border border-slate-200/80 px-4 py-2 rounded-2xl text-right text-xs font-semibold text-slate-600 self-start sm:self-auto shadow-2xs">
@@ -1519,7 +1520,7 @@ export function StudentProfilesAdminClient({
 
                               {/* SECTION I: THÔNG TIN HỌC SINH */}
                               <div className="bg-slate-50/80 p-5 rounded-2xl border border-slate-200/80 space-y-4">
-                                <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2 border-b border-slate-200/60 pb-2.5">
+                                <h3 className="text-xs font-black text-slate-800 flex items-center gap-2 border-b border-slate-200/60 pb-2.5">
                                   <div className="w-2.5 h-2.5 rounded-full bg-[#00A19A]" />
                                   <User className="w-4 h-4 text-[#00A19A]" />
                                   I. THÔNG TIN HỌC SINH
@@ -1583,27 +1584,27 @@ export function StudentProfilesAdminClient({
                                   </div>
                                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs font-semibold text-slate-700 w-full pt-1">
                                     <div className="space-y-0.5">
-                                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Họ và tên</span>
+                                      <span className="text-[11px] text-slate-400 font-bold block">Họ và tên</span>
                                       <span className="font-black text-slate-900 text-sm block">{selectedStudent?.studentName}</span>
                                     </div>
                                     <div className="space-y-0.5">
-                                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Mã học sinh</span>
+                                      <span className="text-[11px] text-slate-400 font-bold block">Mã học sinh</span>
                                       <span className="font-mono font-black text-[#00A19A] text-sm block">{selectedStudent?.studentCode}</span>
                                     </div>
                                     <div className="space-y-0.5">
-                                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Lớp học</span>
+                                      <span className="text-[11px] text-slate-400 font-bold block">Lớp học</span>
                                       <span className="font-bold text-slate-800 text-sm block">{selectedStudent?.className}</span>
                                     </div>
                                     <div className="space-y-0.5">
-                                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Ngày sinh</span>
+                                      <span className="text-[11px] text-slate-400 font-bold block">Ngày sinh</span>
                                       <span className="font-bold text-slate-800 block">{selectedStudent?.dob || 'N/A'}</span>
                                     </div>
                                     <div className="space-y-0.5">
-                                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Giới tính</span>
+                                      <span className="text-[11px] text-slate-400 font-bold block">Giới tính</span>
                                       <span className="font-bold text-slate-800 block">{selectedStudent?.gender || 'N/A'}</span>
                                     </div>
                                     <div className="space-y-0.5">
-                                      <span className="text-[10px] text-slate-400 font-bold uppercase block">Giáo viên chủ nhiệm (GVCN)</span>
+                                      <span className="text-[11px] text-slate-400 font-bold block">Giáo viên chủ nhiệm (GVCN)</span>
                                       <span className="font-bold text-teal-700 block">
                                         {(() => {
                                           if (selectedStudent?.homeroomTeacherName && selectedStudent.homeroomTeacherName !== "Chưa phân công") {
@@ -1626,7 +1627,7 @@ export function StudentProfilesAdminClient({
                                     {(selectedStudent?.yearTheme || selectedStudent?.academicYear?.theme) && (
                                       <div className="col-span-1 sm:col-span-2 lg:col-span-3 pt-2.5 mt-0.5 border-t border-teal-100/80">
                                         <div className="inline-flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2.5 bg-gradient-to-r from-teal-50/90 via-emerald-50/40 to-transparent px-3.5 py-2 rounded-xl border-l-3 border-[#00A19A]">
-                                          <span className="text-[10px] text-teal-700 font-extrabold uppercase tracking-widest shrink-0">
+                                          <span className="text-[10px] text-teal-700 font-extrabold shrink-0">
                                             ✦ Chủ đề theo Năm học:
                                           </span>
                                           <span
@@ -1663,10 +1664,13 @@ export function StudentProfilesAdminClient({
                                   const item = periodicMap.get(key)!;
                                   const period = String(entry.evaluationPeriod || "").toUpperCase().trim();
                                   const scoreVal = entry.compositeScore !== null && entry.compositeScore !== undefined ? Number(entry.compositeScore).toFixed(1) : null;
+                                  const dggkVal = extractMidtermDggkScore(entry);
                                   if (period === "KSĐN" || period === "KSDN" || period.includes("ĐẦU NĂM")) item.ksdn = scoreVal;
-                                  else if (period === "GK1" || period.includes("GIỮA KỲ 1") || period.includes("GIỮA KÌ 1")) item.gk1 = scoreVal;
+                                  else if (period === "GK1" || period.includes("GIỮA KỲ 1") || period.includes("GIỮA KÌ 1")) item.gk1 = dggkVal;
+                                  else if (period === "HK1" || period === "HKI") { if (!item.gk1 && dggkVal) item.gk1 = dggkVal; }
                                   else if (period === "CK1" || period.includes("CUỐI KỲ 1") || period.includes("CUỐI KÌ 1")) item.ck1 = scoreVal;
-                                  else if (period === "GK2" || period.includes("GIỮA KỲ 2") || period.includes("GIỮA KÌ 2")) item.gk2 = scoreVal;
+                                  else if (period === "GK2" || period.includes("GIỮA KỲ 2") || period.includes("GIỮA KÌ 2")) item.gk2 = dggkVal;
+                                  else if (period === "HK2" || period === "HKII") { if (!item.gk2 && dggkVal) item.gk2 = dggkVal; }
                                   else if (period === "CK2" || period.includes("CUỐI KỲ 2") || period.includes("CUỐI KÌ 2")) item.ck2 = scoreVal;
                                 });
 
@@ -1820,7 +1824,7 @@ export function StudentProfilesAdminClient({
               return (
                 <div className="space-y-3 print-section-avoid">
                   <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
-                    <h3 className="text-xs font-black text-[#003B3A] uppercase tracking-wider flex items-center gap-2">
+                    <h3 className="text-xs font-black text-[#003B3A] flex items-center gap-2">
                       <div className="w-2.5 h-2.5 rounded-full bg-[#003B3A]" />
                       <Compass className="w-4 h-4 text-teal-700" />
                       <span>II. CỐ VẤN HỌC TẬP &amp; NHẬT KÝ THEO DÕI MỤC TIÊU</span>
@@ -1924,7 +1928,7 @@ export function StudentProfilesAdminClient({
                                     {/* SECTION III: KẾT QUẢ HỌC TẬP VĂN HÓA (MOET) */}
                                      {(sectionVisibility.moetPeriodicGrades || sectionVisibility.moetTermGrades) && (
                                        <div className="space-y-4">
-                                         <h3 className="text-xs font-black text-[#003B3A] uppercase tracking-wider flex items-center justify-between border-b border-slate-100 pb-2">
+                                         <h3 className="text-xs font-black text-[#003B3A] flex items-center justify-between border-b border-slate-100 pb-2">
                                            <div className="flex items-center gap-2">
                                              <div className="w-2.5 h-2.5 rounded-full bg-[#00A19A]" />
                                              <ClipboardCheck className="w-4 h-4 text-[#00A19A]" />
@@ -1938,7 +1942,7 @@ export function StudentProfilesAdminClient({
                                          {sectionVisibility.moetPeriodicGrades && (
                                       <div className="space-y-1.5">
                                         {/* Bảng 1: Kết quả kiểm tra định kỳ (KSĐN, GK1, CK1, GK2, CK2) */}
-                                        <div className="flex items-center justify-between text-[11px] font-black text-slate-800 uppercase tracking-wide">
+                                        <div className="flex items-center justify-between text-[11px] font-black text-slate-800 tracking-wide">
                                           <span>1. Điểm kiểm tra định kỳ (KSĐN, GK1, CK1, GK2, CK2)</span>
                                           <span className="text-[10px] font-normal text-slate-400">Thang điểm 10</span>
                                         </div>
@@ -1982,7 +1986,7 @@ export function StudentProfilesAdminClient({
                                          {sectionVisibility.moetTermGrades && (
                                       <div className="space-y-1.5 pt-2">
                                         {/* Bảng 2: Bảng điểm Học tập tổng kết (CK1 / HK1, CK2 / HK2, Cả năm) */}
-                                        <div className="flex items-center justify-between text-[11px] font-black text-slate-800 uppercase tracking-wide">
+                                        <div className="flex items-center justify-between text-[11px] font-black text-slate-800 tracking-wide">
                                           <span>2. Bảng điểm Học tập tổng kết (CK1, CK2, Cả năm)</span>
                                           <span className="text-[10px] font-normal text-slate-400">Kết quả Học bạ</span>
                                         </div>
@@ -2020,28 +2024,28 @@ export function StudentProfilesAdminClient({
                                         {/* Thẻ Đánh giá & Xếp loại Học tập Tổng thể */}
                                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
                                           <div className="bg-teal-50/50 border border-teal-150 p-2.5 rounded-xl text-center shadow-2xs">
-                                            <div className="text-[10px] text-teal-800 font-black uppercase">Điểm TB (GPA)</div>
+                                            <div className="text-[11px] text-teal-800 font-black">Điểm TB (GPA)</div>
                                             <div className="text-base font-black text-slate-900 mt-0.5">
                                               {sumCN?.gpa ? Number(sumCN.gpa).toFixed(1) : sumHK1?.gpa ? Number(sumHK1.gpa).toFixed(1) : "—"}
                                             </div>
                                             <div className="text-[9px] text-slate-400 font-semibold">Cả năm</div>
                                           </div>
                                           <div className="bg-teal-50/50 border border-teal-150 p-2.5 rounded-xl text-center shadow-2xs">
-                                            <div className="text-[10px] text-teal-800 font-black uppercase">Học lực (KQHT)</div>
+                                            <div className="text-[11px] text-teal-800 font-black">Học lực (KQHT)</div>
                                             <div className="text-base font-black text-teal-700 mt-0.5">
                                               {sumCN?.academicRating || sumHK1?.academicRating || "—"}
                                             </div>
                                             <div className="text-[9px] text-slate-400 font-semibold">Theo quy định BGD</div>
                                           </div>
                                           <div className="bg-teal-50/50 border border-teal-150 p-2.5 rounded-xl text-center shadow-2xs">
-                                            <div className="text-[10px] text-teal-800 font-black uppercase">Rèn luyện (Hạnh kiểm)</div>
+                                            <div className="text-[11px] text-teal-800 font-black">Rèn luyện (Hạnh kiểm)</div>
                                             <div className="text-base font-black text-emerald-700 mt-0.5">
                                               {sumCN?.conductRating || sumHK1?.conductRating || "—"}
                                             </div>
                                             <div className="text-[9px] text-slate-400 font-semibold">Đánh giá GVCN</div>
                                           </div>
                                           <div className="bg-teal-50/50 border border-teal-150 p-2.5 rounded-xl text-center shadow-2xs">
-                                            <div className="text-[10px] text-amber-700 font-black uppercase">Khen thưởng</div>
+                                            <div className="text-[11px] text-amber-700 font-black">Khen thưởng</div>
                                             <div className="text-base font-black text-amber-800 mt-0.5 truncate" title={sumCN?.reward || sumHK1?.reward || "—"}>
                                               {sumCN?.reward || sumHK1?.reward || "—"}
                                             </div>
@@ -2074,7 +2078,7 @@ export function StudentProfilesAdminClient({
                                      {/* SECTION V: THÀNH TÍCH & KHEN THƯỞNG CỦA HỌC SINH */}
                                      {sectionVisibility.achievements && (
 <div className="space-y-3">
-                                      <h3 className="text-xs font-black text-[#003B3A] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
+                                      <h3 className="text-xs font-black text-[#003B3A] flex items-center gap-2 border-b border-slate-100 pb-2">
                                         <div className="w-2.5 h-2.5 rounded-full bg-amber-500" />
                                         <Award className="w-4 h-4 text-amber-500" />
                                         VI. THÀNH TÍCH &amp; BẢNG VÀNG KHEN THƯỞNG
@@ -2162,7 +2166,7 @@ export function StudentProfilesAdminClient({
                                      {/* SECTION VI: HOẠT ĐỘNG TRẢI NGHIỆM */}
                                      {sectionVisibility.experientialActivities && (
 <div className="space-y-3">
-                                      <h3 className="text-xs font-black text-[#003B3A] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
+                                      <h3 className="text-xs font-black text-[#003B3A] flex items-center gap-2 border-b border-slate-100 pb-2">
                                         <div className="w-2.5 h-2.5 rounded-full bg-sky-500" />
                                         <BookOpen className="w-4 h-4 text-sky-500" />
                                         VI. HOẠT ĐỘNG TRẢI NGHIỆM
@@ -2198,12 +2202,12 @@ export function StudentProfilesAdminClient({
                                                     {act.educationalContent || act.deliverables || act.themeAxisName || '—'}
                                                   </td>
                                                   <td className="py-3 px-3 text-center">
-                                                    <span className="inline-block bg-[#00A19A]/10 text-[#003B3A] border border-[#00A19A]/20 px-2 py-0.5 rounded text-[10px] font-black uppercase">
+                                                    <span className="inline-block bg-[#00A19A]/10 text-[#003B3A] border border-[#00A19A]/20 px-2 py-0.5 rounded text-[11px] font-black">
                                                       {act.role || 'Thành viên'}
                                                     </span>
                                                   </td>
                                                   <td className="py-3 px-3 text-center">
-                                                    <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">
+                                                    <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[11px] font-black">
                                                       {act.evalLevel || 'Đạt'}
                                                     </span>
                                                   </td>
@@ -2219,7 +2223,7 @@ export function StudentProfilesAdminClient({
                                      {/* SECTION VIII: NHẬN XÉT NỔI BẬT ĐỊNH KỲ TỪ GIÁO VIÊN CHỦ NHIỆM */}
                                      {sectionVisibility.homeroomTeacherComment && (
 <div className="space-y-3">
-                                      <h3 className="text-xs font-black text-[#003B3A] uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
+                                      <h3 className="text-xs font-black text-[#003B3A] flex items-center gap-2 border-b border-slate-100 pb-2">
                                         <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
                                         <MessageSquare className="w-4 h-4 text-emerald-600" />
                                         VIII. NHẬN XÉT NỔI BẬT ĐỊNH KỲ TỪ GIÁO VIÊN CHỦ NHIỆM
@@ -2245,7 +2249,7 @@ export function StudentProfilesAdminClient({
                                         {/* Cột 1: Học sinh */}
                                         <div className="space-y-16">
                                           <div>
-                                            <div className="font-bold text-xs uppercase text-slate-700 tracking-wider">HỌC SINH CAM KẾT</div>
+                                            <div className="font-bold text-xs text-slate-700">HỌC SINH CAM KẾT</div>
                                             <div className="text-[10px] text-slate-400 italic">(Ký &amp; ghi rõ họ tên)</div>
                                           </div>
                                           <div className="font-black text-xs text-slate-900">
@@ -2256,7 +2260,7 @@ export function StudentProfilesAdminClient({
                                         {/* Cột 2: GVCN */}
                                         <div className="space-y-16">
                                           <div>
-                                            <div className="font-bold text-xs uppercase text-slate-700 tracking-wider">CỐ VẤN / GVCN</div>
+                                            <div className="font-bold text-xs text-slate-700">CỐ VẤN / GVCN</div>
                                             <div className="text-[10px] text-slate-400 italic">(Ký &amp; ghi rõ họ tên)</div>
                                           </div>
                                           <div className="font-black text-xs text-[#00A19A]">
@@ -2267,10 +2271,10 @@ export function StudentProfilesAdminClient({
                                         {/* Cột 3: BGH */}
                                         <div className="space-y-16">
                                           <div>
-                                            <div className="font-bold text-xs uppercase text-slate-700 tracking-wider">BAN GIÁM HIỆU PHÊ DUYỆT</div>
+                                            <div className="font-bold text-xs text-slate-700">BAN GIÁM HIỆU PHÊ DUYỆT</div>
                                             <div className="text-[10px] text-slate-400 italic">(Ký, đóng dấu &amp; ghi rõ họ tên)</div>
                                           </div>
-                                          <div className="font-black text-xs text-slate-800 uppercase">
+                                          <div className="font-black text-xs text-slate-800">
                                             HIỆU TRƯỞNG / GĐCS SKY-LINE
                                           </div>
                                         </div>
@@ -2288,8 +2292,8 @@ export function StudentProfilesAdminClient({
                                             <div className="flex items-center gap-3">
                                               <div className="w-3 h-3 rounded-full bg-[#00A19A]" />
                                               <div>
-                                                <span className="text-[10px] font-black uppercase text-[#00A19A] tracking-wider block">PHỤ LỤC HỒ SƠ</span>
-                                                <h3 className="text-xs sm:text-sm font-black text-[#003B3A] uppercase tracking-wider flex items-center gap-2">
+                                                <span className="text-[11px] font-black text-[#00A19A] block">PHỤ LỤC HỒ SƠ</span>
+                                                <h3 className="text-xs sm:text-sm font-black text-[#003B3A] flex items-center gap-2">
                                                   <Sparkles className="w-4 h-4 text-teal-600" />
                                                   <span>PHỤ LỤC: KẾT QUẢ ĐÁNH GIÁ NĂNG LỰC TOÀN DIỆN (RADAR 360°)</span>
                                                 </h3>
@@ -2326,7 +2330,7 @@ export function StudentProfilesAdminClient({
                                         <div className="mt-8 pt-6 border-t-2 border-dashed border-teal-300 space-y-4">
                                           <div className="flex items-center gap-3 bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 p-4 rounded-2xl no-print">
                                             <div className="w-3 h-3 rounded-full bg-[#003B3A]" />
-                                            <h3 className="text-xs sm:text-sm font-black text-[#003B3A] uppercase tracking-wider flex items-center gap-2">
+                                            <h3 className="text-xs sm:text-sm font-black text-[#003B3A] flex items-center gap-2">
                                               <ClipboardCheck className="w-4 h-4 text-[#008B85]" />
                                               <span>BÁO CÁO PHỎNG VẤN ĐỊNH HƯỚNG HỌC SINH &amp; TRAO ĐỔI PHHS</span>
                                             </h3>
@@ -2689,13 +2693,13 @@ return (
                         <div className="space-y-6 animate-in fade-in duration-300">
                           <div className="border-b border-slate-100 pb-3 flex justify-between items-center flex-wrap gap-2">
                             <div>
-                              <h4 className="text-sm font-black text-slate-805 uppercase tracking-wide flex items-center gap-2">
+                              <h4 className="text-sm font-black text-slate-805 tracking-wide flex items-center gap-2">
                                 <FileText className="w-4 h-4 text-[#00A19A]" />
                                 Kết quả Học tập Văn hóa (MOET)
                               </h4>
                               <p className="text-[10px] text-slate-400 font-bold mt-0.5">Bảng điểm môn học &amp; Đánh giá xếp loại tổng kết định kỳ</p>
                             </div>
-                            <span className="bg-teal-50 text-[#00A19A] border border-teal-100 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider">
+                            <span className="bg-teal-50 text-[#00A19A] border border-teal-100 px-3 py-1 rounded-full text-[11px] font-black">
                               Năm học: {selectedStudent?.yearName || activeYearName}
                             </span>
                           </div>
@@ -2708,7 +2712,7 @@ return (
                           ) : (
                             <div className="space-y-6">
                               <div className="space-y-3">
-                                <h5 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-1.5">
+                                <h5 className="text-xs font-black text-slate-800 flex items-center gap-1.5 border-b border-slate-100 pb-1.5">
                                   <GraduationCap className="w-4 h-4 text-[#00A19A]" />
                                   Tổng kết Đánh giá &amp; Xếp loại Học tập
                                 </h5>
@@ -2717,7 +2721,7 @@ return (
                                   {/* HK1 Card */}
                                   <div className="bg-white border border-slate-200/90 rounded-2xl p-4 space-y-3 shadow-2xs">
                                     <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                                      <span className="text-xs font-black text-slate-800 uppercase tracking-wider">Học kỳ 1</span>
+                                      <span className="text-xs font-black text-slate-800">Học kỳ 1</span>
                                       <span className="text-[9px] font-extrabold text-[#00A19A] bg-teal-50 px-2 py-0.5 rounded-full border border-teal-100">HK1</span>
                                     </div>
                                     <div className="space-y-2 text-xs font-semibold text-slate-600">
@@ -2772,7 +2776,7 @@ return (
                                   {/* HK2 Card */}
                                   <div className="bg-white border border-slate-200/90 rounded-2xl p-4 space-y-3 shadow-2xs">
                                     <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                                      <span className="text-xs font-black text-slate-800 uppercase tracking-wider">Học kỳ 2</span>
+                                      <span className="text-xs font-black text-slate-800">Học kỳ 2</span>
                                       <span className="text-[9px] font-extrabold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200">HK2</span>
                                     </div>
                                     <div className="space-y-2 text-xs font-semibold text-slate-600">
@@ -2827,7 +2831,7 @@ return (
                                   {/* CN Card */}
                                   <div className="bg-gradient-to-br from-teal-50/40 to-slate-50 border border-teal-200/80 rounded-2xl p-4 space-y-3 shadow-2xs">
                                     <div className="flex items-center justify-between border-b border-teal-100 pb-2">
-                                      <span className="text-xs font-black text-[#00A19A] uppercase tracking-wider">Cả Năm</span>
+                                      <span className="text-xs font-black text-[#00A19A]">Cả Năm</span>
                                       <span className="text-[9px] font-extrabold text-white bg-[#00A19A] px-2.5 py-0.5 rounded-full shadow-2xs">CẢ NĂM</span>
                                     </div>
                                     <div className="space-y-2 text-xs font-semibold text-slate-600">
@@ -2858,7 +2862,7 @@ return (
                               </div>
 
                               <div className="space-y-3">
-                                <h5 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5 border-b border-slate-100 pb-1.5">
+                                <h5 className="text-xs font-black text-slate-800 flex items-center gap-1.5 border-b border-slate-100 pb-1.5">
                                   <BookOpen className="w-4 h-4 text-[#00A19A]" />
                                   Bảng điểm Chi tiết Các Môn học
                                 </h5>
@@ -2930,9 +2934,9 @@ return (
                     {activeTab === "entrance" && (
                       <div className="space-y-6 animate-in fade-in duration-300">
                         <div className="border-b border-slate-100 pb-3 flex justify-between items-center">
-                          <h4 className="text-sm font-black text-slate-805 uppercase tracking-wide">Kết quả khảo sát đầu vào</h4>
+                          <h4 className="text-sm font-black text-slate-805 tracking-wide">Kết quả khảo sát đầu vào</h4>
                           {selectedStudent.entranceSurvey?.type && (
-                            <span className="bg-teal-50 text-[#00A19A] border border-teal-100 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider">
+                            <span className="bg-teal-50 text-[#00A19A] border border-teal-100 px-3 py-1 rounded-full text-[11px] font-black">
                               Hệ {selectedStudent.entranceSurvey.type}
                             </span>
                           )}
@@ -3069,29 +3073,29 @@ return (
                                       <h5 className="text-xs font-black text-slate-700">Điểm số các môn khảo sát:</h5>
                                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                                         <div className="bg-[#00A19A]/5 border border-[#00A19A]/20 p-3.5 rounded-xl text-center">
-                                          <div className="text-[10px] text-[#00A19A] font-bold uppercase tracking-wider">Toán</div>
+                                          <div className="text-[11px] text-[#00A19A] font-bold">Toán</div>
                                           <div className="text-2xl font-extrabold text-slate-805 mt-1">{mathVal !== null && mathVal !== undefined ? mathVal : "—"}</div>
                                           <div className="text-[9px] text-slate-400 font-bold">Thang 10</div>
                                         </div>
                                         <div className="bg-teal-50/30 border border-teal-200 p-3.5 rounded-xl text-center">
-                                          <div className="text-[10px] text-teal-800 font-bold uppercase tracking-wider">Ngữ văn</div>
+                                          <div className="text-[11px] text-teal-800 font-bold">Ngữ văn</div>
                                           <div className="text-2xl font-extrabold text-slate-850 mt-1">{litVal !== null && litVal !== undefined ? litVal : "—"}</div>
                                           <div className="text-[9px] text-slate-400 font-bold">Thang 10</div>
                                         </div>
                                         <div className="bg-sky-50/30 border border-sky-100 p-3.5 rounded-xl text-center">
-                                          <div className="text-[10px] text-sky-655 font-bold uppercase tracking-wider">Anh viết</div>
+                                          <div className="text-[11px] text-sky-655 font-bold">Anh viết</div>
                                           <div className="text-2xl font-extrabold text-slate-850 mt-1">{writtenDisplay}</div>
                                           <div className="text-[9px] text-slate-400 font-bold">{isGrade1 ? "Không thi (K1)" : "Thang 10"}</div>
                                         </div>
                                         <div className="bg-sky-50/20 border border-sky-100/60 p-3.5 rounded-xl text-center">
-                                          <div className="text-[10px] text-sky-655 font-bold uppercase tracking-wider">Anh nói</div>
+                                          <div className="text-[11px] text-sky-655 font-bold">Anh nói</div>
                                           <div className="text-2xl font-extrabold text-slate-850 mt-1">{oralDisplay}</div>
                                           <div className="text-[9px] text-slate-400 font-bold">Thang 10</div>
                                         </div>
                                       </div>
                                       {oralComment && (
                                         <div className="bg-slate-50 border border-slate-200 p-3 rounded-xl">
-                                          <div className="text-[10px] font-black text-sky-700 uppercase tracking-wider mb-1">Nhận xét Tiếng Anh Nói</div>
+                                          <div className="text-[11px] font-black text-sky-700 mb-1">Nhận xét Tiếng Anh Nói</div>
                                           <p className="text-xs text-slate-655 font-semibold leading-relaxed italic">"${oralComment}"</p>
                                         </div>
                                       )}
@@ -3120,7 +3124,7 @@ return (
                                         return (
                                           <div className="bg-amber-50/40 border border-amber-200/50 p-4 rounded-xl space-y-3">
                                             <div className="flex items-center gap-2 border-b border-amber-200/30 pb-2">
-                                              <span className="text-[10px] font-black text-amber-808 uppercase tracking-wider">Chi tiết xét duyệt & Cam kết</span>
+                                              <span className="text-[11px] font-black text-amber-808">Chi tiết xét duyệt & Cam kết</span>
                                             </div>
                                             {committedSubjects.length > 0 && (
                                               <div className="text-xs">
@@ -3155,35 +3159,35 @@ return (
                             {entranceSubTab === "admin" && (
                               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 animate-in fade-in duration-200 text-xs font-semibold text-slate-700">
                                 <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Kỳ khảo sát</label>
+                                  <label className="block text-[11px] font-bold text-slate-400">Kỳ khảo sát</label>
                                   <span className="text-xs font-black text-slate-755 mt-1 block">{selectedStudent.entranceSurvey.period?.name || "-"}</span>
                                 </div>
                                 <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Đợt khảo sát</label>
+                                  <label className="block text-[11px] font-bold text-slate-400">Đợt khảo sát</label>
                                   <span className="text-xs font-black text-slate-755 mt-1 block">{selectedStudent.entranceSurvey.batch?.name || "-"}</span>
                                 </div>
                                 <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Lớp dự tuyển</label>
+                                  <label className="block text-[11px] font-bold text-slate-400">Lớp dự tuyển</label>
                                   <span className="text-xs font-black text-slate-755 mt-1 block">{selectedStudent.entranceSurvey.isPreschool ? (selectedStudent.entranceSurvey.grade || "-") : (selectedStudent.entranceSurvey.className || "-")}</span>
                                 </div>
                                 <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hệ đào tạo</label>
+                                  <label className="block text-[11px] font-bold text-slate-400">Hệ đào tạo</label>
                                   <span className="text-xs font-black text-slate-755 mt-1 block">{selectedStudent.entranceSurvey.surveySystem || "-"}</span>
                                 </div>
                                 <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Cơ sở dự tuyển</label>
+                                  <label className="block text-[11px] font-bold text-slate-400">Cơ sở dự tuyển</label>
                                   <span className="text-xs font-black text-slate-755 mt-1 block">{selectedStudent.entranceSurvey.admissionCampus || "-"}</span>
                                 </div>
                                 <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Diện tuyển sinh</label>
+                                  <label className="block text-[11px] font-bold text-slate-400">Diện tuyển sinh</label>
                                   <span className="text-xs font-black text-slate-755 mt-1 block">{selectedStudent.entranceSurvey.admissionCriteria || "-"}</span>
                                 </div>
                                 <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Giới tính</label>
+                                  <label className="block text-[11px] font-bold text-slate-400">Giới tính</label>
                                   <span className="text-xs font-black text-slate-755 mt-1 block">{selectedStudent.entranceSurvey.gender || "-"}</span>
                                 </div>
                                 <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ngày sinh</label>
+                                  <label className="block text-[11px] font-bold text-slate-400">Ngày sinh</label>
                                   <span className="text-xs font-black text-slate-755 mt-1 block">{selectedStudent.entranceSurvey.dateOfBirth ? new Date(selectedStudent.entranceSurvey.dateOfBirth).toLocaleDateString('vi-VN') : "-"}</span>
                                 </div>
                               </div>
@@ -3195,56 +3199,56 @@ return (
                                 {selectedStudent.entranceSurvey.type === "PRESCHOOL" ? (
                                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl md:col-span-2 text-slate-700">
-                                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Kết quả học thử</label>
+                                      <label className="block text-[11px] font-bold text-slate-400">Kết quả học thử</label>
                                       <span className="text-xs font-black text-slate-755 mt-1 block">{selectedStudent.entranceSurvey.probationaryResult || "Chưa có kết quả"}</span>
                                     </div>
                                     <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl md:col-span-2 text-slate-700">
-                                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Nhận xét chi tiết của giáo viên học thử</label>
+                                      <label className="block text-[11px] font-bold text-slate-400">Nhận xét chi tiết của giáo viên học thử</label>
                                       <span className="text-xs font-semibold text-slate-700 mt-1 block leading-relaxed whitespace-pre-wrap">{selectedStudent.entranceSurvey.probationaryComment || "Chưa có nhận xét"}</span>
                                     </div>
                                     <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl text-slate-700">
-                                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Đợt học thử</label>
+                                      <label className="block text-[11px] font-bold text-slate-400">Đợt học thử</label>
                                       <span className="text-xs font-semibold text-slate-750 mt-1 block">{selectedStudent.entranceSurvey.probationaryPeriod || "-"}</span>
                                     </div>
                                     <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl text-slate-700">
-                                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Lớp học thử</label>
+                                      <label className="block text-[11px] font-bold text-slate-400">Lớp học thử</label>
                                       <span className="text-xs font-semibold text-slate-750 mt-1 block">{selectedStudent.entranceSurvey.probationaryClass || "-"}</span>
                                     </div>
                                     <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl text-slate-700">
-                                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Giáo viên phụ trách học thử</label>
+                                      <label className="block text-[11px] font-bold text-slate-400">Giáo viên phụ trách học thử</label>
                                       <span className="text-xs font-semibold text-slate-750 mt-1 block">{selectedStudent.entranceSurvey.probationaryTeacher || "-"}</span>
                                     </div>
                                   </div>
                                 ) : (
                                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                                     <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl md:col-span-3 text-slate-700">
-                                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Học bạ tiểu học / THCS</label>
+                                      <label className="block text-[11px] font-bold text-slate-400">Học bạ tiểu học / THCS</label>
                                       <span className="text-xs font-semibold text-slate-700 mt-1 block leading-relaxed whitespace-pre-wrap">{selectedStudent.entranceSurvey.kqgdTieuHoc || "-"}</span>
                                     </div>
                                     <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl text-slate-700">
-                                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Kết quả học tập</label>
+                                      <label className="block text-[11px] font-bold text-slate-400">Kết quả học tập</label>
                                       <span className="text-xs font-semibold text-slate-750 mt-1 block">{selectedStudent.entranceSurvey.kqHocTap || "-"}</span>
                                     </div>
                                     <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl text-slate-700">
-                                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Kết quả rèn luyện</label>
+                                      <label className="block text-[11px] font-bold text-slate-400">Kết quả rèn luyện</label>
                                       <span className="text-xs font-semibold text-slate-750 mt-1 block">{selectedStudent.entranceSurvey.kqRenLuyen || "-"}</span>
                                     </div>
                                     <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl text-slate-700">
-                                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hồ sơ / Bảng điểm khác</label>
+                                      <label className="block text-[11px] font-bold text-slate-400">Hồ sơ / Bảng điểm khác</label>
                                       <span className="text-xs font-semibold text-slate-750 mt-1 block leading-relaxed">{selectedStudent.entranceSurvey.hoSoCtQuocTe || "-"}</span>
                                     </div>
                                     <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl text-slate-700">
-                                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Học kỳ / Năm tuyển sinh</label>
+                                      <label className="block text-[11px] font-bold text-slate-400">Học kỳ / Năm tuyển sinh</label>
                                       <span className="text-xs font-semibold text-slate-750 mt-1 block">{selectedStudent.entranceSurvey.hocKy || "-"}</span>
                                     </div>
                                     <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl text-slate-700">
-                                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Đối tượng tuyển sinh</label>
+                                      <label className="block text-[11px] font-bold text-slate-400">Đối tượng tuyển sinh</label>
                                       <span className="text-xs font-semibold text-slate-750 mt-1 block">{selectedStudent.entranceSurvey.targetType || "-"}</span>
                                     </div>
 
                                     {selectedStudent.entranceSurvey.oldSchoolName && (
                                       <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl md:col-span-3 text-slate-700">
-                                        <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Trường học cũ & Địa chỉ</label>
+                                        <label className="block text-[11px] font-bold text-slate-400">Trường học cũ & Địa chỉ</label>
                                         <div className="text-xs font-semibold text-slate-705 mt-1.5 space-y-1.5">
                                           <div><span className="text-slate-400">Tên trường cũ:</span> {selectedStudent.entranceSurvey.oldSchoolName} ({selectedStudent.entranceSurvey.oldSchoolType})</div>
                                           {selectedStudent.entranceSurvey.targetType === "Nội tỉnh" && (
@@ -3272,7 +3276,7 @@ return (
 
                         {/* Transfers info */}
                         <div className="pt-6 border-t border-slate-100">
-                          <h4 className="text-xs font-black text-slate-800 uppercase tracking-wide mb-3 flex items-center gap-1.5">
+                          <h4 className="text-xs font-black text-slate-800 tracking-wide mb-3 flex items-center gap-1.5">
                             <ArrowLeftRight className="w-4 h-4 text-slate-400" />
                             Thông tin Học sinh chuyển trường (nếu có)
                           </h4>
@@ -3432,19 +3436,19 @@ return (
 
                     {activeTab === "orientation" && (
                       <div className="space-y-4 animate-in fade-in duration-300">
-                        <h4 className="text-sm font-black text-slate-805 uppercase tracking-wide border-b border-slate-100 pb-3">Định hướng Nghề nghiệp & Hướng nghiệp</h4>
+                        <h4 className="text-sm font-black text-slate-805 tracking-wide border-b border-slate-100 pb-3">Định hướng Nghề nghiệp & Hướng nghiệp</h4>
                         {selectedStudent.orientation ? (
                           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4 shadow-2xs">
                             <div className="flex items-center gap-3 bg-teal-50/30 border border-teal-100 p-3.5 rounded-xl">
                               <Compass className="w-5 h-5 text-[#00A19A]" />
                               <div>
-                                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider font-bold">Định hướng nhóm ngành chủ đạo</div>
+                                <div className="text-[11px] font-bold text-slate-400 font-bold">Định hướng nhóm ngành chủ đạo</div>
                                 <div className="text-sm font-black text-slate-805 mt-0.5">{selectedStudent.orientation.result}</div>
                               </div>
                             </div>
                             {selectedStudent.orientation.notes && (
                               <div className="pt-3 border-t border-slate-200">
-                                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Chi tiết nhận xét & Đánh giá của GVBM</div>
+                                <div className="text-[11px] font-bold text-slate-400 mb-2">Chi tiết nhận xét & Đánh giá của GVBM</div>
                                 <p className="text-xs text-slate-655 font-semibold leading-relaxed bg-white p-3.5 rounded-xl border border-slate-200 italic shadow-2xs">
                                   "${selectedStudent.orientation.notes}"
                                 </p>
@@ -3472,7 +3476,7 @@ return (
     <div className="space-y-6 animate-in fade-in duration-300">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
         <div>
-          <h4 className="text-sm font-black text-[#003B3A] uppercase tracking-wide flex items-center gap-2">
+          <h4 className="text-sm font-black text-[#003B3A] tracking-wide flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-[#00A19A]" />
             Hoạt động giáo dục ngoại khóa &amp; Tích hợp liên môn
           </h4>
@@ -3494,7 +3498,7 @@ return (
             🏛️
           </div>
           <div>
-            <div className="text-[10px] font-black text-amber-800 uppercase tracking-wider">Di sản &amp; Lịch sử</div>
+            <div className="text-[11px] font-black text-amber-800">Di sản &amp; Lịch sử</div>
             <div className="text-lg font-black text-slate-900">{diSanCount} <span className="text-[10px] font-semibold text-slate-500">hoạt động</span></div>
           </div>
         </div>
@@ -3504,7 +3508,7 @@ return (
             🌿
           </div>
           <div>
-            <div className="text-[10px] font-black text-emerald-800 uppercase tracking-wider">Môi trường &amp; Sinh thái</div>
+            <div className="text-[11px] font-black text-emerald-800">Môi trường &amp; Sinh thái</div>
             <div className="text-lg font-black text-slate-900">{moiTruongCount} <span className="text-[10px] font-semibold text-slate-500">hoạt động</span></div>
           </div>
         </div>
@@ -3514,7 +3518,7 @@ return (
             🔬
           </div>
           <div>
-            <div className="text-[10px] font-black text-blue-800 uppercase tracking-wider">Khoa học &amp; STEM</div>
+            <div className="text-[11px] font-black text-blue-800">Khoa học &amp; STEM</div>
             <div className="text-lg font-black text-slate-900">{stemCount} <span className="text-[10px] font-semibold text-slate-500">hoạt động</span></div>
           </div>
         </div>
@@ -3524,7 +3528,7 @@ return (
             🌐
           </div>
           <div>
-            <div className="text-[10px] font-black text-teal-800 uppercase tracking-wider">Ngôn ngữ &amp; Hội nhập</div>
+            <div className="text-[11px] font-black text-teal-800">Ngôn ngữ &amp; Hội nhập</div>
             <div className="text-lg font-black text-slate-900">{ngonNguCount} <span className="text-[10px] font-semibold text-slate-500">hoạt động</span></div>
           </div>
         </div>
@@ -3569,15 +3573,15 @@ return (
                 const evalBadge = (() => {
                   const ev = (act.evalLevel || "").toLowerCase();
                   if (ev.includes("tốt") || ev.includes("xuất sắc") || ev.includes("nổi bật") || ev.includes("tot")) {
-                    return <span className="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">{act.evalLevel}</span>;
+                    return <span className="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[11px] font-black">{act.evalLevel}</span>;
                   }
                   if (ev.includes("đạt") || ev.includes("dat")) {
-                    return <span className="inline-block bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">{act.evalLevel}</span>;
+                    return <span className="inline-block bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-0.5 rounded-full text-[11px] font-black">{act.evalLevel}</span>;
                   }
                   if (ev.includes("hỗ trợ") || ev.includes("chưa đạt")) {
-                    return <span className="inline-block bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">{act.evalLevel}</span>;
+                    return <span className="inline-block bg-amber-50 text-amber-700 border border-amber-200 px-2.5 py-0.5 rounded-full text-[11px] font-black">{act.evalLevel}</span>;
                   }
-                  return <span className="inline-block bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">{act.evalLevel || "Tham gia"}</span>;
+                  return <span className="inline-block bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full text-[11px] font-black">{act.evalLevel || "Tham gia"}</span>;
                 })();
 
                 return (
@@ -3616,7 +3620,7 @@ return (
                       </div>
                     </td>
                     <td className="py-3.5 px-3 text-center">
-                      <span className="inline-block bg-[#00A19A]/10 text-[#003B3A] border border-[#00A19A]/20 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase">
+                      <span className="inline-block bg-[#00A19A]/10 text-[#003B3A] border border-[#00A19A]/20 px-2.5 py-1 rounded-lg text-[11px] font-black">
                         {act.role || "Thành viên"}
                       </span>
                     </td>
@@ -3660,12 +3664,12 @@ return (
                     </div>
                   </td>
                   <td className="py-3.5 px-3 text-center">
-                    <span className="inline-block bg-[#00A19A]/10 text-[#00A19A] border border-[#00A19A]/20 px-2.5 py-1 rounded-lg text-[10px] font-black uppercase">
+                    <span className="inline-block bg-[#00A19A]/10 text-[#00A19A] border border-[#00A19A]/20 px-2.5 py-1 rounded-lg text-[11px] font-black">
                       {p.role || "Thành viên"}
                     </span>
                   </td>
                   <td className="py-3.5 px-3 text-center">
-                    <span className="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase">
+                    <span className="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full text-[11px] font-black">
                       {p.result || "Đạt"}
                     </span>
                   </td>
@@ -3686,9 +3690,9 @@ return (
 
                     {activeTab === "comments" && (
                       <div className="space-y-6 animate-in fade-in duration-300">
-                        <h4 className="text-sm font-black text-slate-805 uppercase tracking-wide border-b border-slate-100 pb-3 flex justify-between items-center">
+                        <h4 className="text-sm font-black text-slate-805 tracking-wide border-b border-slate-100 pb-3 flex justify-between items-center">
                           <span>Nhận xét nổi bật định kỳ từ Giáo viên Chủ nhiệm</span>
-                          <span className="bg-[#00A19A]/10 text-[#00A19A] border border-[#00A19A]/20 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider">
+                          <span className="bg-[#00A19A]/10 text-[#00A19A] border border-[#00A19A]/20 px-3 py-1 rounded-full text-[11px] font-black">
                             GVCN Đánh giá
                           </span>
                         </h4>
@@ -3704,7 +3708,7 @@ return (
                               .map((c: any) => (
                                 <div key={c.id} className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs font-semibold hover:border-slate-355 transition-all animate-in fade-in duration-200">
                                   <div className="flex justify-between items-center mb-2">
-                                    <span className="inline-block px-2.5 py-0.5 bg-[#00A19A]/15 text-[#00A19A] text-[9px] font-black rounded-full uppercase tracking-wider shadow-2xs border border-[#00A19A]/10">
+                                    <span className="inline-block px-2.5 py-0.5 bg-[#00A19A]/15 text-[#00A19A] text-[11px] font-black rounded-full shadow-2xs border border-[#00A19A]/10">
                                       {c.category || "Chung"}
                                     </span>
                                   </div>
@@ -3724,7 +3728,7 @@ return (
 
                     {activeTab === "support" && (
                       <div className="space-y-6 animate-in fade-in duration-300">
-                        <h4 className="text-sm font-black text-slate-850 uppercase tracking-wide border-b border-slate-100 pb-3">Lịch sử theo dõi Hỗ trợ Học tập & Tâm lý</h4>
+                        <h4 className="text-sm font-black text-slate-850 tracking-wide border-b border-slate-100 pb-3">Lịch sử theo dõi Hỗ trợ Học tập & Tâm lý</h4>
                         {!selectedStudent.learningSupportTargets || selectedStudent.learningSupportTargets.length === 0 ? (
                           <div className="text-xs text-slate-400 italic text-center py-12">Học sinh không thuộc đối tượng nhận hỗ trợ học tập/tâm lý trong năm học này.</div>
                         ) : (
@@ -3780,7 +3784,7 @@ return (
 
                                     {/* Evaluation timeline for this student target */}
                                     <div className="pt-2 border-t border-slate-100">
-                                      <h5 className="font-black text-slate-705 text-xs uppercase tracking-wide mb-4">Nhật ký nhận xét định kỳ</h5>
+                                      <h5 className="font-black text-slate-705 text-xs tracking-wide mb-4">Nhật ký nhận xét định kỳ</h5>
                                       {!target.evaluations || target.evaluations.length === 0 ? (
                                         <div className="text-xs text-slate-400 italic py-2">Chưa có nhận xét định kỳ từ giáo viên phụ trách.</div>
                                       ) : (
