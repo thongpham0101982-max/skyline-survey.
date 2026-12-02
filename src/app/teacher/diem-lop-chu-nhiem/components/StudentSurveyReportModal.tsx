@@ -484,6 +484,7 @@ export function StudentSurveyReportModal({
     const sigSerial = sigProfile?.serialNumber || `SKL-DS-${(currentClass?.className || "CLS").replace(/\W/g, "")}`
 
     const isDetailed = reportTemplate === "DETAILED_CONFIG"
+    const hideCompositeCol = isDetailed && (selectedPeriod === "GK1" || selectedPeriod === "GK2")
 
     const tableHeaderHtml = isDetailed
       ? `
@@ -492,7 +493,7 @@ export function StudentSurveyReportModal({
           <th rowspan="2" style="width: 145px;">Môn học & Đặc thù</th>
           <th rowspan="2" style="width: 105px;">GVBM giảng dạy</th>
           <th colspan="${componentColumns.length}" class="text-center">Điểm thành phần (Cấu hình kỳ)</th>
-          <th rowspan="2" class="text-center" style="width: 78px;">Điểm / Mức đạt</th>
+          ${hideCompositeCol ? "" : '<th rowspan="2" class="text-center" style="width: 78px;">Điểm / Mức đạt</th>'}
           <th rowspan="2">Nhận xét của GVBM</th>
         </tr>
         <tr>
@@ -564,7 +565,7 @@ export function StudentSurveyReportModal({
               </td>
               <td class="gvbm-cell">${gvbmName}</td>
               ${compCellsHtml}
-              <td class="score">${resultBadgeHtml}</td>
+              ${hideCompositeCol ? "" : `<td class="score">${resultBadgeHtml}</td>`}
               <td class="remark-cell">${remarkHtml}</td>
             </tr>
           `
@@ -1211,11 +1212,15 @@ export function StudentSurveyReportModal({
           "Đặc thù cấu hình môn",
           "GVBM giảng dạy",
           ...componentColumns.map((c) => c.shortLabel),
-          "Điểm tổng hợp",
-          "Mức đạt / Xếp loại",
+          ...(reportTemplate === "DETAILED_CONFIG" && (selectedPeriod === "GK1" || selectedPeriod === "GK2")
+            ? []
+            : ["Điểm tổng hợp", "Mức đạt / Xếp loại"]),
           "Nhận xét của GVBM",
         ],
       ]
+
+      const hideCompositeInExcel =
+        reportTemplate === "DETAILED_CONFIG" && (selectedPeriod === "GK1" || selectedPeriod === "GK2")
 
       const subjectRows = subjects.map((sub: any, idx: number) => {
         const info = st.subjectGrades?.[sub.id]
@@ -1226,8 +1231,7 @@ export function StudentSurveyReportModal({
           evalModeLabel,
           gvbmName,
           ...componentColumns.map((c) => compValueById[c.id] ?? ""),
-          score !== null ? score : "-",
-          rating || "-",
+          ...(hideCompositeInExcel ? [] : [score !== null ? score : "-", rating || "-"]),
           remark || "-",
         ]
       })
@@ -1272,8 +1276,7 @@ export function StudentSurveyReportModal({
         { wch: 24 },
         { wch: 22 },
         ...componentColumns.map(() => ({ wch: 11 })),
-        { wch: 14 },
-        { wch: 16 },
+        ...(hideCompositeInExcel ? [] : [{ wch: 14 }, { wch: 16 }]),
         { wch: 38 },
       ]
 
@@ -1424,12 +1427,14 @@ export function StudentSurveyReportModal({
                     Điểm thành phần (Cấu hình kỳ)
                   </th>
                 )}
-                <th
-                  rowSpan={isDetailed ? 2 : 1}
-                  className="py-2.5 px-3 text-center w-24 text-[#5EEAD4] border-r border-white/10 align-middle"
-                >
-                  Điểm / Mức đạt
-                </th>
+                {!(isDetailed && (selectedPeriod === "GK1" || selectedPeriod === "GK2")) && (
+                  <th
+                    rowSpan={isDetailed ? 2 : 1}
+                    className="py-2.5 px-3 text-center w-24 text-[#5EEAD4] border-r border-white/10 align-middle"
+                  >
+                    Điểm / Mức đạt
+                  </th>
+                )}
                 <th
                   rowSpan={isDetailed ? 2 : 1}
                   className="py-2.5 px-3 text-white align-middle"
@@ -1497,31 +1502,33 @@ export function StudentSurveyReportModal({
                         )
                       })}
 
-                    <td className="py-2.5 px-3 text-center border-r border-[#E2E8F0]">
-                      <div className="flex flex-col items-center justify-center gap-1">
-                        {score !== null && (
-                          <span
-                            className={`inline-block px-2.5 py-0.5 rounded-md border text-[11px] font-bold ${
-                              score >= 8.0
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                                : score >= 6.5
-                                  ? "bg-sky-50 text-sky-700 border-sky-300"
-                                  : score >= 5.0
-                                    ? "bg-amber-50 text-amber-700 border-amber-300"
-                                    : "bg-rose-50 text-rose-700 border-rose-300"
-                            }`}
-                          >
-                            {score.toFixed(1)}
-                          </span>
-                        )}
-                        {rating && (
-                          <span className="inline-block px-2 py-0.5 rounded bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1] text-[10.5px] font-bold">
-                            Mức: {rating}
-                          </span>
-                        )}
-                        {score === null && !rating && <span className="text-slate-400 font-bold">-</span>}
-                      </div>
-                    </td>
+                    {!(isDetailed && (selectedPeriod === "GK1" || selectedPeriod === "GK2")) && (
+                      <td className="py-2.5 px-3 text-center border-r border-[#E2E8F0]">
+                        <div className="flex flex-col items-center justify-center gap-1">
+                          {score !== null && (
+                            <span
+                              className={`inline-block px-2.5 py-0.5 rounded-md border text-[11px] font-bold ${
+                                score >= 8.0
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                                  : score >= 6.5
+                                    ? "bg-sky-50 text-sky-700 border-sky-300"
+                                    : score >= 5.0
+                                      ? "bg-amber-50 text-amber-700 border-amber-300"
+                                      : "bg-rose-50 text-rose-700 border-rose-300"
+                              }`}
+                            >
+                              {score.toFixed(1)}
+                            </span>
+                          )}
+                          {rating && (
+                            <span className="inline-block px-2 py-0.5 rounded bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1] text-[10.5px] font-bold">
+                              Mức: {rating}
+                            </span>
+                          )}
+                          {score === null && !rating && <span className="text-slate-400 font-bold">-</span>}
+                        </div>
+                      </td>
+                    )}
 
                     <td className="py-2.5 px-3 text-[11px] text-slate-700 leading-relaxed">
                       {remark || <span className="text-slate-400 italic">Chưa có nhận xét bộ môn</span>}
