@@ -1156,11 +1156,43 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                                         ? `${currentAssignment.subject.code ? `${currentAssignment.subject.code} – ` : ""}${currentAssignment.subject.name}`
                                         : "Nhập kết quả theo phân công"}
                             </h1>
-                            <div className="flex items-center gap-2 mt-2 flex-wrap text-xs">
+                            <div className="flex items-center gap-2 mt-2 flex-wrap text-xs tabular-nums">
                                 <span className="text-teal-100/90 font-medium">Giáo viên phụ trách:</span>
                                 <span className="font-extrabold text-white bg-white/15 border border-white/20 px-2.5 py-0.5 rounded-lg backdrop-blur-sm">
                                     {user?.fullName || user?.name || "Giáo viên"}
                                 </span>
+                                {(() => {
+                                    const totalAssignedAll = (assignments || []).reduce(
+                                        (sum, a) => sum + Number(a?.studentCount ?? (Array.isArray(a?.students) ? a.students.length : 0)),
+                                        0
+                                    );
+                                    const totalCompletedAll = (assignments || []).reduce(
+                                        (sum, a) => sum + Number(a?.completedCount ?? 0),
+                                        0
+                                    );
+                                    const effectiveTotal = totalAssignedAll > 0 ? totalAssignedAll : totalClassStudents;
+                                    const effectiveCompleted = totalAssignedAll > 0 ? Math.max(totalCompletedAll, totalEvaluatedStudents) : totalEvaluatedStudents;
+                                    if (effectiveTotal <= 0) return null;
+                                    const isAllDone = effectiveCompleted >= effectiveTotal;
+                                    return (
+                                        <>
+                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-white/15 border border-white/20 text-teal-50 text-[11px] font-semibold">
+                                                <Users className="w-3.5 h-3.5 text-[#5EEAD4]" />
+                                                <span>Đã gán phân công: <strong className="text-white font-extrabold">{effectiveTotal} HS</strong></span>
+                                            </span>
+                                            <span
+                                                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border text-[11px] font-bold ${
+                                                    isAllDone
+                                                        ? "bg-emerald-500/30 border-emerald-300/50 text-white"
+                                                        : "bg-amber-400/20 border-amber-300/40 text-amber-100"
+                                                }`}
+                                            >
+                                                <CheckCircle2 className={`w-3.5 h-3.5 ${isAllDone ? "text-[#5EEAD4]" : "text-amber-200"}`} />
+                                                <span>Hoàn thành: <strong className="text-white font-extrabold">{effectiveCompleted}/{effectiveTotal} HS</strong></span>
+                                            </span>
+                                        </>
+                                    );
+                                })()}
                                 {["ADMIN", "BGH_MN", "BGH MN", "BGH"].includes(user?.role) && (
                                     <a 
                                         href="/admin/xet-duyet-ket-qua" 
@@ -1198,7 +1230,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
 
             {/* 1.5. Thanh chuyển nhanh đúng môn & mẫu phiếu được phân công cho GV */}
             {Array.isArray(assignments) && assignments.length > 0 && (() => {
-                const grouped = new Map<string, { key: string; label: string; formBadge: string; periodId: string; batchId: string; subjectId: string; count: number; isActive: boolean }>();
+                const grouped = new Map<string, { key: string; label: string; formBadge: string; periodId: string; batchId: string; subjectId: string; count: number; completed: number; isActive: boolean }>();
                 for (const a of assignments) {
                     const subjId = String(a?.subjectId || a?.subject?.id || "");
                     const subjName = String(a?.subject?.name || "Khảo sát đầu vào");
@@ -1218,6 +1250,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                                     : "Phiếu điểm môn";
                     const key = `${subjId}__${subjName}`;
                     const stCount = Number(a?.studentCount ?? (Array.isArray(a?.students) ? a.students.length : 0));
+                    const doneCount = Number(a?.completedCount ?? 0);
                     const isActive =
                         currentAssignment &&
                         (String(currentAssignment.subjectId || "") === subjId && String(currentAssignment.subject?.name || "") === subjName);
@@ -1230,11 +1263,13 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                             batchId: a.batchId || "all",
                             subjectId: subjId,
                             count: stCount,
+                            completed: doneCount,
                             isActive: Boolean(isActive),
                         });
                     } else {
                         const ex = grouped.get(key)!;
                         ex.count += stCount;
+                        ex.completed += doneCount;
                         if (isActive) ex.isActive = true;
                     }
                 }
@@ -1266,8 +1301,8 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                                     {item.formBadge}
                                 </span>
                                 {item.count > 0 && (
-                                    <span className={`text-[10px] font-bold ${item.isActive ? "text-[#5EEAD4]" : "text-slate-500"}`}>
-                                        ({item.count} HS)
+                                    <span className={`text-[10px] font-bold ${item.isActive ? "text-[#5EEAD4]" : "text-slate-600"}`}>
+                                        ({item.completed}/{item.count} HS)
                                     </span>
                                 )}
                             </button>
