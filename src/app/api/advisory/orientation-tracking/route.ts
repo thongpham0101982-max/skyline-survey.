@@ -8,6 +8,7 @@ import {
   resolveAdvisoryCaller,
   verifyStudentRelationship
 } from "@/lib/advisory/rbac-guard"
+import { getTlhnTeachers } from "@/lib/advisory/companion-teachers"
 
 export const dynamic = "force-dynamic"
 
@@ -114,17 +115,11 @@ export async function GET(req: Request) {
     const assignedToMe = searchParams.get("assignedToMe") === "1"
 
     // Fetch active TLHN / Counseling teachers and grade-level special subjects / experiential activities
-    const [allTeachers, specialSubjects, experientialCatalogs] = await Promise.all([
-      prisma.teacher
-        .findMany({
-          include: { departmentRel: { select: { name: true, code: true } } },
-          orderBy: { teacherName: "asc" },
-          take: 250
-        })
-        .catch(() => []),
+    const [tlhnMembers, specialSubjects, experientialCatalogs] = await Promise.all([
+      getTlhnTeachers(),
       (prisma as any).specialSubject
         ?.findMany({
-          where: { isActive: true },
+          where: { status: "ACTIVE" },
           select: { id: true, code: true, name: true, description: true }
         })
         .catch(() => []) || [],
@@ -136,29 +131,6 @@ export async function GET(req: Request) {
         })
         .catch(() => []) || []
     ])
-
-    // Prioritize teachers in Tâm lý / Hướng nghiệp / Kỹ năng / Công tác HS, fallback to all teachers
-    const tlhnMembers = allTeachers.map((t: any) => {
-      const deptName = (t.departmentRel?.name || t.department || "").toLowerCase()
-      const posName = (t.position || "").toLowerCase()
-      const isTlhnDept =
-        deptName.includes("tâm lý") ||
-        deptName.includes("hướng nghiệp") ||
-        deptName.includes("tlhn") ||
-        deptName.includes("kỹ năng") ||
-        deptName.includes("công dân") ||
-        deptName.includes("trải nghiệm") ||
-        posName.includes("tâm lý") ||
-        posName.includes("hướng nghiệp") ||
-        posName.includes("cố vấn")
-      return {
-        id: t.id,
-        teacherCode: t.teacherCode,
-        teacherName: t.teacherName,
-        departmentName: t.departmentRel?.name || t.department || "Tổ chuyên môn",
-        isTlhnSpecialist: isTlhnDept
-      }
-    }).sort((a: any, b: any) => Number(b.isTlhnSpecialist) - Number(a.isTlhnSpecialist))
 
     const catalogActivities = [
       ...specialSubjects.map((s: any) => ({
@@ -231,6 +203,7 @@ export async function GET(req: Request) {
         records: [],
         assessmentHistory: [],
         tlhnMembers,
+        tlhnTeachers: tlhnMembers,
         catalogActivities
       })
     }
@@ -379,6 +352,7 @@ export async function GET(req: Request) {
       records: visibleRecords,
       assessmentHistory: studentId ? historyByStudent.get(targetStudentIds[0]) || [] : [],
       tlhnMembers,
+      tlhnTeachers: tlhnMembers,
       catalogActivities
     })
   } catch (error: any) {
@@ -450,7 +424,9 @@ export async function POST(req: Request) {
 
     // 2. GVCN/CVHT or Coordinator assigns a TLHN teacher
     if (action === "ASSIGN_TLHN") {
-      if (!assignedTlhnTeacherId || !assignmentPrompt?.trim()) {
+      const resolvedTlhnTeacherId = assignedTlhnTeacherId || body.assignedTeacherId || body.assignedTeacherEmail || ""
+      const resolvedTlhnTeacherName = assignedTlhnTeacherName || body.assignedTeacherName || "GV Tổ TLHN"
+      if (!resolvedTlhnTeacherId || !assignmentPrompt?.trim()) {
         return jsonResponse({ error: "Vui lòng chọn Giáo viên Tổ TLHN và nhập nội dung tư vấn" }, 400)
       }
 
@@ -470,8 +446,8 @@ export async function POST(req: Request) {
            WHERE "id" = ?`,
           caller.teacherId || caller.userId,
           caller.actorName || "GVCN / Điều phối",
-          assignedTlhnTeacherId,
-          assignedTlhnTeacherName || "GV Tổ TLHN",
+          resolvedTlhnTeacherId,
+          resolvedTlhnTeacherName,
           assignmentPrompt.trim(),
           expectedOutcome || "",
           dueDate || null,
@@ -491,8 +467,8 @@ export async function POST(req: Request) {
           academicYearId || rel.student.academicYearId || "",
           caller.teacherId || caller.userId,
           caller.actorName || "GVCN / Điều phối",
-          assignedTlhnTeacherId,
-          assignedTlhnTeacherName || "GV Tổ TLHN",
+          resolvedTlhnTeacherId,
+          resolvedTlhnTeacherName,
           assignmentPrompt.trim(),
           expectedOutcome || "",
           dueDate || null
@@ -505,7 +481,7 @@ export async function POST(req: Request) {
          WHERE "studentId" = ? AND "companionType" = 'TLHN' AND "assignedToTeacherId" = ?
          LIMIT 1`,
         rel.student.id,
-        assignedTlhnTeacherId
+        resolvedTlhnTeacherId
       )
 
       if (existingTaskRows.length > 0) {
@@ -541,8 +517,8 @@ export async function POST(req: Request) {
           academicYearId || rel.student.academicYearId || "",
           caller.teacherId || caller.userId,
           caller.actorName || "GVCN / Điều phối",
-          assignedTlhnTeacherId,
-          assignedTlhnTeacherName || "GV Tổ TLHN",
+          resolvedTlhnTeacherId,
+          resolvedTlhnTeacherName,
           assignmentPrompt.trim(),
           expectedOutcome || "Tư vấn Holland & Định hướng phát triển",
           expectedOutcome || "",

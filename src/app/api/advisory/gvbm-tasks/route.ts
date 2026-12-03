@@ -8,6 +8,10 @@ import {
   resolveAdvisoryCaller,
   verifyStudentRelationship
 } from "@/lib/advisory/rbac-guard"
+import {
+  getClassSubjectTeachers,
+  getTlhnTeachers
+} from "@/lib/advisory/companion-teachers"
 
 export const dynamic = "force-dynamic"
 
@@ -82,39 +86,21 @@ export async function GET(req: Request) {
     const studentId = searchParams.get("studentId") || ""
     const classId = searchParams.get("classId") || ""
     const academicYearId = searchParams.get("academicYearId") || ""
-    const myTasks = searchParams.get("myTasks") === "true"
+    const myTasks =
+      searchParams.get("myTasks") === "true" ||
+      searchParams.get("assignedToMe") === "1" ||
+      searchParams.get("assignedToMe") === "true"
     const assignedByMe = searchParams.get("assignedByMe") === "true"
     const statusFilter = searchParams.get("status") || ""
     const companionTypeFilter = searchParams.get("companionType") || ""
     const includeClassTeachers = searchParams.get("includeClassTeachers") === "1"
 
-    let classSubjectTeachers: any[] = []
-    if (includeClassTeachers && classId) {
-      const assigns = await prisma.teacherClassAssignment
-        .findMany({
-          where: { classId },
-          include: {
-            teacher: { select: { id: true, teacherCode: true, teacherName: true } },
-            subject: { select: { id: true, code: true, name: true } }
-          }
-        })
-        .catch(() => [])
-      const seen = new Set<string>()
-      for (const a of assigns) {
-        if (!a.teacher) continue
-        const key = `${a.teacher.id}_${a.subject?.id || a.subjectId || ""}`
-        if (seen.has(key)) continue
-        seen.add(key)
-        classSubjectTeachers.push({
-          teacherId: a.teacher.id,
-          teacherCode: a.teacher.teacherCode,
-          teacherName: a.teacher.teacherName,
-          subjectId: a.subject?.id || a.subjectId || "",
-          subjectName: a.subject?.name || "Bộ môn giảng dạy",
-          companionType: "GVBM"
-        })
-      }
-    }
+    const [classSubjectTeachers, tlhnTeachers] = includeClassTeachers
+      ? await Promise.all([
+          classId ? getClassSubjectTeachers(classId) : Promise.resolve([]),
+          getTlhnTeachers()
+        ])
+      : [[], []]
 
     // Trường hợp 1: Truy vấn theo studentId cụ thể
     if (studentId) {
@@ -141,7 +127,8 @@ export async function GET(req: Request) {
       }
 
       return jsonResponse({
-        tasks: (rows || []).map(normalizeTaskRow)
+        tasks: (rows || []).map(normalizeTaskRow),
+        ...(includeClassTeachers ? { classSubjectTeachers, tlhnTeachers } : {})
       })
     }
 
@@ -233,7 +220,7 @@ export async function GET(req: Request) {
         }
       })
 
-      return jsonResponse({ tasks: enriched, classSubjectTeachers })
+      return jsonResponse({ tasks: enriched, classSubjectTeachers, tlhnTeachers })
     }
 
     return jsonResponse({ tasks: [] })
@@ -284,10 +271,19 @@ export async function POST(req: Request) {
       return jsonResponse({ error: rel.reason || "Không có quyền phân công cho học sinh này" }, 403)
     }
 
-    const student = await prisma.student.findUnique({
-      where: { id: targetStudentId },
-      include: { class: true }
-    })
+    const resolvedStudentId = rel.student?.id || targetStudentId
+    const student =
+      (await prisma.student.findUnique({
+        where: { id: resolvedStudentId },
+        include: { class: true }
+      })) ||
+      (await prisma.student.findFirst({
+        where: {
+          studentCode: targetStudentId,
+          ...(body.classId ? { classId: body.classId } : {})
+        },
+        include: { class: true }
+      }))
     if (!student) {
       return jsonResponse({ error: "Không tìm thấy học sinh" }, 404)
     }
@@ -299,14 +295,26 @@ export async function POST(req: Request) {
     const createdTasks: any[] = []
 
     for (const item of taskList) {
-      if (!item.subjectName || !item.assignedToTeacherId || !item.consultationPrompt?.trim()) {
+      const anyItem = item as any
+      const resolvedTeacherId = String(
+        item.assignedToTeacherId || anyItem.assignedToEmail || anyItem.assignedToName || ""
+      ).trim()
+      const resolvedTeacherName = String(
+        item.assignedToTeacherName || anyItem.assignedToName || (anyItem.companionType === "TLHN" ? "GV Tổ TLHN" : "GVBM")
+      ).trim()
+      const resolvedPrompt = String(item.consultationPrompt || anyItem.requestSummary || "").trim()
+      const resolvedSubject = String(
+        item.subjectName || (anyItem.companionType === "TLHN" ? "Tổ Tâm lý – Hướng nghiệp" : "")
+      ).trim()
+
+      if (!resolvedSubject || !resolvedTeacherId || !resolvedPrompt) {
         continue
       }
 
       const id = `gvbm_tsk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
       const dueDateVal = item.dueDate ? new Date(item.dueDate).toISOString() : null
-      const acceptDeadlineVal = (item as any).acceptDeadline
-        ? new Date((item as any).acceptDeadline).toISOString()
+      const acceptDeadlineVal = anyItem.acceptDeadline
+        ? new Date(anyItem.acceptDeadline).toISOString()
         : null
 
       await prisma.$executeRawUnsafe(
@@ -321,33 +329,33 @@ export async function POST(req: Request) {
           "status", "createdAt", "updatedAt"
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ASSIGNED', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
         id,
-        targetStudentId,
+        student.id,
         student.classId,
         effectiveYearId,
         item.subjectId || null,
-        item.subjectName.trim(),
+        resolvedSubject,
         typeof item.currentScore === "number" ? item.currentScore : null,
         assignedByTeacherId,
         assignedByTeacherName,
-        item.assignedToTeacherId,
-        item.assignedToTeacherName || "GVBM",
-        item.consultationPrompt.trim(),
-        (item.supportGoal || "Bồi dưỡng kiến thức trọng tâm & cải thiện điểm số").trim(),
+        resolvedTeacherId,
+        resolvedTeacherName,
+        resolvedPrompt,
+        String(item.supportGoal || anyItem.expectedOutcome || "Bồi dưỡng kiến thức trọng tâm & cải thiện điểm số").trim(),
         dueDateVal,
         item.aiSuggestedContext || null,
-        (item as any).companionType || "GVBM",
-        (item as any).goalId || null,
-        (item as any).goalTitle || null,
-        (item as any).goalCategory || "HOC_TAP",
-        (item as any).expectedOutcome || item.supportGoal || "",
+        anyItem.companionType || "GVBM",
+        anyItem.goalId || null,
+        anyItem.goalTitle || null,
+        anyItem.goalCategory || "HOC_TAP",
+        String(anyItem.expectedOutcome || item.supportGoal || "").trim(),
         acceptDeadlineVal,
-        (item as any).updateMilestone || "Hàng tuần"
+        anyItem.updateMilestone || "Hàng tuần"
       )
 
       createdTasks.push({
         id,
-        studentId: targetStudentId,
-        subjectName: item.subjectName,
+        studentId: student.id,
+        subjectName: resolvedSubject,
         assignedToTeacherId: item.assignedToTeacherId,
         assignedToTeacherName: item.assignedToTeacherName || "GVBM",
         status: "ASSIGNED"
