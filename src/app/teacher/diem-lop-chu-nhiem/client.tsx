@@ -2343,6 +2343,7 @@ export function HomeroomGradesClient({
         initialStudentId={reportSelectedStudentId}
         students={filteredStudents}
         subjects={data?.subjects || []}
+        ctqtData={data?.ctqtData || null}
         currentClass={currentClass}
         teacherName={data?.classInfo?.homeroomTeacherName || teacherName}
         academicYearName={data?.classInfo?.academicYearName || academicYears.find(y => y.id === selectedYearId)?.name || ""}

@@ -107,6 +107,7 @@ interface StudentSurveyReportModalProps {
   initialStudentId?: string
   students: any[]
   subjects: any[]
+  ctqtData?: any
   currentClass: any
   teacherName: string
   academicYearName: string
@@ -126,6 +127,7 @@ export function StudentSurveyReportModal({
   initialStudentId,
   students,
   subjects,
+  ctqtData,
   currentClass,
   teacherName,
   academicYearName,
@@ -267,7 +269,15 @@ export function StudentSurveyReportModal({
   const reportMainTitle = `BẢNG ĐIỂM MÔN HỌC - ${cleanPeriodLabel.toUpperCase()}`
   const reportYearTitle = `NĂM HỌC: ${academicYearName || "2026 - 2027"}`
 
-  const groupCounts = countSubjectsByCurriculum(subjects || [])
+  const ctqtSubjects: any[] = Array.isArray(ctqtData?.subjects) ? ctqtData.subjects : []
+  const hasCtqtTable = ctqtSubjects.length > 0
+  const baseGroupCounts = countSubjectsByCurriculum(subjects || [])
+  const groupCounts = {
+    ...baseGroupCounts,
+    BILINGUAL: hasCtqtTable ? ctqtSubjects.length : baseGroupCounts.BILINGUAL,
+  }
+  const totalAllSubjectsCount = groupCounts.MOET + groupCounts.BILINGUAL + groupCounts.SKL
+
   const classProgramType = resolveClassProgramType({
     className: currentClass?.className,
     educationSystem: currentClass?.educationSystem,
@@ -277,7 +287,16 @@ export function StudentSurveyReportModal({
   const classProgramLabel = getClassProgramLabel(classProgramType)
   const classProgramShortLabel = getClassProgramShortLabel(classProgramType)
   const groupedSections = groupSubjectsByCurriculum(subjects || [], programScope)
-  const scopedSubjects = groupedSections.flatMap((sec) => sec.subjects)
+  const moetSection = groupedSections.find((s) => s.groupId === "MOET") || null
+  const legacyBilingualSection = !hasCtqtTable ? groupedSections.find((s) => s.groupId === "BILINGUAL") || null : null
+  const sklSection = groupedSections.find((s) => s.groupId === "SKL") || null
+  const showCtqtSection = hasCtqtTable && (programScope === "ALL" || programScope === "BILINGUAL")
+
+  const scopedSubjectsCount =
+    (moetSection?.subjects.length || 0) +
+    (showCtqtSection ? ctqtSubjects.length : legacyBilingualSection?.subjects.length || 0) +
+    (sklSection?.subjects.length || 0)
+
   const activeScopeSubtitle =
     programScope === "ALL" ? "" : `Phân hệ: ${CURRICULUM_GROUP_META[programScope].label}`
 
@@ -590,110 +609,68 @@ export function StudentSurveyReportModal({
         </tr>
       `
 
-    const totalTableCols = isDetailed
-      ? isVnEduGrid
-        ? isMidtermPeriod
-          ? 9
-          : 11
-        : 4 + componentColumns.length + (hideCompositeCol ? 0 : 1)
-      : 5
+    const renderStandardSectionRowsHtml = (sectionSubjects: any[]) =>
+      sectionSubjects
+        .map((sub: any, idx: number) => {
+          const info = student.subjectGrades?.[sub.id]
+          const { score, rating, evalModeLabel, compValueById, gvbmName, remark } = formatSubjectScoreAndRating(sub, info)
 
-    const printGroupStyleMap: Record<CurriculumGroupId, { bg: string; border: string; text: string }> = {
-      MOET: { bg: "#f1f5f9", border: "#003B3A", text: "#003B3A" },
-      BILINGUAL: { bg: "#f0fdfa", border: "#008B85", text: "#00736E" },
-      SKL: { bg: "#ecfdf5", border: "#059669", text: "#047857" },
-    }
-
-    const rowsHtml = groupedSections
-      .map((section) => {
-        const gStyle = printGroupStyleMap[section.groupId]
-        const groupHeaderHtml = `
-          <tr class="group-header-row">
-            <td colspan="${totalTableCols}" style="background:${gStyle.bg}; border-left:3.5px solid ${gStyle.border}; color:${gStyle.text}; font-weight:800; font-size:9.5px; padding:5px 8px;">
-              <div style="display:flex; align-items:center; justify-content:space-between;">
-                <span>${section.meta.roman}. ${section.meta.label.toUpperCase()}</span>
-                <span style="font-weight:700; font-size:8.5px; opacity:0.85;">${section.subjects.length} môn học</span>
+          let resultBadgeHtml = '<span class="score-empty">-</span>'
+          if (score !== null && rating) {
+            let scoreClass = "score-weak"
+            if (score >= 8.0) scoreClass = "score-good"
+            else if (score >= 6.5) scoreClass = "score-fair"
+            else if (score >= 5.0) scoreClass = "score-avg"
+            resultBadgeHtml = `
+              <div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
+                <span class="score-badge ${scoreClass}">${score.toFixed(1)}</span>
+                <span class="rating-pill">Mức: <b>${rating}</b></span>
               </div>
-            </td>
-          </tr>
-        `
+            `
+          } else if (score !== null) {
+            let scoreClass = "score-weak"
+            if (score >= 8.0) scoreClass = "score-good"
+            else if (score >= 6.5) scoreClass = "score-fair"
+            else if (score >= 5.0) scoreClass = "score-avg"
+            resultBadgeHtml = `<span class="score-badge ${scoreClass}">${score.toFixed(1)}</span>`
+          } else if (rating) {
+            resultBadgeHtml = `<span class="score-badge score-good">${rating}</span>`
+          }
 
-        const sectionRowsHtml = section.subjects
-          .map((sub: any, idx: number) => {
-            const info = student.subjectGrades?.[sub.id]
-            const { score, rating, evalModeLabel, compValueById, gvbmName, remark } = formatSubjectScoreAndRating(sub, info)
+          const compCellsHtml = isVnEduGrid
+            ? [
+                ...vnEduTxCols.map((col) => {
+                  const val = compValueById[col.id]
+                  return val !== undefined && val !== ""
+                    ? `<td style="text-align:center; font-weight:600; color:#003B3A; font-variant-numeric:tabular-nums;">${val}</td>`
+                    : `<td style="text-align:center; color:#cbd5e1;">—</td>`
+                }),
+                compValueById.gk !== undefined && compValueById.gk !== ""
+                  ? `<td style="text-align:center; font-weight:700; color:#003B3A; font-variant-numeric:tabular-nums;">${compValueById.gk}</td>`
+                  : `<td style="text-align:center; color:#cbd5e1;">—</td>`,
+                ...(isMidtermPeriod
+                  ? []
+                  : [
+                      compValueById.ck !== undefined && compValueById.ck !== ""
+                        ? `<td style="text-align:center; font-weight:700; color:#003B3A; font-variant-numeric:tabular-nums;">${compValueById.ck}</td>`
+                        : `<td style="text-align:center; color:#cbd5e1;">—</td>`,
+                      `<td class="score">${resultBadgeHtml}</td>`,
+                    ]),
+              ].join("")
+            : componentColumns
+                .map((col) => {
+                  const val = compValueById[col.id]
+                  return val !== undefined && val !== ""
+                    ? `<td style="text-align:center; font-weight:700; color:#003B3A; font-variant-numeric:tabular-nums;">${val}</td>`
+                    : `<td style="text-align:center; color:#cbd5e1;">—</td>`
+                })
+                .join("")
 
-            let resultBadgeHtml = '<span class="score-empty">-</span>'
-            if (score !== null && rating) {
-              let scoreClass = "score-weak"
-              if (score >= 8.0) scoreClass = "score-good"
-              else if (score >= 6.5) scoreClass = "score-fair"
-              else if (score >= 5.0) scoreClass = "score-avg"
-              resultBadgeHtml = `
-                <div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
-                  <span class="score-badge ${scoreClass}">${score.toFixed(1)}</span>
-                  <span class="rating-pill">Mức: <b>${rating}</b></span>
-                </div>
-              `
-            } else if (score !== null) {
-              let scoreClass = "score-weak"
-              if (score >= 8.0) scoreClass = "score-good"
-              else if (score >= 6.5) scoreClass = "score-fair"
-              else if (score >= 5.0) scoreClass = "score-avg"
-              resultBadgeHtml = `<span class="score-badge ${scoreClass}">${score.toFixed(1)}</span>`
-            } else if (rating) {
-              resultBadgeHtml = `<span class="score-badge score-good">${rating}</span>`
-            }
+          const remarkHtml = remark
+            ? `<span>${remark}</span>`
+            : `<span style="color:#94a3b8; font-style:italic;">—</span>`
 
-            const compCellsHtml = isVnEduGrid
-              ? [
-                  ...vnEduTxCols.map((col) => {
-                    const val = compValueById[col.id]
-                    return val !== undefined && val !== ""
-                      ? `<td style="text-align:center; font-weight:600; color:#003B3A; font-variant-numeric:tabular-nums;">${val}</td>`
-                      : `<td style="text-align:center; color:#cbd5e1;">—</td>`
-                  }),
-                  compValueById.gk !== undefined && compValueById.gk !== ""
-                    ? `<td style="text-align:center; font-weight:700; color:#003B3A; font-variant-numeric:tabular-nums;">${compValueById.gk}</td>`
-                    : `<td style="text-align:center; color:#cbd5e1;">—</td>`,
-                  ...(isMidtermPeriod
-                    ? []
-                    : [
-                        compValueById.ck !== undefined && compValueById.ck !== ""
-                          ? `<td style="text-align:center; font-weight:700; color:#003B3A; font-variant-numeric:tabular-nums;">${compValueById.ck}</td>`
-                          : `<td style="text-align:center; color:#cbd5e1;">—</td>`,
-                        `<td class="score">${resultBadgeHtml}</td>`,
-                      ]),
-                ].join("")
-              : componentColumns
-                  .map((col) => {
-                    const val = compValueById[col.id]
-                    return val !== undefined && val !== ""
-                      ? `<td style="text-align:center; font-weight:700; color:#003B3A; font-variant-numeric:tabular-nums;">${val}</td>`
-                      : `<td style="text-align:center; color:#cbd5e1;">—</td>`
-                  })
-                  .join("")
-
-            const remarkHtml = remark
-              ? `<span>${remark}</span>`
-              : `<span style="color:#94a3b8; font-style:italic;">—</span>`
-
-            if (isDetailed) {
-              return `
-                <tr>
-                  <td class="stt">${idx + 1}</td>
-                  <td class="subj-name">
-                    <div>${sub.name}</div>
-                    <div class="subj-meta">${evalModeLabel}</div>
-                  </td>
-                  <td class="gvbm-cell">${gvbmName}</td>
-                  ${compCellsHtml}
-                  ${isVnEduGrid || hideCompositeCol ? "" : `<td class="score">${resultBadgeHtml}</td>`}
-                  <td class="remark-cell">${remarkHtml}</td>
-                </tr>
-              `
-            }
-
+          if (isDetailed) {
             return `
               <tr>
                 <td class="stt">${idx + 1}</td>
@@ -702,16 +679,137 @@ export function StudentSurveyReportModal({
                   <div class="subj-meta">${evalModeLabel}</div>
                 </td>
                 <td class="gvbm-cell">${gvbmName}</td>
-                <td class="score">${resultBadgeHtml}</td>
+                ${compCellsHtml}
+                ${isVnEduGrid || hideCompositeCol ? "" : `<td class="score">${resultBadgeHtml}</td>`}
                 <td class="remark-cell">${remarkHtml}</td>
               </tr>
             `
-          })
-          .join("")
+          }
 
-        return groupHeaderHtml + sectionRowsHtml
-      })
-      .join("")
+          return `
+            <tr>
+              <td class="stt">${idx + 1}</td>
+              <td class="subj-name">
+                <div>${sub.name}</div>
+                <div class="subj-meta">${evalModeLabel}</div>
+              </td>
+              <td class="gvbm-cell">${gvbmName}</td>
+              <td class="score">${resultBadgeHtml}</td>
+              <td class="remark-cell">${remarkHtml}</td>
+            </tr>
+          `
+        })
+        .join("")
+
+    // Dedicated International Program (CTQT) Table HTML
+    const ctqtTableHtml = showCtqtSection
+      ? (() => {
+          const ctqtRowsHtml = ctqtSubjects
+            .map((cSub: any, idx: number) => {
+              const g = student.ctqtGrades?.[cSub.code] || {}
+              const progArr: any[] = Array.isArray(g.progressScores) ? g.progressScores : []
+              const progStr = progArr.filter((v) => v !== null && v !== undefined && String(v).trim() !== "").join(" • ") || "—"
+              const gkVal = g.midTermScore !== null && g.midTermScore !== undefined ? String(g.midTermScore) : "—"
+              const ckVal = g.endTermScore !== null && g.endTermScore !== undefined ? String(g.endTermScore) : "—"
+              const gpaVal =
+                cSub.code === "IELTS" && g.ieltsScore !== null && g.ieltsScore !== undefined
+                  ? String(g.ieltsScore)
+                  : g.gpaScore !== null && g.gpaScore !== undefined
+                    ? String(g.gpaScore)
+                    : "—"
+              const commentParts = [
+                g.commentEn ? `<div>${g.commentEn}</div>` : "",
+                g.commentVi ? `<div style="color:#475569; font-style:italic;">${g.commentVi}</div>` : "",
+              ].filter(Boolean)
+              const remarkHtml =
+                commentParts.length > 0 ? commentParts.join("") : `<span style="color:#94a3b8; font-style:italic;">—</span>`
+
+              return `
+                <tr>
+                  <td class="stt">${idx + 1}</td>
+                  <td class="subj-name">
+                    <div style="color:#00736E;">${cSub.nameEn}</div>
+                    <div class="subj-meta" style="color:#475569;">${cSub.nameVi} (${cSub.code})</div>
+                  </td>
+                  <td class="gvbm-cell">${cSub.teacherName || "Chưa phân công"}</td>
+                  ${
+                    cSub.isQualitative
+                      ? `<td colspan="${isMidtermPeriod ? 3 : 4}" style="text-align:center; color:#64748b; font-style:italic;">Đánh giá định tính / Qualitative</td>`
+                      : `
+                        <td style="text-align:center; font-weight:600; color:#003B3A;">${progStr}</td>
+                        <td style="text-align:center; font-weight:700; color:#003B3A;">${gkVal}</td>
+                        ${isMidtermPeriod ? "" : `<td style="text-align:center; font-weight:700; color:#003B3A;">${ckVal}</td>`}
+                        <td style="text-align:center; font-weight:800; color:#00736E;">${gpaVal}</td>
+                      `
+                  }
+                  <td class="remark-cell">${remarkHtml}</td>
+                </tr>
+              `
+            })
+            .join("")
+
+          return `
+            <div class="section-bar" style="margin-top:8px;">
+              <div class="section-title" style="color:#00736E;">II. BẢNG ĐIỂM CHƯƠNG TRÌNH QUỐC TẾ (CTQT — INTERNATIONAL PROGRAM)${student.englishName ? ` • English Name: ${student.englishName}` : ""}</div>
+              <div class="section-count" style="color:#00736E;">${ctqtSubjects.length} môn quốc tế • Học kỳ ${ctqtData?.semester || 1}</div>
+            </div>
+            <table>
+              <thead>
+                <tr>
+                  <th class="text-center" style="width:32px; background:#00736E;">STT</th>
+                  <th style="width:150px; background:#00736E;">Môn học (International)</th>
+                  <th style="width:110px; background:#00736E;">GVBM giảng dạy</th>
+                  <th class="text-center" style="width:82px; background:#00736E;">KTTX<br/><span style="font-size:8px; font-weight:500;">Progress</span></th>
+                  <th class="text-center" style="width:58px; background:#00736E;">Giữa kỳ<br/><span style="font-size:8px; font-weight:500;">Mid Term</span></th>
+                  ${isMidtermPeriod ? "" : '<th class="text-center" style="width:58px; background:#00736E;">Cuối kỳ<br/><span style="font-size:8px; font-weight:500;">End Term</span></th>'}
+                  <th class="text-center" style="width:62px; background:#00736E;">ĐTB Môn<br/><span style="font-size:8px; font-weight:500;">GPA / TBM</span></th>
+                  <th style="background:#00736E;">Nhận xét (EN / VI)</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${ctqtRowsHtml}
+              </tbody>
+            </table>
+          `
+        })()
+      : legacyBilingualSection
+        ? `
+          <div class="section-bar" style="margin-top:8px;">
+            <div class="section-title" style="color:#00736E;">II. CHƯƠNG TRÌNH SONG NGỮ & QUỐC TẾ</div>
+            <div class="section-count" style="color:#00736E;">${legacyBilingualSection.subjects.length} môn học</div>
+          </div>
+          <table>
+            <thead>${tableHeaderHtml}</thead>
+            <tbody>${renderStandardSectionRowsHtml(legacyBilingualSection.subjects)}</tbody>
+          </table>
+        `
+        : ""
+
+    const moetTableHtml = moetSection
+      ? `
+        <div class="section-bar">
+          <div class="section-title">I. BẢNG ĐIỂM CHƯƠNG TRÌNH BỘ GD&ĐT (${isPrimaryClass ? "THÔNG TƯ 27" : "THÔNG TƯ 22"})</div>
+          <div class="section-count">${moetSection.subjects.length} môn học</div>
+        </div>
+        <table>
+          <thead>${tableHeaderHtml}</thead>
+          <tbody>${renderStandardSectionRowsHtml(moetSection.subjects)}</tbody>
+        </table>
+      `
+      : ""
+
+    const sklTableHtml = sklSection
+      ? `
+        <div class="section-bar" style="margin-top:8px;">
+          <div class="section-title" style="color:#047857;">III. CÁC MÔN ĐẶC THÙ SKY-LINE</div>
+          <div class="section-count" style="color:#047857;">${sklSection.subjects.length} môn học</div>
+        </div>
+        <table>
+          <thead>${tableHeaderHtml}</thead>
+          <tbody>${renderStandardSectionRowsHtml(sklSection.subjects)}</tbody>
+        </table>
+      `
+      : ""
 
     // Optional Term Summary block for Mẫu 3 (CIRCULAR_TERM)
     const tSum = student.termSummary
@@ -795,19 +893,11 @@ export function StudentSurveyReportModal({
           </div>
         </div>
 
-        <div class="section-bar">
-          <div class="section-title">BẢNG ĐIỂM MÔN HỌC — ${cleanPeriodLabel.toUpperCase()}</div>
-          <div class="section-count">${scopedSubjects.length} môn học • ${groupedSections.map((s) => `${s.meta.shortLabel}: ${s.subjects.length}`).join(" | ")}</div>
-        </div>
+        ${moetTableHtml}
 
-        <table>
-          <thead>
-            ${tableHeaderHtml}
-          </thead>
-          <tbody>
-            ${rowsHtml}
-          </tbody>
-        </table>
+        ${ctqtTableHtml}
+
+        ${sklTableHtml}
 
         ${termSummaryHtml}
 
@@ -1360,14 +1450,14 @@ export function StudentSurveyReportModal({
         reportTemplate === "DETAILED_CONFIG" && isMidtermPeriod
 
       const subjectRows: any[][] = []
-      groupedSections.forEach((section) => {
-        subjectRows.push([`${section.meta.roman}. ${section.meta.label.toUpperCase()} (${section.subjects.length} môn)`])
-        section.subjects.forEach((sub: any, idx: number) => {
+      const pushStandardSection = (title: string, shortLabel: string, list: any[]) => {
+        subjectRows.push([`${title} (${list.length} môn)`])
+        list.forEach((sub: any, idx: number) => {
           const info = st.subjectGrades?.[sub.id]
           const { score, rating, evalModeLabel, compValueById, gvbmName, remark } = formatSubjectScoreAndRating(sub, info)
           subjectRows.push([
             idx + 1,
-            section.meta.shortLabel,
+            shortLabel,
             sub.code ? `${sub.name} (${sub.code})` : sub.name,
             evalModeLabel,
             gvbmName,
@@ -1389,7 +1479,57 @@ export function StudentSurveyReportModal({
             remark || "-",
           ])
         })
-      })
+      }
+
+      if (moetSection) {
+        pushStandardSection("I. CHƯƠNG TRÌNH BỘ GD&ĐT", "Chương trình Bộ", moetSection.subjects)
+      }
+
+      if (showCtqtSection) {
+        subjectRows.push([""])
+        subjectRows.push([`II. CHƯƠNG TRÌNH QUỐC TẾ — CTQT (${ctqtSubjects.length} môn)`])
+        subjectRows.push([
+          "STT",
+          "Nhóm chương trình",
+          "Môn học (International)",
+          "Tên tiếng Việt",
+          "GVBM giảng dạy",
+          "KTTX (Progress)",
+          "Giữa kỳ (Mid Term)",
+          ...(isMidtermPeriod ? [] : ["Cuối kỳ (End Term)"]),
+          "ĐTB Môn (GPA)",
+          "Nhận xét (EN / VI)",
+        ])
+        ctqtSubjects.forEach((cSub: any, idx: number) => {
+          const g = st.ctqtGrades?.[cSub.code] || {}
+          const progArr: any[] = Array.isArray(g.progressScores) ? g.progressScores : []
+          const progStr = progArr.filter((v) => v !== null && v !== undefined && String(v).trim() !== "").join(", ")
+          const gpaVal =
+            cSub.code === "IELTS" && g.ieltsScore !== null && g.ieltsScore !== undefined
+              ? g.ieltsScore
+              : g.gpaScore ?? ""
+          const commentCombined = [g.commentEn, g.commentVi].filter(Boolean).join(" | ")
+          subjectRows.push([
+            idx + 1,
+            "Quốc tế (CTQT)",
+            `${cSub.nameEn} (${cSub.code})`,
+            cSub.nameVi,
+            cSub.teacherName || "Chưa phân công",
+            cSub.isQualitative ? "Định tính" : progStr,
+            cSub.isQualitative ? "" : g.midTermScore ?? "",
+            ...(isMidtermPeriod ? [] : [cSub.isQualitative ? "" : g.endTermScore ?? ""]),
+            cSub.isQualitative ? "" : gpaVal,
+            commentCombined || "-",
+          ])
+        })
+      } else if (legacyBilingualSection) {
+        pushStandardSection("II. CHƯƠNG TRÌNH SONG NGỮ & QUỐC TẾ", "Song ngữ & Quốc tế", legacyBilingualSection.subjects)
+      }
+
+      if (sklSection) {
+        subjectRows.push([""])
+        pushStandardSection("III. CÁC MÔN ĐẶC THÙ SKY-LINE", "Đặc thù Sky-Line", sklSection.subjects)
+      }
 
       const footerData = [
         [""],
@@ -1552,156 +1692,146 @@ export function StudentSurveyReportModal({
           </div>
         </div>
 
-        {/* Section Heading */}
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+        {/* Section Summary Badges */}
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 className="text-xs font-bold text-[#003B3A] flex items-center gap-1.5">
             <BookOpen className="w-3.5 h-3.5 text-[#00A19A]" />
-            <span>Bảng điểm môn học — {cleanPeriodLabel}</span>
+            <span>Kết quả học tập chi tiết — {cleanPeriodLabel}</span>
           </h3>
           <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-semibold">
-            {groupedSections.map((sec) => (
-              <span
-                key={sec.groupId}
-                className={`px-2 py-0.5 rounded-md border ${
-                  sec.groupId === "MOET"
-                    ? "bg-slate-100 text-[#003B3A] border-slate-200"
-                    : sec.groupId === "BILINGUAL"
-                      ? "bg-[#F0FDFA] text-[#00736E] border-teal-200"
-                      : "bg-emerald-50 text-[#059669] border-emerald-200"
-                }`}
-              >
-                {sec.meta.shortLabel}: {sec.subjects.length}
+            {moetSection && (
+              <span className="px-2 py-0.5 rounded-md border bg-slate-100 text-[#003B3A] border-slate-200">
+                CT Bộ GD&ĐT: {moetSection.subjects.length} môn
               </span>
-            ))}
+            )}
+            {(showCtqtSection || legacyBilingualSection) && (
+              <span className="px-2 py-0.5 rounded-md border bg-[#F0FDFA] text-[#00736E] border-teal-200">
+                Chương trình Quốc tế: {showCtqtSection ? ctqtSubjects.length : legacyBilingualSection?.subjects.length} môn
+              </span>
+            )}
+            {sklSection && (
+              <span className="px-2 py-0.5 rounded-md border bg-emerald-50 text-[#059669] border-emerald-200">
+                Đặc thù Sky-Line: {sklSection.subjects.length} môn
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Sky-Line Academic Ledger Table */}
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden overflow-x-auto mb-2">
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-[#003B3A] border-b border-[#003B3A]">
-              <tr className="text-[11px] font-semibold whitespace-nowrap">
-                <th
-                  rowSpan={isDetailed ? 2 : 1}
-                  className="py-2.5 px-2.5 text-center w-10 text-white border-r border-white/10 align-middle"
-                >
-                  STT
-                </th>
-                <th
-                  rowSpan={isDetailed ? 2 : 1}
-                  className="py-2.5 px-3 text-white border-r border-white/10 align-middle"
-                >
-                  Môn học & Đặc thù cấu hình
-                </th>
-                <th
-                  rowSpan={isDetailed ? 2 : 1}
-                  className="py-2.5 px-3 text-teal-100 border-r border-white/10 align-middle"
-                >
-                  GVBM giảng dạy
-                </th>
-                {isDetailed && isVnEduGrid && (
-                  <>
-                    <th
-                      colSpan={4}
-                      className="py-2 px-2 text-center text-teal-100 border-r border-b border-white/10"
-                    >
-                      ĐĐGtx
-                    </th>
-                    <th
-                      rowSpan={2}
-                      title="Điểm đánh giá giữa kỳ"
-                      className="py-2.5 px-2.5 text-center w-16 text-[#5EEAD4] border-r border-white/10 align-middle"
-                    >
-                      ĐĐGgk
-                    </th>
-                    {!isMidtermPeriod && (
-                      <>
+        {/* Helper to render a standard MOET / SKL / Legacy table cleanly */}
+        {(() => {
+          const renderStandardLedgerTable = (
+            sectionTitle: string,
+            sectionSubtitle: string,
+            sectionSubjects: any[],
+            headerBgClass: string,
+            accentBorderClass: string
+          ) => (
+            <div className="mb-4">
+              <div className={`flex flex-wrap items-center justify-between gap-2 mb-1.5 pl-2.5 border-l-4 ${accentBorderClass}`}>
+                <div>
+                  <div className="text-xs font-bold text-[#0F172A]">{sectionTitle}</div>
+                  <div className="text-[10.5px] text-[#64748B]">{sectionSubtitle}</div>
+                </div>
+                <span className="text-[11px] font-semibold text-[#475569] tabular-nums">
+                  {sectionSubjects.length} môn học
+                </span>
+              </div>
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead className={`${headerBgClass} border-b border-[#003B3A]`}>
+                    <tr className="text-[11px] font-semibold whitespace-nowrap">
+                      <th
+                        rowSpan={isDetailed ? 2 : 1}
+                        className="py-2.5 px-2.5 text-center w-10 text-white border-r border-white/10 align-middle"
+                      >
+                        STT
+                      </th>
+                      <th
+                        rowSpan={isDetailed ? 2 : 1}
+                        className="py-2.5 px-3 text-white border-r border-white/10 align-middle"
+                      >
+                        Môn học & Đặc thù
+                      </th>
+                      <th
+                        rowSpan={isDetailed ? 2 : 1}
+                        className="py-2.5 px-3 text-teal-100 border-r border-white/10 align-middle"
+                      >
+                        GVBM giảng dạy
+                      </th>
+                      {isDetailed && isVnEduGrid && (
+                        <>
+                          <th
+                            colSpan={4}
+                            className="py-2 px-2 text-center text-teal-100 border-r border-b border-white/10"
+                          >
+                            ĐĐGtx
+                          </th>
+                          <th
+                            rowSpan={2}
+                            title="Điểm đánh giá giữa kỳ"
+                            className="py-2.5 px-2.5 text-center w-16 text-[#5EEAD4] border-r border-white/10 align-middle"
+                          >
+                            ĐĐGgk
+                          </th>
+                          {!isMidtermPeriod && (
+                            <>
+                              <th
+                                rowSpan={2}
+                                title="Điểm đánh giá cuối kỳ"
+                                className="py-2.5 px-2.5 text-center w-16 text-[#5EEAD4] border-r border-white/10 align-middle"
+                              >
+                                ĐĐGck
+                              </th>
+                              <th
+                                rowSpan={2}
+                                title="Điểm trung bình môn học kỳ"
+                                className="py-2.5 px-2.5 text-center w-20 text-[#5EEAD4] border-r border-white/10 align-middle"
+                              >
+                                ĐTBmhk
+                              </th>
+                            </>
+                          )}
+                        </>
+                      )}
+                      {isDetailed && !isVnEduGrid && (
                         <th
-                          rowSpan={2}
-                          title="Điểm đánh giá cuối kỳ"
-                          className="py-2.5 px-2.5 text-center w-16 text-[#5EEAD4] border-r border-white/10 align-middle"
+                          colSpan={componentColumns.length}
+                          className="py-2 px-3 text-center text-teal-100 border-r border-b border-white/10"
                         >
-                          ĐĐGck
+                          Điểm thành phần (Cấu hình kỳ)
                         </th>
+                      )}
+                      {!(isDetailed && (isVnEduGrid || isMidtermPeriod)) && (
                         <th
-                          rowSpan={2}
-                          title="Điểm trung bình môn học kỳ"
-                          className="py-2.5 px-2.5 text-center w-20 text-[#5EEAD4] border-r border-white/10 align-middle"
+                          rowSpan={isDetailed ? 2 : 1}
+                          className="py-2.5 px-3 text-center w-24 text-[#5EEAD4] border-r border-white/10 align-middle"
                         >
-                          ĐTBmhk
+                          Điểm / Mức đạt
                         </th>
-                      </>
-                    )}
-                  </>
-                )}
-                {isDetailed && !isVnEduGrid && (
-                  <th
-                    colSpan={componentColumns.length}
-                    className="py-2 px-3 text-center text-teal-100 border-r border-b border-white/10"
-                  >
-                    Điểm thành phần (Cấu hình kỳ)
-                  </th>
-                )}
-                {!(isDetailed && (isVnEduGrid || isMidtermPeriod)) && (
-                  <th
-                    rowSpan={isDetailed ? 2 : 1}
-                    className="py-2.5 px-3 text-center w-24 text-[#5EEAD4] border-r border-white/10 align-middle"
-                  >
-                    Điểm / Mức đạt
-                  </th>
-                )}
-                <th
-                  rowSpan={isDetailed ? 2 : 1}
-                  className="py-2.5 px-3 text-white align-middle"
-                >
-                  Nhận xét của GVBM
-                </th>
-              </tr>
-              {isDetailed && (
-                <tr className="text-[10.5px] font-semibold whitespace-nowrap bg-[#004A48]">
-                  {(isVnEduGrid ? vnEduTxCols : componentColumns).map((col) => (
-                    <th
-                      key={col.id}
-                      title={col.fullLabel}
-                      className="py-1.5 px-2 text-center text-[#CCFBF1] border-r border-white/10 min-w-[48px]"
-                    >
-                      {col.shortLabel}
-                    </th>
-                  ))}
-                </tr>
-              )}
-            </thead>
-            <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
-              {groupedSections.map((section) => {
-                const totalCols = isDetailed
-                  ? isVnEduGrid
-                    ? isMidtermPeriod
-                      ? 9
-                      : 11
-                    : 4 + componentColumns.length + (isMidtermPeriod ? 0 : 1)
-                  : 5
-                const sectionRowStyle =
-                  section.groupId === "MOET"
-                    ? "bg-[#F1F5F9] text-[#003B3A] border-l-4 border-l-[#003B3A]"
-                    : section.groupId === "BILINGUAL"
-                      ? "bg-[#F0FDFA] text-[#00736E] border-l-4 border-l-[#008B85]"
-                      : "bg-emerald-50/80 text-[#047857] border-l-4 border-l-[#059669]"
-
-                return (
-                  <React.Fragment key={section.groupId}>
-                    <tr className={sectionRowStyle}>
-                      <td colSpan={totalCols} className="py-2 px-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[11.5px] font-bold">
-                            {section.meta.roman}. {section.meta.label}
-                          </span>
-                          <span className="text-[10.5px] font-semibold opacity-85">
-                            {section.subjects.length} môn học
-                          </span>
-                        </div>
-                      </td>
+                      )}
+                      <th
+                        rowSpan={isDetailed ? 2 : 1}
+                        className="py-2.5 px-3 text-white align-middle"
+                      >
+                        Nhận xét của GVBM
+                      </th>
                     </tr>
-                    {section.subjects.map((sub: any, idx: number) => {
+                    {isDetailed && (
+                      <tr className="text-[10.5px] font-semibold whitespace-nowrap bg-[#004A48]">
+                        {(isVnEduGrid ? vnEduTxCols : componentColumns).map((col) => (
+                          <th
+                            key={col.id}
+                            title={col.fullLabel}
+                            className="py-1.5 px-2 text-center text-[#CCFBF1] border-r border-white/10 min-w-[48px]"
+                          >
+                            {col.shortLabel}
+                          </th>
+                        ))}
+                      </tr>
+                    )}
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
+                    {sectionSubjects.map((sub: any, idx: number) => {
                       const info = student.subjectGrades?.[sub.id]
                       const { score, rating, evalModeLabel, compValueById, gvbmName, remark } =
                         formatSubjectScoreAndRating(sub, info)
@@ -1711,7 +1841,6 @@ export function StudentSurveyReportModal({
                           <td className="py-2.5 px-2.5 text-center font-semibold text-slate-500 border-r border-[#E2E8F0]">
                             {idx + 1}
                           </td>
-
                           <td className="py-2.5 px-3 border-r border-[#E2E8F0]">
                             <div className="font-bold text-[#003B3A]">
                               {sub.name}
@@ -1721,7 +1850,6 @@ export function StudentSurveyReportModal({
                             </div>
                             <div className="text-[10px] font-medium text-[#00736E] mt-0.5">{evalModeLabel}</div>
                           </td>
-
                           <td className="py-2.5 px-3 font-semibold text-slate-700 border-r border-[#E2E8F0]">
                             {gvbmName}
                           </td>
@@ -1744,10 +1872,7 @@ export function StudentSurveyReportModal({
                                   </td>
                                 )
                               })}
-                              <td
-                                title={compValueById.gk ? `ĐĐGgk: ${compValueById.gk}` : "ĐĐGgk"}
-                                className="py-2.5 px-2 text-center border-r border-[#E2E8F0] tabular-nums bg-[#F8FAFC]/60"
-                              >
+                              <td className="py-2.5 px-2 text-center border-r border-[#E2E8F0] tabular-nums bg-[#F8FAFC]/60">
                                 {compValueById.gk !== undefined && compValueById.gk !== "" ? (
                                   <span className="font-bold text-[#003B3A]">{compValueById.gk}</span>
                                 ) : (
@@ -1756,10 +1881,7 @@ export function StudentSurveyReportModal({
                               </td>
                               {!isMidtermPeriod && (
                                 <>
-                                  <td
-                                    title={compValueById.ck ? `ĐĐGck: ${compValueById.ck}` : "ĐĐGck"}
-                                    className="py-2.5 px-2 text-center border-r border-[#E2E8F0] tabular-nums bg-[#F8FAFC]/60"
-                                  >
+                                  <td className="py-2.5 px-2 text-center border-r border-[#E2E8F0] tabular-nums bg-[#F8FAFC]/60">
                                     {compValueById.ck !== undefined && compValueById.ck !== "" ? (
                                       <span className="font-bold text-[#003B3A]">{compValueById.ck}</span>
                                     ) : (
@@ -1848,12 +1970,179 @@ export function StudentSurveyReportModal({
                         </tr>
                       )
                     })}
-                  </React.Fragment>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )
+
+          return (
+            <>
+              {/* Phần I: Chương trình Bộ GD&ĐT (Sổ điểm VnEdu / TT22-TT27) */}
+              {moetSection &&
+                renderStandardLedgerTable(
+                  `I. Bảng điểm Chương trình Bộ GD&ĐT (${isPrimaryClass ? "Thông tư 27" : "Thông tư 22"})`,
+                  "Đồng bộ từ Sổ điểm VnEdu — Điểm thành phần, ĐTBmhk & Nhận xét GVBM",
+                  moetSection.subjects,
+                  "bg-[#003B3A]",
+                  "border-l-[#003B3A]"
+                )}
+
+              {/* Phần II: Chương trình Quốc tế (Sổ điểm CTQT — tách riêng hoàn toàn khỏi bảng điểm Bộ) */}
+              {showCtqtSection && (
+                <div className="mb-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5 pl-2.5 border-l-4 border-l-[#008B85]">
+                    <div>
+                      <div className="text-xs font-bold text-[#00736E] flex flex-wrap items-center gap-2">
+                        <span>II. Bảng điểm Chương trình Quốc tế (CTQT — International Program)</span>
+                        {student.englishName && (
+                          <span className="px-2 py-0.5 rounded bg-[#F0FDFA] border border-teal-200 text-[#00736E] text-[10.5px] font-semibold">
+                            English Name: {student.englishName}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[10.5px] text-[#64748B]">
+                        Đồng bộ trực tiếp từ Sổ điểm CTQT — Học kỳ {ctqtData?.semester || 1} ({ctqtData?.levelNameVi || ""})
+                      </div>
+                    </div>
+                    <span className="text-[11px] font-semibold text-[#00736E] tabular-nums">
+                      {ctqtSubjects.length} môn quốc tế
+                    </span>
+                  </div>
+
+                  <div className="bg-white rounded-2xl border border-teal-200 shadow-xs overflow-hidden overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead className="bg-[#00736E] border-b border-[#00736E]">
+                        <tr className="text-[11px] font-semibold whitespace-nowrap">
+                          <th className="py-2.5 px-2.5 text-center w-10 text-white border-r border-white/15">STT</th>
+                          <th className="py-2.5 px-3 text-white border-r border-white/15">Môn học (International)</th>
+                          <th className="py-2.5 px-3 text-teal-100 border-r border-white/15">GVBM giảng dạy</th>
+                          <th className="py-2.5 px-2.5 text-center text-teal-100 border-r border-white/15">
+                            KTTX (Progress)
+                          </th>
+                          <th className="py-2.5 px-2.5 text-center text-[#CCFBF1] border-r border-white/15">
+                            Giữa kỳ (GK)
+                          </th>
+                          {!isMidtermPeriod && (
+                            <th className="py-2.5 px-2.5 text-center text-[#CCFBF1] border-r border-white/15">
+                              Cuối kỳ (CK)
+                            </th>
+                          )}
+                          <th className="py-2.5 px-2.5 text-center text-[#5EEAD4] border-r border-white/15">
+                            ĐTB Môn (GPA)
+                          </th>
+                          <th className="py-2.5 px-3 text-white">Nhận xét (EN / VI)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
+                        {ctqtSubjects.map((cSub: any, idx: number) => {
+                          const g = student.ctqtGrades?.[cSub.code] || {}
+                          const progArr: any[] = Array.isArray(g.progressScores) ? g.progressScores : []
+                          const validProg = progArr.filter((v) => v !== null && v !== undefined && String(v).trim() !== "")
+                          const gpaVal =
+                            cSub.code === "IELTS" && g.ieltsScore !== null && g.ieltsScore !== undefined
+                              ? g.ieltsScore
+                              : g.gpaScore
+
+                          return (
+                            <tr key={cSub.code} className="transition-colors align-middle hover:bg-[#F0FDFA]/50">
+                              <td className="py-2.5 px-2.5 text-center font-semibold text-slate-500 border-r border-[#E2E8F0]">
+                                {idx + 1}
+                              </td>
+                              <td className="py-2.5 px-3 border-r border-[#E2E8F0]">
+                                <div className="font-bold text-[#00736E]">{cSub.nameEn}</div>
+                                <div className="text-[10.5px] text-[#475569] mt-0.5">
+                                  {cSub.nameVi} <span className="text-slate-400 font-mono">({cSub.code})</span>
+                                </div>
+                              </td>
+                              <td className="py-2.5 px-3 font-semibold text-slate-700 border-r border-[#E2E8F0]">
+                                {cSub.teacherName || "Chưa phân công"}
+                              </td>
+                              {cSub.isQualitative ? (
+                                <td
+                                  colSpan={isMidtermPeriod ? 3 : 4}
+                                  className="py-2.5 px-3 text-center text-[11px] italic text-[#64748B] border-r border-[#E2E8F0]"
+                                >
+                                  Đánh giá định tính / Qualitative Assessment
+                                </td>
+                              ) : (
+                                <>
+                                  <td className="py-2.5 px-2.5 text-center border-r border-[#E2E8F0]">
+                                    {validProg.length > 0 ? (
+                                      <span className="font-semibold text-[#003B3A]">{validProg.join(" • ")}</span>
+                                    ) : (
+                                      <span className="text-slate-300">—</span>
+                                    )}
+                                  </td>
+                                  <td className="py-2.5 px-2.5 text-center border-r border-[#E2E8F0] bg-[#F8FAFC]/60">
+                                    {g.midTermScore !== null && g.midTermScore !== undefined ? (
+                                      <span className="font-bold text-[#003B3A]">{g.midTermScore}</span>
+                                    ) : (
+                                      <span className="text-slate-300">—</span>
+                                    )}
+                                  </td>
+                                  {!isMidtermPeriod && (
+                                    <td className="py-2.5 px-2.5 text-center border-r border-[#E2E8F0] bg-[#F8FAFC]/60">
+                                      {g.endTermScore !== null && g.endTermScore !== undefined ? (
+                                        <span className="font-bold text-[#003B3A]">{g.endTermScore}</span>
+                                      ) : (
+                                        <span className="text-slate-300">—</span>
+                                      )}
+                                    </td>
+                                  )}
+                                  <td className="py-2.5 px-2.5 text-center border-r border-[#E2E8F0]">
+                                    {gpaVal !== null && gpaVal !== undefined ? (
+                                      <span className="inline-block px-2 py-0.5 rounded-md border bg-[#F0FDFA] text-[#00736E] border-teal-300 text-[11px] font-bold">
+                                        {gpaVal}
+                                      </span>
+                                    ) : (
+                                      <span className="text-slate-300">—</span>
+                                    )}
+                                  </td>
+                                </>
+                              )}
+                              <td className="py-2.5 px-3 text-[11px] text-slate-700 leading-relaxed">
+                                {g.commentEn || g.commentVi ? (
+                                  <div className="space-y-0.5">
+                                    {g.commentEn && <div className="text-[#0F172A]">{g.commentEn}</div>}
+                                    {g.commentVi && <div className="text-[#475569] italic">{g.commentVi}</div>}
+                                  </div>
+                                ) : (
+                                  <span className="text-slate-400 italic">Chưa có nhận xét</span>
+                                )}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Fallback nếu lớp có môn Song ngữ nằm trong SubjectGradeEntry (không dùng Sổ điểm CTQT) */}
+              {!showCtqtSection &&
+                legacyBilingualSection &&
+                renderStandardLedgerTable(
+                  "II. Bảng điểm Chương trình Song ngữ & Quốc tế",
+                  "Các môn chương trình Song ngữ / Quốc tế của lớp",
+                  legacyBilingualSection.subjects,
+                  "bg-[#00736E]",
+                  "border-l-[#008B85]"
+                )}
+
+              {/* Phần III: Các môn Đặc thù Sky-Line */}
+              {sklSection &&
+                renderStandardLedgerTable(
+                  "III. Các môn Đặc thù Sky-Line",
+                  "STEM, Cảm xúc xã hội (CXXH), Tâm lý, Hướng nghiệp & Kỹ năng phát triển năng lực Sky-Line",
+                  sklSection.subjects,
+                  "bg-[#047857]",
+                  "border-l-[#059669]"
+                )}
+            </>
+          )
+        })()}
 
         {isDetailed && componentLegendText && (
           <div className="mb-3.5 px-3 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-[10.5px] text-slate-600">
@@ -2112,12 +2401,12 @@ export function StudentSurveyReportModal({
                 onChange={(e) => handleScopeChange(e.target.value as ReportProgramScope)}
                 className="w-full bg-white text-[#003B3A] font-bold rounded-lg px-2.5 py-1.5 text-xs outline-none focus:ring-2 focus:ring-[#5EEAD4] cursor-pointer tabular-nums"
               >
-                <option value="ALL">Tất cả nhóm môn ({subjects.length} môn)</option>
+                <option value="ALL">Tất cả nhóm môn ({totalAllSubjectsCount} môn)</option>
                 {groupCounts.MOET > 0 && (
                   <option value="MOET">Chỉ Chương trình Bộ GD&ĐT ({groupCounts.MOET} môn)</option>
                 )}
                 {groupCounts.BILINGUAL > 0 && (
-                  <option value="BILINGUAL">Chỉ Chương trình Song ngữ ({groupCounts.BILINGUAL} môn)</option>
+                  <option value="BILINGUAL">Chỉ Chương trình Quốc tế / CTQT ({groupCounts.BILINGUAL} môn)</option>
                 )}
                 {groupCounts.SKL > 0 && (
                   <option value="SKL">Chỉ Các môn Đặc thù Sky-Line ({groupCounts.SKL} môn)</option>
@@ -2270,23 +2559,24 @@ export function StudentSurveyReportModal({
             </span>
             <span className="text-[#CBD5E1]">|</span>
             <span>
-              Đang hiển thị <strong className="text-[#003B3A]">{scopedSubjects.length}</strong> môn
+              Đang hiển thị <strong className="text-[#003B3A]">{scopedSubjectsCount}</strong> môn
             </span>
             <div className="hidden sm:flex items-center gap-1.5 text-[11px]">
-              {groupedSections.map((sec) => (
-                <span
-                  key={sec.groupId}
-                  className={`px-2 py-0.5 rounded-md border font-semibold ${
-                    sec.groupId === "MOET"
-                      ? "bg-slate-100 text-[#003B3A] border-slate-200"
-                      : sec.groupId === "BILINGUAL"
-                        ? "bg-[#F0FDFA] text-[#00736E] border-teal-200"
-                        : "bg-emerald-50 text-[#059669] border-emerald-200"
-                  }`}
-                >
-                  {sec.meta.shortLabel}: {sec.subjects.length}
+              {moetSection && (
+                <span className="px-2 py-0.5 rounded-md border font-semibold bg-slate-100 text-[#003B3A] border-slate-200">
+                  CT Bộ: {moetSection.subjects.length}
                 </span>
-              ))}
+              )}
+              {(showCtqtSection || legacyBilingualSection) && (
+                <span className="px-2 py-0.5 rounded-md border font-semibold bg-[#F0FDFA] text-[#00736E] border-teal-200">
+                  Quốc tế: {showCtqtSection ? ctqtSubjects.length : legacyBilingualSection?.subjects.length}
+                </span>
+              )}
+              {sklSection && (
+                <span className="px-2 py-0.5 rounded-md border font-semibold bg-emerald-50 text-[#059669] border-emerald-200">
+                  Đặc thù SKL: {sklSection.subjects.length}
+                </span>
+              )}
             </div>
           </div>
 
