@@ -1278,7 +1278,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
 
             {/* 1.6. Quy trình khảo sát đầu vào Mầm non (B1–B13) & Giai đoạn GV đang thực hiện */}
             {(isPreschoolSubject || (urlType === "preschool" && !currentAssignment) || (assignments.length > 0 && assignments.every(a => a.isPreschool))) && (() => {
-                const activeSubjId = String(currentAssignment?.subjectId || selectedSubjectId || "");
+                const activeSubjId = String(currentAssignment?.subjectId || currentAssignment?.subject?.id || "");
                 const isHealthStage = activeSubjId === "preschool-health";
                 const isProbationStage = activeSubjId === "preschool-probation";
                 const isPsychStage = activeSubjId === "preschool-psychology";
