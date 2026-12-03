@@ -15,9 +15,11 @@ export default async function LoginPage() {
   if (session?.user) {
     const role = ((session.user as any)?.role || "").toUpperCase().trim()
     if (role === "STUDENT") {
-      redirect("/hocsinh/hs-khaosat/danh-sach")
+      redirect("/hocsinh/portal")
     } else if (role === "PARENT") {
       redirect("/parent")
+    } else if (["ADMIN", "SUPER_ADMIN", "SUPERADMIN", "ADMINISTRATOR"].includes(role)) {
+      redirect("/admin")
     } else {
       // Đã đăng nhập: chuyển trực tiếp đến trang Tổng quan cá nhân
       redirect("/teacher")

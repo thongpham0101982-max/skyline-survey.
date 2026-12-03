@@ -135,12 +135,16 @@ export function LoginClient() {
             return;
           }
 
+          const isAdminRole = ['ADMIN', 'SUPER_ADMIN', 'SUPERADMIN', 'ADMINISTRATOR'].includes(userRole)
+
           if (userRole === 'PARENT') {
             window.location.href = '/parent'
           } else if (userRole === 'STUDENT') {
             window.location.href = '/hocsinh/hs-khaosat/danh-sach'
+          } else if (isAdminRole) {
+            window.location.href = '/admin'
           } else {
-            // Yêu cầu: "khi login sẽ trực tiếp đến trang Tổng quan cá nhân, là trang mặc định home"
+            // Giáo viên và nhân sự nội bộ khi login sẽ trực tiếp đến trang Tổng quan cá nhân
             window.location.href = '/teacher'
           }
 
@@ -261,7 +265,7 @@ export function LoginClient() {
           </div>
 
           {/* Bottom Footer Tagline */}
-          <div className="relative z-10 text-[10px] font-bold text-teal-100/40 uppercase tracking-widest mt-auto pt-8">
+          <div className="relative z-10 text-[10px] font-bold text-teal-100/40 mt-auto pt-8">
             Sky-Line Education System
           </div>
         </div>

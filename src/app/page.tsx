@@ -30,9 +30,10 @@ export default async function Home() {
     redirect("/hocsinh/hs-khaosat/danh-sach")
   } else if (upperRole === "PARENT") {
     redirect("/parent")
+  } else if (["ADMIN", "SUPER_ADMIN", "SUPERADMIN", "ADMINISTRATOR"].includes(upperRole)) {
+    redirect("/admin")
   } else {
-    // Yêu cầu: "khi login sẽ trực tiếp đến trang Tổng quan cá nhân, là trang mặc định home"
-    // Toàn bộ giáo viên và nhân sự nội bộ khi truy cập trang chủ mặc định (/) sẽ trực tiếp đến trang Tổng quan cá nhân (/teacher)
+    // Giáo viên và nhân sự nội bộ khi truy cập trang chủ mặc định (/) sẽ trực tiếp đến trang Tổng quan cá nhân (/teacher)
     redirect("/teacher")
   }
 }
