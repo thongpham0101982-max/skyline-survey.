@@ -354,21 +354,23 @@ export async function GET(req: any) {
                 batch: { select: { status: true } },
                 orientationRecord: {
                     select: {
+                        id: true,
                         psychologyReferralStatus: true,
                         psychologyTeacherId: true,
                         psychologyData: true,
                     }
                 },
-                ...(hasAnyPsychAssignment ? {
-                    scores: {
-                        select: { subjectId: true, scores: true }
-                    }
-                } : {})
+                scores: {
+                    select: { subjectId: true, scores: true, comments: true }
+                }
             }
         }) : [];
 
+        const hasAnyOrientationAssignment = combinedAssignments.some((a: any) =>
+            /ĐỊNH HƯỚNG|DINH HUONG|PHỎNG VẤN|PHONG VAN/i.test(String(a?.subject?.name || ""))
+        );
         const pvdhSummaryByStudentId = new Map<string, any>();
-        if (hasAnyPsychAssignment && generalStudents.length > 0) {
+        if ((hasAnyPsychAssignment || hasAnyOrientationAssignment) && generalStudents.length > 0) {
             try {
                 await ensurePvdhSchema();
                 const pvdhRecs = await getPvdhDb().pvdhAssessmentRecord.findMany({
@@ -376,7 +378,7 @@ export async function GET(req: any) {
                         studentId: { in: generalStudents.map(s => s.id) },
                         isLatestAttempt: true,
                     },
-                    select: { studentId: true, teacherSummaryJson: true }
+                    select: { studentId: true, teacherSummaryJson: true, workflowStatus: true }
                 });
                 for (const r of pvdhRecs) {
                     pvdhSummaryByStudentId.set(r.studentId, r);
@@ -440,6 +442,7 @@ export async function GET(req: any) {
             });
 
             // Nếu phân công gắn trực tiếp vào 1 Đợt khảo sát cụ thể (a.batchId) mà khối mặc định bị lệch so với HS trong đợt đó, tự động nhận diện HS trong đợt (KHÔNG áp dụng cho môn Tâm lý để tránh hiển thị HS chưa được phân công)
+            let matchedList = strictMatches;
             let finalCount = strictMatches.length;
             let resolvedGrade = a.grade;
             let resolvedSys = a.educationSystem;
@@ -449,6 +452,7 @@ export async function GET(req: any) {
                     st => (st as any).batch?.status !== "COMPLETED" && st.periodId === a.periodId && st.batchId === a.batchId
                 );
                 if (batchStudents.length > 0) {
+                    matchedList = batchStudents;
                     finalCount = batchStudents.length;
                     if (batchStudents[0].grade) {
                         resolvedGrade = String(batchStudents[0].grade).replace(/^Khối\s+/i, "").trim();
@@ -459,11 +463,35 @@ export async function GET(req: any) {
                 }
             }
 
+            const isOrientAssign = /ĐỊNH HƯỚNG|DINH HUONG|PHỎNG VẤN|PHONG VAN/i.test(String(a?.subject?.name || ""));
+            const completedCount = matchedList.filter((st: any) => {
+                if (isOrientAssign) {
+                    const pvdh = pvdhSummaryByStudentId.get(st.id);
+                    if (pvdh?.workflowStatus && ["COMPLETED", "SUBMITTED", "VERIFIED_LOCKED"].includes(String(pvdh.workflowStatus))) {
+                        return true;
+                    }
+                    return Boolean(st.orientationRecord?.id);
+                }
+                const subjScores = Array.isArray(st.scores)
+                    ? st.scores.filter((sc: any) => String(sc.subjectId) === String(a.subjectId))
+                    : [];
+                const hasSubjScore = subjScores.some((sc: any) => {
+                    const rawS = sc.scores ? String(sc.scores).trim() : "";
+                    const rawC = sc.comments ? String(sc.comments).trim() : "";
+                    return (rawS && rawS !== "[]" && rawS !== "{}") || (rawC && rawC !== "[]" && rawC !== "{}");
+                });
+                if (isPsychAssign) {
+                    return hasSubjScore || st.psychologyScore != null || Boolean(st.orientationRecord?.psychologyData);
+                }
+                return hasSubjScore;
+            }).length;
+
             return {
                 ...a,
                 grade: resolvedGrade,
                 educationSystem: resolvedSys,
-                studentCount: finalCount
+                studentCount: finalCount,
+                completedCount
             };
         }).filter(a => {
             // Môn Tâm lý chỉ hiển thị trong tag Phỏng vấn định hướng khi thực sự có học sinh được phân công
