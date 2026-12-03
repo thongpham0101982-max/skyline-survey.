@@ -478,12 +478,37 @@ export async function GET(req: any) {
             ? preschoolAssignmentsRaw.filter((a: any) => a.period?.academicYearId === academicYearId)
             : preschoolAssignmentsRaw;
 
-        // Query counts for preschool students
+        // Query counts & completion for preschool students
         const preschoolPeriodIds = Array.from(new Set(preschoolAssignments.map((a: any) => a.periodId).filter(Boolean)));
         const preschoolStudents = preschoolPeriodIds.length > 0 ? await (prisma as any).preschoolInputAssessmentStudent.findMany({
             where: { periodId: { in: preschoolPeriodIds } },
-            select: { id: true, periodId: true, batchId: true, grade: true, probationaryTeacher: true, admissionResult: true }
+            select: {
+                id: true,
+                periodId: true,
+                batchId: true,
+                grade: true,
+                probationaryTeacher: true,
+                admissionResult: true,
+                devAssessmentResult: true,
+                devProfessionalComment: true,
+                devPsychologyComment: true,
+                probationaryScoreText: true,
+                probationaryResult: true,
+                probationaryComment: true,
+            }
         }) : [];
+
+        const preschoolStudentIds = preschoolStudents.map((s: any) => s.id);
+        const scoredPreschoolRows = preschoolStudentIds.length > 0
+            ? await (prisma as any).preschoolDevScore.findMany({
+                where: { studentId: { in: preschoolStudentIds } },
+                select: { studentId: true },
+                distinct: ["studentId"],
+            }).catch(() => [])
+            : [];
+        const scoredPreschoolStudentIdSet = new Set<string>(
+            (scoredPreschoolRows || []).map((r: any) => String(r.studentId))
+        );
 
         const mappedPreschool = preschoolAssignments.map((a: any) => {
             const rawGradeUp = String(a.grade || "").trim().toUpperCase();
@@ -498,11 +523,38 @@ export async function GET(req: any) {
                 a.grade === "Học trải nghiệm" ||
                 rawGradeLow.includes("trải nghiệm")
             );
-            const studentCount = preschoolStudents.filter((st: any) => {
+            const matchedStudents = preschoolStudents.filter((st: any) => {
                 if (st.periodId !== a.periodId) return false;
                 if (a.batchId && st.batchId !== a.batchId) return false;
                 if (isHealthB4A || isPsychologyB7 || isProbation) return true;
                 return matchesPreschoolGrade(st.grade || "", a.grade);
+            });
+            const studentCount = matchedStudents.length;
+            const completedCount = matchedStudents.filter((st: any) => {
+                if (isProbation) {
+                    if (st.probationaryResult && String(st.probationaryResult).trim()) return true;
+                    if (st.probationaryComment && String(st.probationaryComment).trim()) return true;
+                    if (st.probationaryScoreText) {
+                        try {
+                            const parsed = JSON.parse(st.probationaryScoreText);
+                            return parsed && Object.keys(parsed).length > 0;
+                        } catch {
+                            return false;
+                        }
+                    }
+                    return false;
+                }
+                if (isPsychologyB7) {
+                    return Boolean(st.devPsychologyComment && String(st.devPsychologyComment).trim());
+                }
+                if (isHealthB4A) {
+                    return scoredPreschoolStudentIdSet.has(String(st.id));
+                }
+                return (
+                    scoredPreschoolStudentIdSet.has(String(st.id)) ||
+                    Boolean(st.devAssessmentResult && String(st.devAssessmentResult).trim()) ||
+                    Boolean(st.devProfessionalComment && String(st.devProfessionalComment).trim())
+                );
             }).length;
 
             const resolvedSubjId = isHealthB4A
@@ -531,6 +583,7 @@ export async function GET(req: any) {
                 isPreschoolPsychology: isPsychologyB7 ? true : undefined,
                 isPreschoolProbation: isProbation ? true : undefined,
                 studentCount,
+                completedCount,
                 subject: {
                     id: resolvedSubjId,
                     name: isHealthB4A
