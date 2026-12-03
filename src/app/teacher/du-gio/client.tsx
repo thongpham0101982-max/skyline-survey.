@@ -6362,136 +6362,174 @@ export function ObservationClient(props: ObservationClientProps) {
             </div>
           </div>
           
-          {/* SECTION 1: TIẾT DẠY CỦA TÔI (TÔI DẠY) - SKY-LINE ACADEMIC LEDGER */}
-          {(myScheduleSubTab === "all" || myScheduleSubTab === "taught") && (
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#003B3A] shadow-xs p-4 sm:p-5 flex flex-col gap-4">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#F1F5F9] pb-3.5">
+          {/* SECTION 1: TIẾT DẠY CỦA TÔI (TÔI DẠY) - SKY-LINE ACADEMIC LEDGER (EXECUTIVE ACCENTS) */}
+          {(myScheduleSubTab === "all" || myScheduleSubTab === "taught") && (() => {
+            const totalPendingApprovals = myTaughtSlots.reduce(
+              (acc, s) => acc + (s.registrations || []).filter((r: any) => !r.isApproved).length,
+              0
+            );
+            const totalPendingEvals = myTaughtSlots.reduce(
+              (acc, s) => acc + (s.registrations || []).filter((r: any) => r.isApproved && !r.evaluation).length,
+              0
+            );
+            const totalPendingSupplementals = myTaughtSlots.reduce(
+              (acc, s) => acc + (s.registrations || []).filter((r: any) => r.evaluation?.isSupplemental && r.evaluation?.supplementalStatus === "PENDING").length,
+              0
+            );
+            const totalEvaluated = myTaughtSlots.reduce(
+              (acc, s) => acc + (s.registrations || []).filter((r: any) => r.isApproved && r.evaluation && r.evaluation.reEvaluationStatus !== "DRAFT").length,
+              0
+            );
+
+            return (
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden flex flex-col">
+            {/* Executive Masthead Header — Sky-Line Deep Pine */}
+            <div className="px-5 py-4 bg-gradient-to-r from-[#003B3A] via-[#004D4B] to-[#006663] text-white flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex items-start sm:items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[#003B3A] text-[#5EEAD4] flex items-center justify-center shrink-0">
-                  <Calendar className="w-4 h-4" />
+                <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/20 text-[#5EEAD4] flex items-center justify-center shrink-0">
+                  <Calendar className="w-5 h-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap tabular-nums">
-                    <h3 className="font-bold text-sm text-[#003B3A]">
+                    <h3 className="font-bold text-sm sm:text-base text-white tracking-tight">
                       Tiết dạy của tôi (Tôi trực tiếp giảng dạy)
                     </h3>
-                    <span className="px-2 py-0.5 text-[11px] font-semibold bg-[#F0FDFA] text-[#00736E] rounded-full border border-[#99F6E4]">
+                    <span className="px-2.5 py-0.5 text-[11px] font-bold bg-[#5EEAD4] text-[#003B3A] rounded-full">
                       NH {activeAcademicYear?.name || "2026-2027"}
                     </span>
-                    <span className="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-700 rounded-full border border-slate-200">
+                    <span className="px-2.5 py-0.5 text-[11px] font-semibold bg-white/15 text-teal-50 rounded-full border border-white/20">
                       {myTaughtSlots.length} tiết
                     </span>
-                    {myTaughtSlots.filter(s => isSurpriseSlot(s)).length > 0 && (
-                      <span className="px-2 py-0.5 text-[11px] font-semibold bg-rose-50 text-rose-700 rounded-full border border-rose-200">
-                        {myTaughtSlots.filter(s => isSurpriseSlot(s)).length} đột xuất
-                      </span>
-                    )}
-                    {myTaughtSlots.filter(s => s.requestOrigin === "ASSIGNED").length > 0 && (
-                      <span className="px-2 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-800 rounded-full border border-amber-200">
-                        {myTaughtSlots.filter(s => s.requestOrigin === "ASSIGNED").length} chỉ định
-                      </span>
-                    )}
                   </div>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Quản lý tiết đã mở, duyệt giáo viên đăng ký dự giờ và nhắc nộp phiếu đánh giá
+                  <p className="text-xs text-teal-100/85 mt-0.5">
+                    Quản lý tiết đã mở, duyệt giáo viên đăng ký dự giờ và theo dõi tiến độ nộp phiếu đánh giá
                   </p>
                 </div>
               </div>
 
-              {/* Filter tabs: Origin + Cấp học (MN, PT) */}
+              {/* Chỉ số điều hành nhanh */}
               {myTaughtSlots.length > 0 && (
                 <div className="flex items-center gap-2 flex-wrap tabular-nums">
-                  <div className="inline-flex items-center gap-0.5 bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0]">
-                    <button
-                      type="button"
-                      onClick={() => setTaughtOriginFilter("all")}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                        taughtOriginFilter === "all"
-                          ? "bg-[#003B3A] text-white shadow-2xs"
-                          : "text-slate-600 hover:text-[#003B3A]"
-                      }`}
-                    >
-                      Tất cả ({myTaughtSlots.length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTaughtOriginFilter("PLAN")}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                        taughtOriginFilter === "PLAN"
-                          ? "bg-[#003B3A] text-white shadow-2xs"
-                          : "text-slate-600 hover:text-[#003B3A]"
-                      }`}
-                    >
-                      Kế hoạch ({myTaughtSlots.filter(s => !isSurpriseSlot(s) && s.requestOrigin !== "ASSIGNED").length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTaughtOriginFilter("SURPRISE")}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                        taughtOriginFilter === "SURPRISE"
-                          ? "bg-rose-600 text-white shadow-2xs"
-                          : "text-slate-600 hover:text-rose-700"
-                      }`}
-                    >
-                      Đột xuất ({myTaughtSlots.filter(s => isSurpriseSlot(s)).length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTaughtOriginFilter("ASSIGNED")}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                        taughtOriginFilter === "ASSIGNED"
-                          ? "bg-[#008B85] text-white shadow-2xs"
-                          : "text-slate-600 hover:text-[#00736E]"
-                      }`}
-                    >
-                      Chỉ định ({myTaughtSlots.filter(s => s.requestOrigin === "ASSIGNED").length})
-                    </button>
-                  </div>
-
-                  {/* Danh mục filter pills */}
-                  <div className="inline-flex items-center gap-0.5 bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0]">
-                    <button
-                      type="button"
-                      onClick={() => setTaughtCategoryFilter("all")}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                        taughtCategoryFilter === "all"
-                          ? "bg-white text-[#003B3A] shadow-2xs border border-[#E2E8F0]"
-                          : "text-slate-600 hover:text-[#003B3A]"
-                      }`}
-                    >
-                      Mọi danh mục
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTaughtCategoryFilter("MN")}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                        taughtCategoryFilter === "MN"
-                          ? "bg-amber-50 text-amber-900 border border-amber-200"
-                          : "text-slate-600 hover:text-amber-900"
-                      }`}
-                    >
-                      Mầm non ({myTaughtSlots.filter(s => getSlotCategoryInfo(s).key === "MAM_NON").length})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTaughtCategoryFilter("PT")}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                        taughtCategoryFilter === "PT"
-                          ? "bg-[#F0FDFA] text-[#00736E] border border-[#99F6E4]"
-                          : "text-slate-600 hover:text-[#00736E]"
-                      }`}
-                    >
-                      Phổ thông ({myTaughtSlots.filter(s => getSlotCategoryInfo(s).key !== "MAM_NON").length})
-                    </button>
-                  </div>
+                  {totalPendingApprovals > 0 && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[#00A19A] text-white border border-[#5EEAD4]/40 shadow-2xs">
+                      <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                      {totalPendingApprovals} chờ duyệt ĐK
+                    </span>
+                  )}
+                  {totalPendingSupplementals > 0 && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[#E11D48] text-white shadow-2xs">
+                      <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                      {totalPendingSupplementals} phiếu bổ sung
+                    </span>
+                  )}
+                  {totalPendingEvals > 0 && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-bold bg-[#D97706] text-white shadow-2xs">
+                      <Mail className="w-3 h-3" />
+                      {totalPendingEvals} chưa chấm
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-semibold bg-white/12 text-[#CCFBF1] border border-white/15">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#5EEAD4]" />
+                    {totalEvaluated} đã chấm
+                  </span>
                 </div>
               )}
             </div>
 
+            {/* Filter Strip — Alabaster Surface */}
+            {myTaughtSlots.length > 0 && (
+              <div className="px-5 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center justify-between gap-2.5 flex-wrap tabular-nums">
+                <div className="inline-flex items-center gap-0.5 bg-white p-1 rounded-xl border border-[#E2E8F0]">
+                  <button
+                    type="button"
+                    onClick={() => setTaughtOriginFilter("all")}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      taughtOriginFilter === "all"
+                        ? "bg-[#003B3A] text-white shadow-2xs"
+                        : "text-slate-600 hover:text-[#003B3A] hover:bg-[#F0FDFA]"
+                    }`}
+                  >
+                    Tất cả ({myTaughtSlots.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTaughtOriginFilter("PLAN")}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      taughtOriginFilter === "PLAN"
+                        ? "bg-[#003B3A] text-white shadow-2xs"
+                        : "text-slate-600 hover:text-[#003B3A] hover:bg-[#F0FDFA]"
+                    }`}
+                  >
+                    Kế hoạch ({myTaughtSlots.filter(s => !isSurpriseSlot(s) && s.requestOrigin !== "ASSIGNED").length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTaughtOriginFilter("SURPRISE")}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      taughtOriginFilter === "SURPRISE"
+                        ? "bg-[#E11D48] text-white shadow-2xs"
+                        : "text-slate-600 hover:text-[#E11D48] hover:bg-rose-50"
+                    }`}
+                  >
+                    Đột xuất ({myTaughtSlots.filter(s => isSurpriseSlot(s)).length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTaughtOriginFilter("ASSIGNED")}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      taughtOriginFilter === "ASSIGNED"
+                        ? "bg-[#00A19A] text-white shadow-2xs"
+                        : "text-slate-600 hover:text-[#00736E] hover:bg-[#F0FDFA]"
+                    }`}
+                  >
+                    Chỉ định ({myTaughtSlots.filter(s => s.requestOrigin === "ASSIGNED").length})
+                  </button>
+                </div>
+
+                {/* Danh mục filter pills */}
+                <div className="inline-flex items-center gap-0.5 bg-white p-1 rounded-xl border border-[#E2E8F0]">
+                  <button
+                    type="button"
+                    onClick={() => setTaughtCategoryFilter("all")}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      taughtCategoryFilter === "all"
+                        ? "bg-[#003B3A] text-white shadow-2xs"
+                        : "text-slate-600 hover:text-[#003B3A]"
+                    }`}
+                  >
+                    Mọi danh mục
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTaughtCategoryFilter("MN")}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      taughtCategoryFilter === "MN"
+                        ? "bg-[#D97706] text-white shadow-2xs"
+                        : "text-slate-600 hover:text-amber-800 hover:bg-amber-50"
+                    }`}
+                  >
+                    Mầm non ({myTaughtSlots.filter(s => getSlotCategoryInfo(s).key === "MAM_NON").length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTaughtCategoryFilter("PT")}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      taughtCategoryFilter === "PT"
+                        ? "bg-[#00A19A] text-white shadow-2xs"
+                        : "text-slate-600 hover:text-[#00736E] hover:bg-[#F0FDFA]"
+                    }`}
+                  >
+                    Phổ thông ({myTaughtSlots.filter(s => getSlotCategoryInfo(s).key !== "MAM_NON").length})
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="p-4 sm:p-5 flex flex-col gap-3.5">
             {/* Inline feedback banner cho thao tác nhắc email */}
             {remindFeedback && (
               <div
-                className={`flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl border text-xs font-medium ${
+                className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-xs font-semibold ${
                   remindFeedback.type === "success"
                     ? "bg-emerald-50 border-emerald-200 text-emerald-800"
                     : "bg-rose-50 border-rose-200 text-rose-800"
@@ -6499,9 +6537,9 @@ export function ObservationClient(props: ObservationClientProps) {
               >
                 <div className="flex items-center gap-2">
                   {remindFeedback.type === "success" ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />
                   ) : (
-                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <AlertCircle className="w-4 h-4 text-[#E11D48] shrink-0" />
                   )}
                   <span>{remindFeedback.message}</span>
                 </div>
@@ -6549,10 +6587,10 @@ export function ObservationClient(props: ObservationClientProps) {
                   <table className="w-full text-left border-collapse tabular-nums">
                     <thead className="bg-[#003B3A] border-b border-[#003B3A]">
                       <tr className="text-[11px] font-semibold whitespace-nowrap">
-                        <th className="py-3 px-3 text-center w-11 text-teal-100">TT</th>
+                        <th className="py-3 px-3 text-center w-12 text-teal-100">TT</th>
                         <th className="py-3 px-3 text-white min-w-[240px]">Bài dạy & phân loại</th>
                         <th className="py-3 px-3 text-teal-100 w-44">Lịch dạy & phòng</th>
-                        <th className="py-3 px-3 text-[#5EEAD4] min-w-[380px]">Giáo viên dự giờ & duyệt phiếu</th>
+                        <th className="py-3 px-3 text-[#5EEAD4] min-w-[390px]">Giáo viên dự giờ & duyệt phiếu</th>
                         <th className="py-3 px-3 text-right text-white w-28">Thao tác</th>
                       </tr>
                     </thead>
@@ -6573,6 +6611,8 @@ export function ObservationClient(props: ObservationClientProps) {
                         const evaluatedCount = regs.filter((r: any) => r.isApproved && r.evaluation && r.evaluation.reEvaluationStatus !== "DRAFT").length;
                         const pendingEvalRegs = regs.filter((r: any) => r.isApproved && !r.evaluation);
                         const unremindedPendingRegs = pendingEvalRegs.filter((r: any) => !remindedRegIds[r.id]);
+                        const needsAction = pendingApprovalCount > 0 || hasPendingSupplemental;
+                        const evalProgressPct = regs.length > 0 ? Math.round((evaluatedCount / regs.length) * 100) : 0;
 
                         // Sắp xếp ưu tiên: Chờ duyệt / Phiếu bổ sung chờ duyệt lên trước -> Đã chấm -> Chờ chấm
                         const sortedRegs = [...regs].sort((a, b) => {
@@ -6596,67 +6636,78 @@ export function ObservationClient(props: ObservationClientProps) {
                             key={slot.id}
                             id={`my-taught-slot-${slot.id}`}
                             className={`transition-colors align-top hover:bg-[#F8FAFC] ${
-                              highlightedSlotId === slot.id ? "bg-[#F0FDFA] ring-2 ring-[#00A19A] ring-inset" : ""
+                              highlightedSlotId === slot.id
+                                ? "bg-[#F0FDFA] ring-2 ring-[#00A19A] ring-inset"
+                                : needsAction
+                                ? "bg-amber-50/20"
+                                : ""
                             }`}
                           >
-                            {/* TT */}
-                            <td className="py-3.5 px-3 text-center font-semibold text-slate-400">
-                              {index + 1}
+                            {/* TT có điểm nhấn ưu tiên */}
+                            <td className="py-3.5 px-3 text-center">
+                              <span
+                                className={`inline-flex items-center justify-center w-6 h-6 rounded-lg text-[11px] font-bold border ${
+                                  needsAction
+                                    ? "bg-amber-100 text-amber-900 border-amber-300"
+                                    : "bg-[#F0FDFA] text-[#003B3A] border-[#99F6E4]"
+                                }`}
+                                title={needsAction ? "Tiết có đăng ký hoặc phiếu bổ sung cần duyệt" : undefined}
+                              >
+                                {index + 1}
+                              </span>
                             </td>
 
-                            {/* Bài dạy & Phân loại (gộp gọn Cơ sở, Danh mục, Môn, Lớp, Giáo án) */}
+                            {/* Bài dạy & Phân loại */}
                             <td className="py-3.5 px-3">
                               <div className="space-y-1.5 max-w-[320px]">
-                                <div className="flex items-start gap-1.5 flex-wrap">
-                                  <p className="font-bold text-[#003B3A] text-xs leading-snug" title={slot.topic}>
-                                    {slot.topic}
-                                  </p>
-                                </div>
+                                <p className="font-bold text-[#003B3A] text-xs leading-snug" title={slot.topic}>
+                                  {slot.topic}
+                                </p>
 
-                                {/* Dòng metadata gọn: Cơ sở • Khối • Môn • Lớp */}
+                                {/* Dòng metadata có điểm nhấn thương hiệu Sky-Line */}
                                 <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold border border-slate-200">
+                                  <span className="px-2 py-0.5 rounded-md bg-[#003B3A] text-[#5EEAD4] font-bold">
                                     {campusDisplay}
                                   </span>
                                   <span
-                                    className={`px-1.5 py-0.5 rounded font-semibold border ${cat.badgeClass}`}
+                                    className={`px-2 py-0.5 rounded-md font-semibold border ${cat.badgeClass}`}
                                     title={cat.label}
                                   >
                                     {cat.shortCode}
                                   </span>
-                                  <span className="px-1.5 py-0.5 rounded bg-[#F0FDFA] text-[#00736E] border border-[#99F6E4] font-semibold">
+                                  <span className="px-2 py-0.5 rounded-md bg-[#F0FDFA] text-[#00736E] border border-[#99F6E4] font-bold">
                                     {slot.subjectName}
                                   </span>
-                                  <span className="text-slate-600 font-medium">
+                                  <span className="text-slate-700 font-semibold">
                                     Lớp {slot.className || "Chưa xếp"}
                                   </span>
                                 </div>
 
-                                {/* Nhãn ngữ nghĩa đặc biệt + Giáo án PDF (chỉ hiện khi có) */}
+                                {/* Nhãn ngữ nghĩa đặc biệt + Giáo án PDF */}
                                 {(hasPendingSupplemental || isSurpriseSlot(slot) || slot.requestOrigin === "ASSIGNED" || slot.isDoublePeriod || slot.lessonPlanData || slot.lessonPlanUrl) && (
                                   <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
                                     {hasPendingSupplemental && (
-                                      <span className="px-2 py-0.5 text-[10.5px] font-semibold bg-amber-50 text-amber-800 border border-amber-300 rounded-md">
+                                      <span className="px-2 py-0.5 text-[10.5px] font-bold bg-[#D97706] text-white rounded-md">
                                         Có phiếu bổ sung chờ duyệt
                                       </span>
                                     )}
                                     {isSurpriseSlot(slot) && (
-                                      <span className="px-1.5 py-0.5 text-[10.5px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 rounded-md">
+                                      <span className="px-2 py-0.5 text-[10.5px] font-bold bg-rose-50 text-[#E11D48] border border-rose-200 rounded-md">
                                         Đột xuất
                                       </span>
                                     )}
                                     {slot.requestOrigin === "ASSIGNED" && (
-                                      <span className="px-1.5 py-0.5 text-[10.5px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 rounded-md">
+                                      <span className="px-2 py-0.5 text-[10.5px] font-bold bg-[#F0FDFA] text-[#00736E] border border-[#99F6E4] rounded-md">
                                         {isAssignedSlotCreator(slot, currentTeacher?.id) ? "Chỉ định (Người chỉ đạo)" : "Chỉ định"}
                                       </span>
                                     )}
                                     {slot.isDoublePeriod && (
-                                      <span className="px-1.5 py-0.5 text-[10.5px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 rounded-md">
+                                      <span className="px-2 py-0.5 text-[10.5px] font-bold bg-amber-50 text-amber-800 border border-amber-300 rounded-md">
                                         Tiết đôi (x2)
                                       </span>
                                     )}
                                     {slot.requestOrigin === "ASSIGNED" && isAssignedSlotCreator(slot, currentTeacher?.id) && slot.teacherId !== currentTeacher?.id && (
-                                      <span className="text-[11px] text-[#00736E] font-semibold">
+                                      <span className="text-[11px] text-[#00736E] font-bold">
                                         GV dạy: {slot.teacher?.teacherName || "Đồng nghiệp"}
                                       </span>
                                     )}
@@ -6665,7 +6716,7 @@ export function ObservationClient(props: ObservationClientProps) {
                                         href={slot.lessonPlanData || slot.lessonPlanUrl}
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white text-[#00736E] hover:bg-[#F0FDFA] border border-[#99F6E4] text-[11px] font-semibold transition-colors"
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F0FDFA] text-[#003B3A] hover:bg-[#003B3A] hover:text-white border border-[#99F6E4] text-[11px] font-semibold transition-colors"
                                       >
                                         <FileText className="w-3 h-3" />
                                         Giáo án PDF
@@ -6678,36 +6729,44 @@ export function ObservationClient(props: ObservationClientProps) {
 
                             {/* Lịch dạy & Phòng */}
                             <td className="py-3.5 px-3 whitespace-nowrap">
-                              <div className="space-y-1">
-                                <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                              <div className="border-l-2 border-l-[#00A19A] bg-[#F8FAFC] rounded-r-lg pl-2.5 pr-2 py-1.5 space-y-1">
+                                <div className="font-bold text-[#003B3A] flex items-center gap-1.5">
                                   <Calendar className="w-3.5 h-3.5 text-[#00A19A] shrink-0" />
                                   <span>{slotDate.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}</span>
                                 </div>
                                 <div className="text-[11px] text-slate-600 font-medium pl-5">
-                                  <span className="text-[#00736E] font-semibold">{slot.startTime}</span>
+                                  <span className="text-[#00736E] font-bold">{slot.startTime}</span>
                                   <span className="mx-1 text-slate-300">•</span>
                                   <span>{slot.room ? (/^phòng\b/i.test(slot.room.trim()) ? slot.room.trim() : `Phòng ${slot.room.trim()}`) : "Phòng học"}</span>
                                 </div>
                               </div>
                             </td>
 
-                            {/* Giáo viên dự giờ & Duyệt phiếu (Rộng rãi, không cắt tên, không chồng chéo nút Nhắc mail) */}
+                            {/* Giáo viên dự giờ & Duyệt phiếu */}
                             <td className="py-3.5 px-3">
                               <div className="space-y-2">
-                                {/* Thanh tóm tắt đầu ô + nút Nhắc mail hàng loạt khi có >= 2 người chưa chấm */}
-                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                {/* Thanh tóm tắt đầu ô có tiến độ & CTA Nhắc tất cả nổi bật */}
+                                <div className="flex items-center justify-between gap-2 flex-wrap px-2.5 py-1.5 rounded-xl bg-[#F0FDFA]/70 border border-[#CCFBF1]">
                                   <div className="flex items-center gap-2 text-[11px]">
-                                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F0FDFA] text-[#003B3A] border border-[#99F6E4] font-bold">
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#003B3A] text-white font-bold">
                                       {regs.length} / {slot.maxSeats || 4} chỗ
                                     </span>
                                     {regs.length > 0 && (
-                                      <span className="text-slate-500 font-medium">
-                                        {evaluatedCount > 0 && <span className="text-emerald-700 font-semibold">{evaluatedCount} đã chấm</span>}
-                                        {evaluatedCount > 0 && (pendingEvalRegs.length > 0 || pendingApprovalCount > 0) && " · "}
-                                        {pendingEvalRegs.length > 0 && <span className="text-amber-700 font-semibold">{pendingEvalRegs.length} chưa chấm</span>}
-                                        {pendingEvalRegs.length > 0 && pendingApprovalCount > 0 && " · "}
-                                        {pendingApprovalCount > 0 && <span className="text-[#00736E] font-semibold">{pendingApprovalCount} chờ duyệt</span>}
-                                      </span>
+                                      <div className="flex items-center gap-2">
+                                        <span className="text-slate-600 font-medium">
+                                          {evaluatedCount > 0 && <span className="text-[#059669] font-bold">{evaluatedCount} đã chấm</span>}
+                                          {evaluatedCount > 0 && (pendingEvalRegs.length > 0 || pendingApprovalCount > 0) && " · "}
+                                          {pendingEvalRegs.length > 0 && <span className="text-[#D97706] font-bold">{pendingEvalRegs.length} chưa chấm</span>}
+                                          {pendingEvalRegs.length > 0 && pendingApprovalCount > 0 && " · "}
+                                          {pendingApprovalCount > 0 && <span className="text-[#00736E] font-bold">{pendingApprovalCount} chờ duyệt</span>}
+                                        </span>
+                                        <div className="hidden sm:block w-14 h-1.5 rounded-full bg-slate-200 overflow-hidden" title={`Tiến độ chấm phiếu: ${evalProgressPct}%`}>
+                                          <div
+                                            className="h-full bg-[#059669] rounded-full transition-all"
+                                            style={{ width: `${evalProgressPct}%` }}
+                                          />
+                                        </div>
+                                      </div>
                                     )}
                                   </div>
 
@@ -6716,10 +6775,10 @@ export function ObservationClient(props: ObservationClientProps) {
                                       type="button"
                                       disabled={remindingSlotId === slot.id || unremindedPendingRegs.length === 0}
                                       onClick={() => handleRemindAllPendingInSlot(slot, unremindedPendingRegs)}
-                                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
                                         unremindedPendingRegs.length === 0
-                                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 cursor-default"
-                                          : "bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200 cursor-pointer disabled:opacity-50"
+                                          ? "bg-emerald-100 text-emerald-800 border border-emerald-200 cursor-default"
+                                          : "bg-[#D97706] hover:bg-[#B45309] text-white shadow-2xs cursor-pointer disabled:opacity-50"
                                       }`}
                                       title="Gửi email nhắc tất cả giáo viên đã duyệt nhưng chưa nhập phiếu đánh giá"
                                     >
@@ -6744,9 +6803,9 @@ export function ObservationClient(props: ObservationClientProps) {
                                 </div>
 
                                 {regs.length === 0 ? (
-                                  <div className="text-xs text-slate-400 italic py-1">Chưa có giáo viên đăng ký dự giờ</div>
+                                  <div className="text-xs text-slate-400 italic px-1 py-1">Chưa có giáo viên đăng ký dự giờ</div>
                                 ) : (
-                                  <div className="divide-y divide-[#F1F5F9] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/60 overflow-hidden">
+                                  <div className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] bg-white overflow-hidden">
                                     {visibleRegs.map((reg: any) => {
                                       const regName = reg.teacher?.teacherName || reg.teacherName || "Giáo viên";
                                       const regCode = reg.teacher?.teacherCode || reg.teacherCode;
@@ -6757,45 +6816,53 @@ export function ObservationClient(props: ObservationClientProps) {
                                           ? `${Number(reg.evaluation.totalScore).toFixed(2).replace(/\.00$/, "")}đ`
                                           : "";
 
+                                      const railClass = !reg.isApproved
+                                        ? "border-l-[#00A19A] bg-[#F0FDFA]/35"
+                                        : reg.evaluation?.isSupplemental && reg.evaluation?.supplementalStatus === "PENDING"
+                                        ? "border-l-[#E11D48] bg-amber-50/40"
+                                        : !reg.evaluation
+                                        ? "border-l-[#D97706] bg-white"
+                                        : "border-l-[#059669] bg-white";
+
                                       return (
                                         <div
                                           key={reg.id}
-                                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 bg-white hover:bg-[#F8FAFC] transition-colors"
+                                          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 border-l-[3px] hover:bg-[#F8FAFC] transition-colors ${railClass}`}
                                         >
-                                          {/* Tên GV + Mã GV rõ ràng, không bị cắt cụt */}
+                                          {/* Tên GV + Mã GV rõ ràng */}
                                           <div className="min-w-0 flex items-baseline gap-1.5 flex-wrap">
-                                            <span className="font-semibold text-slate-800 text-xs" title={regName}>
+                                            <span className="font-bold text-slate-800 text-xs" title={regName}>
                                               {regName}
                                             </span>
                                             {regCode && (
-                                              <span className="text-[11px] text-slate-400 font-medium">
+                                              <span className="text-[11px] text-[#00736E]/80 font-semibold">
                                                 ({regCode})
                                               </span>
                                             )}
                                           </div>
 
-                                          {/* Trạng thái + 1 nút hành động gọn gàng, không chồng chéo */}
+                                          {/* Trạng thái + Hành động có điểm nhấn màu rõ ràng */}
                                           <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
                                             {!reg.isApproved ? (
                                               <>
-                                                <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-slate-100 text-slate-600">
+                                                <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-teal-50 text-[#00736E] border border-[#99F6E4]">
                                                   Chờ duyệt
                                                 </span>
                                                 <button
                                                   type="button"
                                                   onClick={() => handleApprove(reg.id)}
-                                                  className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-[#00A19A] hover:bg-[#00736E] text-white transition-colors cursor-pointer"
+                                                  className="px-3 py-1 text-[11px] font-bold rounded-lg bg-[#00A19A] hover:bg-[#003B3A] text-white shadow-2xs transition-colors cursor-pointer"
                                                 >
                                                   Duyệt
                                                 </button>
                                               </>
                                             ) : !reg.evaluation ? (
                                               <>
-                                                <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                                                <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-50 text-[#059669] border border-emerald-200">
                                                   Đã duyệt
                                                 </span>
                                                 {isRemindedThis ? (
-                                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-md bg-[#059669] text-white">
                                                     <Check className="w-3 h-3" />
                                                     Đã nhắc
                                                   </span>
@@ -6805,7 +6872,7 @@ export function ObservationClient(props: ObservationClientProps) {
                                                     disabled={isRemindingThis}
                                                     title={`Gửi email nhắc nhập phiếu đánh giá tới ${regName}`}
                                                     onClick={() => handleRemindSingleObserver(reg.id, regName)}
-                                                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors cursor-pointer disabled:opacity-50"
+                                                    className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-bold rounded-md bg-amber-50 hover:bg-[#D97706] text-amber-900 hover:text-white border border-amber-300 transition-colors cursor-pointer disabled:opacity-50"
                                                   >
                                                     {isRemindingThis ? (
                                                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -6821,28 +6888,28 @@ export function ObservationClient(props: ObservationClientProps) {
                                                 <button
                                                   type="button"
                                                   onClick={() => setReviewSupplementalModal({ slot, registration: reg })}
-                                                  className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition-colors cursor-pointer"
+                                                  className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-[#D97706] hover:bg-[#B45309] text-white shadow-2xs transition-colors cursor-pointer"
                                                 >
                                                   Duyệt phiếu bổ sung
                                                 </button>
                                               ) : reg.evaluation.supplementalStatus === "APPROVED" ? (
                                                 <>
-                                                  <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                  <span className="px-2 py-0.5 text-[11px] font-bold rounded-md bg-[#059669] text-white">
                                                     Bổ sung{scoreStr ? ` · ${scoreStr}` : ""}
                                                   </span>
                                                   <button
                                                     type="button"
                                                     onClick={() => openEvalModal(reg, slot)}
-                                                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-[#003B3A] bg-white hover:bg-[#F0FDFA] border border-[#E2E8F0] hover:border-[#00A19A] rounded-md transition-colors cursor-pointer"
+                                                    className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-bold text-[#003B3A] bg-[#F0FDFA] hover:bg-[#003B3A] hover:text-white border border-[#99F6E4] rounded-md transition-colors cursor-pointer"
                                                   >
-                                                    <Eye className="w-3 h-3 text-[#00A19A]" />
+                                                    <Eye className="w-3 h-3" />
                                                     Xem phiếu
                                                   </button>
                                                 </>
                                               ) : reg.evaluation.supplementalStatus === "NEEDS_REVISION" ? (
                                                 <>
                                                   <span
-                                                    className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-amber-50 text-amber-800 border border-amber-200"
+                                                    className="px-2 py-0.5 text-[11px] font-bold rounded-md bg-amber-100 text-amber-900 border border-amber-300"
                                                     title={reg.evaluation.supplementalReviewNote || "Đã yêu cầu sửa"}
                                                   >
                                                     Yêu cầu sửa
@@ -6850,14 +6917,14 @@ export function ObservationClient(props: ObservationClientProps) {
                                                   <button
                                                     type="button"
                                                     onClick={() => setReviewSupplementalModal({ slot, registration: reg })}
-                                                    className="px-2 py-0.5 text-[11px] font-semibold text-amber-800 bg-white hover:bg-amber-50 border border-amber-200 rounded-md transition-colors cursor-pointer"
+                                                    className="px-2.5 py-0.5 text-[11px] font-bold text-amber-900 bg-amber-50 hover:bg-[#D97706] hover:text-white border border-amber-300 rounded-md transition-colors cursor-pointer"
                                                   >
                                                     Xem lại
                                                   </button>
                                                 </>
                                               ) : (
                                                 <span
-                                                  className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-rose-50 text-rose-700 border border-rose-200"
+                                                  className="px-2 py-0.5 text-[11px] font-bold rounded-md bg-rose-50 text-[#E11D48] border border-rose-200"
                                                   title={reg.evaluation.supplementalReviewNote || "Đã từ chối"}
                                                 >
                                                   Đã từ chối
@@ -6866,17 +6933,17 @@ export function ObservationClient(props: ObservationClientProps) {
                                             ) : (
                                               <>
                                                 {reg.evaluation.reEvaluationStatus === "DRAFT" ? (
-                                                  <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-slate-100 text-slate-600 border border-slate-200">
+                                                  <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-slate-100 text-slate-700 border border-slate-200">
                                                     Bản nháp
                                                   </span>
                                                 ) : (
                                                   <>
-                                                    <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                                    <span className="px-2 py-0.5 text-[11px] font-bold rounded-md bg-[#059669] text-white">
                                                       {reg.evaluation.overallRating || "Đã chấm"}{scoreStr ? ` · ${scoreStr}` : ""}
                                                     </span>
                                                     {reg.evaluation.teacherAcknowledgedAt ? (
                                                       <span
-                                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] font-medium rounded-md text-emerald-700 bg-emerald-50/70"
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[10.5px] font-semibold rounded-md text-[#059669] bg-emerald-50 border border-emerald-200"
                                                         title={`Đã tiếp thu ngày ${new Date(reg.evaluation.teacherAcknowledgedAt).toLocaleDateString("vi-VN")}`}
                                                       >
                                                         <Check className="w-3 h-3" />
@@ -6884,10 +6951,10 @@ export function ObservationClient(props: ObservationClientProps) {
                                                       </span>
                                                     ) : (
                                                       <span
-                                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] font-medium rounded-md bg-amber-50 text-amber-800 border border-amber-200/80"
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 text-[10.5px] font-semibold rounded-md bg-amber-50 text-amber-900 border border-amber-300"
                                                         title="Chờ Giáo viên dạy tiếp thu góp ý"
                                                       >
-                                                        <Clock className="w-3 h-3" />
+                                                        <Clock className="w-3 h-3 text-[#D97706]" />
                                                         Chờ tiếp thu
                                                       </span>
                                                     )}
@@ -6896,9 +6963,9 @@ export function ObservationClient(props: ObservationClientProps) {
                                                 <button
                                                   type="button"
                                                   onClick={() => openEvalModal(reg, slot)}
-                                                  className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-[#003B3A] bg-white hover:bg-[#F0FDFA] border border-[#E2E8F0] hover:border-[#00A19A] rounded-md transition-colors cursor-pointer"
+                                                  className="inline-flex items-center gap-1 px-2.5 py-0.5 text-[11px] font-bold text-[#003B3A] bg-[#F0FDFA] hover:bg-[#003B3A] hover:text-white border border-[#99F6E4] rounded-md transition-colors cursor-pointer"
                                                 >
-                                                  <Eye className="w-3 h-3 text-[#00A19A]" />
+                                                  <Eye className="w-3 h-3" />
                                                   {reg.evaluation.reEvaluationStatus === "DRAFT" && reg.teacherId === currentTeacher?.id
                                                     ? "Tiếp tục"
                                                     : "Xem phiếu"}
@@ -6919,7 +6986,7 @@ export function ObservationClient(props: ObservationClientProps) {
                                             [slot.id]: !prev[slot.id],
                                           }))
                                         }
-                                        className="w-full py-1.5 px-3 text-[11px] font-semibold text-[#00736E] hover:text-[#003B3A] bg-[#F8FAFC] hover:bg-[#F0FDFA] flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                                        className="w-full py-1.5 px-3 text-[11px] font-bold text-[#00736E] hover:text-white bg-[#F0FDFA] hover:bg-[#003B3A] flex items-center justify-center gap-1 transition-colors cursor-pointer"
                                       >
                                         {isExpanded ? (
                                           <>
@@ -6939,12 +7006,12 @@ export function ObservationClient(props: ObservationClientProps) {
                               </div>
                             </td>
 
-                            {/* Thao tác */}
+                            {/* Thao tác có điểm nhấn màu rõ ràng */}
                             <td className="py-3.5 px-3 text-right whitespace-nowrap">
                               <div className="flex items-center justify-end gap-1.5">
                                 {slot.requestOrigin === "ASSIGNED" && !canAssignObservation ? (
                                   <span
-                                    className="text-[11px] text-[#00736E] bg-[#F0FDFA] border border-[#99F6E4] px-2 py-1 rounded-lg font-semibold"
+                                    className="text-[11px] text-[#00736E] bg-[#F0FDFA] border border-[#99F6E4] px-2.5 py-1 rounded-lg font-bold"
                                     title="Tiết do Cán bộ quản lý chỉ định, GV không thể tự sửa hoặc hủy"
                                   >
                                     Chỉ định
@@ -6954,16 +7021,16 @@ export function ObservationClient(props: ObservationClientProps) {
                                     <button
                                       type="button"
                                       onClick={() => openEditModal(slot)}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-[#E2E8F0] rounded-lg transition-colors cursor-pointer"
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#003B3A] bg-[#F0FDFA] hover:bg-[#003B3A] hover:text-white border border-[#99F6E4] rounded-lg transition-colors cursor-pointer"
                                       title="Chỉnh sửa thông tin tiết dạy"
                                     >
-                                      <Edit className="w-3.5 h-3.5 text-slate-500" />
+                                      <Edit className="w-3.5 h-3.5" />
                                       <span>Sửa</span>
                                     </button>
                                     <button
                                       type="button"
                                       onClick={() => handleDeleteSlot(slot.id)}
-                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-rose-600 bg-white hover:bg-rose-50 border border-rose-200 rounded-lg transition-colors cursor-pointer"
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-[#E11D48] bg-rose-50 hover:bg-[#E11D48] hover:text-white border border-rose-200 rounded-lg transition-colors cursor-pointer"
                                       title="Hủy tiết dạy này"
                                     >
                                       <Trash2 className="w-3.5 h-3.5" />
@@ -6981,8 +7048,10 @@ export function ObservationClient(props: ObservationClientProps) {
                 </div>
               </div>
             )}
+            </div>
           </div>
-          )}
+            );
+          })()}
 
           {/* SECTION 2: TIẾT TÔI DỰ (ĐÃ ĐĂNG KÝ) - DATA TABLE */}
           {(myScheduleSubTab === "all" || myScheduleSubTab === "observed") && (
