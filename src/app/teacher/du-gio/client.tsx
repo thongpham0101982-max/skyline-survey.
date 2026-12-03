@@ -1,5 +1,6 @@
 "use client"
 import { ObservationMobileView } from "@/components/pwa/ObservationMobileView";
+import { RowActionMenu } from "@/components/ui/RowActionMenu";
 // @ts-nocheck
 // Forced Vercel Deployment: 2026-08-28T15:53:02.733Z
 
@@ -15,13 +16,6 @@ import { TeacherExperienceConfirmModal } from './components/TeacherExperienceCon
 import { AdminObservationKpiCards } from './components/AdminObservationKpiCards';
 import { AdminObservationDashboard } from './components/AdminObservationDashboard';
 import { TeacherObservationReportTab } from './components/TeacherObservationReportTab';
-import dynamic from 'next/dynamic';
-
-const AiObservationPopupTrigger = dynamic(
-  () => import('@/components/ai-growth/AiObservationPopupTrigger').then(m => m.AiObservationPopupTrigger),
-  { ssr: false }
-);
-import { CheerObservationBar } from '@/components/ai-growth/CheerObservationBar';
 import { getSlotChallengeInfo } from '@/app/teacher/ai-growth/actions';
 import { getAssignedCreatorTeacherId, isAssignedSlotCreator } from './utils';
 import { useCampusTheme, CAMPUS_THEMES, CampusThemeType } from "@/hooks/useCampusTheme";
@@ -908,6 +902,63 @@ export function ObservationClient(props: ObservationClientProps) {
   const [activeFilterTab, setActiveFilterTab] = useState<FilterTab>("all");
   const [taughtOriginFilter, setTaughtOriginFilter] = useState<"all" | "PLAN" | "SURPRISE" | "ASSIGNED">("all");
   const [taughtCategoryFilter, setTaughtCategoryFilter] = useState<"all" | "MN" | "PT">("all");
+  const [remindingRegId, setRemindingRegId] = useState<string | null>(null);
+  const [remindingSlotId, setRemindingSlotId] = useState<string | null>(null);
+  const [remindedRegIds, setRemindedRegIds] = useState<Record<string, boolean>>({});
+  const [expandedTaughtSlots, setExpandedTaughtSlots] = useState<Record<string, boolean>>({});
+  const [remindFeedback, setRemindFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  const handleRemindSingleObserver = async (regId: string, regName: string) => {
+    if (remindingRegId || remindingSlotId) return;
+    setRemindingRegId(regId);
+    setRemindFeedback(null);
+    try {
+      const res = await sendPendingEvaluationReminder(regId);
+      if (res.success) {
+        setRemindedRegIds((prev) => ({ ...prev, [regId]: true }));
+        setRemindFeedback({ type: "success", message: `Đã gửi email nhắc đánh giá tới Thầy/Cô ${regName}.` });
+      } else {
+        setRemindFeedback({ type: "error", message: res.error || "Gửi email nhắc thất bại." });
+      }
+    } catch {
+      setRemindFeedback({ type: "error", message: "Có lỗi kết nối khi gửi email nhắc nhở." });
+    } finally {
+      setRemindingRegId(null);
+    }
+  };
+
+  const handleRemindAllPendingInSlot = async (slot: any, pendingRegs: any[]) => {
+    if (remindingRegId || remindingSlotId || pendingRegs.length === 0) return;
+    setRemindingSlotId(slot.id);
+    setRemindFeedback(null);
+    let sentCount = 0;
+    let failCount = 0;
+    const newlyReminded: Record<string, boolean> = {};
+    for (const reg of pendingRegs) {
+      try {
+        const res = await sendPendingEvaluationReminder(reg.id);
+        if (res.success) {
+          sentCount += 1;
+          newlyReminded[reg.id] = true;
+        } else {
+          failCount += 1;
+        }
+      } catch {
+        failCount += 1;
+      }
+    }
+    if (Object.keys(newlyReminded).length > 0) {
+      setRemindedRegIds((prev) => ({ ...prev, ...newlyReminded }));
+    }
+    if (sentCount > 0 && failCount === 0) {
+      setRemindFeedback({ type: "success", message: `Đã gửi email nhắc đánh giá tới ${sentCount} giáo viên dự giờ.` });
+    } else if (sentCount > 0) {
+      setRemindFeedback({ type: "error", message: `Đã gửi ${sentCount}/${pendingRegs.length} email (${failCount} thất bại).` });
+    } else {
+      setRemindFeedback({ type: "error", message: "Không thể gửi email nhắc nhở. Vui lòng thử lại." });
+    }
+    setRemindingSlotId(null);
+  };
   const [observedOriginFilter, setObservedOriginFilter] = useState<"all" | "PLAN" | "SURPRISE" | "ASSIGNED">("all");
   const [observedCategoryFilter, setObservedCategoryFilter] = useState<"all" | "GVNN" | "MN" | "PT">("all");
   const [sendEmailNotif, setSendEmailNotif] = useState<boolean>(true);
@@ -4272,8 +4323,6 @@ export function ObservationClient(props: ObservationClientProps) {
       {/* DESKTOP VIEW (>= 768px): GIỮ NGUYÊN 100% GIAO DIỆN DESKTOP */}
       <div className="hidden md:block">
         <div className="flex flex-col gap-5 relative pb-16 text-slate-800 bg-[#F8FAFC] min-h-screen p-2 sm:p-4 md:p-6 font-sans">
-      {/* Thử Thách Dự Giờ Cùng AI (AI Growth Gamified Popup & Top Banner - chỉ dành cho giáo viên) */}
-      {!props.isAdminPage && <AiObservationPopupTrigger triggerMode="AUTO_POPUP" />}
       {/* Toast Notification */}
       {toast && (
         <div className={`fixed top-5 right-5 z-[99999] pointer-events-auto flex items-center gap-3 px-5 py-3.5 rounded-2xl shadow-xl border border-white/20 text-white animate-in slide-in-from-top duration-300 ${toast.type === "success" ? "bg-emerald-600 shadow-emerald-600/30" : toast.type === "error" ? "bg-rose-600 shadow-rose-600/30" : "bg-[#00A19A] shadow-teal-700/30"}`}>
@@ -4315,7 +4364,7 @@ export function ObservationClient(props: ObservationClientProps) {
             <div className="space-y-1">
               {isMamNonTeacher && (
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase bg-amber-400 text-amber-950 shadow-xs">
+                  <span className="px-2 py-0.5 rounded-full text-[11px] font-black bg-amber-400 text-amber-950 shadow-xs">
                     BẬC MẦM NON
                   </span>
                 </div>
@@ -5133,7 +5182,7 @@ export function ObservationClient(props: ObservationClientProps) {
               <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
                 {/* Title Tag */}
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#00A19A] to-[#004f4a] text-white text-xs font-black uppercase flex items-center gap-1.5 shadow-2xs">
+                  <span className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#00A19A] to-[#004f4a] text-white text-xs font-black flex items-center gap-1.5 shadow-2xs">
                     <Sparkles className="w-3.5 h-3.5 text-amber-300" />
                     <span>Đăng ký nhanh</span>
                   </span>
@@ -5574,7 +5623,7 @@ export function ObservationClient(props: ObservationClientProps) {
                           type="checkbox"
                           checked={isAllCurrentSelected}
                           onChange={handleToggleSelectAll}
-                          className="w-4 h-4 rounded text-teal-800 border-teal-200 focus:ring-indigo-500 cursor-pointer"
+                          className="w-4 h-4 rounded text-teal-800 border-teal-200 focus:ring-teal-500 cursor-pointer"
                           title="Chọn / Bỏ chọn tất cả tiết hiển thị"
                         />
                       </th>
@@ -5647,7 +5696,7 @@ export function ObservationClient(props: ObservationClientProps) {
                               type="checkbox"
                               checked={isSelected}
                               onChange={() => handleToggleSelectSlot(slot.id)}
-                              className="w-4 h-4 rounded text-teal-800 border-teal-200 focus:ring-indigo-500 cursor-pointer"
+                              className="w-4 h-4 rounded text-teal-800 border-teal-200 focus:ring-teal-500 cursor-pointer"
                             />
                           </td>
                         )}
@@ -5711,27 +5760,27 @@ export function ObservationClient(props: ObservationClientProps) {
                             const hasApprovedReg = (slot.registrations || []).some((r: any) => r.isApproved || !!r.evaluation);
                             if (hasApprovedReg || slot.status === "ACTIVE" || slot.status === "COMPLETED") {
                               return (
-                                <span className="inline-flex items-center justify-center px-2.5 py-1 text-[11px] font-semibold uppercase rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <span className="inline-flex items-center justify-center px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
                                   Đã duyệt
                                 </span>
                               );
                             }
                             if (slot.status === "REJECTED") {
                               return (
-                                <span className="inline-flex items-center justify-center px-2.5 py-1 text-[11px] font-semibold uppercase rounded-lg bg-rose-50 text-rose-700 border border-rose-200">
+                                <span className="inline-flex items-center justify-center px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-rose-50 text-rose-700 border border-rose-200">
                                   Từ chối
                                 </span>
                               );
                             }
                             if (slot.status === "EXPIRED" || isExpired) {
                               return (
-                                <span className="inline-flex items-center justify-center px-2.5 py-1 text-[11px] font-semibold uppercase rounded-lg bg-slate-100 text-slate-600 border border-slate-200">
+                                <span className="inline-flex items-center justify-center px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-100 text-slate-600 border border-slate-200">
                                   Hết hạn
                                 </span>
                               );
                             }
                             return (
-                              <span className="inline-flex items-center justify-center px-2.5 py-1 text-[11px] font-semibold uppercase rounded-lg bg-amber-50 text-amber-700 border border-amber-200">
+                              <span className="inline-flex items-center justify-center px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-amber-50 text-amber-700 border border-amber-200">
                                 Chờ duyệt
                               </span>
                             );
@@ -5850,7 +5899,7 @@ export function ObservationClient(props: ObservationClientProps) {
                           return (
                             <div className="flex flex-col gap-1 min-w-[180px]">
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="px-1.5 py-0.5 text-[9px] font-black uppercase rounded bg-amber-100 text-amber-900 border border-amber-200">Mầm non</span>
+                                <span className="px-1.5 py-0.5 text-[11px] font-black rounded bg-amber-100 text-amber-900 border border-amber-200">Mầm non</span>
                                 {slot.requestOrigin === "ASSIGNED" && (
                                   <span className="px-1.5 py-0.5 text-[9px] font-bold bg-teal-50 text-teal-800 border border-teal-200 rounded shrink-0">
                                     Chỉ định
@@ -5876,7 +5925,7 @@ export function ObservationClient(props: ObservationClientProps) {
                           <div className="flex flex-col gap-1 min-w-[180px]">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               {slot.level === "Mầm non" && (
-                                <span className="px-1.5 py-0.5 text-[9px] font-black uppercase rounded bg-amber-100 text-amber-900 border border-amber-200">
+                                <span className="px-1.5 py-0.5 text-[11px] font-black rounded bg-amber-100 text-amber-900 border border-amber-200">
                                   Mầm non
                                 </span>
                               )}
@@ -5975,15 +6024,15 @@ export function ObservationClient(props: ObservationClientProps) {
                       {/* Cột 5: TRẠNG THÁI */}
                       <td className="py-3.5 px-4 align-top text-center whitespace-nowrap">
                         {isExpired ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold uppercase rounded-xl bg-slate-100 text-slate-500 border border-slate-200">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-xl bg-slate-100 text-slate-500 border border-slate-200">
                             Hết hạn
                           </span>
                         ) : observerCount >= (slot.maxSeats || 4) ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold uppercase rounded-xl bg-teal-50 text-teal-800 border border-teal-200">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-xl bg-teal-50 text-teal-800 border border-teal-200">
                             Đã đủ
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold uppercase rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700">
                             Mở ĐK
                           </span>
                         )}
@@ -5992,75 +6041,72 @@ export function ObservationClient(props: ObservationClientProps) {
                       {/* Cột 6: THAO TÁC */}
                       <td className="py-3.5 px-4 align-top text-right">
                         {canDeleteAnySlot || viewMode === "ADMIN" ? (
-                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                            {/* Nút Xem Chi tiết (Chính) */}
+                          <div className="flex items-center justify-end gap-1.5">
+                            {/* Nút Xem Chi tiết (Chính — duy nhất trực tiếp trên dòng) */}
                             <button
                               type="button"
                               onClick={() => setDrawerSlot(slot)}
-                              className="px-2.5 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-[#00A19A] border border-teal-200/80 transition-all cursor-pointer shadow-2xs text-xs font-bold flex items-center gap-1 hover:scale-105"
-                              title="Xem chi tiết tiết dạy (Detail Drawer)"
+                              className="px-2.5 py-1.5 rounded-lg bg-[#F0FDFA] hover:bg-[#CCFBF1] text-[#00736E] border border-[#00A19A]/30 transition-colors cursor-pointer text-xs font-semibold flex items-center gap-1"
+                              title="Xem chi tiết tiết dạy"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               <span>Chi tiết</span>
                             </button>
 
-                            {/* In phiếu */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const reg = slot.registrations?.[0] || null;
-                                setPrintModalSlot({ slot, registration: reg });
-                              }}
-                              className="p-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 transition-all cursor-pointer shadow-2xs hover:scale-105"
-                              title="Xem chi tiết & In phiếu đánh giá"
-                            >
-                              <Printer className="w-3.5 h-3.5 text-slate-600" />
-                            </button>
-
-                            {/* Sửa tiết dạy */}
-                            {(canDeleteAnySlot || canManageSlot(slot)) && (
-                              <button
-                                type="button"
-                                onClick={() => openEditModal(slot)}
-                                className="p-1.5 rounded-xl bg-teal-50 hover:bg-teal-50 text-teal-800 border border-teal-200/80 transition-all cursor-pointer shadow-2xs hover:scale-105"
-                                title="Chỉnh sửa thông tin tiết dạy"
-                              >
-                                <Edit className="w-3.5 h-3.5 text-teal-800" />
-                              </button>
-                            )}
-
-                            {/* Gửi email nhắc nhở */}
-                            {(canDeleteAnySlot || canManageSlot(slot)) && slot.registrations && slot.registrations.length > 0 && slot.registrations.some((r: any) => !r.evaluation) && (
-                              <button
-                                type="button"
-                                onClick={async () => {
-                                  startTransition(async () => {
-                                    const res = await triggerSlotReminder(slot.id);
-                                    if (res.success) {
-                                      showToast("Đã gửi email nhắc nhở giáo viên tham gia dự giờ / nộp phiếu!", "success");
-                                    } else {
-                                      showToast(res.error || "Gửi email nhắc nhở thất bại", "error");
-                                    }
-                                  });
-                                }}
-                                className="p-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200/80 transition-all cursor-pointer shadow-2xs hover:scale-105"
-                                title="Gửi email nhắc nhở nộp phiếu đánh giá"
-                              >
-                                <Mail className="w-3.5 h-3.5 text-amber-600" />
-                              </button>
-                            )}
-
-                            {/* Xóa tiết dạy */}
-                            {(canDeleteAnySlot || canManageSlot(slot)) && (
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteSlot(slot.id)}
-                                className="p-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/80 transition-all cursor-pointer shadow-2xs hover:scale-105"
-                                title={slot.registrations && slot.registrations.length > 0 ? `Xóa tiết dạy (${slot.registrations.length} GV đã đăng ký)` : "Xóa tiết dạy này"}
-                              >
-                                <Trash2 className="w-3.5 h-3.5 text-rose-600" />
-                              </button>
-                            )}
+                            <RowActionMenu
+                              ariaLabel={`Thao tác khác cho tiết dạy ${slot.subject?.name || ""}`}
+                              items={[
+                                {
+                                  id: "print",
+                                  label: "Xem & in phiếu đánh giá",
+                                  icon: <Printer className="w-3.5 h-3.5" />,
+                                  onClick: () => {
+                                    const reg = slot.registrations?.[0] || null;
+                                    setPrintModalSlot({ slot, registration: reg });
+                                  },
+                                },
+                                {
+                                  id: "edit",
+                                  label: "Chỉnh sửa thông tin tiết dạy",
+                                  icon: <Edit className="w-3.5 h-3.5" />,
+                                  hidden: !(canDeleteAnySlot || canManageSlot(slot)),
+                                  onClick: () => openEditModal(slot),
+                                },
+                                {
+                                  id: "remind",
+                                  label: "Gửi email nhắc nộp phiếu",
+                                  icon: <Mail className="w-3.5 h-3.5" />,
+                                  hidden: !(
+                                    (canDeleteAnySlot || canManageSlot(slot)) &&
+                                    slot.registrations &&
+                                    slot.registrations.length > 0 &&
+                                    slot.registrations.some((r: any) => !r.evaluation)
+                                  ),
+                                  onClick: () => {
+                                    startTransition(async () => {
+                                      const res = await triggerSlotReminder(slot.id);
+                                      if (res.success) {
+                                        showToast("Đã gửi email nhắc nhở giáo viên tham gia dự giờ / nộp phiếu!", "success");
+                                      } else {
+                                        showToast(res.error || "Gửi email nhắc nhở thất bại", "error");
+                                      }
+                                    });
+                                  },
+                                },
+                                {
+                                  id: "delete",
+                                  label:
+                                    slot.registrations && slot.registrations.length > 0
+                                      ? `Xóa tiết dạy (${slot.registrations.length} GV đăng ký)`
+                                      : "Xóa tiết dạy",
+                                  icon: <Trash2 className="w-3.5 h-3.5" />,
+                                  danger: true,
+                                  dividerBefore: true,
+                                  hidden: !(canDeleteAnySlot || canManageSlot(slot)),
+                                  onClick: () => handleDeleteSlot(slot.id),
+                                },
+                              ]}
+                            />
                           </div>
                         ) : (
                           <div className="flex items-center justify-end gap-1.5">
@@ -6299,7 +6345,7 @@ export function ObservationClient(props: ObservationClientProps) {
               {academicYears && academicYears.length > 0 && (
                 <div className="flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-xl border border-slate-200/90 shadow-2xs">
                   <Calendar className="w-3.5 h-3.5 text-[#00A19A] shrink-0" />
-                  <span className="text-[11px] font-black text-slate-500 uppercase tracking-wide">Năm học:</span>
+                  <span className="text-[11px] font-black text-slate-500 tracking-wide">Năm học:</span>
                   <select
                     value={filterAcademicYearId}
                     onChange={e => handleAcademicYearChange(e.target.value)}
@@ -6316,53 +6362,53 @@ export function ObservationClient(props: ObservationClientProps) {
             </div>
           </div>
           
-          {/* SECTION 1: TIẾT DẠY CỦA TÔI (TÔI DẠY) - DATA TABLE */}
+          {/* SECTION 1: TIẾT DẠY CỦA TÔI (TÔI DẠY) - SKY-LINE ACADEMIC LEDGER */}
           {(myScheduleSubTab === "all" || myScheduleSubTab === "taught") && (
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 flex flex-col gap-4 border-t-4 border-t-amber-500">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center font-black border border-amber-200 shadow-2xs">
-                  <Calendar className="w-5 h-5" />
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#003B3A] shadow-xs p-4 sm:p-5 flex flex-col gap-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#F1F5F9] pb-3.5">
+              <div className="flex items-start sm:items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-[#003B3A] text-[#5EEAD4] flex items-center justify-center shrink-0">
+                  <Calendar className="w-4 h-4" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="font-black text-sm text-[#003B3A] uppercase tracking-wider">
+                  <div className="flex items-center gap-2 flex-wrap tabular-nums">
+                    <h3 className="font-bold text-sm text-[#003B3A]">
                       Tiết dạy của tôi (Tôi trực tiếp giảng dạy)
                     </h3>
-                    <span className="px-2.5 py-0.5 text-xs font-black bg-blue-50 text-blue-700 rounded-full border border-blue-200 shadow-2xs">
-                      Năm học {activeAcademicYear?.name || "2026-2027"}
+                    <span className="px-2 py-0.5 text-[11px] font-semibold bg-[#F0FDFA] text-[#00736E] rounded-full border border-[#99F6E4]">
+                      NH {activeAcademicYear?.name || "2026-2027"}
                     </span>
-                    <span className="px-2.5 py-0.5 text-xs font-black bg-amber-100 text-amber-900 rounded-full border border-amber-300">
+                    <span className="px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-700 rounded-full border border-slate-200">
                       {myTaughtSlots.length} tiết
                     </span>
                     {myTaughtSlots.filter(s => isSurpriseSlot(s)).length > 0 && (
-                      <span className="px-2.5 py-0.5 text-xs font-semibold bg-rose-50 text-rose-700 rounded-full border border-rose-200 inline-block shadow-2xs">
+                      <span className="px-2 py-0.5 text-[11px] font-semibold bg-rose-50 text-rose-700 rounded-full border border-rose-200">
                         {myTaughtSlots.filter(s => isSurpriseSlot(s)).length} đột xuất
                       </span>
                     )}
                     {myTaughtSlots.filter(s => s.requestOrigin === "ASSIGNED").length > 0 && (
-                      <span className="px-2.5 py-0.5 text-xs font-semibold bg-teal-50 text-teal-800 rounded-full border border-teal-200 inline-block shadow-2xs">
+                      <span className="px-2 py-0.5 text-[11px] font-semibold bg-amber-50 text-amber-800 rounded-full border border-amber-200">
                         {myTaughtSlots.filter(s => s.requestOrigin === "ASSIGNED").length} chỉ định
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-slate-400 font-medium mt-0.5">
-                    Quản lý danh sách tiết bạn mở, duyệt danh sách giáo viên đăng ký tham gia dự giờ
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Quản lý tiết đã mở, duyệt giáo viên đăng ký dự giờ và nhắc nộp phiếu đánh giá
                   </p>
                 </div>
               </div>
 
               {/* Filter tabs: Origin + Cấp học (MN, PT) */}
               {myTaughtSlots.length > 0 && (
-                <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
-                  <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-2xl border border-slate-200/80">
+                <div className="flex items-center gap-2 flex-wrap tabular-nums">
+                  <div className="inline-flex items-center gap-0.5 bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0]">
                     <button
                       type="button"
                       onClick={() => setTaughtOriginFilter("all")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                         taughtOriginFilter === "all"
-                          ? "bg-white text-slate-800 shadow-xs"
-                          : "text-slate-500 hover:text-slate-800"
+                          ? "bg-[#003B3A] text-white shadow-2xs"
+                          : "text-slate-600 hover:text-[#003B3A]"
                       }`}
                     >
                       Tất cả ({myTaughtSlots.length})
@@ -6370,50 +6416,47 @@ export function ObservationClient(props: ObservationClientProps) {
                     <button
                       type="button"
                       onClick={() => setTaughtOriginFilter("PLAN")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                         taughtOriginFilter === "PLAN"
-                          ? "bg-white text-teal-800 shadow-xs"
-                          : "text-slate-500 hover:text-teal-800"
+                          ? "bg-[#003B3A] text-white shadow-2xs"
+                          : "text-slate-600 hover:text-[#003B3A]"
                       }`}
                     >
-                      <span>Kế hoạch</span>
-                      <span className="text-[11px] opacity-75">({myTaughtSlots.filter(s => !isSurpriseSlot(s) && s.requestOrigin !== "ASSIGNED").length})</span>
+                      Kế hoạch ({myTaughtSlots.filter(s => !isSurpriseSlot(s) && s.requestOrigin !== "ASSIGNED").length})
                     </button>
                     <button
                       type="button"
                       onClick={() => setTaughtOriginFilter("SURPRISE")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                         taughtOriginFilter === "SURPRISE"
-                          ? "bg-white text-rose-700 shadow-xs"
-                          : "text-slate-500 hover:text-rose-700"
+                          ? "bg-rose-600 text-white shadow-2xs"
+                          : "text-slate-600 hover:text-rose-700"
                       }`}
                     >
-                      <span>Đột xuất</span>
-                      <span className="text-[11px] opacity-75">({myTaughtSlots.filter(s => isSurpriseSlot(s)).length})</span>
+                      Đột xuất ({myTaughtSlots.filter(s => isSurpriseSlot(s)).length})
                     </button>
                     <button
                       type="button"
                       onClick={() => setTaughtOriginFilter("ASSIGNED")}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                         taughtOriginFilter === "ASSIGNED"
-                          ? "bg-white text-teal-800 shadow-xs"
-                          : "text-slate-500 hover:text-teal-800"
+                          ? "bg-[#008B85] text-white shadow-2xs"
+                          : "text-slate-600 hover:text-[#00736E]"
                       }`}
                     >
-                      <span>Chỉ định</span>
-                      <span className="text-[11px] opacity-75">({myTaughtSlots.filter(s => s.requestOrigin === "ASSIGNED").length})</span>
+                      Chỉ định ({myTaughtSlots.filter(s => s.requestOrigin === "ASSIGNED").length})
                     </button>
                   </div>
 
                   {/* Danh mục filter pills */}
-                  <div className="flex items-center gap-1 bg-amber-50/80 p-1 rounded-2xl border border-amber-200/80">
+                  <div className="inline-flex items-center gap-0.5 bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0]">
                     <button
                       type="button"
                       onClick={() => setTaughtCategoryFilter("all")}
-                      className={`px-2.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                         taughtCategoryFilter === "all"
-                          ? "bg-white text-amber-950 shadow-xs border border-amber-300/60"
-                          : "text-amber-800/80 hover:text-amber-950"
+                          ? "bg-white text-[#003B3A] shadow-2xs border border-[#E2E8F0]"
+                          : "text-slate-600 hover:text-[#003B3A]"
                       }`}
                     >
                       Mọi danh mục
@@ -6421,370 +6464,521 @@ export function ObservationClient(props: ObservationClientProps) {
                     <button
                       type="button"
                       onClick={() => setTaughtCategoryFilter("MN")}
-                      className={`px-2.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                         taughtCategoryFilter === "MN"
-                          ? "bg-white text-amber-950 shadow-xs border border-amber-300"
-                          : "text-amber-800/80 hover:text-amber-950"
+                          ? "bg-amber-50 text-amber-900 border border-amber-200"
+                          : "text-slate-600 hover:text-amber-900"
                       }`}
                     >
-                      <span>ĐG Mầm non</span>
-                      <span className="text-[11px] opacity-75">({myTaughtSlots.filter(s => getSlotCategoryInfo(s).key === "MAM_NON").length})</span>
+                      Mầm non ({myTaughtSlots.filter(s => getSlotCategoryInfo(s).key === "MAM_NON").length})
                     </button>
                     <button
                       type="button"
                       onClick={() => setTaughtCategoryFilter("PT")}
-                      className={`px-2.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 ${
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                         taughtCategoryFilter === "PT"
-                          ? "bg-white text-emerald-950 shadow-xs border border-emerald-300"
-                          : "text-emerald-800/80 hover:text-emerald-950"
+                          ? "bg-[#F0FDFA] text-[#00736E] border border-[#99F6E4]"
+                          : "text-slate-600 hover:text-[#00736E]"
                       }`}
                     >
-                      <span>GV Phổ thông</span>
-                      <span className="text-[11px] opacity-75">({myTaughtSlots.filter(s => getSlotCategoryInfo(s).key !== "MAM_NON").length})</span>
+                      Phổ thông ({myTaughtSlots.filter(s => getSlotCategoryInfo(s).key !== "MAM_NON").length})
                     </button>
                   </div>
                 </div>
               )}
             </div>
 
+            {/* Inline feedback banner cho thao tác nhắc email */}
+            {remindFeedback && (
+              <div
+                className={`flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl border text-xs font-medium ${
+                  remindFeedback.type === "success"
+                    ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                    : "bg-rose-50 border-rose-200 text-rose-800"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  {remindFeedback.type === "success" ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  )}
+                  <span>{remindFeedback.message}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRemindFeedback(null)}
+                  className="p-1 rounded-lg hover:bg-black/5 cursor-pointer"
+                  aria-label="Đóng thông báo"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
             {myTaughtSlots.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-10 text-slate-400 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50">
-                <Calendar className="w-10 h-10 text-slate-300 mb-2 stroke-1" />
-                <p className="text-xs font-bold text-center">Bạn chưa khởi tạo tiết dạy nào trong tháng.</p>
+              <div className="flex flex-col items-center justify-center py-10 text-slate-500 border border-dashed border-[#E2E8F0] rounded-2xl bg-[#F8FAFC]">
+                <Calendar className="w-9 h-9 text-slate-300 mb-2 stroke-1" />
+                <p className="text-xs font-semibold text-center">Bạn chưa khởi tạo tiết dạy nào trong tháng.</p>
                 <button
                   type="button"
                   onClick={() => setActiveMainTab("register_request")}
-                  className="mt-3 px-4 py-2 text-xs font-black text-white bg-[#00A19A] hover:bg-[#008B85] rounded-xl transition-all shadow-xs cursor-pointer"
+                  className="mt-3 px-4 py-2 text-xs font-semibold text-white bg-[#003B3A] hover:bg-[#00736E] rounded-xl transition-colors cursor-pointer"
                 >
                   + Mở tiết dạy mới ngay
                 </button>
               </div>
             ) : displayedMyTaughtSlots.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-10 text-slate-400 border border-dashed border-slate-200 rounded-2xl bg-slate-50/50">
-                <Calendar className="w-10 h-10 text-slate-300 mb-2 stroke-1" />
-                <p className="text-xs font-bold text-center">Không có tiết dạy nào phù hợp với bộ lọc hình thức đã chọn.</p>
+              <div className="flex flex-col items-center justify-center py-10 text-slate-500 border border-dashed border-[#E2E8F0] rounded-2xl bg-[#F8FAFC]">
+                <Calendar className="w-9 h-9 text-slate-300 mb-2 stroke-1" />
+                <p className="text-xs font-semibold text-center">Không có tiết dạy nào phù hợp với bộ lọc đã chọn.</p>
                 <button
                   type="button"
-                  onClick={() => setTaughtOriginFilter("all")}
-                  className="mt-3 px-4 py-1.5 text-xs font-bold text-teal-700 bg-teal-50 hover:bg-teal-100 rounded-xl transition-all cursor-pointer"
+                  onClick={() => {
+                    setTaughtOriginFilter("all");
+                    setTaughtCategoryFilter("all");
+                  }}
+                  className="mt-3 px-4 py-1.5 text-xs font-semibold text-[#00736E] bg-[#F0FDFA] hover:bg-[#CCFBF1] border border-[#99F6E4] rounded-xl transition-colors cursor-pointer"
                 >
                   Xem tất cả ({myTaughtSlots.length}) tiết dạy
                 </button>
               </div>
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-slate-200/80 shadow-2xs">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
-                    <tr className="border-b border-amber-200/80 text-[11px] font-semibold">
-                      <th className="p-3.5 text-center w-12 font-semibold">TT</th>
-                      <th className="p-3.5 text-center w-20 font-semibold">Cơ sở</th>
-                      <th className="p-3.5 text-center w-36 font-semibold">Danh mục</th>
-                      <th className="p-3.5 font-semibold">Môn học & Tên bài dạy / Chủ đề</th>
-                      <th className="p-3.5 font-semibold">Thời gian & Lớp</th>
-                      <th className="p-3.5 font-semibold">GV Đăng ký dự giờ (Duyệt)</th>
-                      <th className="p-3.5 text-center font-semibold">Giáo án</th>
-                      <th className="p-3.5 text-right font-semibold">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-150 text-xs font-semibold text-slate-700">
-                    {displayedMyTaughtSlots.map((slot, index) => {
-                      const slotDate = new Date(slot.date);
-                      const campusDisplay = slot.campusName || slot.teacher?.campus?.campusName || (campuses.find(c => c.id === slot.campusId || c.campusCode === slot.campusId)?.campusName) || "Sky-Line";
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse tabular-nums">
+                    <thead className="bg-[#003B3A] border-b border-[#003B3A]">
+                      <tr className="text-[11px] font-semibold whitespace-nowrap">
+                        <th className="py-3 px-3 text-center w-11 text-teal-100">TT</th>
+                        <th className="py-3 px-3 text-white min-w-[240px]">Bài dạy & phân loại</th>
+                        <th className="py-3 px-3 text-teal-100 w-44">Lịch dạy & phòng</th>
+                        <th className="py-3 px-3 text-[#5EEAD4] min-w-[380px]">Giáo viên dự giờ & duyệt phiếu</th>
+                        <th className="py-3 px-3 text-right text-white w-28">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
+                      {displayedMyTaughtSlots.map((slot, index) => {
+                        const slotDate = new Date(slot.date);
+                        const campusDisplay =
+                          slot.campusName ||
+                          slot.teacher?.campus?.campusName ||
+                          campuses.find(c => c.id === slot.campusId || c.campusCode === slot.campusId)?.campusName ||
+                          "Sky-Line";
+                        const cat = getSlotCategoryInfo(slot);
+                        const regs: any[] = slot.registrations || [];
+                        const hasPendingSupplemental = regs.some(
+                          (r: any) => r.evaluation?.isSupplemental && r.evaluation?.supplementalStatus === "PENDING"
+                        );
+                        const pendingApprovalCount = regs.filter((r: any) => !r.isApproved).length;
+                        const evaluatedCount = regs.filter((r: any) => r.isApproved && r.evaluation && r.evaluation.reEvaluationStatus !== "DRAFT").length;
+                        const pendingEvalRegs = regs.filter((r: any) => r.isApproved && !r.evaluation);
+                        const unremindedPendingRegs = pendingEvalRegs.filter((r: any) => !remindedRegIds[r.id]);
 
-                      return (
-                        <tr 
-                          key={slot.id} 
-                          id={`my-taught-slot-${slot.id}`}
-                          className={`hover:bg-amber-50/20 transition-all duration-500 ${
-                            highlightedSlotId === slot.id ? "bg-amber-100/90 ring-4 ring-amber-400 ring-offset-2 rounded-xl shadow-lg scale-[1.01]" : ""
-                          }`}
-                        >
-                          {/* TT */}
-                          <td className="p-3.5 text-center font-black text-slate-400">{index + 1}</td>
+                        // Sắp xếp ưu tiên: Chờ duyệt / Phiếu bổ sung chờ duyệt lên trước -> Đã chấm -> Chờ chấm
+                        const sortedRegs = [...regs].sort((a, b) => {
+                          const rank = (r: any) => {
+                            if (!r.isApproved) return 0;
+                            if (r.evaluation?.isSupplemental && r.evaluation?.supplementalStatus === "PENDING") return 1;
+                            if (r.evaluation && !r.evaluation.teacherAcknowledgedAt && !r.evaluation.isSupplemental) return 2;
+                            if (!r.evaluation) return 3;
+                            return 4;
+                          };
+                          return rank(a) - rank(b);
+                        });
 
-                          {/* Cơ sở */}
-                          <td className="p-3.5 text-center">
-                            <span className="px-2.5 py-1 rounded-xl bg-amber-100 text-amber-950 border border-amber-300 text-xs font-black inline-block shadow-2xs">
-                              {campusDisplay}
-                            </span>
-                          </td>
+                        const isExpanded = Boolean(expandedTaughtSlots[slot.id]);
+                        const MAX_VISIBLE_REGS = 3;
+                        const visibleRegs = isExpanded ? sortedRegs : sortedRegs.slice(0, MAX_VISIBLE_REGS);
+                        const hiddenCount = sortedRegs.length - visibleRegs.length;
 
-                          {/* Cột Danh mục: Khối Mầm non / Khối Phổ thông */}
-                          <td className="p-3.5 text-center">
-                            {(() => {
-                              const cat = getSlotCategoryInfo(slot);
-                              const icon = cat.key === "MAM_NON" ? "🍼" : (cat.key === "GVNN_ESL" ? "🌐" : "🏫");
-                              return (
-                                <span
-                                  className={`px-2.5 py-1 rounded-xl text-xs font-black border inline-flex items-center justify-center gap-1 shadow-2xs whitespace-nowrap min-w-[110px] ${cat.badgeClass}`}
-                                  title={cat.label}
-                                >
-                                  <span>{cat.shortCode}</span>
-                                </span>
-                              );
-                            })()}
-                          </td>
+                        return (
+                          <tr
+                            key={slot.id}
+                            id={`my-taught-slot-${slot.id}`}
+                            className={`transition-colors align-top hover:bg-[#F8FAFC] ${
+                              highlightedSlotId === slot.id ? "bg-[#F0FDFA] ring-2 ring-[#00A19A] ring-inset" : ""
+                            }`}
+                          >
+                            {/* TT */}
+                            <td className="py-3.5 px-3 text-center font-semibold text-slate-400">
+                              {index + 1}
+                            </td>
 
-                          {/* Môn học & Chủ đề */}
-                          <td className="p-3.5">
-                            <div className="space-y-1 max-w-[280px]">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <p className="font-black text-[#003B3A] text-xs leading-snug" title={slot.topic}>
-                                  {slot.topic}
-                                </p>
-                                {(slot.registrations || []).some((r: any) => r.evaluation?.isSupplemental && r.evaluation?.supplementalStatus === "PENDING") && (
-                                  <span className="px-2 py-0.5 text-[9px] font-black bg-gradient-to-r from-amber-500 to-amber-600 text-white rounded-md shadow-xs animate-pulse flex items-center gap-1" title="Có giáo viên nộp phiếu dự giờ bổ sung cần Thầy/Cô xét duyệt">
-                                    <span>🔔 Có phiếu bổ sung chờ duyệt</span>
+                            {/* Bài dạy & Phân loại (gộp gọn Cơ sở, Danh mục, Môn, Lớp, Giáo án) */}
+                            <td className="py-3.5 px-3">
+                              <div className="space-y-1.5 max-w-[320px]">
+                                <div className="flex items-start gap-1.5 flex-wrap">
+                                  <p className="font-bold text-[#003B3A] text-xs leading-snug" title={slot.topic}>
+                                    {slot.topic}
+                                  </p>
+                                </div>
+
+                                {/* Dòng metadata gọn: Cơ sở • Khối • Môn • Lớp */}
+                                <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold border border-slate-200">
+                                    {campusDisplay}
                                   </span>
-                                )}
-                                {isSurpriseSlot(slot) && (
-                                  <span className="px-1.5 py-0.5 text-[9px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 rounded shrink-0">
-                                    Đột xuất
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded font-semibold border ${cat.badgeClass}`}
+                                    title={cat.label}
+                                  >
+                                    {cat.shortCode}
                                   </span>
-                                )}
-                                {slot.requestOrigin === "ASSIGNED" && (
-                                  <span className="px-1.5 py-0.5 text-[9px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 rounded shrink-0">
-                                    {isAssignedSlotCreator(slot, currentTeacher?.id) ? "Chỉ định (Người chỉ đạo)" : "Chỉ định"}
+                                  <span className="px-1.5 py-0.5 rounded bg-[#F0FDFA] text-[#00736E] border border-[#99F6E4] font-semibold">
+                                    {slot.subjectName}
                                   </span>
-                                )}
-                                {slot.isDoublePeriod && (
-                                  <span className="px-1.5 py-0.5 text-[9px] font-black bg-amber-50 text-amber-800 border border-amber-300 rounded shrink-0">
-                                    Tiết đôi (x2)
+                                  <span className="text-slate-600 font-medium">
+                                    Lớp {slot.className || "Chưa xếp"}
                                   </span>
+                                </div>
+
+                                {/* Nhãn ngữ nghĩa đặc biệt + Giáo án PDF (chỉ hiện khi có) */}
+                                {(hasPendingSupplemental || isSurpriseSlot(slot) || slot.requestOrigin === "ASSIGNED" || slot.isDoublePeriod || slot.lessonPlanData || slot.lessonPlanUrl) && (
+                                  <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                                    {hasPendingSupplemental && (
+                                      <span className="px-2 py-0.5 text-[10.5px] font-semibold bg-amber-50 text-amber-800 border border-amber-300 rounded-md">
+                                        Có phiếu bổ sung chờ duyệt
+                                      </span>
+                                    )}
+                                    {isSurpriseSlot(slot) && (
+                                      <span className="px-1.5 py-0.5 text-[10.5px] font-semibold bg-rose-50 text-rose-700 border border-rose-200 rounded-md">
+                                        Đột xuất
+                                      </span>
+                                    )}
+                                    {slot.requestOrigin === "ASSIGNED" && (
+                                      <span className="px-1.5 py-0.5 text-[10.5px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 rounded-md">
+                                        {isAssignedSlotCreator(slot, currentTeacher?.id) ? "Chỉ định (Người chỉ đạo)" : "Chỉ định"}
+                                      </span>
+                                    )}
+                                    {slot.isDoublePeriod && (
+                                      <span className="px-1.5 py-0.5 text-[10.5px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 rounded-md">
+                                        Tiết đôi (x2)
+                                      </span>
+                                    )}
+                                    {slot.requestOrigin === "ASSIGNED" && isAssignedSlotCreator(slot, currentTeacher?.id) && slot.teacherId !== currentTeacher?.id && (
+                                      <span className="text-[11px] text-[#00736E] font-semibold">
+                                        GV dạy: {slot.teacher?.teacherName || "Đồng nghiệp"}
+                                      </span>
+                                    )}
+                                    {(slot.lessonPlanData || slot.lessonPlanUrl) && (
+                                      <a
+                                        href={slot.lessonPlanData || slot.lessonPlanUrl}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white text-[#00736E] hover:bg-[#F0FDFA] border border-[#99F6E4] text-[11px] font-semibold transition-colors"
+                                      >
+                                        <FileText className="w-3 h-3" />
+                                        Giáo án PDF
+                                      </a>
+                                    )}
+                                  </div>
                                 )}
                               </div>
-                              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-                                <span className="px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200/60 font-bold">
-                                  {slot.subjectName}
-                                </span>
-                                <span className="text-slate-400">•</span>
-                                <span className="text-slate-600 font-bold">Lớp {slot.className || "Chưa xếp"}</span>
-                                {slot.requestOrigin === "ASSIGNED" && isAssignedSlotCreator(slot, currentTeacher?.id) && slot.teacherId !== currentTeacher?.id && (
-                                  <span className="text-teal-800 font-black">• GV dạy: {slot.teacher?.teacherName || "Đồng nghiệp"}</span>
-                                )}
-                              </div>
-                            </div>
-                          </td>
+                            </td>
 
-                          {/* Thời gian & Lớp */}
-                          <td className="p-3.5">
-                            <div className="space-y-0.5">
-                              <p className="font-extrabold text-slate-800 flex items-center gap-1">
-                                <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                <span>{slotDate.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}</span>
-                              </p>
-                              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
-                                <span className="font-bold text-teal-700">
-                                  {slot.startTime} • Phòng {slot.room || "học"}
-                                </span>
-                                <span className="px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 font-bold border border-blue-200/80 text-[10px]">
-                                  NH {slot.academicYear?.name || activeAcademicYear?.name || slotDate.getFullYear()}
-                                </span>
+                            {/* Lịch dạy & Phòng */}
+                            <td className="py-3.5 px-3 whitespace-nowrap">
+                              <div className="space-y-1">
+                                <div className="font-bold text-slate-800 flex items-center gap-1.5">
+                                  <Calendar className="w-3.5 h-3.5 text-[#00A19A] shrink-0" />
+                                  <span>{slotDate.toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}</span>
+                                </div>
+                                <div className="text-[11px] text-slate-600 font-medium pl-5">
+                                  <span className="text-[#00736E] font-semibold">{slot.startTime}</span>
+                                  <span className="mx-1 text-slate-300">•</span>
+                                  <span>{slot.room ? (/^phòng\b/i.test(slot.room.trim()) ? slot.room.trim() : `Phòng ${slot.room.trim()}`) : "Phòng học"}</span>
+                                </div>
                               </div>
-                            </div>
-                          </td>
+                            </td>
 
-                          {/* GV Đăng ký dự giờ */}
-                          <td className="p-3.5">
-                            <div className="space-y-1.5 min-w-[220px] max-w-[320px]">
-                              <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-500">
-                                <span>Người dự:</span>
-                                <span className="text-teal-800 bg-teal-50 px-2 py-0.2 rounded-md border border-teal-200">
-                                  {(slot.registrations || []).length} / {slot.maxSeats || 4} chỗ
-                                </span>
-                              </div>
-                              {(slot.registrations || []).length === 0 ? (
-                                <span className="text-xs text-slate-400 italic">Chưa có người đăng ký</span>
-                              ) : (
-                                <div className="space-y-1">
-                                  {(slot.registrations || []).map((reg: any) => {
-                                    const regName = reg.teacher?.teacherName || reg.teacherName || "Giáo viên";
-                                    return (
-                                      <div key={reg.id} className="flex items-center justify-between gap-2 p-1.5 bg-slate-50 rounded-xl border border-slate-200/80 shadow-2xs">
-                                        <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                                          <div className="flex flex-col min-w-0">
-                                            <span className="font-semibold text-slate-800 text-xs truncate" title={regName}>
+                            {/* Giáo viên dự giờ & Duyệt phiếu (Rộng rãi, không cắt tên, không chồng chéo nút Nhắc mail) */}
+                            <td className="py-3.5 px-3">
+                              <div className="space-y-2">
+                                {/* Thanh tóm tắt đầu ô + nút Nhắc mail hàng loạt khi có >= 2 người chưa chấm */}
+                                <div className="flex items-center justify-between gap-2 flex-wrap">
+                                  <div className="flex items-center gap-2 text-[11px]">
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F0FDFA] text-[#003B3A] border border-[#99F6E4] font-bold">
+                                      {regs.length} / {slot.maxSeats || 4} chỗ
+                                    </span>
+                                    {regs.length > 0 && (
+                                      <span className="text-slate-500 font-medium">
+                                        {evaluatedCount > 0 && <span className="text-emerald-700 font-semibold">{evaluatedCount} đã chấm</span>}
+                                        {evaluatedCount > 0 && (pendingEvalRegs.length > 0 || pendingApprovalCount > 0) && " · "}
+                                        {pendingEvalRegs.length > 0 && <span className="text-amber-700 font-semibold">{pendingEvalRegs.length} chưa chấm</span>}
+                                        {pendingEvalRegs.length > 0 && pendingApprovalCount > 0 && " · "}
+                                        {pendingApprovalCount > 0 && <span className="text-[#00736E] font-semibold">{pendingApprovalCount} chờ duyệt</span>}
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {pendingEvalRegs.length >= 2 && (
+                                    <button
+                                      type="button"
+                                      disabled={remindingSlotId === slot.id || unremindedPendingRegs.length === 0}
+                                      onClick={() => handleRemindAllPendingInSlot(slot, unremindedPendingRegs)}
+                                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                                        unremindedPendingRegs.length === 0
+                                          ? "bg-emerald-50 text-emerald-700 border-emerald-200 cursor-default"
+                                          : "bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200 cursor-pointer disabled:opacity-50"
+                                      }`}
+                                      title="Gửi email nhắc tất cả giáo viên đã duyệt nhưng chưa nhập phiếu đánh giá"
+                                    >
+                                      {remindingSlotId === slot.id ? (
+                                        <>
+                                          <Loader2 className="w-3 h-3 animate-spin" />
+                                          <span>Đang gửi...</span>
+                                        </>
+                                      ) : unremindedPendingRegs.length === 0 ? (
+                                        <>
+                                          <Check className="w-3 h-3" />
+                                          <span>Đã nhắc tất cả</span>
+                                        </>
+                                      ) : (
+                                        <>
+                                          <Mail className="w-3 h-3" />
+                                          <span>Nhắc tất cả ({unremindedPendingRegs.length})</span>
+                                        </>
+                                      )}
+                                    </button>
+                                  )}
+                                </div>
+
+                                {regs.length === 0 ? (
+                                  <div className="text-xs text-slate-400 italic py-1">Chưa có giáo viên đăng ký dự giờ</div>
+                                ) : (
+                                  <div className="divide-y divide-[#F1F5F9] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/60 overflow-hidden">
+                                    {visibleRegs.map((reg: any) => {
+                                      const regName = reg.teacher?.teacherName || reg.teacherName || "Giáo viên";
+                                      const regCode = reg.teacher?.teacherCode || reg.teacherCode;
+                                      const isRemindingThis = remindingRegId === reg.id || (remindingSlotId === slot.id && reg.isApproved && !reg.evaluation);
+                                      const isRemindedThis = Boolean(remindedRegIds[reg.id]);
+                                      const scoreStr =
+                                        reg.evaluation?.totalScore != null && Number(reg.evaluation.totalScore) > 0
+                                          ? `${Number(reg.evaluation.totalScore).toFixed(2).replace(/\.00$/, "")}đ`
+                                          : "";
+
+                                      return (
+                                        <div
+                                          key={reg.id}
+                                          className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 bg-white hover:bg-[#F8FAFC] transition-colors"
+                                        >
+                                          {/* Tên GV + Mã GV rõ ràng, không bị cắt cụt */}
+                                          <div className="min-w-0 flex items-baseline gap-1.5 flex-wrap">
+                                            <span className="font-semibold text-slate-800 text-xs" title={regName}>
                                               {regName}
                                             </span>
-                                            {(reg.teacher?.teacherCode || reg.teacherCode) && (
-                                              <span className="text-[10px] font-mono text-teal-700 font-bold">
-                                                {reg.teacher?.teacherCode || reg.teacherCode}
+                                            {regCode && (
+                                              <span className="text-[11px] text-slate-400 font-medium">
+                                                ({regCode})
                                               </span>
                                             )}
                                           </div>
-                                        </div>
-                                        <div className="flex items-center gap-1 shrink-0">
-                                          {reg.isApproved ? (
-                                            <>
-                                              {reg.evaluation ? (
-                                                reg.evaluation.isSupplemental ? (
-                                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                                    {reg.evaluation.supplementalStatus === "PENDING" ? (
-                                                      <>
-                                                        <span className="px-2 py-0.5 text-[10px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-300">
-                                                          Chờ Thầy/Cô duyệt
-                                                        </span>
-                                                        <button
-                                                          type="button"
-                                                          onClick={() => setReviewSupplementalModal({ slot, registration: reg })}
-                                                          className="px-2.5 py-0.5 text-[10px] font-black rounded-md bg-gradient-to-r from-amber-600 to-amber-600 hover:from-amber-700 hover:to-amber-600 text-white shadow-2xs flex items-center gap-1 cursor-pointer animate-pulse"
-                                                        >
-                                                          <span>🔔 Duyệt phiếu</span>
-                                                        </button>
-                                                      </>
-                                                    ) : reg.evaluation.supplementalStatus === "APPROVED" ? (
-                                                      <>
-                                                        <span className="px-2 py-0.5 text-[10px] font-bold rounded-md bg-emerald-50 text-emerald-800 border border-emerald-300">
-                                                          Đã duyệt bổ sung {reg.evaluation.totalScore != null && Number(reg.evaluation.totalScore) > 0 ? `(${Number(reg.evaluation.totalScore).toFixed(2).replace(/\.00$/, "")}đ)` : ""}
-                                                        </span>
-                                                        <button
-                                                          type="button"
-                                                          onClick={() => openEvalModal(reg, slot)}
-                                                          className="px-2 py-0.5 text-[10px] font-bold text-teal-800 bg-white hover:bg-teal-50 border border-teal-200 rounded-md transition-all shadow-2xs cursor-pointer"
-                                                        >
-                                                          Xem phiếu
-                                                        </button>
-                                                      </>
-                                                    ) : reg.evaluation.supplementalStatus === "NEEDS_REVISION" ? (
-                                                      <>
-                                                        <span className="px-2 py-0.5 text-[10px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-200" title={reg.evaluation.supplementalReviewNote || "Đã yêu cầu sửa"}>
-                                                          Đã yêu cầu sửa
-                                                        </span>
-                                                        <button
-                                                          type="button"
-                                                          onClick={() => setReviewSupplementalModal({ slot, registration: reg })}
-                                                          className="px-2 py-0.5 text-[10px] font-bold text-amber-800 bg-white hover:bg-amber-50 border border-amber-200 rounded-md transition-all shadow-2xs cursor-pointer"
-                                                        >
-                                                          Xem lại
-                                                        </button>
-                                                      </>
-                                                    ) : (
-                                                      <span className="px-2 py-0.5 text-[10px] font-bold rounded-md bg-rose-50 text-rose-800 border border-rose-300" title={reg.evaluation.supplementalReviewNote || "Đã từ chối"}>
-                                                        Đã từ chối
-                                                      </span>
-                                                    )}
-                                                  </div>
+
+                                          {/* Trạng thái + 1 nút hành động gọn gàng, không chồng chéo */}
+                                          <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                                            {!reg.isApproved ? (
+                                              <>
+                                                <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-slate-100 text-slate-600">
+                                                  Chờ duyệt
+                                                </span>
+                                                <button
+                                                  type="button"
+                                                  onClick={() => handleApprove(reg.id)}
+                                                  className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-[#00A19A] hover:bg-[#00736E] text-white transition-colors cursor-pointer"
+                                                >
+                                                  Duyệt
+                                                </button>
+                                              </>
+                                            ) : !reg.evaluation ? (
+                                              <>
+                                                <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                                                  Đã duyệt
+                                                </span>
+                                                {isRemindedThis ? (
+                                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                    <Check className="w-3 h-3" />
+                                                    Đã nhắc
+                                                  </span>
                                                 ) : (
-                                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                                    {reg.evaluation.reEvaluationStatus === "DRAFT" ? (
-                                                      <span className="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-sky-50 text-sky-700 border border-sky-200 shadow-2xs">
-                                                        Bản nháp
-                                                      </span>
+                                                  <button
+                                                    type="button"
+                                                    disabled={isRemindingThis}
+                                                    title={`Gửi email nhắc nhập phiếu đánh giá tới ${regName}`}
+                                                    onClick={() => handleRemindSingleObserver(reg.id, regName)}
+                                                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors cursor-pointer disabled:opacity-50"
+                                                  >
+                                                    {isRemindingThis ? (
+                                                      <Loader2 className="w-3 h-3 animate-spin" />
                                                     ) : (
-                                                      <>
-                                                        <span className="px-2 py-0.5 text-[10px] font-semibold rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs">
-                                                          {reg.evaluation.overallRating || "Đã đánh giá"} {reg.evaluation.totalScore != null && Number(reg.evaluation.totalScore) > 0 ? `(${Number(reg.evaluation.totalScore).toFixed(2).replace(/\.00$/, "")}đ)` : ""}
-                                                        </span>
-                                                        {reg.evaluation.teacherAcknowledgedAt ? (
-                                                          <span className="px-2 py-0.5 text-[9px] font-black rounded-md bg-emerald-100 text-emerald-900 border border-emerald-300 shadow-2xs flex items-center gap-1" title={`Đã tiếp thu ngày ${new Date(reg.evaluation.teacherAcknowledgedAt).toLocaleDateString("vi-VN")}`}>
-                                                            <span>✓ Đã tiếp thu</span>
-                                                          </span>
-                                                        ) : (
-                                                          <span className="px-2 py-0.5 text-[9px] font-bold rounded-md bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs flex items-center gap-1" title="Chờ Giáo viên dạy tiếp thu góp ý">
-                                                            <span>⏳ Chờ tiếp thu</span>
-                                                          </span>
-                                                        )}
-                                                      </>
+                                                      <Mail className="w-3 h-3" />
                                                     )}
-                                                    <button
-                                                      type="button"
-                                                      onClick={() => openEvalModal(reg, slot)}
-                                                      className="px-2 py-0.5 text-[10px] font-bold text-teal-800 bg-white hover:bg-teal-50 border border-teal-200 rounded-md transition-all shadow-2xs cursor-pointer"
-                                                    >
-                                                      {reg.evaluation.reEvaluationStatus === "DRAFT" && reg.teacherId === currentTeacher?.id ? "Tiếp tục đánh giá" : "Xem phiếu"}
-                                                    </button>
-                                                  </div>
-                                                )
-                                              ) : (
+                                                    <span>Nhắc mail</span>
+                                                  </button>
+                                                )}
+                                              </>
+                                            ) : reg.evaluation.isSupplemental ? (
+                                              reg.evaluation.supplementalStatus === "PENDING" ? (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => setReviewSupplementalModal({ slot, registration: reg })}
+                                                  className="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-amber-600 hover:bg-amber-700 text-white transition-colors cursor-pointer"
+                                                >
+                                                  Duyệt phiếu bổ sung
+                                                </button>
+                                              ) : reg.evaluation.supplementalStatus === "APPROVED" ? (
                                                 <>
-                                                  <span className="px-2 py-0.5 text-[10px] font-semibold uppercase rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 inline-block">
-                                                    Đã duyệt
+                                                  <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                                    Bổ sung{scoreStr ? ` · ${scoreStr}` : ""}
                                                   </span>
                                                   <button
                                                     type="button"
-                                                    title="Gửi email nhắc nhở nhập đánh giá tới GV"
-                                                    onClick={async () => {
-                                                      const res = await sendPendingEvaluationReminder(reg.id);
-                                                      if (res.success) {
-                                                        alert(`Đã gửi email nhắc nhở nhập đánh giá tới Thầy/Cô ${regName}!`);
-                                                      } else {
-                                                        alert(res.error || "Gửi email thất bại");
-                                                      }
-                                                    }}
-                                                    className="px-2 py-0.5 text-[10px] font-black rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1 transition-all cursor-pointer shadow-2xs"
+                                                    onClick={() => openEvalModal(reg, slot)}
+                                                    className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-[#003B3A] bg-white hover:bg-[#F0FDFA] border border-[#E2E8F0] hover:border-[#00A19A] rounded-md transition-colors cursor-pointer"
                                                   >
-                                                    Nhắc mail
+                                                    <Eye className="w-3 h-3 text-[#00A19A]" />
+                                                    Xem phiếu
                                                   </button>
                                                 </>
-                                              )}
-                                            </>
-                                          ) : (
-                                            <button
-                                              type="button"
-                                              onClick={() => handleApprove(reg.id)}
-                                              className="px-2.5 py-1 text-[10px] font-black uppercase rounded-lg bg-[#00A19A] hover:bg-[#008B85] text-white shadow-xs transition-all cursor-pointer hover:scale-105"
-                                            >
-                                              Duyệt
-                                            </button>
-                                          )}
+                                              ) : reg.evaluation.supplementalStatus === "NEEDS_REVISION" ? (
+                                                <>
+                                                  <span
+                                                    className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-amber-50 text-amber-800 border border-amber-200"
+                                                    title={reg.evaluation.supplementalReviewNote || "Đã yêu cầu sửa"}
+                                                  >
+                                                    Yêu cầu sửa
+                                                  </span>
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => setReviewSupplementalModal({ slot, registration: reg })}
+                                                    className="px-2 py-0.5 text-[11px] font-semibold text-amber-800 bg-white hover:bg-amber-50 border border-amber-200 rounded-md transition-colors cursor-pointer"
+                                                  >
+                                                    Xem lại
+                                                  </button>
+                                                </>
+                                              ) : (
+                                                <span
+                                                  className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-rose-50 text-rose-700 border border-rose-200"
+                                                  title={reg.evaluation.supplementalReviewNote || "Đã từ chối"}
+                                                >
+                                                  Đã từ chối
+                                                </span>
+                                              )
+                                            ) : (
+                                              <>
+                                                {reg.evaluation.reEvaluationStatus === "DRAFT" ? (
+                                                  <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-slate-100 text-slate-600 border border-slate-200">
+                                                    Bản nháp
+                                                  </span>
+                                                ) : (
+                                                  <>
+                                                    <span className="px-2 py-0.5 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                                      {reg.evaluation.overallRating || "Đã chấm"}{scoreStr ? ` · ${scoreStr}` : ""}
+                                                    </span>
+                                                    {reg.evaluation.teacherAcknowledgedAt ? (
+                                                      <span
+                                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] font-medium rounded-md text-emerald-700 bg-emerald-50/70"
+                                                        title={`Đã tiếp thu ngày ${new Date(reg.evaluation.teacherAcknowledgedAt).toLocaleDateString("vi-VN")}`}
+                                                      >
+                                                        <Check className="w-3 h-3" />
+                                                        Đã tiếp thu
+                                                      </span>
+                                                    ) : (
+                                                      <span
+                                                        className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] font-medium rounded-md bg-amber-50 text-amber-800 border border-amber-200/80"
+                                                        title="Chờ Giáo viên dạy tiếp thu góp ý"
+                                                      >
+                                                        <Clock className="w-3 h-3" />
+                                                        Chờ tiếp thu
+                                                      </span>
+                                                    )}
+                                                  </>
+                                                )}
+                                                <button
+                                                  type="button"
+                                                  onClick={() => openEvalModal(reg, slot)}
+                                                  className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-semibold text-[#003B3A] bg-white hover:bg-[#F0FDFA] border border-[#E2E8F0] hover:border-[#00A19A] rounded-md transition-colors cursor-pointer"
+                                                >
+                                                  <Eye className="w-3 h-3 text-[#00A19A]" />
+                                                  {reg.evaluation.reEvaluationStatus === "DRAFT" && reg.teacherId === currentTeacher?.id
+                                                    ? "Tiếp tục"
+                                                    : "Xem phiếu"}
+                                                </button>
+                                              </>
+                                            )}
+                                          </div>
                                         </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                            </div>
-                          </td>
+                                      );
+                                    })}
 
-                          {/* Giáo án */}
-                          <td className="p-3.5 text-center">
-                            {(slot.lessonPlanData || slot.lessonPlanUrl) ? (
-                              <a
-                                href={slot.lessonPlanData || slot.lessonPlanUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-teal-50 text-teal-800 hover:bg-teal-100 border border-teal-200 text-xs font-bold transition-colors"
-                              >
-                                <FileText className="w-3.5 h-3.5 text-teal-600" />
-                                Xem PDF
-                              </a>
-                            ) : (
-                              <span className="text-xs text-slate-300 italic">-</span>
-                            )}
-                          </td>
+                                    {sortedRegs.length > MAX_VISIBLE_REGS && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setExpandedTaughtSlots((prev) => ({
+                                            ...prev,
+                                            [slot.id]: !prev[slot.id],
+                                          }))
+                                        }
+                                        className="w-full py-1.5 px-3 text-[11px] font-semibold text-[#00736E] hover:text-[#003B3A] bg-[#F8FAFC] hover:bg-[#F0FDFA] flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                                      >
+                                        {isExpanded ? (
+                                          <>
+                                            <span>Thu gọn danh sách</span>
+                                            <ChevronUp className="w-3.5 h-3.5" />
+                                          </>
+                                        ) : (
+                                          <>
+                                            <span>Xem thêm {hiddenCount} người dự giờ</span>
+                                            <ChevronDown className="w-3.5 h-3.5" />
+                                          </>
+                                        )}
+                                      </button>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </td>
 
-                          {/* Thao tác */}
-                          <td className="p-3.5 text-right">
-                            <div className="flex items-center justify-end gap-1.5">
-                              {slot.requestOrigin === "ASSIGNED" && !canAssignObservation ? (
-                                <span className="text-[11px] text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-xl font-bold" title="Tiết do Cán bộ quản lý chỉ định, GV không thể tự sửa hoặc hủy">
-                                  Tiết chỉ định
-                                </span>
-                              ) : (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => openEditModal(slot)}
-                                    className="px-3 py-1.5 text-xs font-bold text-slate-700 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl transition-all shadow-2xs cursor-pointer"
+                            {/* Thao tác */}
+                            <td className="py-3.5 px-3 text-right whitespace-nowrap">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {slot.requestOrigin === "ASSIGNED" && !canAssignObservation ? (
+                                  <span
+                                    className="text-[11px] text-[#00736E] bg-[#F0FDFA] border border-[#99F6E4] px-2 py-1 rounded-lg font-semibold"
+                                    title="Tiết do Cán bộ quản lý chỉ định, GV không thể tự sửa hoặc hủy"
                                   >
-                                    Sửa
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteSlot(slot.id)}
-                                    className="px-3 py-1.5 text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition-all shadow-2xs cursor-pointer"
-                                  >
-                                    Hủy tiết
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                                    Chỉ định
+                                  </span>
+                                ) : (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => openEditModal(slot)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 border border-[#E2E8F0] rounded-lg transition-colors cursor-pointer"
+                                      title="Chỉnh sửa thông tin tiết dạy"
+                                    >
+                                      <Edit className="w-3.5 h-3.5 text-slate-500" />
+                                      <span>Sửa</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteSlot(slot.id)}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-rose-600 bg-white hover:bg-rose-50 border border-rose-200 rounded-lg transition-colors cursor-pointer"
+                                      title="Hủy tiết dạy này"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                      <span>Hủy</span>
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>
@@ -6800,7 +6994,7 @@ export function ObservationClient(props: ObservationClientProps) {
                 </div>
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="font-black text-sm text-[#003B3A] uppercase tracking-wider">
+                    <h3 className="font-black text-sm text-[#003B3A]">
                       Tiết tôi dự (Đã đăng ký tham gia)
                     </h3>
                     <span className="px-2.5 py-0.5 text-xs font-black bg-blue-50 text-blue-700 rounded-full border border-blue-200 shadow-2xs">
@@ -6935,7 +7129,7 @@ export function ObservationClient(props: ObservationClientProps) {
 
             {/* Banner Rà soát các tiết dự giờ trong tháng hiện hành đủ điều kiện nộp bổ sung */}
             {eligibleSupplementalSlots.length > 0 && (
-              <div className="mb-4 p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50/80 to-amber-50/60 border border-amber-200/90 shadow-2xs">
+              <div className="mb-4 p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-amber-50/80 to-amber-50/60 border border-amber-200/90 shadow-2xs">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="flex items-start gap-3">
                     <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-xs mt-0.5">
@@ -7119,10 +7313,7 @@ export function ObservationClient(props: ObservationClientProps) {
                               </p>
                               <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
                                 <span className="font-bold text-teal-700">
-                                  {slot.startTime} • Phòng {slot.room || "học"}
-                                </span>
-                                <span className="px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 font-bold border border-blue-200/80 text-[10px]">
-                                  NH {slot.academicYear?.name || activeAcademicYear?.name || slotDate.getFullYear()}
+                                  {slot.startTime} • {slot.room ? (/^phòng\b/i.test(slot.room.trim()) ? slot.room.trim() : `Phòng ${slot.room.trim()}`) : "Phòng học"}
                                 </span>
                               </div>
                             </div>
@@ -7131,11 +7322,11 @@ export function ObservationClient(props: ObservationClientProps) {
                           {/* Trạng thái duyệt */}
                           <td className="p-3.5 text-center">
                             {myReg?.isApproved ? (
-                              <span className="inline-flex items-center justify-center px-3 py-1 text-xs font-semibold uppercase rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs">
+                              <span className="inline-flex items-center justify-center px-3 py-1 text-xs font-semibold rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs">
                                 Đã duyệt
                               </span>
                             ) : (
-                              <span className="inline-flex items-center justify-center px-3 py-1 text-xs font-semibold uppercase rounded-xl bg-amber-50 text-amber-700 border border-amber-200 shadow-2xs">
+                              <span className="inline-flex items-center justify-center px-3 py-1 text-xs font-semibold rounded-xl bg-amber-50 text-amber-700 border border-amber-200 shadow-2xs">
                                 Chờ duyệt
                               </span>
                             )}
@@ -7413,24 +7604,24 @@ export function ObservationClient(props: ObservationClientProps) {
             
             <div className="p-4 sm:p-6 space-y-4 text-xs font-semibold overflow-y-auto flex-1">
               <div className="bg-teal-50/40 p-4 rounded-2xl border border-teal-100 space-y-1">
-                <span className="text-[10px] font-black text-[#00A19A] uppercase tracking-wider">Chủ đề bài dạy</span>
+                <span className="text-[11px] font-black text-[#00A19A]">Chủ đề bài dạy</span>
                 <h4 className="text-sm font-black text-[#003B3A] leading-snug">{registerDetailSlot.topic}</h4>
                 <p className="text-xs text-slate-500 font-medium">Môn: {registerDetailSlot.subjectName}</p>
               </div>
               
               <div className="grid grid-cols-2 gap-3">
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex flex-col">
-                  <span className="text-[10px] font-black text-slate-400 uppercase">Giáo viên dạy</span>
+                  <span className="text-[11px] font-black text-slate-400">Giáo viên dạy</span>
                   <span className="text-xs font-bold text-slate-800 mt-0.5">{registerDetailSlot.teacher?.teacherName}</span>
                 </div>
                 
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex flex-col">
-                  <span className="text-[10px] font-black text-slate-400 uppercase">Lớp & Phòng</span>
+                  <span className="text-[11px] font-black text-slate-400">Lớp & Phòng</span>
                   <span className="text-xs font-bold text-slate-800 mt-0.5">{registerDetailSlot.className || "Lớp"} • Phòng {registerDetailSlot.room || "Phòng học"}</span>
                 </div>
                 
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex flex-col">
-                  <span className="text-[10px] font-black text-slate-400 uppercase">Thời gian</span>
+                  <span className="text-[11px] font-black text-slate-400">Thời gian</span>
                   <span className="text-xs font-bold text-slate-800 mt-0.5">
                     {registerDetailSlot.startTime || ""} • {registerDetailSlot.date ? (
                       typeof registerDetailSlot.date === "string"
@@ -7443,7 +7634,7 @@ export function ObservationClient(props: ObservationClientProps) {
                 </div>
                 
                 <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 flex flex-col">
-                  <span className="text-[10px] font-black text-slate-400 uppercase">Cơ sở</span>
+                  <span className="text-[11px] font-black text-slate-400">Cơ sở</span>
                   <span className="text-xs font-bold text-slate-800 mt-0.5">{registerDetailSlot.campus?.campusName || registerDetailSlot.campusName || "Sky-Line"}</span>
                 </div>
               </div>
@@ -7529,7 +7720,7 @@ export function ObservationClient(props: ObservationClientProps) {
                   <div className="p-4 bg-sky-50/90 rounded-2xl border border-sky-300 flex items-start gap-3 shadow-xs">
                     <FileText className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" />
                     <div>
-                      <h5 className="text-xs font-black text-sky-950 uppercase tracking-wide">Bản nháp phiếu đánh giá chuyên môn</h5>
+                      <h5 className="text-xs font-black text-sky-950 tracking-wide">Bản nháp phiếu đánh giá chuyên môn</h5>
                       <p className="text-xs text-sky-800 font-medium mt-0.5">
                         Phiếu đánh giá này hiện đang được lưu dưới dạng <strong>Bản nháp</strong>. Thầy/Cô có thể tiếp tục chấm điểm các tiêu chí, hoàn thiện nhận xét và bấm nút <strong>"Hoàn thành & nộp biên bản"</strong> bên dưới để hoàn tất.
                       </p>
@@ -7543,10 +7734,10 @@ export function ObservationClient(props: ObservationClientProps) {
                     <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-md bg-amber-400 text-amber-950 text-[10px] font-black uppercase">
+                        <span className="px-2 py-0.5 rounded-md bg-amber-400 text-amber-950 text-[11px] font-black">
                           Cơ chế bổ sung
                         </span>
-                        <h5 className="text-xs font-black text-amber-950 uppercase tracking-wide">
+                        <h5 className="text-xs font-black text-amber-950 tracking-wide">
                           PHIẾU DỰ GIỜ BỔ SUNG TRONG THÁNG
                         </h5>
                       </div>
@@ -7568,7 +7759,7 @@ export function ObservationClient(props: ObservationClientProps) {
                   <div className="p-4 bg-emerald-50/90 rounded-2xl border border-emerald-300 flex items-start gap-3 shadow-xs">
                     <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
                     <div>
-                      <h5 className="text-xs font-black text-emerald-950 uppercase tracking-wide">Phiếu đánh giá đã được Admin phê duyệt mở lại</h5>
+                      <h5 className="text-xs font-black text-emerald-950 tracking-wide">Phiếu đánh giá đã được Admin phê duyệt mở lại</h5>
                       <p className="text-xs text-emerald-800 font-medium mt-0.5">
                         Thầy/Cô có thể chỉnh sửa lại điểm các tiêu chí, nhận xét và xếp loại. Sau khi chỉnh sửa, vui lòng bấm nút "Cập nhật phiếu đánh giá" bên dưới.
                       </p>
@@ -7585,7 +7776,7 @@ export function ObservationClient(props: ObservationClientProps) {
                   <div className="p-4 bg-amber-50/90 rounded-2xl border border-amber-300 flex items-start gap-3 shadow-xs">
                     <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                     <div>
-                      <h5 className="text-xs font-black text-amber-950 uppercase tracking-wide">Đang chờ Ban Quản trị / Admin xét duyệt mở lại phiếu</h5>
+                      <h5 className="text-xs font-black text-amber-950 tracking-wide">Đang chờ Ban Quản trị / Admin xét duyệt mở lại phiếu</h5>
                       <p className="text-xs text-amber-800 font-medium mt-0.5">
                         Lý do xin mở lại: "{evalModal.registration.evaluation.reEvaluationReason}"
                       </p>
@@ -7600,7 +7791,7 @@ export function ObservationClient(props: ObservationClientProps) {
                   <div className="p-4 bg-rose-50/90 rounded-2xl border border-rose-300 flex items-start gap-3 shadow-xs">
                     <XCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
                     <div>
-                      <h5 className="text-xs font-black text-rose-950 uppercase tracking-wide">Yêu cầu mở lại phiếu chưa được phê duyệt</h5>
+                      <h5 className="text-xs font-black text-rose-950 tracking-wide">Yêu cầu mở lại phiếu chưa được phê duyệt</h5>
                       {evalModal.registration.evaluation?.reEvaluationNote && (
                         <p className="text-xs text-rose-800 font-medium mt-0.5">
                           Lý do từ chối: {evalModal.registration.evaluation.reEvaluationNote}
@@ -7619,7 +7810,7 @@ export function ObservationClient(props: ObservationClientProps) {
                       <div>
                         <p className="font-extrabold text-amber-900 text-xs sm:text-sm flex items-center gap-1.5">
                           <span>Phát hiện bản nháp đang lưu trên thiết bị!</span>
-                          <span className="px-2 py-0.5 bg-amber-200/80 text-amber-900 rounded-full text-[10px] font-black uppercase">Chưa gửi</span>
+                          <span className="px-2 py-0.5 bg-amber-200/80 text-amber-900 rounded-full text-[11px] font-black">Chưa gửi</span>
                         </p>
                         <p className="text-[11px] text-amber-800 mt-0.5">
                           {evalDraftSavedAt ? `Lưu lần cuối lúc: ${evalDraftSavedAt.toLocaleTimeString("vi-VN")} ngày ${evalDraftSavedAt.toLocaleDateString("vi-VN")}` : "Tiến độ chấm điểm trước đó đã được tự động bảo lưu."}
@@ -7677,7 +7868,7 @@ export function ObservationClient(props: ObservationClientProps) {
                               <ClipboardList className="w-5 h-5 text-teal-100" />
                             </div>
                             <div>
-                              <h4 className="font-black text-sm uppercase tracking-wide">
+                              <h4 className="font-black text-sm tracking-wide">
                                 Ghi Nhận Buổi Làm Việc Tại Cơ Sở – Tổ CTHS
                               </h4>
                               <p className="text-xs text-teal-100 font-medium">
@@ -7694,26 +7885,26 @@ export function ObservationClient(props: ObservationClientProps) {
                       {/* Info grid */}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                          <span className="text-[10px] font-black text-slate-400 uppercase">Cơ sở làm việc</span>
+                          <span className="text-[11px] font-black text-slate-400">Cơ sở làm việc</span>
                           <p className="text-xs font-bold text-slate-800 mt-0.5">{campusName}</p>
                         </div>
                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                          <span className="text-[10px] font-black text-slate-400 uppercase">Ngày làm việc</span>
+                          <span className="text-[11px] font-black text-slate-400">Ngày làm việc</span>
                           <p className="text-xs font-bold text-slate-800 mt-0.5">{new Date(evalModal.slot.date).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" })}</p>
                         </div>
                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                          <span className="text-[10px] font-black text-slate-400 uppercase">Khung giờ / Tiết</span>
+                          <span className="text-[11px] font-black text-slate-400">Khung giờ / Tiết</span>
                           <p className="text-xs font-bold text-slate-800 mt-0.5">{evalModal.slot.startTime || evalModal.slot.period || `${totalPeriods} tiết`}</p>
                         </div>
                         <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                          <span className="text-[10px] font-black text-slate-400 uppercase">Địa điểm / Phòng</span>
+                          <span className="text-[11px] font-black text-slate-400">Địa điểm / Phòng</span>
                           <p className="text-xs font-bold text-slate-800 mt-0.5">{evalModal.slot.room || "Phòng CTHS"}</p>
                         </div>
                       </div>
 
                       {/* Work items list */}
                       <div className="space-y-3">
-                        <h5 className="font-black text-xs text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                        <h5 className="font-black text-xs text-slate-800 flex items-center gap-1.5">
                           <FileText className="w-4 h-4 text-[#00A19A]" />
                           <span>Danh sách các đầu việc đã thực hiện ({workItems.length > 0 ? workItems.length : 1} việc)</span>
                         </h5>
@@ -7755,7 +7946,7 @@ export function ObservationClient(props: ObservationClientProps) {
                       {/* Notes & Suggestions */}
                       {notes && (
                         <div className="p-4 bg-teal-50/50 rounded-xl border border-teal-200 space-y-1">
-                          <span className="text-[10px] font-black text-teal-900 uppercase tracking-wider">Ghi chú & Kiến nghị chung</span>
+                          <span className="text-[11px] font-black text-teal-900">Ghi chú & Kiến nghị chung</span>
                           <p className="text-xs text-teal-950 font-medium leading-relaxed">{notes}</p>
                         </div>
                       )}
@@ -7766,7 +7957,7 @@ export function ObservationClient(props: ObservationClientProps) {
                     <div className="flex flex-col gap-3 p-4 bg-teal-50/50 rounded-2xl border border-teal-100">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
                         <div className="flex items-center gap-2.5 flex-wrap">
-                          <span className="text-xs font-black text-teal-900 uppercase tracking-wide">Tổng điểm tự động:</span>
+                          <span className="text-xs font-black text-teal-900 tracking-wide">Tổng điểm tự động:</span>
                           <span className="text-base font-black text-teal-950 bg-white px-4 py-1.5 rounded-xl shadow-xs border border-teal-200">
                             {evalK12Scores.reduce((a, b) => a + b, 0).toFixed(2)} / 20.00 điểm
                           </span>
@@ -7837,7 +8028,7 @@ export function ObservationClient(props: ObservationClientProps) {
 
                       return (
                         <div key={sIdx} className="space-y-3">
-                          <h4 className="font-black text-xs text-slate-800 uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
+                          <h4 className="font-black text-xs text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
                             <span className="w-5 h-5 bg-teal-100 text-teal-800 rounded-md flex items-center justify-center text-xs font-black">{sIdx + 1}</span>
                             {sec.name}
                           </h4>
@@ -7864,7 +8055,7 @@ export function ObservationClient(props: ObservationClientProps) {
                                 >
                                   <div className="space-y-1.5 min-w-0">
                                     <div className="flex items-center flex-wrap gap-2">
-                                      <span className="px-2.5 py-0.5 text-[10px] font-black bg-slate-200 text-slate-700 rounded-md uppercase tracking-wider">{req.label}</span>
+                                      <span className="px-2.5 py-0.5 text-[11px] font-black bg-slate-200 text-slate-700 rounded-md">{req.label}</span>
                                       <span className="text-[11px] font-bold text-slate-400">(Tối đa: {req.max}đ)</span>
                                       {req.mandatoryText && (
                                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold rounded-md border ${
@@ -7886,7 +8077,7 @@ export function ObservationClient(props: ObservationClientProps) {
                                   {/* Interactive scoring section: Badge + Quick Pills + Dropdown */}
                                   <div className="mt-3.5 pt-3 border-t border-slate-200/60 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
                                     <div className="flex items-center gap-2 flex-wrap">
-                                      <span className="text-xs font-black text-slate-500 uppercase tracking-wide">Điểm:</span>
+                                      <span className="text-xs font-black text-slate-500 tracking-wide">Điểm:</span>
                                       <div
                                         className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black border shadow-2xs transition-all ${
                                           isMaxReached
@@ -7992,7 +8183,7 @@ export function ObservationClient(props: ObservationClientProps) {
                   <div className="space-y-6">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-amber-50/50 rounded-2xl border border-amber-100">
                       <div className="flex items-center gap-2.5 flex-wrap">
-                        <span className="text-xs font-black text-amber-900 uppercase tracking-wide">Tổng điểm tự động:</span>
+                        <span className="text-xs font-black text-amber-900 tracking-wide">Tổng điểm tự động:</span>
                         <span className="text-base font-black text-amber-950 bg-white px-4 py-1.5 rounded-xl shadow-xs border border-amber-200">
                           {evalCriteria.reduce((a, b) => a + b, 0).toFixed(2)} / 10.00 điểm
                         </span>
@@ -8038,7 +8229,7 @@ export function ObservationClient(props: ObservationClientProps) {
 
                       return (
                         <div key={sIdx} className="space-y-3">
-                          <h4 className="font-black text-xs text-slate-800 uppercase tracking-wider flex items-center gap-2 border-b border-slate-100 pb-2">
+                          <h4 className="font-black text-xs text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
                             <span className="w-5 h-5 bg-amber-100 text-amber-800 rounded-md flex items-center justify-center text-xs font-black">{sIdx + 1}</span>
                             {sec.name}
                           </h4>
@@ -8065,7 +8256,7 @@ export function ObservationClient(props: ObservationClientProps) {
                                 >
                                   <div className="space-y-1 min-w-0">
                                     <div className="flex items-center gap-2">
-                                      <span className="px-2.5 py-0.5 text-[10px] font-black bg-slate-200 text-slate-700 rounded-md uppercase tracking-wider">{req.label}</span>
+                                      <span className="px-2.5 py-0.5 text-[11px] font-black bg-slate-200 text-slate-700 rounded-md">{req.label}</span>
                                       <span className="text-[11px] font-bold text-slate-400">(Tối đa: {req.max}đ)</span>
                                       {isMaxReached && (
                                         <span className="px-2 py-0.5 text-[10px] font-bold rounded-md border bg-emerald-50 text-emerald-700 border-emerald-300">
@@ -8079,7 +8270,7 @@ export function ObservationClient(props: ObservationClientProps) {
                                   {/* Interactive scoring section: Badge + Quick Pills + Dropdown */}
                                   <div className="mt-3.5 pt-3 border-t border-slate-200/60 flex flex-col md:flex-row md:items-center justify-between gap-2.5">
                                     <div className="flex items-center gap-2 flex-wrap">
-                                      <span className="text-xs font-black text-slate-500 uppercase tracking-wide">Điểm:</span>
+                                      <span className="text-xs font-black text-slate-500 tracking-wide">Điểm:</span>
                                       <div
                                         className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black border shadow-2xs transition-all ${
                                           isMaxReached
@@ -8210,7 +8401,7 @@ export function ObservationClient(props: ObservationClientProps) {
 
                 {/* Qualitative Feedback */}
                 <div className="space-y-4 pt-2">
-                  <h4 className="font-black text-xs text-slate-800 uppercase tracking-wider">Nhận xét & Góp ý chuyên môn</h4>
+                  <h4 className="font-black text-xs text-slate-800">Nhận xét & Góp ý chuyên môn</h4>
                   
                   <div className="flex flex-col gap-1">
                     <label className="text-[11px] font-bold text-slate-600">Ưu điểm nổi bật của tiết dạy</label>
@@ -8242,22 +8433,6 @@ export function ObservationClient(props: ObservationClientProps) {
                   </div>
                 </div>
 
-                {/* [AI GROWTH] Thử Thách Đổi Mới Sáng Tạo Cùng AI (Tiêu Chí Phụ) */}
-                {evalSlotChallenge && (
-                  <CheerObservationBar
-                    quest={evalSlotChallenge}
-                    teacherName={evalModal.slot.teacher?.teacherName || evalModal.registration.teacher?.teacherName || "Giáo viên"}
-                    isReadOnly={isReadOnly}
-                    onFeedbackSaved={() => {
-                      if (evalModal?.slot?.id) {
-                        getSlotChallengeInfo(evalModal.slot.id, evalModal.slot.teacherId).then(res => {
-                          if (res?.success && res.hasChallenge) setEvalSlotChallenge(res.quest);
-                        });
-                      }
-                    }}
-                  />
-                )}
-
                 {/* Overall Rating & Automatic Reason in EvalModal */}
                 {(() => {
                   const isMN = evalModal.slot.level === "Mầm non";
@@ -8270,7 +8445,7 @@ export function ObservationClient(props: ObservationClientProps) {
                     <div className="flex flex-col gap-4 p-5 bg-gradient-to-b from-slate-50 to-white rounded-2xl border border-slate-200/90 shadow-xs">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-150">
                         <div>
-                          <label className="text-xs font-black text-slate-800 uppercase tracking-wide flex items-center gap-2">
+                          <label className="text-xs font-black text-slate-800 tracking-wide flex items-center gap-2">
                             <Award className="w-4 h-4 text-amber-500" />
                             Xếp loại tiết dạy tổng thể
                           </label>
@@ -8310,7 +8485,7 @@ export function ObservationClient(props: ObservationClientProps) {
                       }`}>
                         <Info className="w-4 h-4 shrink-0 mt-0.5" />
                         <div className="space-y-1">
-                          <h6 className="text-[11px] font-black uppercase tracking-wider">
+                          <h6 className="text-[11px] font-black">
                             Lý do xếp loại:
                           </h6>
                           <p className="text-xs font-medium leading-relaxed">
@@ -8358,7 +8533,7 @@ export function ObservationClient(props: ObservationClientProps) {
                 {!isReadOnly && isSupplementalEval && (
                   <div className="space-y-4 mt-4">
                     <div className="p-4 bg-amber-50/70 border border-amber-300 rounded-2xl space-y-1.5 shadow-2xs">
-                      <label className="block text-xs font-black text-amber-950 uppercase tracking-wide">
+                      <label className="block text-xs font-black text-amber-950 tracking-wide">
                         * Lý do nộp phiếu dự giờ bổ sung (Bắt buộc)
                       </label>
                       <p className="text-[11px] text-amber-800 font-medium">
@@ -8413,7 +8588,7 @@ export function ObservationClient(props: ObservationClientProps) {
                       <div className="flex items-center justify-between pb-3 border-b border-slate-150 gap-2 flex-wrap">
                         <div className="flex items-center gap-2">
                           <span className="w-6 h-6 rounded-lg bg-teal-600 text-white flex items-center justify-center text-xs font-black">💬</span>
-                          <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                          <h4 className="text-xs font-black text-slate-800">
                             Phản hồi 2 chiều & Kế hoạch khắc phục của Giáo viên dạy
                           </h4>
                         </div>
@@ -8666,7 +8841,7 @@ export function ObservationClient(props: ObservationClientProps) {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="p-4 bg-white rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Tổng số yêu cầu</p>
+                <p className="text-[11px] font-bold text-slate-500">Tổng số yêu cầu</p>
                 <p className="text-2xl font-black text-slate-900 mt-1">{allReEvalRequests.length}</p>
               </div>
               <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-600">
@@ -8676,7 +8851,7 @@ export function ObservationClient(props: ObservationClientProps) {
 
             <div className="p-4 bg-gradient-to-br from-amber-50 to-amber-600 rounded-3xl border border-amber-200 shadow-xs flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-black text-amber-800 uppercase tracking-wider">Chờ xét duyệt</p>
+                <p className="text-[11px] font-black text-amber-800">Chờ xét duyệt</p>
                 <p className="text-2xl font-black text-amber-950 mt-1">{pendingReEvalCount}</p>
               </div>
               <div className="w-12 h-12 rounded-2xl bg-amber-200/80 flex items-center justify-center text-amber-800">
@@ -8686,7 +8861,7 @@ export function ObservationClient(props: ObservationClientProps) {
 
             <div className="p-4 bg-gradient-to-br from-emerald-50 to-teal-50 rounded-3xl border border-emerald-200 shadow-xs flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-black text-emerald-800 uppercase tracking-wider">Đã phê duyệt</p>
+                <p className="text-[11px] font-black text-emerald-800">Đã phê duyệt</p>
                 <p className="text-2xl font-black text-emerald-950 mt-1">
                   {allReEvalRequests.filter(r => r.evaluation.reEvaluationStatus === "APPROVED").length}
                 </p>
@@ -8698,7 +8873,7 @@ export function ObservationClient(props: ObservationClientProps) {
 
             <div className="p-4 bg-gradient-to-br from-rose-50 to-red-50 rounded-3xl border border-rose-200 shadow-xs flex items-center justify-between">
               <div>
-                <p className="text-[11px] font-black text-rose-800 uppercase tracking-wider">Đã từ chối</p>
+                <p className="text-[11px] font-black text-rose-800">Đã từ chối</p>
                 <p className="text-2xl font-black text-rose-950 mt-1">
                   {allReEvalRequests.filter(r => r.evaluation.reEvaluationStatus === "REJECTED").length}
                 </p>
@@ -8905,7 +9080,7 @@ export function ObservationClient(props: ObservationClientProps) {
               )}
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-black text-slate-800 uppercase tracking-wide">
+                <label className="block text-xs font-black text-slate-800 tracking-wide">
                   Lý do xin đánh giá lại <span className="text-rose-500">*</span>
                 </label>
                 <textarea
@@ -9006,7 +9181,7 @@ export function ObservationClient(props: ObservationClientProps) {
               )}
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-black text-slate-800 uppercase tracking-wide">
+                <label className="block text-xs font-black text-slate-800 tracking-wide">
                   {adminReEvalModal.action === "approve" ? "Ghi chú / Lưu ý từ Admin (Tùy chọn)" : "Lý do từ chối *"}
                 </label>
                 <textarea
