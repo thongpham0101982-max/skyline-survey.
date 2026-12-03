@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
 import { hasModulePermission } from "@/lib/permissions"
 import { resolveAccountGradebookScope } from "@/lib/gradebook/subjectPermissions"
+import { CTQT_LEVEL_CONFIGS, detectCtqtLevel } from "@/lib/ctqt/config"
 import {
   CURRICULUM_GROUP_META,
   countSubjectsByCurriculum,
@@ -191,6 +192,7 @@ export async function GET(request: Request) {
 
     // 4-9. Concurrently fetch all independent homeroom datasets using Promise.all
     const effectiveSigTeacherId = homeroomTeacher?.id || teacher?.id || ""
+    const ctqtSemester = mappedSemester === "HK2" || mappedSemester === "CN" ? 2 : 1
     const [
       students,
       classGradeEntries,
@@ -198,7 +200,10 @@ export async function GET(request: Request) {
       surveyConfigs,
       benchmarkConfigs,
       siblingClasses,
-      homeroomSignatureProfile
+      homeroomSignatureProfile,
+      ctqtGradeEntries,
+      ctqtAssignments,
+      ctqtCompetencies
     ] = await Promise.all([
       // 4. Get active students of the homeroom class
       prisma.student.findMany({
@@ -211,6 +216,7 @@ export async function GET(request: Request) {
           id: true,
           studentCode: true,
           studentName: true,
+          englishName: true,
           gender: true,
           dateOfBirth: true
         }
@@ -265,7 +271,33 @@ export async function GET(request: Request) {
         ? (prisma as any).teacherSignatureProfile?.findUnique({
             where: { teacherId: effectiveSigTeacherId }
           }).catch(() => null)
-        : Promise.resolve(null)
+        : Promise.resolve(null),
+      // 10. Fetch International Program (CTQT) grades, assignments & competencies
+      (prisma as any).ctqtGradeEntry?.findMany({
+        where: {
+          academicYearId: targetYearId,
+          classId,
+          semester: ctqtSemester
+        }
+      }).catch(() => []) || Promise.resolve([]),
+      (prisma as any).ctqtTeachingAssignment?.findMany({
+        where: {
+          academicYearId: targetYearId,
+          classId,
+          semester: ctqtSemester
+        },
+        include: {
+          primaryTeacher: { select: { id: true, teacherName: true } },
+          delegatedTeacher: { select: { id: true, teacherName: true } }
+        }
+      }).catch(() => []) || Promise.resolve([]),
+      (prisma as any).ctqtCompetencyEntry?.findMany({
+        where: {
+          academicYearId: targetYearId,
+          classId,
+          semester: ctqtSemester
+        }
+      }).catch(() => []) || Promise.resolve([])
     ])
 
     // Sort students by Vietnamese alphabet
@@ -368,10 +400,13 @@ export async function GET(request: Request) {
       if (ge.subjectId) assignedOrGradedSubjectIds.add(ge.subjectId)
     })
 
-    const hasBilingualAssignmentsOrGrades = Array.from(assignedOrGradedSubjectIds).some((subId) => {
-      const subObj = subjectsMap.get(subId)
-      return subObj ? resolveSubjectCurriculumGroup(subObj) === "BILINGUAL" : false
-    })
+    const hasBilingualAssignmentsOrGrades =
+      ctqtGradeEntries.length > 0 ||
+      ctqtAssignments.length > 0 ||
+      Array.from(assignedOrGradedSubjectIds).some((subId) => {
+        const subObj = subjectsMap.get(subId)
+        return subObj ? resolveSubjectCurriculumGroup(subObj) === "BILINGUAL" : false
+      })
 
     const classProgramType = resolveClassProgramType({
       className: targetClass.className,
@@ -380,11 +415,129 @@ export async function GET(request: Request) {
     })
     const classProgramLabel = getClassProgramLabel(classProgramType)
 
+    // Build dedicated International Program (CTQT) dataset separated from MOET VnEdu subjects
+    const normalizeCtqtCode = (code?: string | null): string => {
+      const up = String(code || "").toUpperCase().trim()
+      if (up === "MATH" || up === "MATHS" || up === "INT-MAT") return "MAT"
+      if (up === "ESL" || up === "INT-ENG" || up === "ENGLISH") return "ENG"
+      if (up === "INT-SCI" || up === "SCIENCE") return "SCI"
+      if (up === "INT-GLOBAL" || up === "GLS" || up === "GLOBAL") return "GLOBAL_STUDIES"
+      if (up === "INT-IELTS") return "IELTS"
+      return up
+    }
+
+    const ctqtLevel = detectCtqtLevel(targetClass.className, targetClass.grade, (targetClass as any).level)
+    const ctqtLevelConfig = CTQT_LEVEL_CONFIGS[ctqtLevel]
+    const hasCtqtProgram = classProgramType === "BILINGUAL" || ctqtGradeEntries.length > 0 || ctqtAssignments.length > 0
+
+    const ctqtTeacherByCode: Record<string, string> = {}
+    const ctqtReviewStatusByCode: Record<string, string> = {}
+    ctqtAssignments.forEach((a: any) => {
+      const normCode = normalizeCtqtCode(a.subjectCode)
+      if (a.primaryTeacher?.teacherName) {
+        ctqtTeacherByCode[normCode] = a.primaryTeacher.teacherName
+      }
+    })
+    // Fallback teacher name from general teachingAssignments if CTQT assignment not set yet
+    teachingAssignments.forEach((ta: any) => {
+      if (!ta.subject || !ta.teacher?.teacherName) return
+      if (resolveSubjectCurriculumGroup(ta.subject) === "BILINGUAL") {
+        const normCode = normalizeCtqtCode(ta.subject.subjectCode)
+        if (normCode && !ctqtTeacherByCode[normCode]) {
+          ctqtTeacherByCode[normCode] = ta.teacher.teacherName
+        }
+      }
+    })
+
+    const ctqtGradeByStudentAndCode = new Map<string, any>()
+    const ctqtGradedStudentsByCode = new Map<string, Set<string>>()
+    ctqtGradeEntries.forEach((ge: any) => {
+      const normCode = normalizeCtqtCode(ge.subjectCode)
+      const key = `${ge.studentId}_${normCode}`
+      ctqtGradeByStudentAndCode.set(key, ge)
+      if (ge.reviewStatus && !ctqtReviewStatusByCode[normCode]) {
+        ctqtReviewStatusByCode[normCode] = ge.reviewStatus
+      }
+      let progArr: any[] = []
+      try {
+        progArr = ge.progressScores ? JSON.parse(ge.progressScores) : []
+      } catch {}
+      const hasAnyScore =
+        ge.midTermScore !== null && ge.midTermScore !== undefined ||
+        ge.endTermScore !== null && ge.endTermScore !== undefined ||
+        ge.gpaScore !== null && ge.gpaScore !== undefined ||
+        ge.ieltsScore !== null && ge.ieltsScore !== undefined ||
+        (Array.isArray(progArr) && progArr.some((v) => v !== null && v !== undefined && String(v).trim() !== "")) ||
+        Boolean(ge.commentEn || ge.commentVi)
+      if (hasAnyScore) {
+        if (!ctqtGradedStudentsByCode.has(normCode)) ctqtGradedStudentsByCode.set(normCode, new Set())
+        ctqtGradedStudentsByCode.get(normCode)!.add(ge.studentId)
+      }
+    })
+
+    const ctqtCompetencyByStudent = new Map<string, any>()
+    ctqtCompetencies.forEach((c: any) => {
+      ctqtCompetencyByStudent.set(c.studentId, c)
+    })
+
+    let ctqtSubjects = hasCtqtProgram
+      ? ctqtLevelConfig.subjects.map((sub) => {
+          const normCode = normalizeCtqtCode(sub.code)
+          return {
+            code: normCode,
+            nameVi: sub.nameVi,
+            nameEn: sub.nameEn,
+            isQualitative: Boolean(sub.isQualitative),
+            scoreColumns: sub.scoreColumns,
+            teacherName: ctqtTeacherByCode[normCode] || "Chưa phân công",
+            reviewStatus: ctqtReviewStatusByCode[normCode] || "DRAFT",
+            gradedCount: ctqtGradedStudentsByCode.get(normCode)?.size || 0,
+            totalStudents: students.length,
+          }
+        })
+      : []
+
+    if (
+      !isHomeroomTeacher &&
+      subjectScope?.isSubjectScoped &&
+      Array.isArray(subjectScope.allowedCtqtCodes) &&
+      subjectScope.allowedCtqtCodes.length > 0
+    ) {
+      const allowedCtqtSet = new Set(subjectScope.allowedCtqtCodes.map((c: string) => normalizeCtqtCode(c)))
+      ctqtSubjects = ctqtSubjects.filter((s) => allowedCtqtSet.has(s.code))
+    }
+
+    const ctqtData = hasCtqtProgram
+      ? {
+          level: ctqtLevel,
+          levelNameVi: ctqtLevelConfig.levelNameVi,
+          levelNameEn: ctqtLevelConfig.levelNameEn,
+          semester: ctqtSemester,
+          subjects: ctqtSubjects,
+        }
+      : null
+
     let subjectsList = filterSubjectsForClassProgram(
       Array.from(subjectsMap.values()),
       classProgramType,
       assignedOrGradedSubjectIds
     )
+
+    // When dedicated CTQT dataset is active for a Bilingual class, remove duplicate BILINGUAL subjects
+    // from the MOET VnEdu list so they are NOT rendered as empty TT22 rows (they live cleanly in ctqtData)
+    if (hasCtqtProgram) {
+      const gradedEntrySubjectIds = new Set(classGradeEntries.map((ge: any) => ge.subjectId).filter(Boolean))
+      const ctqtCodeSet = new Set(ctqtSubjects.map((s) => s.code))
+      subjectsList = subjectsList.filter((sub: any) => {
+        if (resolveSubjectCurriculumGroup(sub) !== "BILINGUAL") return true
+        const normCode = normalizeCtqtCode(sub.subjectCode)
+        // Drop if already covered by CTQT table OR if it has no VnEdu SubjectGradeEntry at all
+        if (ctqtCodeSet.has(normCode) || !gradedEntrySubjectIds.has(sub.id)) {
+          return false
+        }
+        return true
+      })
+    }
     if (
       !isHomeroomTeacher &&
       subjectScope?.isSubjectScoped &&
@@ -1204,13 +1357,46 @@ export async function GET(request: Request) {
         } catch {}
       }
 
+      // Map CTQT International grades for this student
+      const ctqtGrades: Record<string, any> = {}
+      if (ctqtData) {
+        ctqtData.subjects.forEach((cSub) => {
+          const g = ctqtGradeByStudentAndCode.get(`${st.id}_${cSub.code}`)
+          let progressScores: Array<number | string | null> = []
+          if (g?.progressScores) {
+            try {
+              const parsed = JSON.parse(g.progressScores)
+              if (Array.isArray(parsed)) progressScores = parsed
+            } catch {}
+          }
+          ctqtGrades[cSub.code] = {
+            subjectCode: cSub.code,
+            teacherName: cSub.teacherName,
+            progressScores,
+            midTermScore: g?.midTermScore ?? null,
+            endTermScore: g?.endTermScore ?? null,
+            gpaScore: g?.gpaScore ?? null,
+            ieltsScore: g?.ieltsScore ?? null,
+            assessmentContentEn: g?.assessmentContentEn || "",
+            assessmentContentVi: g?.assessmentContentVi || "",
+            commentEn: g?.commentEn || "",
+            commentVi: g?.commentVi || "",
+            reviewStatus: g?.reviewStatus || "DRAFT",
+          }
+        })
+      }
+      const ctqtCompetency = ctqtCompetencyByStudent.get(st.id) || null
+
       return {
         studentId: st.id,
         studentCode: st.studentCode,
         studentName: st.studentName,
+        englishName: (st as any).englishName || "",
         gender: st.gender,
         dateOfBirth: st.dateOfBirth,
         subjectGrades,
+        ctqtGrades,
+        ctqtCompetency,
         gpa,
         avgScore: gpa,
         scoreCount,
@@ -1256,7 +1442,11 @@ export async function GET(request: Request) {
       st.isPsychologySupport
     )
 
-    const subjectGroupCounts = countSubjectsByCurriculum(subjectsList)
+    const baseCounts = countSubjectsByCurriculum(subjectsList)
+    const subjectGroupCounts = {
+      ...baseCounts,
+      BILINGUAL: ctqtData ? ctqtData.subjects.length : baseCounts.BILINGUAL,
+    }
 
     return NextResponse.json({
       success: true,
@@ -1280,6 +1470,7 @@ export async function GET(request: Request) {
       scope,
       siblingClassesCount: siblingClasses.length,
       subjectGroupCounts,
+      ctqtData,
       subjects: subjectsList.map(s => {
         const meta = subjectMetaMap.get(s.id)
         const curriculumGroup = resolveSubjectCurriculumGroup(s)

@@ -253,6 +253,9 @@ export function XuatBangDiemAdminClient({
   )
 
   const allSubjects: any[] = reportData?.subjects || []
+  const ctqtData = reportData?.ctqtData || null
+  const ctqtSubjects: any[] = Array.isArray(ctqtData?.subjects) ? ctqtData.subjects : []
+  const hasCtqtSubjects = ctqtSubjects.length > 0
   const students: any[] = reportData?.studentMatrix || []
   const homeroomSignatureProfile = reportData?.homeroomSignatureProfile || null
   const homeroomTeacherName =
@@ -267,19 +270,63 @@ export function XuatBangDiemAdminClient({
         className: reportData?.classInfo?.className || currentClassObj?.className,
         educationSystem: reportData?.classInfo?.educationSystem || currentClassObj?.educationSystem,
         programType: reportData?.classInfo?.programType,
-        hasBilingualAssignmentsOrGrades: allSubjects.some(
-          (s) => resolveSubjectCurriculumGroup(s) === "BILINGUAL"
-        ),
+        hasBilingualAssignmentsOrGrades:
+          hasCtqtSubjects || allSubjects.some((s) => resolveSubjectCurriculumGroup(s) === "BILINGUAL"),
       }),
-    [reportData, currentClassObj, allSubjects]
+    [reportData, currentClassObj, allSubjects, hasCtqtSubjects]
   )
 
-  const groupCounts = useMemo(() => countSubjectsByCurriculum(allSubjects), [allSubjects])
+  const groupCounts = useMemo(() => {
+    const base = countSubjectsByCurriculum(allSubjects)
+    return {
+      ...base,
+      BILINGUAL: hasCtqtSubjects ? ctqtSubjects.length : base.BILINGUAL,
+    }
+  }, [allSubjects, hasCtqtSubjects, ctqtSubjects.length])
 
-  const groupedSubjectSections = useMemo(
-    () => groupSubjectsByCurriculum(allSubjects, selectedProgramScope),
-    [allSubjects, selectedProgramScope]
-  )
+  const totalAllSubjectsCount = groupCounts.MOET + groupCounts.BILINGUAL + groupCounts.SKL
+
+  const groupedSubjectSections = useMemo(() => {
+    const baseSections = groupSubjectsByCurriculum(allSubjects, selectedProgramScope)
+    if (!hasCtqtSubjects) return baseSections
+
+    const withoutLegacyBilingual = baseSections.filter((s) => s.groupId !== "BILINGUAL")
+    if (selectedProgramScope === "ALL" || selectedProgramScope === "BILINGUAL") {
+      const ctqtSection = {
+        groupId: "BILINGUAL" as CurriculumGroupId,
+        meta: {
+          ...CURRICULUM_GROUP_META.BILINGUAL,
+          label: "Chương trình Quốc tế (Sổ điểm CTQT)",
+          description: `Đồng bộ trực tiếp từ Sổ điểm CTQT — Học kỳ ${ctqtData?.semester || 1} (${ctqtData?.levelNameVi || ""})`,
+        },
+        subjects: ctqtSubjects.map((cSub: any) => ({
+          id: `ctqt_${cSub.code}`,
+          isCtqt: true,
+          code: cSub.code,
+          name: `${cSub.nameEn} — ${cSub.nameVi}`,
+          nameEn: cSub.nameEn,
+          nameVi: cSub.nameVi,
+          teacherName: cSub.teacherName || "Chưa phân công",
+          gradedCount: cSub.gradedCount || 0,
+          totalStudents: cSub.totalStudents || students.length,
+          reviewStatus: cSub.reviewStatus || "DRAFT",
+          config: {
+            evaluationMode: cSub.isQualitative ? "RATING_ONLY" : "SCORE",
+            columnNames: Array.isArray(cSub.scoreColumns)
+              ? cSub.scoreColumns.map((col: any) => col.shortLabel)
+              : ["KTTX", "GK", "CK", "GPA"],
+          },
+        })),
+      }
+      const ordered = [
+        ...withoutLegacyBilingual.filter((s) => s.groupId === "MOET"),
+        ctqtSection,
+        ...withoutLegacyBilingual.filter((s) => s.groupId === "SKL"),
+      ]
+      return ordered
+    }
+    return withoutLegacyBilingual
+  }, [allSubjects, selectedProgramScope, hasCtqtSubjects, ctqtSubjects, ctqtData, students.length])
 
   const visibleSubjects = useMemo(
     () => groupedSubjectSections.flatMap((sec) => sec.subjects),
@@ -353,6 +400,20 @@ export function XuatBangDiemAdminClient({
         st.dateOfBirth ? new Date(st.dateOfBirth).toLocaleDateString("vi-VN") : "",
       ]
       visibleSubjects.forEach((sub: any) => {
+        if (sub.isCtqt) {
+          const cg = st.ctqtGrades?.[sub.code]
+          const mainScore =
+            cg?.gpaScore ?? cg?.midTermScore ?? cg?.endTermScore ?? cg?.ieltsScore ?? null
+          const progArr: any[] = Array.isArray(cg?.progressScores) ? cg.progressScores : []
+          const compParts = [
+            progArr.length > 0 ? `KTTX: ${progArr.join(", ")}` : "",
+            cg?.midTermScore !== null && cg?.midTermScore !== undefined ? `GK: ${cg.midTermScore}` : "",
+            cg?.endTermScore !== null && cg?.endTermScore !== undefined ? `CK: ${cg.endTermScore}` : "",
+          ].filter(Boolean)
+          const remarkStr = [cg?.commentEn, cg?.commentVi].filter(Boolean).join(" | ")
+          row.push(mainScore !== null && mainScore !== undefined ? String(mainScore) : "", compParts.join(" | "), remarkStr)
+          return
+        }
         const sg = st.subjectGrades?.[sub.id]
         const scoreStr =
           sg?.score !== null && sg?.score !== undefined
@@ -641,9 +702,9 @@ export function XuatBangDiemAdminClient({
             <div className="flex flex-wrap gap-1.5 tabular-nums">
               {(
                 [
-                  { id: "ALL", label: `Tất cả (${allSubjects.length})`, count: allSubjects.length },
+                  { id: "ALL", label: `Tất cả (${totalAllSubjectsCount})`, count: totalAllSubjectsCount },
                   { id: "MOET", label: `CT Bộ (${groupCounts.MOET})`, count: groupCounts.MOET },
-                  { id: "BILINGUAL", label: `Song ngữ (${groupCounts.BILINGUAL})`, count: groupCounts.BILINGUAL },
+                  { id: "BILINGUAL", label: `Quốc tế (${groupCounts.BILINGUAL})`, count: groupCounts.BILINGUAL },
                   { id: "SKL", label: `Đặc thù SKL (${groupCounts.SKL})`, count: groupCounts.SKL },
                 ] as Array<{ id: ReportProgramScope; label: string; count: number }>
               ).map((opt) => {
@@ -991,6 +1052,23 @@ export function XuatBangDiemAdminClient({
                     let done = 0
                     const gradedItems: Array<{ id: string; name: string; val: any; teacherName: string }> = []
                     sec.subjects.forEach((sub: any) => {
+                      if (sub.isCtqt) {
+                        const cg = st.ctqtGrades?.[sub.code]
+                        const val = cg?.gpaScore ?? cg?.midTermScore ?? cg?.endTermScore ?? cg?.ieltsScore ?? null
+                        const hasProg = Array.isArray(cg?.progressScores) && cg.progressScores.some((v: any) => v !== null && v !== undefined && String(v).trim() !== "")
+                        if ((val !== null && val !== "") || hasProg || cg?.commentEn || cg?.commentVi) {
+                          done += 1
+                          if (val !== null && val !== "") {
+                            gradedItems.push({
+                              id: sub.id,
+                              name: sub.nameEn || sub.name,
+                              val,
+                              teacherName: sub.teacherName || "Chưa phân công",
+                            })
+                          }
+                        }
+                        return
+                      }
                       const sg = st.subjectGrades?.[sub.id]
                       const val =
                         sg?.score !== null && sg?.score !== undefined
@@ -1143,6 +1221,7 @@ export function XuatBangDiemAdminClient({
           initialStudentId={modalStudentId}
           students={filteredStudents.length > 0 ? filteredStudents : students}
           subjects={allSubjects}
+          ctqtData={ctqtData}
           currentClass={{
             id: selectedClassId,
             className: reportData?.classInfo?.className || currentClassObj?.className || "",
