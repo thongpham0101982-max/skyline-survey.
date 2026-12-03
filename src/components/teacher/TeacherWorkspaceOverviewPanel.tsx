@@ -256,9 +256,6 @@ export function TeacherWorkspaceOverviewPanel() {
                   <div>
                     • Sổ điểm: <strong>{progressAndKPI.volumeProgress.gradebookEnteredCount}/{progressAndKPI.volumeProgress.gradebookTotalExpected}</strong> HS
                   </div>
-                  <div>
-                    • Đánh giá năng lực: <strong>{progressAndKPI.volumeProgress.competencyEvaluatedCount}/{progressAndKPI.volumeProgress.competencyTotalExpected}</strong> HS
-                  </div>
                 </div>
               </div>
 
