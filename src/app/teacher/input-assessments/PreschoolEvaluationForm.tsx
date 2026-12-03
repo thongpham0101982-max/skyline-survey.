@@ -262,16 +262,98 @@ export default function PreschoolEvaluationForm({
   }
 
   const radioOpts = [
-    { key: "CHUA_THE_HIEN", label: "Chưa thể hiện", color: "peer-checked:bg-slate-100 peer-checked:text-slate-700 border-slate-200" },
-    { key: "DAT", label: "Đạt", color: "peer-checked:bg-emerald-50 peer-checked:text-emerald-700 peer-checked:border-emerald-200 border-slate-200" },
-    { key: "KHONG_DAT", label: "Không đạt", color: "peer-checked:bg-rose-50 peer-checked:text-rose-700 peer-checked:border-rose-200 border-slate-200" }
+    {
+      key: "CHUA_THE_HIEN",
+      label: "Chưa thể hiện",
+      color: "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 peer-checked:bg-slate-600 peer-checked:text-white peer-checked:border-slate-600"
+    },
+    {
+      key: "DAT",
+      label: "Đạt",
+      color: "bg-emerald-50/50 text-emerald-800 border-emerald-200 hover:bg-emerald-50 peer-checked:bg-[#059669] peer-checked:text-white peer-checked:border-[#059669]"
+    },
+    {
+      key: "KHONG_DAT",
+      label: "Không đạt",
+      color: "bg-rose-50/50 text-rose-800 border-rose-200 hover:bg-rose-50 peer-checked:bg-[#E11D48] peer-checked:text-white peer-checked:border-[#E11D48]"
+    }
   ]
 
   const probRadioOpts = [
-    { key: "CHUA_THE_HIEN", label: "Chưa thể hiện", color: "peer-checked:bg-amber-50 peer-checked:text-amber-700 peer-checked:border-amber-200 border-slate-200" },
-    { key: "BAT_DAU_THE_HIEN", label: "Bắt đầu thể hiện", color: "peer-checked:bg-teal-50 peer-checked:text-teal-800 peer-checked:border-teal-200 border-slate-200" },
-    { key: "THE_HIEN_TOT", label: "Thể hiện tốt", color: "peer-checked:bg-emerald-50 peer-checked:text-emerald-700 peer-checked:border-emerald-200 border-slate-200" }
+    {
+      key: "CHUA_THE_HIEN",
+      label: "Chưa thể hiện",
+      color: "bg-amber-50/50 text-amber-800 border-amber-200 hover:bg-amber-50 peer-checked:bg-[#D97706] peer-checked:text-white peer-checked:border-[#D97706]"
+    },
+    {
+      key: "BAT_DAU_THE_HIEN",
+      label: "Bắt đầu thể hiện",
+      color: "bg-teal-50/50 text-[#00736E] border-teal-200 hover:bg-teal-50 peer-checked:bg-[#00A19A] peer-checked:text-white peer-checked:border-[#00A19A]"
+    },
+    {
+      key: "THE_HIEN_TOT",
+      label: "Thể hiện tốt",
+      color: "bg-emerald-50/50 text-emerald-800 border-emerald-200 hover:bg-emerald-50 peer-checked:bg-[#059669] peer-checked:text-white peer-checked:border-[#059669]"
+    }
   ]
+
+  const getAreaTheme = (area: any, areaIndex: number) => {
+    const code = String(area?.code || "").toUpperCase()
+    const name = String(area?.name || "").toLowerCase()
+    if (code.includes("THE_CHAT") || name.includes("thể chất")) {
+      return {
+        headerBg: "bg-gradient-to-r from-[#00736E] to-[#00A19A]",
+        border: "border-[#99F6E4]",
+        numBadge: "bg-[#F0FDFA] text-[#00736E] border-[#99F6E4]",
+        pill: "bg-white/20 text-white border-white/25",
+      }
+    }
+    if (code.includes("NHAN_THUC") || name.includes("nhận thức")) {
+      return {
+        headerBg: "bg-gradient-to-r from-[#B45309] to-[#D97706]",
+        border: "border-amber-200",
+        numBadge: "bg-amber-50 text-amber-800 border-amber-200",
+        pill: "bg-white/20 text-white border-white/25",
+      }
+    }
+    if (code.includes("NGON_NGU") || name.includes("ngôn ngữ")) {
+      return {
+        headerBg: "bg-gradient-to-r from-[#047857] to-[#059669]",
+        border: "border-emerald-200",
+        numBadge: "bg-emerald-50 text-emerald-800 border-emerald-200",
+        pill: "bg-white/20 text-white border-white/25",
+      }
+    }
+    if (code.includes("TINH_CAM") || code.includes("XA_HOI") || name.includes("tình cảm") || name.includes("xã hội") || name.includes("giao tiếp")) {
+      return {
+        headerBg: "bg-gradient-to-r from-[#BE123C] to-[#E11D48]",
+        border: "border-rose-200",
+        numBadge: "bg-rose-50 text-rose-800 border-rose-200",
+        pill: "bg-white/20 text-white border-white/25",
+      }
+    }
+    const fallbacks = [
+      {
+        headerBg: "bg-gradient-to-r from-[#003B3A] to-[#005854]",
+        border: "border-teal-200",
+        numBadge: "bg-[#F0FDFA] text-[#003B3A] border-[#99F6E4]",
+        pill: "bg-white/20 text-[#5EEAD4] border-white/20",
+      },
+      {
+        headerBg: "bg-gradient-to-r from-[#00736E] to-[#00A19A]",
+        border: "border-[#99F6E4]",
+        numBadge: "bg-[#F0FDFA] text-[#00736E] border-[#99F6E4]",
+        pill: "bg-white/20 text-white border-white/25",
+      },
+      {
+        headerBg: "bg-gradient-to-r from-[#B45309] to-[#D97706]",
+        border: "border-amber-200",
+        numBadge: "bg-amber-50 text-amber-800 border-amber-200",
+        pill: "bg-white/20 text-white border-white/25",
+      },
+    ]
+    return fallbacks[areaIndex % fallbacks.length]
+  }
 
   const overallResultOpts = [
     { value: "", label: "Chưa đánh giá" },
@@ -289,40 +371,100 @@ export default function PreschoolEvaluationForm({
     </div>
   )
 
+  // Live stats for header progress
+  const allCriteriaList = devAreas.flatMap((a: any) => a.criteria || [])
+  const scoredCriteriaCount = allCriteriaList.filter((c: any) => {
+    const s = studentScores[c.id]
+    if (!s) return false
+    return Boolean((s.result && s.result !== "CHUA_THE_HIEN") || (s.note && s.note.trim()))
+  }).length
+  const passedCriteriaCount = allCriteriaList.filter((c: any) => {
+    const r = studentScores[c.id]?.result
+    return r === "DAT" || r === "THE_HIEN_TOT"
+  }).length
+  const totalCriteriaCount = allCriteriaList.length
+  const progressPct = totalCriteriaCount > 0 ? Math.round((scoredCriteriaCount / totalCriteriaCount) * 100) : 0
+
   return (
-    <div className="flex flex-col h-full min-h-screen text-xs font-semibold">
-      {/* Premium Header */}
-      <div className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-slate-100 px-6 py-4 flex justify-between items-center shadow-sm">
+    <div className="flex flex-col h-full min-h-screen bg-[#F8FAFC] text-xs font-semibold tabular-nums">
+      {/* Executive Colorful Header — Sky-Line Deep Pine to Brand Teal */}
+      <div className="sticky top-0 z-50 bg-gradient-to-r from-[#003B3A] via-[#005854] to-[#008B85] text-white border-b border-[#003B3A] px-4 sm:px-6 py-3.5 flex flex-wrap justify-between items-center gap-3 shadow-md">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 bg-gradient-to-br from-pink-500 to-rose-400 rounded-xl flex items-center justify-center shadow-md shadow-pink-200">
-            <Baby className="w-5 h-5 text-white" />
+          <div className="w-10 h-10 bg-white/15 border border-white/25 rounded-xl flex items-center justify-center shrink-0">
+            <Baby className="w-5 h-5 text-[#5EEAD4]" />
           </div>
           <div>
-            <h1 className="text-base font-black text-slate-800 tracking-tight">Phiếu Đánh Giá Phát Triển Mầm Non</h1>
-            <p className="text-[10px] text-slate-400 font-semibold">
-              Học sinh: {student.fullName} • Mã: {student.studentCode}
-            </p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-sm sm:text-base font-bold text-white tracking-tight">
+                {student.isPreschoolProbation
+                  ? "Phiếu Đánh Giá Học Trải Nghiệm Mầm Non"
+                  : "Phiếu Đánh Giá Phát Triển Mầm Non"}
+              </h1>
+              <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-[#5EEAD4] text-[#003B3A]">
+                {student.isPreschoolProbation ? "B6 · Học trải nghiệm" : "B5/B4B · BM.KTĐBCL"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 mt-0.5 flex-wrap text-[11px] text-teal-100">
+              <span>
+                Học sinh: <strong className="text-white">{student.fullName}</strong>
+              </span>
+              <span className="text-teal-200/60">•</span>
+              <span>
+                Mã: <strong className="text-[#5EEAD4]">{student.studentCode}</strong>
+              </span>
+              {student.grade && (
+                <>
+                  <span className="text-teal-200/60">•</span>
+                  <span className="px-1.5 py-0.2 rounded bg-white/15 text-white font-semibold">{student.grade}</span>
+                </>
+              )}
+            </div>
           </div>
         </div>
-        <button
-          onClick={onClose}
-          className="hover:bg-rose-50 hover:text-rose-600 text-slate-600 font-bold transition-all flex items-center gap-2 text-sm text-xs font-semibold"
-        >
-          <X className="w-4 h-4" /> Đóng lại
-        </button>
+
+        <div className="flex items-center gap-3">
+          {totalCriteriaCount > 0 && (
+            <div className="hidden md:flex items-center gap-3 bg-white/10 border border-white/20 rounded-xl px-3 py-1.5">
+              <div className="flex flex-col gap-1 min-w-[110px]">
+                <div className="flex items-center justify-between text-[10.5px] text-teal-100">
+                  <span>Tiến độ chấm</span>
+                  <strong className="text-white">{progressPct}%</strong>
+                </div>
+                <div className="w-full h-1.5 bg-black/25 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-[#5EEAD4] rounded-full transition-all duration-300"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+              </div>
+              <div className="h-6 w-px bg-white/20" />
+              <div className="text-[11px] text-teal-100">
+                <strong className="text-[#5EEAD4]">{passedCriteriaCount}</strong>/{totalCriteriaCount} Đạt
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-[#E11D48] text-white border border-white/25 font-semibold transition-colors flex items-center gap-1.5 text-xs cursor-pointer"
+          >
+            <X className="w-4 h-4" /> Đóng lại
+          </button>
+        </div>
       </div>
 
       {/* Main Body */}
-      <div className="flex-1 p-4 md:p-6 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-6 pb-24">
+      <div className="flex-1 p-4 md:p-6 max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-3 gap-6 pb-24 items-start">
         {/* Left column: Assessment Form */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-2 space-y-5">
           {isAssessmentLocked && (
-            <div className="text-emerald-800 flex items-start gap-3 shadow-sm text-xs font-semibold">
-              <CheckCircle className="w-5 h-5 text-emerald-500 shrink-0 mt-0.5" />
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-start gap-3 shadow-xs text-xs font-semibold">
+              <CheckCircle className="w-5 h-5 text-[#059669] shrink-0 mt-0.5" />
               <div>
-                <p className="text-xs font-black uppercase tracking-wider">Phiếu Đánh Giá Ở Trạng Thái Khóa</p>
-                <p className="text-[11px] font-semibold text-emerald-600 mt-0.5">
-                  Đã có phê duyệt từ Ban Giám Hiệu / GĐCS hoặc đợt khảo sát đã đóng. Phiếu hiển thị ở chế độ Chỉ đọc.
+                <p className="text-xs font-bold text-emerald-900">Phiếu đánh giá ở trạng thái khóa (Chỉ đọc)</p>
+                <p className="text-[11px] font-medium text-emerald-700 mt-0.5">
+                  Đã có phê duyệt từ Ban Giám Hiệu / GĐCS hoặc đợt khảo sát đã đóng.
                 </p>
               </div>
             </div>
@@ -331,37 +473,53 @@ export default function PreschoolEvaluationForm({
           {devLoading ? (
             <Spin />
           ) : devAreas.length === 0 ? (
-            <div className="text-center py-12 text-slate-400 font-bold text-sm bg-white rounded-2xl border border-dashed border-slate-200">
+            <div className="text-center py-12 text-slate-400 font-bold text-sm bg-white rounded-2xl border border-dashed border-[#E2E8F0]">
               Chưa cấu hình tiêu chí nào cho nhóm tuổi: {student.grade}
             </div>
           ) : (
-            <div className="space-y-6">
-              {devAreas.map((area) => (
-                <div key={area.id} className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden hover:shadow-md transition-all">
-                  {/* Area title bar */}
-                  <div className="flex items-center justify-between gap-3 text-xs font-semibold">
+            <div className="space-y-5">
+              {devAreas.map((area, areaIdx) => {
+                const theme = getAreaTheme(area, areaIdx)
+                const areaCriteria = area.criteria || []
+                const areaPassed = areaCriteria.filter((c: any) => {
+                  const r = studentScores[c.id]?.result
+                  return r === "DAT" || r === "THE_HIEN_TOT"
+                }).length
+
+                return (
+                <div key={area.id} className={`bg-white rounded-2xl border ${theme.border} shadow-xs overflow-hidden transition-shadow hover:shadow-md`}>
+                  {/* Colorful Area Title Bar */}
+                  <div className={`${theme.headerBg} px-5 py-3 flex items-center justify-between gap-3 text-white`}>
                     <div className="flex items-center gap-2.5">
-                      <div className="w-3 h-3 rounded-full" style={{ backgroundColor: area.color || "#6366f1" }} />
-                      <h4 className="font-black text-slate-800 text-sm uppercase tracking-wide">{area.name}</h4>
+                      <span className="w-6 h-6 rounded-lg bg-white/20 border border-white/25 text-white flex items-center justify-center text-xs font-bold shrink-0">
+                        {areaIdx + 1}
+                      </span>
+                      <h4 className="font-bold text-white text-sm tracking-tight">{area.name}</h4>
                     </div>
-                    
-                    {/* Live BMI display in physical section */}
-                    {(area.code === "THE_CHAT" || area.name?.toLowerCase().includes("thể chất")) && (() => {
-                      const bmiVal = calculateBMI()
-                      const bmiClass = bmiVal ? getBMIClassification(bmiVal) : null
-                      if (!bmiVal || !bmiClass) return null
-                      return (
-                        <div className={`flex items-center gap-1.5 px-3 py-1 rounded-xl border text-[11px] font-black uppercase tracking-wider ${bmiClass.color}`}>
-                          <div className={`w-2 h-2 rounded-full animate-pulse ${bmiClass.dot}`} />
-                          <span>BMI: {bmiVal.toFixed(1)} ({bmiClass.label})</span>
-                        </div>
-                      )
-                    })()}
+
+                    <div className="flex items-center gap-2">
+                      {/* Live BMI display in physical section */}
+                      {(area.code === "THE_CHAT" || area.name?.toLowerCase().includes("thể chất")) && (() => {
+                        const bmiVal = calculateBMI()
+                        const bmiClass = bmiVal ? getBMIClassification(bmiVal) : null
+                        if (!bmiVal || !bmiClass) return null
+                        return (
+                          <div className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] font-bold bg-white shadow-2xs ${bmiClass.color}`}>
+                            <div className={`w-2 h-2 rounded-full ${bmiClass.dot}`} />
+                            <span>BMI: {bmiVal.toFixed(1)} ({bmiClass.label})</span>
+                          </div>
+                        )
+                      })()}
+
+                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${theme.pill}`}>
+                        {areaPassed}/{areaCriteria.length} Đạt
+                      </span>
+                    </div>
                   </div>
 
                   {/* Criteria list inside area */}
-                  <div className="divide-y divide-slate-100 p-5 space-y-5">
-                    {area.criteria.map((crit: any, idx: number) => {
+                  <div className="divide-y divide-[#F1F5F9] px-5 py-2">
+                    {areaCriteria.map((crit: any, idx: number) => {
                       const isTheChat = area.code === "THE_CHAT" || area.name?.toLowerCase().includes("thể chất")
                       const isHeight = isTheChat && (crit.code?.endsWith("_01") || crit.name?.toLowerCase().includes("chiều cao"))
                       const isWeight = isTheChat && (crit.code?.endsWith("_02") || crit.name?.toLowerCase().includes("cân nặng"))
@@ -388,16 +546,20 @@ export default function PreschoolEvaluationForm({
                       }
 
                       return (
-                        <div key={crit.id} className="pt-4 first:pt-0 space-y-3">
-                          <p className="text-sm font-bold text-slate-700 flex items-start gap-2">
-                            <span className="font-mono text-xs text-slate-400 font-normal">#{idx + 1}</span>
-                            {crit.name}
-                          </p>
+                        <div key={crit.id} className="py-4 space-y-3">
+                          <div className="flex items-start gap-2.5">
+                            <span className={`inline-flex items-center justify-center px-1.5 py-0.5 rounded-md border text-[11px] font-bold shrink-0 mt-0.5 ${theme.numBadge}`}>
+                              #{idx + 1}
+                            </span>
+                            <p className="text-xs sm:text-sm font-bold text-slate-800 leading-snug">
+                              {crit.name}
+                            </p>
+                          </div>
 
                           {isPhysical ? (
-                            <div className="flex flex-col md:flex-row md:items-center gap-4">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-3 pl-0 sm:pl-8">
                               {/* Physical Measurement Value */}
-                              <div className="flex items-center bg-white border-2 border-teal-200 rounded-2xl overflow-hidden hover:border-teal-200 focus-within:border-teal-200 focus-within:ring-4 focus-within:ring-teal-100/30 transition-all shadow-sm max-w-[200px]">
+                              <div className="flex items-center bg-white border-2 border-[#00A19A]/40 rounded-xl overflow-hidden focus-within:border-[#00A19A] focus-within:ring-2 focus-within:ring-[#00A19A]/20 transition-all shadow-2xs w-fit">
                                 <input
                                   type="number"
                                   step={isHeight ? "1" : "0.1"}
@@ -407,9 +569,9 @@ export default function PreschoolEvaluationForm({
                                   onChange={e => updatePhysical(e.target.value, rawObs)}
                                   placeholder={isHeight ? "0" : "0.0"}
                                   disabled={isAssessmentLocked}
-                                  className="w-24 text-xl font-black text-slate-800 outline-none bg-transparent text-center px-3 py-2.5 disabled:text-slate-400 disabled:cursor-not-allowed"
+                                  className="w-24 text-lg font-extrabold text-[#003B3A] outline-none bg-transparent text-center px-3 py-2 disabled:text-slate-400 disabled:cursor-not-allowed"
                                 />
-                                <div className="text-sm font-black text-teal-800 select-none min-w-[48px] text-center text-xs font-semibold">
+                                <div className="px-3 py-2.5 bg-[#F0FDFA] border-l border-[#99F6E4] text-xs font-bold text-[#00736E] select-none min-w-[48px] text-center">
                                   {unit}
                                 </div>
                               </div>
@@ -422,12 +584,12 @@ export default function PreschoolEvaluationForm({
                                   onChange={e => updatePhysical(numStr, e.target.value)}
                                   placeholder={isAssessmentLocked ? "Không có ghi chú" : "Nhập ghi chú quan sát..."}
                                   disabled={isAssessmentLocked}
-                                  className="w-full outline-none focus:border-pink-400 focus:bg-white text-sm font-medium text-slate-700 transition-all disabled:opacity-70 disabled:cursor-not-allowed text-xs font-semibold"
+                                  className="w-full px-3.5 py-2.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl outline-none focus:border-[#00A19A] focus:bg-white focus:ring-2 focus:ring-[#00A19A]/15 text-xs font-medium text-slate-700 transition-all disabled:opacity-70 disabled:cursor-not-allowed"
                                 />
                               </div>
                             </div>
                           ) : (
-                            <div className="space-y-2">
+                            <div className="space-y-2.5 pl-0 sm:pl-8">
                               {/* Assessment Radios */}
                               <div className="flex flex-wrap gap-2">
                                 {(student.isPreschoolProbation ? probRadioOpts : radioOpts).map((opt) => {
@@ -453,7 +615,7 @@ export default function PreschoolEvaluationForm({
                                         disabled={isAssessmentLocked}
                                         className="sr-only peer"
                                       />
-                                      <div className={`px-4 py-2 border rounded-xl text-xs font-bold transition-all peer-checked:shadow-sm ${opt.color}`}>
+                                      <div className={`px-3.5 py-2 border rounded-xl text-xs font-bold transition-all peer-checked:shadow-xs ${opt.color}`}>
                                         {opt.label}
                                       </div>
                                     </label>
@@ -474,7 +636,7 @@ export default function PreschoolEvaluationForm({
                                 }}
                                 placeholder={isAssessmentLocked ? "Không có ghi chú" : "Ghi chú quan sát..."}
                                 disabled={isAssessmentLocked}
-                                className="w-full outline-none focus:border-pink-400 focus:bg-white text-xs font-medium text-slate-700 transition-all disabled:opacity-70 disabled:cursor-not-allowed text-xs font-semibold"
+                                className="w-full px-3.5 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl outline-none focus:border-[#00A19A] focus:bg-white focus:ring-2 focus:ring-[#00A19A]/15 text-xs font-medium text-slate-700 transition-all disabled:opacity-70 disabled:cursor-not-allowed"
                               />
                             </div>
                           )}
@@ -483,18 +645,23 @@ export default function PreschoolEvaluationForm({
                     })}
                   </div>
                 </div>
-              ))}
+                )
+              })}
             </div>
           )}
         </div>
 
         {/* Right column: Summaries, Comments, Approvals */}
-        <div className="space-y-6">
+        <div className="space-y-5 lg:sticky lg:top-20">
           {/* General comments section */}
-          <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-5 space-y-4">
-            <h3 className="text-[12px] font-black text-slate-800 flex items-center gap-1.5 pb-2 border-b border-slate-100">
-              <Sparkles className="w-4 h-4 text-pink-400" /> {student.isPreschoolProbation ? "Nhận Xét & Kết Quả Học Thử" : "Nhận Xét & Đánh Giá Chung"}
-            </h3>
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+            <div className="px-5 py-3.5 bg-[#003B3A] text-white flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#5EEAD4] shrink-0" />
+              <h3 className="text-sm font-bold text-white">
+                {student.isPreschoolProbation ? "Nhận xét & kết quả học thử" : "Nhận xét & đánh giá chung"}
+              </h3>
+            </div>
+            <div className="p-5 space-y-4">
 
             {student.isPreschoolProbation ? (
               <div className="space-y-4">
@@ -675,61 +842,95 @@ export default function PreschoolEvaluationForm({
             ) : (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-black text-slate-500">
-                    Đánh giá chuyên môn
+                  <label className="flex items-center gap-1.5 text-xs font-bold text-[#003B3A]">
+                    <span className="w-2 h-2 rounded-full bg-[#00A19A]" />
+                    <span>Đánh giá chuyên môn</span>
                   </label>
                   <textarea
                     value={devProfComment}
                     onChange={e => setDevProfComment(e.target.value)}
                     placeholder={isAssessmentLocked ? "Chưa có nhận xét" : "Nhận xét về sự phát triển chuyên môn của trẻ..."}
                     disabled={isAssessmentLocked}
-                    className="w-full p-3 outline-none focus:border-pink-400 focus:bg-white text-sm font-medium text-slate-700 transition-all h-24 resize-none disabled:opacity-70 disabled:cursor-not-allowed text-xs font-semibold"
+                    className="w-full p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl outline-none focus:border-[#00A19A] focus:bg-white focus:ring-2 focus:ring-[#00A19A]/15 text-xs font-medium text-slate-700 transition-all h-24 resize-none disabled:opacity-70 disabled:cursor-not-allowed"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-black text-slate-500">
-                    Nhận xét tâm lý
+                  <label className="flex items-center gap-1.5 text-xs font-bold text-amber-900">
+                    <span className="w-2 h-2 rounded-full bg-[#D97706]" />
+                    <span>Nhận xét tâm lý</span>
                   </label>
                   <textarea
                     value={devPsyComment}
                     onChange={e => setDevPsyComment(e.target.value)}
                     placeholder={isAssessmentLocked ? "Chưa có nhận xét" : "Nhận xét về trạng thái tâm lý, cảm xúc của trẻ..."}
                     disabled={isAssessmentLocked}
-                    className="w-full p-3 outline-none focus:border-pink-400 focus:bg-white text-sm font-medium text-slate-700 transition-all h-24 resize-none disabled:opacity-70 disabled:cursor-not-allowed text-xs font-semibold"
+                    className="w-full p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl outline-none focus:border-[#D97706] focus:bg-white focus:ring-2 focus:ring-amber-500/15 text-xs font-medium text-slate-700 transition-all h-24 resize-none disabled:opacity-70 disabled:cursor-not-allowed"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-black text-slate-500">
-                    Lưu ý đặc biệt
+                  <label className="flex items-center gap-1.5 text-xs font-bold text-rose-900">
+                    <span className="w-2 h-2 rounded-full bg-[#E11D48]" />
+                    <span>Lưu ý đặc biệt</span>
                   </label>
                   <textarea
                     value={devNote}
                     onChange={e => setDevNote(e.target.value)}
                     placeholder={isAssessmentLocked ? "Không có lưu ý đặc biệt" : "Những điểm cần lưu ý đặc biệt..."}
                     disabled={isAssessmentLocked}
-                    className="w-full p-3 outline-none focus:border-pink-400 focus:bg-white text-sm font-medium text-slate-700 transition-all h-20 resize-none disabled:opacity-70 disabled:cursor-not-allowed text-xs font-semibold"
+                    className="w-full p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl outline-none focus:border-[#E11D48] focus:bg-white focus:ring-2 focus:ring-rose-500/15 text-xs font-medium text-slate-700 transition-all h-20 resize-none disabled:opacity-70 disabled:cursor-not-allowed"
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <label className="block text-[11px] font-black text-slate-500">
+                <div className="space-y-2 pt-1 border-t border-[#F1F5F9]">
+                  <label className="block text-xs font-bold text-[#003B3A]">
                     Kết quả khảo sát chung
                   </label>
-                  <select
-                    value={devResult}
-                    onChange={e => setDevResult(e.target.value)}
-                    disabled={isAssessmentLocked}
-                    className="w-full bg-white border border-slate-200 rounded-2xl px-4 py-3 outline-none focus:border-pink-400 focus:ring-4 focus:ring-pink-400/10 text-sm font-medium text-slate-700 transition-all shadow-sm disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    {overallResultOpts.map((opt) => (
-                      <option key={opt.value} value={opt.value}>{opt.label}</option>
-                    ))}
-                  </select>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      {
+                        value: "DAT",
+                        label: "Đạt",
+                        active: "bg-[#059669] text-white border-[#059669] shadow-xs",
+                        idle: "bg-emerald-50/60 text-emerald-800 border-emerald-200 hover:bg-emerald-50",
+                      },
+                      {
+                        value: "HOC_THU",
+                        label: "Học thử",
+                        active: "bg-[#D97706] text-white border-[#D97706] shadow-xs",
+                        idle: "bg-amber-50/60 text-amber-900 border-amber-200 hover:bg-amber-50",
+                      },
+                      {
+                        value: "KHONG_DAT",
+                        label: "Không đạt",
+                        active: "bg-[#E11D48] text-white border-[#E11D48] shadow-xs",
+                        idle: "bg-rose-50/60 text-rose-800 border-rose-200 hover:bg-rose-50",
+                      },
+                    ].map((opt) => {
+                      const isSelected = devResult === opt.value
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          disabled={isAssessmentLocked}
+                          onClick={() => setDevResult(isSelected ? "" : opt.value)}
+                          className={`py-2.5 px-2 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${
+                            isSelected ? opt.active : opt.idle
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  {!devResult && (
+                    <p className="text-[11px] text-slate-400">Đang ở trạng thái: Chưa chọn kết quả chung</p>
+                  )}
                 </div>
               </div>
             )}
+            </div>
           </div>
 
           {/* Lược sử đánh giá mầm non block */}
