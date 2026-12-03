@@ -286,84 +286,22 @@ export async function answerTeacherTaskAssistantQuery(
   }
 
   // ============================================================================
-  // CÂU HỎI 3: TÔI CÒN THIẾU BAO NHIÊU ĐÁNH GIÁ NĂNG LỰC?
+  // CÂU HỎI 3: ĐÁNH GIÁ NĂNG LỰC (CHƯA TRIỂN KHAI TRONG CSDL SSM)
   // ============================================================================
   if (qType === "MISSING_COMPETENCY") {
-    let md = `### 🎯 Tiến Độ Đánh Giá Năng Lực (ĐGNL) — Thầy/Cô ${profile.teacherName}\n`
-    md += `*🕒 Dữ liệu thực tế cập nhật lúc: **${timestampStr}***\n\n`
-
-    const classBreakdown: Array<{
-      className: string
-      roleLabel: string
-      totalStudents: number
-      evaluatedCount: number
-      missingCount: number
-      link: string
-    }> = []
-
-    for (const hr of profile.homeroomClasses) {
-      const evaluated = await prisma.studentSubjectCompetencySummary.findMany({
-        where: { student: { classId: hr.id, status: "ACTIVE" } },
-        select: { studentId: true },
-        distinct: ["studentId"],
-      }).catch(() => [])
-      const evalCount = Math.min(hr.studentCount, evaluated.length)
-      classBreakdown.push({
-        className: hr.className,
-        roleLabel: "Lớp chủ nhiệm",
-        totalStudents: hr.studentCount,
-        evaluatedCount: evalCount,
-        missingCount: Math.max(0, hr.studentCount - evalCount),
-        link: `/teacher/ho-so-nang-luc?classId=${hr.id}`,
-      })
-    }
-
-    for (const ta of profile.teachingAssignments) {
-      const [totalStudents, evaluated] = await Promise.all([
-        prisma.student.count({ where: { classId: ta.classId, status: "ACTIVE" } }).catch(() => 0),
-        prisma.studentSubjectCompetencySummary.count({
-          where: {
-            student: { classId: ta.classId, status: "ACTIVE" },
-            subjectId: ta.subjectId,
-          },
-        }).catch(() => 0),
-      ])
-      const evalCount = Math.min(totalStudents, evaluated)
-      classBreakdown.push({
-        className: `${ta.className} (${ta.subjectName})`,
-        roleLabel: "Bộ môn",
-        totalStudents,
-        evaluatedCount: evalCount,
-        missingCount: Math.max(0, totalStudents - evalCount),
-        link: `/teacher/so-diem-nhan-xet?classId=${ta.classId}&subjectId=${ta.subjectId}`,
-      })
-    }
-
-    const totalMissing = classBreakdown.reduce((acc, r) => acc + r.missingCount, 0)
-    const totalExpected = classBreakdown.reduce((acc, r) => acc + r.totalStudents, 0)
-    const totalDone = classBreakdown.reduce((acc, r) => acc + r.evaluatedCount, 0)
-
-    md += `- **Tổng số lượt học sinh cần ĐGNL**: **${totalExpected}** lượt\n`
-    md += `- **Đã hoàn thành**: **${totalDone}** lượt\n`
-    md += `- **Còn thiếu**: **${totalMissing} đánh giá năng lực**\n\n`
-
-    if (classBreakdown.length === 0) {
-      md += `Hiện tại tài khoản của Thầy/Cô chưa có lớp được phân công đánh giá năng lực.\n`
-    } else {
-      md += `| Lớp / Môn phụ trách | Vai trò | Sĩ số | Đã đánh giá | Còn thiếu | Điều hướng |\n`
-      md += `| :--- | :---: | :---: | :---: | :---: | :---: |\n`
-      classBreakdown.forEach((row) => {
-        md += `| **${row.className}** | ${row.roleLabel} | ${row.totalStudents} | ${row.evaluatedCount} | **${row.missingCount}** | [Cập nhật ĐGNL](${row.link}) |\n`
-      })
-    }
+    const md =
+      `### Thông tin Đánh giá năng lực — Thầy/Cô ${profile.teacherName}\n` +
+      `*🕒 Cập nhật lúc: **${timestampStr}***\n\n` +
+      `Chức năng **Đánh giá năng lực (ĐGNL)** hiện chưa được triển khai trong cơ sở dữ liệu SSM. ` +
+      `Mục **Nhiệm vụ của tôi** chỉ tổng hợp các chức năng và đầu việc thực tế đã được gán cho Thầy/Cô.\n`
 
     return {
       matched: true,
       questionType: qType,
       markdown: md,
       updatedAt: now.toISOString(),
-      deepLinks: classBreakdown.map((c) => ({ label: `ĐGNL ${c.className}`, href: c.link })),
-      metrics: { totalMissing, totalDone, totalExpected },
+      deepLinks: [],
+      metrics: { totalMissing: 0, totalDone: 0, totalExpected: 0 },
     }
   }
 

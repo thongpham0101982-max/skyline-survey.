@@ -522,11 +522,11 @@ describe("Sổ Giáo Viên & Sky-Line Task Assistant — Comprehensive Verificat
     const { tasks } = await aggregateTeacherTasks("user-gv-01")
     const kpi = await calculateTeacherProgressAndKPI(profile!, tasks)
 
-    // 1. Khối lượng
+    // 1. Khối lượng (ĐGNL chưa triển khai trong CSDL SSM nên giữ 0)
     expect(kpi.volumeProgress.gradebookEnteredCount).toBe(2)
     expect(kpi.volumeProgress.gradebookTotalExpected).toBe(30)
-    expect(kpi.volumeProgress.competencyEvaluatedCount).toBe(2)
-    expect(kpi.volumeProgress.competencyTotalExpected).toBe(30)
+    expect(kpi.volumeProgress.competencyEvaluatedCount).toBe(0)
+    expect(kpi.volumeProgress.competencyTotalExpected).toBe(0)
 
     // 2. Phê duyệt
     expect(kpi.approvalProgress.breakdown.observationsApproved).toBe(1)
@@ -595,11 +595,16 @@ describe("Sổ Giáo Viên & Sky-Line Task Assistant — Comprehensive Verificat
     ]
 
     for (const q of questions) {
-      expect(detectTaskAssistantQuestionType(q)).not.toBeNull()
+      const qType = detectTaskAssistantQuestionType(q)
+      expect(qType).not.toBeNull()
       const ans = await answerTeacherTaskAssistantQuery("user-gv-01", q)
       expect(ans.matched).toBe(true)
       expect(ans.markdown.toLowerCase()).toContain("cập nhật lúc:")
-      expect(ans.deepLinks.length).toBeGreaterThan(0)
+      if (qType === "MISSING_COMPETENCY") {
+        expect(ans.deepLinks.length).toBe(0)
+      } else {
+        expect(ans.deepLinks.length).toBeGreaterThan(0)
+      }
     }
   })
 

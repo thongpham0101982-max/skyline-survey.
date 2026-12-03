@@ -388,77 +388,15 @@ export async function aggregateTeacherTasks(
   if (homeroomClassIds.length > 0) {
     try {
       for (const hrClass of homeroomClasses) {
-        const [evaluatedCompStudents, mockCompCount, termSummariesCount] = await Promise.all([
-          prisma.studentSubjectCompetencySummary
-            ?.findMany({
-              where: {
-                student: { classId: hrClass.id, status: "ACTIVE" },
-              },
-              select: { studentId: true },
-              distinct: ["studentId"],
-            })
-            ?.catch(() => []) ?? Promise.resolve([]),
-
-          (prisma as any).studentCompetencySummary
-            ?.count({
-              where: {
-                student: { classId: hrClass.id, status: "ACTIVE" },
-              },
-            })
-            ?.catch(() => 0) ?? Promise.resolve(0),
-
-          prisma.studentTermSummary
-            .count({
-              where: {
-                student: { classId: hrClass.id, status: "ACTIVE" },
-              },
-            })
-            .catch(() => 0),
-        ])
-
-        const totalStudents = hrClass.studentCount
-        const compCount =
-          evaluatedCompStudents.length > 0 ? evaluatedCompStudents.length : mockCompCount
-        const missingComp = Math.max(0, totalStudents - compCount)
-
-        if (totalStudents > 0 && missingComp > 0) {
-          addTask({
-            taskId: `lcn-dgnl-${hrClass.id}`,
-            taskType: "HOMEROOM_COMPETENCY_ASSESSMENT",
-            sourceModule: "LOP_CHU_NHIEM",
-            sourceId: hrClass.id,
-            title: `Đánh giá năng lực (ĐGNL) lớp chủ nhiệm ${hrClass.className} (Còn ${missingComp}/${totalStudents} HS)`,
-            description: `Rà soát và hoàn thiện đánh giá các chỉ số năng lực cốt lõi cho học sinh lớp ${hrClass.className}.`,
-            priority: missingComp > totalStudents * 0.5 ? "HIGH" : "NORMAL",
-            status: compCount > 0 ? "IN_PROGRESS" : "NEW",
-            deadline: "Trong học kỳ",
-            deadlineDate: monthEnd.toISOString(),
-            assignedUserId: userId,
-            deepLink: `/teacher/ho-so-nang-luc?classId=${hrClass.id}`,
-            createdAt: now.toISOString(),
-            metadata: {
-              moduleLabel: "Lớp chủ nhiệm • ĐGNL",
-              badgeColor: "teal",
-              campusId: hrClass.campusId,
-              campusName: hrClass.campusName,
-              classId: hrClass.id,
-              className: hrClass.className,
-              progressCurrent: compCount,
-              progressTotal: totalStudents,
-              progressPercent: Math.round((compCount / totalStudents) * 100),
-              completionConditions: [
-                {
-                  code: "DGNL_COVERAGE",
-                  label: `Hoàn thành đánh giá năng lực cho ${totalStudents} học sinh lớp ${hrClass.className}`,
-                  currentValue: compCount,
-                  targetValue: totalStudents,
-                  isMet: missingComp === 0,
-                },
-              ],
+        const termSummariesCount = await prisma.studentTermSummary
+          .count({
+            where: {
+              student: { classId: hrClass.id, status: "ACTIVE" },
             },
           })
-        }
+          .catch(() => 0)
 
+        const totalStudents = hrClass.studentCount
         const missingSummaries = Math.max(0, totalStudents - termSummariesCount)
         if (totalStudents > 0 && missingSummaries > 0) {
           addTask({

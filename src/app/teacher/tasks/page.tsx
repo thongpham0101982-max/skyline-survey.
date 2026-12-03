@@ -85,8 +85,8 @@ const SKYLINE_CATEGORIES: CategoryDefinition[] = [
   },
   {
     code: "CHU_NHIEM_DGNL",
-    label: "Chủ nhiệm & ĐGNL",
-    shortLabel: "Chủ nhiệm & ĐGNL",
+    label: "Lớp chủ nhiệm",
+    shortLabel: "Lớp chủ nhiệm",
     modules: ["LOP_CHU_NHIEM"],
     icon: Users,
     badgeClass: "bg-teal-50 text-[#00736E] border-teal-200",
@@ -991,7 +991,6 @@ export default function TeacherTasksPage() {
     ]
     if (!profile || profile.rolesDetected.isGVCN) {
       prompts.push(
-        { label: "🎯 Thiếu bao nhiêu ĐGNL?", query: "Tôi còn thiếu bao nhiêu đánh giá năng lực?" },
         { label: "🤝 Hồ sơ cố vấn cần cập nhật?", query: "Hồ sơ cố vấn học tập nào cần cập nhật?" },
         { label: "💬 Ý kiến PHHS chưa xử lý?", query: "Ý kiến PHHS nào chưa được giải quyết?" }
       )
@@ -2854,10 +2853,10 @@ export default function TeacherTasksPage() {
                 </div>
               )}
 
-              {advisorInsights.gradeTasks.length > 0 && (
+              {advisorInsights.gradeTasks.length > 0 && (progressAndKPI?.volumeProgress.gradebookTotalExpected ?? 0) > 0 && (
                 <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 space-y-1">
                   <div className="font-bold text-slate-800 flex items-center justify-between">
-                    <span>• Tiến độ đánh giá học sinh</span>
+                    <span>• Tiến độ sổ điểm & nhận xét</span>
                     <span
                       className="font-bold"
                       style={{ color: campusTheme.primaryColor }}
@@ -2870,11 +2869,6 @@ export default function TeacherTasksPage() {
                     <strong>
                       {progressAndKPI?.volumeProgress.gradebookEnteredCount ?? 0}/
                       {progressAndKPI?.volumeProgress.gradebookTotalExpected ?? 0} HS
-                    </strong>{" "}
-                    • ĐGNL:{" "}
-                    <strong>
-                      {progressAndKPI?.volumeProgress.competencyEvaluatedCount ?? 0}/
-                      {progressAndKPI?.volumeProgress.competencyTotalExpected ?? 0} HS
                     </strong>
                     .
                   </p>

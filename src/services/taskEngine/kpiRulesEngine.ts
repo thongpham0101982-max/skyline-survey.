@@ -205,36 +205,9 @@ export async function calculateTeacherProgressAndKPI(
     })
   }
 
-  // Kiểm tra độ phủ ĐGNL (Đánh giá năng lực)
-  let competencyEvaluatedCount = 0
-  let competencyTotalExpected = 0
-  if (homeroomClassIds.length > 0) {
-    competencyTotalExpected = profile.homeroomClasses.reduce((acc, c) => acc + c.studentCount, 0)
-    const distinctCompStudents =
-      (await prisma.studentSubjectCompetencySummary
-        ?.findMany({
-          where: {
-            student: { classId: { in: homeroomClassIds }, status: "ACTIVE" },
-          },
-          select: { studentId: true },
-          distinct: ["studentId"],
-        })
-        ?.catch(() => [])) ?? []
-    const mockCompCount =
-      distinctCompStudents.length === 0 && (prisma as any).studentCompetencySummary
-        ? ((await (prisma as any).studentCompetencySummary
-            ?.count({
-              where: {
-                student: { classId: { in: homeroomClassIds }, status: "ACTIVE" },
-              },
-            })
-            ?.catch(() => 0)) ?? 0)
-        : 0
-    competencyEvaluatedCount = Math.min(
-      competencyTotalExpected,
-      distinctCompStudents.length || mockCompCount
-    )
-  }
+  // Đánh giá năng lực (ĐGNL) chưa triển khai trong CSDL SSM — giữ giá trị 0 để không phát sinh chỉ số ảo
+  const competencyEvaluatedCount = 0
+  const competencyTotalExpected = 0
 
   // ============================================================================
   // 3. TIẾN ĐỘ ĐƯỢC PHÊ DUYỆT / CÔNG NHẬN (approvalProgress) & DỰ GIỜ KPI
