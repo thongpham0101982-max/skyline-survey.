@@ -71,8 +71,8 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
   const searchParams = useSearchParams()
   const typeParam = searchParams?.get("type")
   const subjectParam = searchParams?.get("subject")?.toUpperCase()
-  const isSuperAdmin = actualRole === "ADMIN" || actualRole === "Admin"
-  const normalizedRole = (actualRole || "").toUpperCase()
+  const normalizedRole = (actualRole || "").toUpperCase().trim()
+  const isSuperAdmin = ["ADMIN", "SUPER_ADMIN", "SUPERADMIN", "ADMINISTRATOR"].includes(normalizedRole)
   const isGiaoVu = ["GIAO_VU", "GIAO_VU_CS", "GVU"].some(r => normalizedRole.includes(r))
   const isTuVan = ["TVAN", "TU_VAN", "TVTS", "TUYEN_SINH"].some(r => normalizedRole.includes(r))
   const isKtdbcl = ["KHAO_THI", "KT_DBCL", "KTDBCL", "TB_DHCM", "BAN_DHCM", "DBCL"].some(r => normalizedRole.includes(r))
@@ -501,7 +501,11 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
       <aside className={`${isCollapsed ? 'w-20' : 'w-[280px] md:w-64'} bg-[#003B3A] text-white p-4 md:p-6 flex flex-col shadow-2xl md:shadow-xl fixed md:sticky inset-y-0 left-0 z-50 md:z-40 h-dvh transition-transform duration-300 ${isOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
         <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'justify-between px-2'} mb-5 md:mb-8`}>
           <div className="flex items-center">
-            <Link href="/teacher" className="inline-block transition-transform hover:scale-105 active:scale-95" title="Trang chủ - Tổng quan cá nhân">
+            <Link
+              href={isSuperAdmin ? "/admin" : "/teacher"}
+              className="inline-block transition-transform hover:scale-105 active:scale-95"
+              title={isSuperAdmin ? "Trang chủ - Dashboard" : "Trang chủ - Tổng quan cá nhân"}
+            >
               <img src="/logo.png" alt="Sky-Line" className={`h-8 w-auto object-contain brightness-0 invert opacity-95 transition-all ${isCollapsed ? 'scale-75' : ''}`} />
             </Link>
           </div>
