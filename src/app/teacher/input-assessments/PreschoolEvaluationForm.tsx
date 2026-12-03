@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { getSurveyFormAgeGroup, getProbationAgeGroup } from "@/lib/preschool"
-import { Baby, X, CheckCircle, AlertCircle, Save, Sparkles, Heart, ClipboardList } from "lucide-react"
+import { Baby, X, CheckCircle, CheckCircle2, AlertCircle, Save, Sparkles, Heart, ClipboardList } from "lucide-react"
 
 const isPreschoolCampusMatch = (effCampus: string | null | undefined, cCode: string | null | undefined, cName: string | null | undefined): boolean => {
   if (!effCampus) return false;
@@ -299,7 +299,7 @@ export default function PreschoolEvaluationForm({
           </div>
           <div>
             <h1 className="text-base font-black text-slate-800 tracking-tight">Phiếu Đánh Giá Phát Triển Mầm Non</h1>
-            <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-widest">
+            <p className="text-[10px] text-slate-400 font-semibold">
               Học sinh: {student.fullName} • Mã: {student.studentCode}
             </p>
           </div>
@@ -397,7 +397,7 @@ export default function PreschoolEvaluationForm({
                           {isPhysical ? (
                             <div className="flex flex-col md:flex-row md:items-center gap-4">
                               {/* Physical Measurement Value */}
-                              <div className="flex items-center bg-white border-2 border-teal-200 rounded-2xl overflow-hidden hover:border-teal-200 focus-within:border-teal-200 focus-within:ring-4 focus-within:ring-violet-100/30 transition-all shadow-sm max-w-[200px]">
+                              <div className="flex items-center bg-white border-2 border-teal-200 rounded-2xl overflow-hidden hover:border-teal-200 focus-within:border-teal-200 focus-within:ring-4 focus-within:ring-teal-100/30 transition-all shadow-sm max-w-[200px]">
                                 <input
                                   type="number"
                                   step={isHeight ? "1" : "0.1"}
@@ -492,14 +492,14 @@ export default function PreschoolEvaluationForm({
         <div className="space-y-6">
           {/* General comments section */}
           <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-5 space-y-4">
-            <h3 className="text-[12px] font-black text-slate-800 uppercase tracking-widest flex items-center gap-1.5 pb-2 border-b border-slate-100">
+            <h3 className="text-[12px] font-black text-slate-800 flex items-center gap-1.5 pb-2 border-b border-slate-100">
               <Sparkles className="w-4 h-4 text-pink-400" /> {student.isPreschoolProbation ? "Nhận Xét & Kết Quả Học Thử" : "Nhận Xét & Đánh Giá Chung"}
             </h3>
 
             {student.isPreschoolProbation ? (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest">
+                  <label className="block text-[11px] font-black text-slate-500">
                     Thời gian học thử
                   </label>
                   <input
@@ -513,7 +513,7 @@ export default function PreschoolEvaluationForm({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest">
+                  <label className="block text-[11px] font-black text-slate-500">
                     Lớp học thử
                   </label>
                   <input
@@ -527,7 +527,7 @@ export default function PreschoolEvaluationForm({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest">
+                  <label className="block text-[11px] font-black text-slate-500">
                     Giáo viên học thử
                   </label>
                   <input
@@ -541,7 +541,7 @@ export default function PreschoolEvaluationForm({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest">
+                  <label className="block text-[11px] font-black text-slate-500">
                     Kết quả học thử
                   </label>
                   <select
@@ -557,7 +557,7 @@ export default function PreschoolEvaluationForm({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest">
+                  <label className="block text-[11px] font-black text-slate-500">
                     Ý kiến / Ghi chú thêm
                   </label>
                   <textarea
@@ -615,14 +615,14 @@ export default function PreschoolEvaluationForm({
                       </div>
 
                       <div>
-                        <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Ý kiến phê duyệt của BGH</label>
+                        <label className="block text-[10px] font-black text-slate-400 mb-1.5">Ý kiến phê duyệt của BGH</label>
                         <textarea
                           value={probBghComment}
                           onChange={e => setProbBghComment(e.target.value)}
                           placeholder={canApproveBGH ? "Nhập ý kiến phê duyệt của Ban Giám Hiệu..." : "Chưa có ý kiến phê duyệt của BGH"}
                           disabled={!canApproveBGH || isAssessmentLocked}
                           rows={2}
-                          className="w-full text-sm font-medium outline-none focus:ring-2 focus:ring-violet-300 disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-xs font-semibold"
+                          className="w-full text-sm font-medium outline-none focus:ring-2 focus:ring-teal-300 disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed text-xs font-semibold"
                         />
                       </div>
 
@@ -637,7 +637,7 @@ export default function PreschoolEvaluationForm({
 
                       {/* Audit Logs / Nhật ký phê duyệt */}
                       <div className="space-y-2">
-                        <label className="block text-[10px] font-black text-slate-450 uppercase tracking-widest">Nhật ký phê duyệt</label>
+                        <label className="block text-[10px] font-black text-slate-450">Nhật ký phê duyệt</label>
                         {(() => {
                           let logs = [];
                           if (probBghLog) {
@@ -675,7 +675,7 @@ export default function PreschoolEvaluationForm({
             ) : (
               <div className="space-y-4">
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest">
+                  <label className="block text-[11px] font-black text-slate-500">
                     Đánh giá chuyên môn
                   </label>
                   <textarea
@@ -688,7 +688,7 @@ export default function PreschoolEvaluationForm({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest">
+                  <label className="block text-[11px] font-black text-slate-500">
                     Nhận xét tâm lý
                   </label>
                   <textarea
@@ -701,7 +701,7 @@ export default function PreschoolEvaluationForm({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest">
+                  <label className="block text-[11px] font-black text-slate-500">
                     Lưu ý đặc biệt
                   </label>
                   <textarea
@@ -714,7 +714,7 @@ export default function PreschoolEvaluationForm({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-[11px] font-black text-slate-500 uppercase tracking-widest">
+                  <label className="block text-[11px] font-black text-slate-500">
                     Kết quả khảo sát chung
                   </label>
                   <select
@@ -738,7 +738,7 @@ export default function PreschoolEvaluationForm({
             if (pastAssessments.length === 0) return null;
             return (
               <div className="bg-white rounded-3xl border border-slate-100 shadow-sm p-5 space-y-4">
-                <h3 className="text-[12px] font-black text-slate-800 uppercase tracking-widest flex items-center gap-1.5 pb-2 border-b border-slate-100">
+                <h3 className="text-[12px] font-black text-slate-800 flex items-center gap-1.5 pb-2 border-b border-slate-100">
                   <ClipboardList className="w-4 h-4 text-teal-700" /> Lược sử đánh giá mầm non
                   <span className="text-[10px] font-bold text-teal-800 ml-auto text-xs font-semibold">{pastAssessments.length} đợt</span>
                 </h3>
