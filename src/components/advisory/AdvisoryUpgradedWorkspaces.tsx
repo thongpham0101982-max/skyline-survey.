@@ -1506,6 +1506,7 @@ export function CompanionSupportWorkspace({
 
   // Modal tạo phân công đồng hành (GVBM / TLHN)
   const [showAssignModal, setShowAssignModal] = useState(false);
+  const [assignError, setAssignError] = useState('');
   const [assignForm, setAssignForm] = useState({
     companionType: 'GVBM' as 'GVBM' | 'TLHN',
     studentId: selectedStudentCode || selectedStudentId || '',
@@ -1513,7 +1514,10 @@ export function CompanionSupportWorkspace({
     goalId: '',
     goalTitle: '',
     goalCategory: 'HOC_TAP',
+    subjectId: '',
     subjectName: '',
+    selectedOptionKey: '',
+    assignedToTeacherId: '',
     assignedToEmail: '',
     assignedToName: '',
     requestSummary: '',
@@ -1572,10 +1576,16 @@ export function CompanionSupportWorkspace({
           ? taskRes.classTeachers
           : [];
       setClassTeachers(parsedClassTeachers);
+      const parsedTlhnFromTasks = Array.isArray(taskRes?.tlhnTeachers) ? taskRes.tlhnTeachers : [];
       if (Array.isArray(myTaskRes?.tasks)) setMyTasks(myTaskRes.tasks);
       if (orientRes) {
         setOrientationData(orientRes);
-        if (Array.isArray(orientRes.tlhnTeachers)) setTlhnTeachers(orientRes.tlhnTeachers);
+        const parsedTlhn = Array.isArray(orientRes.tlhnTeachers)
+          ? orientRes.tlhnTeachers
+          : Array.isArray(orientRes.tlhnMembers)
+            ? orientRes.tlhnMembers
+            : parsedTlhnFromTasks;
+        setTlhnTeachers(parsedTlhn);
         const rec = orientRes.records?.[0];
         if (rec) {
           setTlhnForm(prev => ({
@@ -1593,6 +1603,8 @@ export function CompanionSupportWorkspace({
             nextStepProposal: rec.nextStepProposal || '',
           }));
         }
+      } else if (parsedTlhnFromTasks.length > 0) {
+        setTlhnTeachers(parsedTlhnFromTasks);
       }
     } finally {
       setLoading(false);
@@ -1649,8 +1661,11 @@ export function CompanionSupportWorkspace({
 
   const handleCreateTask = async (e: React.FormEvent) => {
     e.preventDefault();
+    setAssignError('');
     setSaving(true);
     try {
+      const targetStudentId = selectedStudentId || assignForm.studentId;
+      const teacherIdPayload = assignForm.assignedToTeacherId || assignForm.assignedToEmail || assignForm.assignedToName;
       const res = await fetch('/api/advisory/gvbm-tasks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1659,6 +1674,13 @@ export function CompanionSupportWorkspace({
           className,
           schoolYear: schoolYear || '2025-2026',
           ...assignForm,
+          studentId: targetStudentId,
+          studentCode: assignForm.studentId,
+          subjectId: assignForm.subjectId || undefined,
+          assignedToTeacherId: teacherIdPayload,
+          assignedToTeacherName: assignForm.assignedToName,
+          consultationPrompt: assignForm.requestSummary,
+          supportGoal: assignForm.expectedOutcome || assignForm.goalTitle,
         }),
       });
       if (res.ok) {
@@ -1669,14 +1691,16 @@ export function CompanionSupportWorkspace({
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               action: 'ASSIGN_TLHN',
-              studentId: selectedStudentId || assignForm.studentId,
+              studentId: targetStudentId,
               studentCode: assignForm.studentId,
               studentName: assignForm.studentName,
               classId,
               className,
               schoolYear: schoolYear || '2025-2026',
               semester: semester || 'HK1',
-              assignedTeacherId: assignForm.assignedToEmail,
+              assignedTlhnTeacherId: teacherIdPayload,
+              assignedTlhnTeacherName: assignForm.assignedToName,
+              assignedTeacherId: teacherIdPayload,
               assignedTeacherName: assignForm.assignedToName,
               assignedTeacherEmail: assignForm.assignedToEmail,
               assignmentPrompt: assignForm.requestSummary,
@@ -1687,6 +1711,9 @@ export function CompanionSupportWorkspace({
         }
         setShowAssignModal(false);
         await loadWorkspaceData();
+      } else {
+        const errData = await res.json().catch(() => null);
+        setAssignError(errData?.error || 'Không thể giao nhiệm vụ đồng hành. Vui lòng kiểm tra lại thông tin.');
       }
     } finally {
       setSaving(false);
@@ -2354,7 +2381,18 @@ export function CompanionSupportWorkspace({
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setAssignForm(s => ({ ...s, companionType: 'GVBM', subjectName: '' }))}
+                  onClick={() =>
+                    setAssignForm(s => ({
+                      ...s,
+                      companionType: 'GVBM',
+                      selectedOptionKey: '',
+                      assignedToTeacherId: '',
+                      assignedToEmail: '',
+                      assignedToName: '',
+                      subjectId: '',
+                      subjectName: '',
+                    }))
+                  }
                   className={`py-2 px-3 rounded-lg font-bold border ${
                     assignForm.companionType === 'GVBM'
                       ? 'bg-[#003B3A] text-white border-[#003B3A]'
@@ -2365,7 +2403,19 @@ export function CompanionSupportWorkspace({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setAssignForm(s => ({ ...s, companionType: 'TLHN', goalCategory: 'DINH_HUONG', subjectName: 'Tổ Tâm lý – Hướng nghiệp' }))}
+                  onClick={() =>
+                    setAssignForm(s => ({
+                      ...s,
+                      companionType: 'TLHN',
+                      goalCategory: 'DINH_HUONG',
+                      selectedOptionKey: '',
+                      assignedToTeacherId: '',
+                      assignedToEmail: '',
+                      assignedToName: '',
+                      subjectId: '',
+                      subjectName: 'Tổ Tâm lý – Hướng nghiệp',
+                    }))
+                  }
                   className={`py-2 px-3 rounded-lg font-bold border ${
                     assignForm.companionType === 'TLHN'
                       ? 'bg-[#003B3A] text-white border-[#003B3A]'
@@ -2418,45 +2468,87 @@ export function CompanionSupportWorkspace({
                     {assignForm.companionType === 'TLHN' ? 'Chọn thành viên Tổ TLHN đang hoạt động' : 'Chọn GVBM theo phân công giảng dạy lớp'}
                   </label>
                   <select
+                    value={assignForm.selectedOptionKey}
                     onChange={e => {
                       const val = e.target.value;
-                      if (!val) return;
+                      if (!val) {
+                        setAssignForm(s => ({
+                          ...s,
+                          selectedOptionKey: '',
+                          assignedToTeacherId: '',
+                          assignedToEmail: '',
+                          assignedToName: '',
+                          subjectId: '',
+                          subjectName: s.companionType === 'TLHN' ? 'Tổ Tâm lý – Hướng nghiệp' : '',
+                        }));
+                        return;
+                      }
                       if (assignForm.companionType === 'TLHN') {
-                        const found = tlhnTeachers.find(t => t.email === val || t.id === val);
+                        const found = tlhnTeachers.find(
+                          t => (t.teacherId || t.id) === val || (t.email && t.email === val)
+                        );
                         if (found) {
                           setAssignForm(s => ({
                             ...s,
-                            assignedToEmail: found.email,
-                            assignedToName: found.name,
-                            subjectName: found.roleLabel || 'Tổ Tâm lý – Hướng nghiệp',
+                            selectedOptionKey: val,
+                            assignedToTeacherId: found.teacherId || found.id || '',
+                            assignedToEmail: found.teacherEmail || found.email || '',
+                            assignedToName: found.teacherName || found.name || '',
+                            subjectId: '',
+                            subjectName: found.roleLabel || found.departmentName || 'Tổ Tâm lý – Hướng nghiệp',
                           }));
                         }
                       } else {
-                        const found = classTeachers.find(t => t.teacherEmail === val);
+                        const found = classTeachers.find(
+                          t =>
+                            (t.optionKey || `${t.teacherId}__${t.subjectId || t.subjectName}`) === val ||
+                            t.teacherId === val ||
+                            (t.teacherEmail && t.teacherEmail === val)
+                        );
                         if (found) {
                           setAssignForm(s => ({
                             ...s,
-                            assignedToEmail: found.teacherEmail,
-                            assignedToName: found.teacherName,
-                            subjectName: found.subjectName,
+                            selectedOptionKey: val,
+                            assignedToTeacherId: found.teacherId || '',
+                            assignedToEmail: found.teacherEmail || '',
+                            assignedToName: found.teacherName || '',
+                            subjectId: found.subjectId || '',
+                            subjectName: found.subjectName || '',
                           }));
                         }
                       }
                     }}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 bg-white"
                   >
-                    <option value="">-- Chọn từ danh sách phân công --</option>
+                    <option value="">
+                      {assignForm.companionType === 'TLHN'
+                        ? tlhnTeachers.length > 0
+                          ? `-- Chọn GV Tổ TLHN (${tlhnTeachers.length}) --`
+                          : '-- Chưa có GV thuộc Tổ TLHN --'
+                        : classTeachers.length > 0
+                          ? `-- Chọn từ danh sách phân công (${classTeachers.length}) --`
+                          : '-- Lớp chưa có phân công GVBM --'}
+                    </option>
                     {assignForm.companionType === 'TLHN'
-                      ? tlhnTeachers.map((t, i) => (
-                          <option key={i} value={t.email || t.id}>
-                            {t.name} ({t.roleLabel || 'Tổ TLHN'})
-                          </option>
-                        ))
-                      : classTeachers.map((t, i) => (
-                          <option key={i} value={t.teacherEmail}>
-                            {t.subjectName} — {t.teacherName}
-                          </option>
-                        ))}
+                      ? tlhnTeachers.map((t, i) => {
+                          const optVal = t.teacherId || t.id || t.email || String(i);
+                          const displayName = t.teacherName || t.name || 'GV Tổ TLHN';
+                          const roleText = t.roleLabel || t.departmentName || 'Tổ TLHN';
+                          return (
+                            <option key={optVal} value={optVal}>
+                              {displayName} ({roleText})
+                            </option>
+                          );
+                        })
+                      : classTeachers.map((t, i) => {
+                          const optVal = t.optionKey || `${t.teacherId || i}__${t.subjectId || t.subjectName || ''}`;
+                          return (
+                            <option key={optVal} value={optVal}>
+                              {t.subjectName} — {t.teacherName}
+                              {t.teacherCode ? ` (${t.teacherCode})` : ''}
+                            </option>
+                          );
+                        })}
                   </select>
                 </div>
                 <div>
@@ -2535,6 +2627,12 @@ export function CompanionSupportWorkspace({
                   />
                 </div>
               </div>
+
+              {assignError && (
+                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700 font-medium">
+                  {assignError}
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
                 <button
