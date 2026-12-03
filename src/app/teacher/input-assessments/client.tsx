@@ -1,4 +1,5 @@
 "use client"
+import { SkylineBannerOverlay } from "@/components/ui/SkylineBannerOverlay"
 /* eslint-disable */
 // @ts-nocheck
 
@@ -1127,9 +1128,8 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
         <div className="p-0 sm:p-2 md:p-6 max-w-[1440px] mx-auto space-y-4 md:space-y-6">
             
             {/* 1. Header Banner & Context */}
-            <div className="relative overflow-hidden bg-gradient-to-r from-[#003B3A] via-[#005854] to-[#008B85] rounded-2xl md:rounded-[2rem] p-4 sm:p-5 md:p-6 text-white shadow-sm">
-                <div className="absolute right-0 top-0 w-80 h-80 bg-white/5 rounded-full blur-3xl pointer-events-none -mr-20 -mt-20" />
-                <div className="absolute left-1/3 bottom-0 w-60 h-60 bg-[#99F6E4]/15 rounded-full blur-3xl pointer-events-none -ml-20 -mb-20" />
+            <div className="relative overflow-hidden bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] rounded-3xl p-5 md:p-6 text-white shadow-xl">
+                <SkylineBannerOverlay />
                 
                 <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                     <div className="flex items-start sm:items-center gap-4">
@@ -1273,6 +1273,215 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                             </button>
                         ))}
                     </div>
+                );
+            })()}
+
+            {/* 1.6. Quy trình khảo sát đầu vào Mầm non (B1–B13) & Giai đoạn GV đang thực hiện */}
+            {(isPreschoolSubject || (urlType === "preschool" && !currentAssignment) || (assignments.length > 0 && assignments.every(a => a.isPreschool))) && (() => {
+                const activeSubjId = String(currentAssignment?.subjectId || selectedSubjectId || "");
+                const isHealthStage = activeSubjId === "preschool-health";
+                const isProbationStage = activeSubjId === "preschool-probation";
+                const isPsychStage = activeSubjId === "preschool-psychology";
+
+                const activeStepIndex = isHealthStage
+                    ? 1
+                    : (isProbationStage || isPsychStage)
+                      ? 3
+                      : 2;
+
+                const isCurrentStepDone = totalClassStudents > 0 && totalPendingStudents === 0;
+
+                const workflowSteps = [
+                    {
+                        code: "B1–B3",
+                        title: "Tiếp nhận & Hẹn lịch",
+                        owner: "Tư vấn · Giáo vụ",
+                        detail: "Đăng ký hồ sơ, xếp đợt & hẹn đón trẻ",
+                    },
+                    {
+                        code: "B4A",
+                        title: "Y tế & Thể chất",
+                        owner: "Tổ Y tế",
+                        detail: "Đo chiều cao, cân nặng & sàng lọc sức khỏe",
+                    },
+                    {
+                        code: "B5 / B4B",
+                        title: "GV Đánh giá Mầm non",
+                        owner: "Giáo viên Mầm non",
+                        detail: "Chấm BM.KTĐBCL.03/08 & ký số xác nhận",
+                    },
+                    {
+                        code: "B6–B8",
+                        title: isProbationStage
+                            ? "Học trải nghiệm (B6/B8)"
+                            : isPsychStage
+                              ? "Phỏng vấn Tâm lý (B7A)"
+                              : "Trải nghiệm & Tâm lý",
+                        owner: isProbationStage
+                            ? "GV lớp trải nghiệm"
+                            : isPsychStage
+                              ? "Chuyên viên Tâm lý"
+                              : "GV trải nghiệm · Tâm lý",
+                        detail: isProbationStage
+                            ? "Quan sát học trải nghiệm tại lớp & ký số (B6)"
+                            : isPsychStage
+                              ? "Phỏng vấn sàng lọc BM.KTĐBCL.09"
+                              : "Học thử tại lớp hoặc sàng lọc BM.KTĐBCL.09",
+                    },
+                    {
+                        code: "B9–B10",
+                        title: "Xét duyệt BGH & GĐCS",
+                        owner: "BGH MN · GĐ Cơ sở",
+                        detail: "Rà soát định tuyến (B9A) & phê duyệt (B10)",
+                    },
+                    {
+                        code: "B11–B13",
+                        title: "Trả KQ & Lưu hồ sơ",
+                        owner: "Tư vấn · Giáo vụ",
+                        detail: "Xuất thư BM.KTĐBCL.17/04 & lưu trữ",
+                    },
+                ];
+
+                const activeStep = workflowSteps[activeStepIndex];
+
+                return (
+                    <section className="rounded-2xl border border-[#E2E8F0] bg-white shadow-xs overflow-hidden tabular-nums">
+                        {/* Header Masthead */}
+                        <div className="px-4 sm:px-5 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <div className="flex items-center gap-2.5">
+                                <span className="w-1 h-5 rounded-full bg-[#003B3A] shrink-0" />
+                                <div>
+                                    <h2 className="text-xs sm:text-sm font-bold text-[#003B3A]">
+                                        Quy trình khảo sát đầu vào Mầm non (B1–B13)
+                                    </h2>
+                                    <p className="text-[11px] text-slate-500">
+                                        Theo dõi vị trí công việc của Thầy/Cô trong toàn trình xét tuyển Mầm non
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#003B3A] text-white text-[11px] font-bold shadow-2xs">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-[#5EEAD4]" />
+                                    <span>Giai đoạn của bạn: {activeStep.code} · {activeStep.title}</span>
+                                </span>
+                                {totalClassStudents > 0 && (
+                                    isCurrentStepDone ? (
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-50 text-[#059669] border border-emerald-200 text-[11px] font-bold">
+                                            <CheckCircle2 className="w-3.5 h-3.5" />
+                                            <span>Đã hoàn thành ({totalEvaluatedStudents}/{totalClassStudents} HS) · Chờ B9–B10</span>
+                                        </span>
+                                    ) : (
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 text-amber-900 border border-amber-300 text-[11px] font-bold">
+                                            <Clock className="w-3.5 h-3.5 text-[#D97706]" />
+                                            <span>Đang thực hiện · Còn {totalPendingStudents}/{totalClassStudents} HS</span>
+                                        </span>
+                                    )
+                                )}
+                            </div>
+                        </div>
+
+                        {/* 6-Step Horizontal Pipeline */}
+                        <div className="p-3.5 sm:p-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+                                {workflowSteps.map((step, idx) => {
+                                    const isPast = idx < activeStepIndex;
+                                    const isCurrent = idx === activeStepIndex;
+                                    const isNextAfterDone = isCurrentStepDone && idx === activeStepIndex + 1;
+
+                                    return (
+                                        <div
+                                            key={step.code}
+                                            className={`relative rounded-xl p-3 border transition-all flex flex-col justify-between gap-1.5 ${
+                                                isCurrent
+                                                    ? isCurrentStepDone
+                                                        ? "bg-emerald-50/70 border-2 border-[#059669] shadow-xs"
+                                                        : "bg-[#F0FDFA] border-2 border-[#00A19A] shadow-xs ring-2 ring-[#00A19A]/15"
+                                                    : isPast
+                                                      ? "bg-emerald-50/35 border-emerald-200/80"
+                                                      : isNextAfterDone
+                                                        ? "bg-amber-50/40 border-amber-300 border-dashed"
+                                                        : "bg-[#F8FAFC] border-[#E2E8F0]"
+                                            }`}
+                                        >
+                                            <div className="flex items-center justify-between gap-1.5">
+                                                <div className="flex items-center gap-1.5">
+                                                    <span
+                                                        className={`w-5 h-5 rounded-md flex items-center justify-center text-[10.5px] font-bold shrink-0 ${
+                                                            isCurrent
+                                                                ? isCurrentStepDone
+                                                                    ? "bg-[#059669] text-white"
+                                                                    : "bg-[#003B3A] text-[#5EEAD4]"
+                                                                : isPast
+                                                                  ? "bg-[#059669] text-white"
+                                                                  : "bg-slate-200 text-slate-600"
+                                                        }`}
+                                                    >
+                                                        {isPast || (isCurrent && isCurrentStepDone) ? (
+                                                            <Check className="w-3 h-3" />
+                                                        ) : (
+                                                            idx + 1
+                                                        )}
+                                                    </span>
+                                                    <span
+                                                        className={`text-[11px] font-bold ${
+                                                            isCurrent
+                                                                ? isCurrentStepDone
+                                                                    ? "text-[#059669]"
+                                                                    : "text-[#003B3A]"
+                                                                : isPast
+                                                                  ? "text-emerald-800"
+                                                                  : "text-slate-600"
+                                                        }`}
+                                                    >
+                                                        {step.code}
+                                                    </span>
+                                                </div>
+
+                                                {isCurrent && (
+                                                    <span
+                                                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold whitespace-nowrap ${
+                                                            isCurrentStepDone
+                                                                ? "bg-[#059669] text-white"
+                                                                : "bg-[#00A19A] text-white"
+                                                        }`}
+                                                    >
+                                                        {isCurrentStepDone ? "Đã xong" : "Bạn ở đây"}
+                                                    </span>
+                                                )}
+                                                {isPast && (
+                                                    <span className="text-[10px] font-semibold text-emerald-700">
+                                                        Bước trước
+                                                    </span>
+                                                )}
+                                                {isNextAfterDone && (
+                                                    <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-900">
+                                                        Kế tiếp
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <div>
+                                                <div
+                                                    className={`text-xs font-bold leading-snug ${
+                                                        isCurrent ? "text-[#003B3A]" : isPast ? "text-slate-800" : "text-slate-700"
+                                                    }`}
+                                                >
+                                                    {step.title}
+                                                </div>
+                                                <div className="text-[10.5px] font-semibold text-[#00736E] mt-0.5">
+                                                    {step.owner}
+                                                </div>
+                                                <p className="text-[10.5px] text-slate-500 leading-snug mt-0.5">
+                                                    {step.detail}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </section>
                 );
             })()}
 
