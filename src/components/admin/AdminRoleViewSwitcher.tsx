@@ -1,8 +1,8 @@
 "use client"
 
-import React, { Suspense } from "react"
+import React, { Suspense, useEffect, useRef, useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { Building2, UserCheck, GraduationCap, HeartHandshake, Eye } from "lucide-react"
+import { Building2, UserCheck, GraduationCap, HeartHandshake, Eye, ChevronDown, Check } from "lucide-react"
 
 type RoleViewKey = "ADMIN" | "GVCN" | "HOC_SINH" | "PHHS"
 
@@ -47,6 +47,8 @@ function AdminRoleViewSwitcherInner() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement>(null)
 
   const viewParam = (searchParams.get("view") || "").toUpperCase()
   const currentMode: RoleViewKey =
@@ -55,7 +57,29 @@ function AdminRoleViewSwitcherInner() {
       ? (viewParam as RoleViewKey)
       : "ADMIN"
 
+  const activeOption = ROLE_OPTIONS.find(o => o.id === currentMode) || ROLE_OPTIONS[0]
+  const ActiveIcon = activeOption.icon
+
+  useEffect(() => {
+    if (!open) return
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false)
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    document.addEventListener("keydown", handleKeyDown)
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside)
+      document.removeEventListener("keydown", handleKeyDown)
+    }
+  }, [open])
+
   const handleSelect = (mode: RoleViewKey) => {
+    setOpen(false)
     if (mode === "ADMIN") {
       if (pathname?.startsWith("/admin/co-van-hoc-tap")) {
         router.push("/admin/co-van-hoc-tap")
@@ -67,55 +91,65 @@ function AdminRoleViewSwitcherInner() {
   }
 
   return (
-    <div className="flex items-center gap-1.5 shrink-0">
-      {/* Desktop segmented pill switcher */}
-      <div
-        className="hidden xl:inline-flex items-center gap-0.5 p-1 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]"
+    <div ref={containerRef} className="relative flex items-center shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen(prev => !prev)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label="Chế độ xem hiển thị theo vai trò"
         title="Chế độ xem hiển thị theo vai trò"
+        className="inline-flex items-center gap-1.5 p-1 pl-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#008B85]/50 transition-colors cursor-pointer"
       >
-        <span className="inline-flex items-center gap-1 px-2 text-[11px] font-semibold text-slate-500">
-          <Eye className="w-3.5 h-3.5 text-[#008B85]" />
-          <span>Xem theo:</span>
+        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500">
+          <Eye className="w-3.5 h-3.5 text-[#008B85] shrink-0" />
+          <span className="hidden sm:inline">Xem theo:</span>
         </span>
-        {ROLE_OPTIONS.map(opt => {
-          const Icon = opt.icon
-          const active = currentMode === opt.id
-          return (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => handleSelect(opt.id)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer ${
-                active
-                  ? opt.id === "ADMIN"
-                    ? "bg-[#003B3A] text-white shadow-2xs"
-                    : "bg-[#008B85] text-white shadow-2xs"
-                  : "text-slate-600 hover:bg-white hover:text-[#003B3A]"
-              }`}
-            >
-              <Icon className="w-3 h-3" />
-              <span>{opt.label}</span>
-            </button>
-          )
-        })}
-      </div>
-
-      {/* Tablet / smaller desktop compact dropdown */}
-      <div className="xl:hidden flex items-center gap-1 px-2 py-1 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
-        <Eye className="w-3.5 h-3.5 text-[#008B85] shrink-0" />
-        <select
-          aria-label="Chế độ xem hiển thị theo vai trò"
-          value={currentMode}
-          onChange={e => handleSelect(e.target.value as RoleViewKey)}
-          className="bg-transparent text-[11px] font-semibold text-[#003B3A] focus:outline-none cursor-pointer"
+        <span
+          className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-colors ${
+            currentMode === "ADMIN"
+              ? "bg-[#003B3A] text-white"
+              : "bg-[#008B85] text-white"
+          }`}
         >
-          {ROLE_OPTIONS.map(opt => (
-            <option key={opt.id} value={opt.id}>
-              Xem: {opt.shortLabel}
-            </option>
-          ))}
-        </select>
-      </div>
+          <ActiveIcon className="w-3 h-3 shrink-0" />
+          <span>{activeOption.label}</span>
+          <ChevronDown className={`w-3 h-3 opacity-80 transition-transform duration-150 ${open ? "rotate-180" : ""}`} />
+        </span>
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          aria-label="Chọn giao diện xem theo vai trò"
+          className="absolute left-0 top-full mt-1.5 w-44 rounded-xl bg-white border border-[#E2E8F0] shadow-lg py-1 z-50"
+        >
+          {ROLE_OPTIONS.map(opt => {
+            const Icon = opt.icon
+            const active = currentMode === opt.id
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="option"
+                aria-selected={active}
+                onClick={() => handleSelect(opt.id)}
+                className={`w-full px-3 py-2 text-left text-xs font-semibold flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                  active
+                    ? "bg-[#F0FDFA] text-[#003B3A]"
+                    : "text-slate-600 hover:bg-[#F8FAFC] hover:text-[#003B3A]"
+                }`}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Icon className={`w-3.5 h-3.5 ${active ? "text-[#008B85]" : "text-slate-400"}`} />
+                  <span>{opt.label}</span>
+                </span>
+                {active && <Check className="w-3.5 h-3.5 text-[#008B85] shrink-0" />}
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
