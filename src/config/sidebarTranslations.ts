@@ -19,7 +19,7 @@ export const SIDEBAR_TRANSLATIONS: SidebarTranslations = {
     SPECIAL_SUBJECTS: { vi: "Môn học đặc thù Sky-Line", en: "Special Subjects Management" },
     EXPERIENTIAL: { vi: "Hoạt động trải nghiệm", en: "Experiential Activities" },
     TRAINING: { vi: "Quản lý Đào tạo", en: "Academic Management" },
-    STUDENT_LOOKUP: { vi: "Tra cứu Học sinh", en: "Student Lookup" },
+    STUDENTS: { vi: "Học sinh", en: "Students" },
     ALUMNI_MANAGEMENT: { vi: "Quản lý Cựu học sinh (Alumni)", en: "Sky-Line Alumni Management" },
     ASSESSMENT: { vi: "Khảo sát đầu vào", en: "Entrance Assessment" },
     SURVEY: { vi: "Khảo sát", en: "Surveys & Feedback" },
@@ -36,6 +36,18 @@ export const SIDEBAR_TRANSLATIONS: SidebarTranslations = {
     STUDENT_STATISTICS_REPORT: {
       vi: "Báo cáo thống kê học sinh",
       en: "Student Statistics Report",
+    },
+    BELOW_STANDARD_PROGRESS_KPI: {
+      vi: "Thống kê HS dưới chuẩn & Tiến bộ",
+      en: "Below-Standard & Progress KPIs",
+    },
+    TEACHER_PORTFOLIO: {
+      vi: "Hồ sơ giáo viên",
+      en: "Teacher Portfolio",
+    },
+    TEACHER_ACHIEVEMENTS: {
+      vi: "Quản lý kết quả, thành tích giáo viên",
+      en: "Teacher Results & Achievements",
     },
     TEACHER_QUALITY_GOVERNANCE: {
       vi: "Thành tích và bồi dưỡng GV",
@@ -71,7 +83,6 @@ export const SIDEBAR_TRANSLATIONS: SidebarTranslations = {
 
     // KTDBCL
     KTDBCL_CONNECT: { vi: "KT&ĐBCL Connect", en: "QA & Testing Connect" },
-    KTDBCL_KTS_NOTIFICATIONS: { vi: "9. Thông báo Khảo thí", en: "9. Exam Notifications" },
     KTDBCL_HOP_PHU_HUYNH: { vi: "Họp Phụ huynh số", en: "Digital Parent Meeting" },
     KTDBCL_HPH_OVERVIEW: { vi: "1. Dashboard Chất lượng (11 KPI)", en: "1. Quality Dashboard (11 KPIs)" },
     KTDBCL_HPH_MEETINGS: { vi: "2. Quản lý Lịch họp & Phê duyệt", en: "2. Meeting Schedule & Approval" },
@@ -168,11 +179,10 @@ export const SIDEBAR_TRANSLATIONS: SidebarTranslations = {
     DESTINATION_SCHOOLS: { vi: "Danh mục Trường học", en: "Partner Schools" },
     TEACHER_TRANSFERS: { vi: "Kết chuyển Nhân sự", en: "Staff Transfers" },
 
-    // STUDENT LOOKUP
-    TRA_CUU_HO_SO: { vi: "1. Tra cứu Hồ sơ", en: "1. Student Profiles" },
-    TRA_CUU_KQHT: { vi: "2. Tra cứu Kết quả học tập", en: "2. Academic Results" },
-    TRA_CUU_XEP_LOAI: { vi: "3. Tra cứu Xếp loại học tập", en: "3. Academic Classification" },
-    TRA_CUU_THANH_TICH: { vi: "4. Tra cứu Thành tích", en: "4. Student Achievements" },
+    // STUDENTS
+    ADMIN_STUDENT_PROFILES: { vi: "Hồ sơ học sinh (CV năng lực)", en: "Student Profiles (CV)" },
+    STUDENT_REWARDS: { vi: "Quản lý khen thưởng", en: "Rewards Management" },
+    STUDENT_HONORS: { vi: "Vinh danh học sinh", en: "Student Honors" },
 
     // ALUMNI_MANAGEMENT
     ALUMNI_DASHBOARD: { vi: "1. Tổng quan Alumni", en: "1. Alumni Overview" },

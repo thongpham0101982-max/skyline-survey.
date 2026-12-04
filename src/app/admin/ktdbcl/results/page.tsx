@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { cookies } from "next/headers"
 import { prisma } from "@/lib/db"
 import { ResultsClient } from "./client"
@@ -115,6 +116,19 @@ export default async function ResultsPage({
         academicYears={academicYears}
         initialYearId={initialYearId}
       />
+
+      <div className="mb-3 px-4 py-2.5 rounded-2xl bg-[#F0FDFA] border border-[#CCFBF1] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="text-[#003B3A]">
+          <strong>Liên kết Giáo viên bồi dưỡng:</strong> Các kết quả học sinh đạt giải tại đây là nguồn dữ liệu chính để gắn nhiều giáo viên bồi dưỡng (Phụ trách chính / Phối hợp) và xác nhận năng lực trong{" "}
+          <strong>Quản lý kết quả, thành tích giáo viên</strong>.
+        </div>
+        <Link
+          href={`/admin/thanh-tich-giao-vien?yearId=${encodeURIComponent(initialYearId)}`}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#003B3A] text-white hover:bg-[#00524F] font-semibold whitespace-nowrap transition-colors"
+        >
+          <span>Mở Quản lý thành tích GV</span>
+        </Link>
+      </div>
 
       <ResultsClient
         exams={exams}

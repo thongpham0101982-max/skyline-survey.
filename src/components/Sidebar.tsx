@@ -9,6 +9,7 @@ import { signOut } from "next-auth/react"
 import {
   BarChart3,
   Award,
+  Trophy,
   Sparkles,
   LogOut, 
   LayoutDashboard, 
@@ -169,6 +170,8 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
         false
     }
     if (
+      module === "TEACHER_PORTFOLIO" ||
+      module === "TEACHER_ACHIEVEMENTS" ||
       module === "TEACHER_QUALITY_GOVERNANCE" ||
       module === "TEACHER_QUALITY_ACHIEVEMENT_DEV" ||
       module === "TEACHER_QUALITY_MONTHLY_OBS" ||
@@ -179,6 +182,9 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
         isKtdbcl ||
         isGDCS ||
         isTTCM ||
+        permissionModules?.includes("TEACHER_PORTFOLIO") ||
+        permissionModules?.includes("TEACHER_ACHIEVEMENTS") ||
+        permissionModules?.includes("TEACHERS") ||
         permissionModules?.includes("TEACHER_QUALITY_GOVERNANCE") ||
         permissionModules?.includes("CAMPUS_QUALITY_GOVERNANCE") ||
         permissionModules?.includes("TONG_HOP_DU_GIO") ||
@@ -439,8 +445,7 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
       ) {
         setExpandedTeacherGroups(prev => ({ ...prev, GROUP_03: true }));
       } else if (
-        pathname.startsWith("/teacher/input-assessments") ||
-        pathname.startsWith("/teacher/khao-thi-so")
+        pathname.startsWith("/teacher/input-assessments")
       ) {
         setExpandedTeacherGroups(prev => ({ ...prev, GROUP_05: true }));
       } else if (
@@ -809,6 +814,46 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
                       <LayoutDashboard className="w-4 h-4" />
                     </div>
                     {!isCollapsed && <span className="break-words leading-tight py-0.5">{lang === "en" ? "Personal Overview" : "Tổng quan cá nhân"}</span>}
+                  </Link>
+
+                  {/* 1b. Hồ sơ năng lực giáo viên */}
+                  <Link
+                    href="/teacher/ho-so-giao-vien"
+                    onClick={() => setIsOpen(false)}
+                    className={`group relative flex items-center ${isCollapsed ? "justify-center px-2" : "px-3"} py-2 rounded-xl transition-all duration-300 text-xs font-medium ${
+                      pathname.startsWith("/teacher/ho-so-giao-vien")
+                        ? "bg-gradient-to-r from-teal-500/30 to-emerald-500/20 border border-teal-500/40 text-white shadow-md shadow-black/10"
+                        : "text-white/80 hover:text-white hover:bg-white/10 hover:translate-x-1"
+                    }`}
+                  >
+                    <div className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center transition-all ${isCollapsed ? "mx-auto" : "mr-2.5"} ${
+                      pathname.startsWith("/teacher/ho-so-giao-vien")
+                        ? "bg-teal-500/30 border border-teal-400/50 text-teal-300 shadow-[0_0_8px_rgba(20,184,166,0.35)]"
+                        : "bg-white/10 border border-white/15 text-slate-300 group-hover:text-teal-300 group-hover:scale-110"
+                    }`}>
+                      <Award className="w-4 h-4" />
+                    </div>
+                    {!isCollapsed && <span className="break-words leading-tight py-0.5">{lang === "en" ? "Teacher Portfolio" : "Hồ sơ giáo viên"}</span>}
+                  </Link>
+
+                  {/* 1c. Kết quả & Thành tích giáo viên */}
+                  <Link
+                    href="/teacher/thanh-tich-giao-vien"
+                    onClick={() => setIsOpen(false)}
+                    className={`group relative flex items-center ${isCollapsed ? "justify-center px-2" : "px-3"} py-2 rounded-xl transition-all duration-300 text-xs font-medium ${
+                      pathname.startsWith("/teacher/thanh-tich-giao-vien")
+                        ? "bg-gradient-to-r from-teal-500/30 to-emerald-500/20 border border-teal-500/40 text-white shadow-md shadow-black/10"
+                        : "text-white/80 hover:text-white hover:bg-white/10 hover:translate-x-1"
+                    }`}
+                  >
+                    <div className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center transition-all ${isCollapsed ? "mx-auto" : "mr-2.5"} ${
+                      pathname.startsWith("/teacher/thanh-tich-giao-vien")
+                        ? "bg-teal-500/30 border border-teal-400/50 text-teal-300 shadow-[0_0_8px_rgba(20,184,166,0.35)]"
+                        : "bg-white/10 border border-white/15 text-slate-300 group-hover:text-teal-300 group-hover:scale-110"
+                    }`}>
+                      <Trophy className="w-4 h-4" />
+                    </div>
+                    {!isCollapsed && <span className="break-words leading-tight py-0.5">{lang === "en" ? "My Achievements" : "Kết quả & Thành tích"}</span>}
                   </Link>
 
                   {/* 2. Nhiệm vụ của tôi */}
@@ -1335,33 +1380,6 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
                       )}
                     </Link>
                   )}
-
-                  {/* Khảo thí Số */}
-                  <Link
-                    href="/teacher/khao-thi-so"
-                    onClick={() => setIsOpen(false)}
-                    className={`group relative flex items-center ${isCollapsed ? "justify-center px-2" : "px-3"} py-2 rounded-xl transition-all duration-300 text-xs font-medium ${
-                      pathname.startsWith("/teacher/khao-thi-so")
-                        ? "bg-gradient-to-r from-teal-500/35 to-emerald-500/20 border border-teal-400/50 text-white shadow-md shadow-black/10"
-                        : "text-white/80 hover:text-white hover:bg-white/10 hover:translate-x-1"
-                    }`}
-                  >
-                    <div className={`w-7 h-7 shrink-0 rounded-lg flex items-center justify-center transition-all ${isCollapsed ? "mx-auto" : "mr-2.5"} ${
-                      pathname.startsWith("/teacher/khao-thi-so")
-                        ? "bg-teal-500/30 border border-teal-400/60 text-teal-200 shadow-[0_0_8px_rgba(45,212,191,0.4)]"
-                        : "bg-white/10 border border-white/15 text-slate-300 group-hover:text-teal-200 group-hover:scale-110"
-                    }`}>
-                      <QrCode className="w-4 h-4" />
-                    </div>
-                    {!isCollapsed && (
-                      <div className="flex items-center justify-between flex-1 min-w-0">
-                        <span className="break-words leading-tight py-0.5">{lang === "en" ? "Digital Testing" : "Khảo thí Số"}</span>
-                        <span className="text-[9px] bg-teal-500/30 text-teal-200 px-1.5 py-0.5 rounded-full font-bold ml-1 shrink-0">
-                          OMR•LMS
-                        </span>
-                      </div>
-                    )}
-                  </Link>
                 </div>
               </div>
 
