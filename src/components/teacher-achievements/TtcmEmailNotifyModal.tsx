@@ -4,13 +4,14 @@ import React, { useCallback, useEffect, useMemo, useState } from "react"
 import toast from "react-hot-toast"
 import {
   AlertCircle,
+  Building2,
   CheckCircle2,
   Eye,
   History,
   Loader2,
   Mail,
   Send,
-  Users,
+  UserCheck,
   X,
 } from "lucide-react"
 import type {
@@ -28,6 +29,19 @@ interface TtcmEmailNotifyModalProps {
   defaultDepartmentId?: string
 }
 
+interface FlatHeadTeacherRow {
+  key: string // `${departmentId}::${email}`
+  departmentId: string
+  departmentName: string
+  teacherId: string
+  teacherName: string
+  email: string
+  campusName: string
+  teachersWithAchievements: number
+  totalTeachersInDept: number
+  totalRecords: number
+}
+
 export function TtcmEmailNotifyModal({
   open,
   onClose,
@@ -43,13 +57,15 @@ export function TtcmEmailNotifyModal({
 
   const [departments, setDepartments] = useState<TtcmDepartmentPreviewItem[]>([])
   const [logs, setLogs] = useState<TtcmEmailLogItem[]>([])
-  const [selectedDeptIds, setSelectedDeptIds] = useState<string[]>([])
+  const [selectedDepartmentFilter, setSelectedDepartmentFilter] = useState<string>(
+    defaultDepartmentId && defaultDepartmentId !== "ALL" ? defaultDepartmentId : "ALL"
+  )
+  const [selectedLeaderKeys, setSelectedLeaderKeys] = useState<string[]>([])
   const [previewDeptId, setPreviewDeptId] = useState<string | null>(null)
 
   const [deadlineDate, setDeadlineDate] = useState<string>("")
   const [customNote, setCustomNote] = useState<string>("")
   const [ccEmails, setCcEmails] = useState<string>("")
-  const [extraEmailsByDept, setExtraEmailsByDept] = useState<Record<string, string>>({})
 
   const [sendSummary, setSendSummary] = useState<{
     sentCount: number
@@ -78,22 +94,35 @@ export function TtcmEmailNotifyModal({
         cache: "no-store",
       })
       const json = await res.json()
-      if (!res.ok) throw new Error(json?.error || "Không thể tải danh sách TTCM.")
+      if (!res.ok) throw new Error(json?.error || "Không thể tải danh sách Tổ trưởng chuyên môn.")
 
       const depts: TtcmDepartmentPreviewItem[] = json.departments || []
       setDepartments(depts)
       setLogs(json.logs || [])
 
-      setSelectedDeptIds((prev) => {
-        if (prev.length > 0) return prev.filter((id) => depts.some((d) => d.departmentId === id))
-        if (defaultDepartmentId && defaultDepartmentId !== "ALL") {
-          return depts.some((d) => d.departmentId === defaultDepartmentId)
-            ? [defaultDepartmentId]
-            : []
+      const allKeys: string[] = []
+      for (const d of depts) {
+        for (const r of d.recipients) {
+          if (r.email) allKeys.push(`${d.departmentId}::${r.email}`)
         }
-        return depts.filter((d) => d.recipients.length > 0).map((d) => d.departmentId)
+      }
+
+      setSelectedLeaderKeys((prev) => {
+        if (prev.length > 0) return prev.filter((k) => allKeys.includes(k))
+        if (defaultDepartmentId && defaultDepartmentId !== "ALL") {
+          const matched = allKeys.filter((k) => k.startsWith(`${defaultDepartmentId}::`))
+          return matched.length > 0 ? matched : allKeys
+        }
+        return allKeys
       })
-      setPreviewDeptId((prev) => prev || depts[0]?.departmentId || null)
+
+      setPreviewDeptId((prev) => {
+        if (prev && depts.some((d) => d.departmentId === prev)) return prev
+        if (defaultDepartmentId && depts.some((d) => d.departmentId === defaultDepartmentId)) {
+          return defaultDepartmentId
+        }
+        return depts[0]?.departmentId || null
+      })
     } catch (err: any) {
       setError(err?.message || "Lỗi tải dữ liệu gửi email TTCM.")
     } finally {
@@ -104,34 +133,96 @@ export function TtcmEmailNotifyModal({
   useEffect(() => {
     if (open) {
       setSendSummary(null)
+      setSelectedDepartmentFilter(
+        defaultDepartmentId && defaultDepartmentId !== "ALL" ? defaultDepartmentId : "ALL"
+      )
       fetchPreview()
     }
-  }, [open, fetchPreview])
+  }, [open, defaultDepartmentId, fetchPreview])
 
-  const previewDept = useMemo(
-    () => departments.find((d) => d.departmentId === previewDeptId) || departments[0] || null,
-    [departments, previewDeptId]
+  // Flatten all Tổ trưởng (TTCM) across departments, filtered by selected Tổ chuyên môn
+  const visibleLeaders = useMemo<FlatHeadTeacherRow[]>(() => {
+    const out: FlatHeadTeacherRow[] = []
+    for (const d of departments) {
+      if (selectedDepartmentFilter !== "ALL" && d.departmentId !== selectedDepartmentFilter) {
+        continue
+      }
+      for (const r of d.recipients) {
+        if (!r.email) continue
+        out.push({
+          key: `${d.departmentId}::${r.email}`,
+          departmentId: d.departmentId,
+          departmentName: d.departmentName,
+          teacherId: r.teacherId,
+          teacherName: r.teacherName,
+          email: r.email,
+          campusName: r.campusName,
+          teachersWithAchievements: d.teachersWithAchievements,
+          totalTeachersInDept: d.totalTeachersInDept,
+          totalRecords: d.totalRecords,
+        })
+      }
+    }
+    return out
+  }, [departments, selectedDepartmentFilter])
+
+  const selectedVisibleKeys = useMemo(
+    () => selectedLeaderKeys.filter((k) => visibleLeaders.some((l) => l.key === k)),
+    [selectedLeaderKeys, visibleLeaders]
   )
 
-  const toggleDept = (deptId: string) => {
-    setSelectedDeptIds((prev) =>
-      prev.includes(deptId) ? prev.filter((id) => id !== deptId) : [...prev, deptId]
+  const previewDept = useMemo(() => {
+    if (selectedDepartmentFilter !== "ALL") {
+      return departments.find((d) => d.departmentId === selectedDepartmentFilter) || null
+    }
+    return departments.find((d) => d.departmentId === previewDeptId) || departments[0] || null
+  }, [departments, selectedDepartmentFilter, previewDeptId])
+
+  const toggleLeader = (key: string) => {
+    setSelectedLeaderKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
     )
   }
 
-  const toggleSelectAll = () => {
-    if (selectedDeptIds.length === departments.length) {
-      setSelectedDeptIds([])
+  const toggleSelectAllVisible = () => {
+    const visibleKeySet = new Set(visibleLeaders.map((l) => l.key))
+    const allChecked =
+      visibleLeaders.length > 0 && visibleLeaders.every((l) => selectedLeaderKeys.includes(l.key))
+    if (allChecked) {
+      setSelectedLeaderKeys((prev) => prev.filter((k) => !visibleKeySet.has(k)))
     } else {
-      setSelectedDeptIds(departments.map((d) => d.departmentId))
+      setSelectedLeaderKeys((prev) => Array.from(new Set([...prev, ...visibleLeaders.map((l) => l.key)])))
+    }
+  }
+
+  const handleDepartmentDropdownChange = (nextDeptId: string) => {
+    setSelectedDepartmentFilter(nextDeptId)
+    if (nextDeptId !== "ALL") {
+      setPreviewDeptId(nextDeptId)
+      const dept = departments.find((d) => d.departmentId === nextDeptId)
+      if (dept) {
+        const deptKeys = dept.recipients.filter((r) => r.email).map((r) => `${dept.departmentId}::${r.email}`)
+        setSelectedLeaderKeys(deptKeys)
+      }
     }
   }
 
   const handleSend = async () => {
-    if (selectedDeptIds.length === 0) {
-      toast.error("Vui lòng chọn ít nhất một Tổ chuyên môn.")
+    if (selectedVisibleKeys.length === 0) {
+      toast.error("Vui lòng chọn ít nhất một Tổ trưởng để gửi email.")
       return
     }
+
+    // Group selected leader emails by departmentId
+    const selectedEmailsByDept: Record<string, string[]> = {}
+    for (const key of selectedVisibleKeys) {
+      const [deptId, email] = key.split("::")
+      if (!deptId || !email) continue
+      if (!selectedEmailsByDept[deptId]) selectedEmailsByDept[deptId] = []
+      selectedEmailsByDept[deptId].push(email)
+    }
+    const departmentIds = Object.keys(selectedEmailsByDept)
+
     setSending(true)
     setError(null)
     try {
@@ -141,20 +232,20 @@ export function TtcmEmailNotifyModal({
         body: JSON.stringify({
           academicYearId,
           campusId: campusId && campusId !== "ALL" ? campusId : null,
-          departmentIds: selectedDeptIds,
+          departmentIds,
+          selectedEmailsByDept,
           deadlineDate: deadlineDate || null,
           customNote: customNote.trim() || null,
           ccEmails: ccEmails.trim() || null,
-          extraEmailsByDept,
         }),
       })
       const json = await res.json()
       if (!res.ok) throw new Error(json?.error || "Gửi email thất bại.")
       setSendSummary(json)
       if (json.sentCount > 0) {
-        toast.success(`Đã gửi email thành công đến ${json.sentCount} Tổ chuyên môn.`)
+        toast.success(`Đã gửi email thành công đến ${selectedVisibleKeys.length} Tổ trưởng (${json.sentCount} tổ).`)
       } else {
-        toast.error("Chưa gửi được email nào. Vui lòng kiểm tra lại địa chỉ email TTCM.")
+        toast.error("Chưa gửi được email nào. Vui lòng kiểm tra lại cấu hình SMTP hoặc email nhận.")
       }
       fetchPreview()
     } catch (err: any) {
@@ -182,10 +273,10 @@ export function TtcmEmailNotifyModal({
             </div>
             <div>
               <h2 id="ttcm-email-modal-title" className="text-sm sm:text-base font-bold">
-                Gửi email thông tin Thành tích GV & Yêu cầu bổ sung đến TTCM
+                Gửi email thông tin Thành tích GV & Yêu cầu bổ sung đến Tổ trưởng (TTCM)
               </h2>
               <p className="text-[11px] text-teal-100 mt-0.5">
-                Năm học {academicYearName} · Tự động tổng hợp thành tích đã ghi nhận & danh sách GV chưa có bản ghi theo từng Tổ chuyên môn.
+                Năm học {academicYearName} · Chọn Tổ chuyên môn và danh sách Tổ trưởng cần gửi thông báo.
               </p>
             </div>
           </div>
@@ -226,7 +317,7 @@ export function TtcmEmailNotifyModal({
           {loading && (
             <span className="inline-flex items-center gap-1.5 text-xs text-[#00736E]">
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span>Đang tổng hợp dữ liệu...</span>
+              <span>Đang tải danh sách Tổ trưởng...</span>
             </span>
           )}
         </div>
@@ -242,7 +333,7 @@ export function TtcmEmailNotifyModal({
 
           {academicYearId === "ALL" ? (
             <div className="p-6 text-center rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
-              Vui lòng chọn một <strong>Năm học cụ thể</strong> trên bộ lọc chính trước khi gửi email thông báo đến TTCM.
+              Vui lòng chọn một <strong>Năm học cụ thể</strong> trên bộ lọc chính trước khi gửi email thông báo đến Tổ trưởng.
             </div>
           ) : tab === "COMPOSE" ? (
             <>
@@ -253,7 +344,7 @@ export function TtcmEmailNotifyModal({
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     <span>
                       Kết quả gửi: {sendSummary.sentCount} tổ thành công · {sendSummary.failedCount} lỗi ·{" "}
-                      {sendSummary.skippedCount} bỏ qua (thiếu email)
+                      {sendSummary.skippedCount} bỏ qua
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
@@ -273,7 +364,7 @@ export function TtcmEmailNotifyModal({
                           }
                         >
                           {d.status === "SENT"
-                            ? `Đã gửi (${d.recipients.length})`
+                            ? `Đã gửi (${d.recipients.length} TTCM)`
                             : d.error || d.status}
                         </span>
                       </div>
@@ -282,8 +373,29 @@ export function TtcmEmailNotifyModal({
                 </div>
               )}
 
-              {/* Settings Bar: Deadline, CC, Custom Note */}
+              {/* Settings Bar: Chọn Tổ chuyên môn + Hạn + CC + Ghi chú */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                <div>
+                  <label htmlFor="ttcm-dept-select" className="block font-semibold text-[#003B3A] mb-1">
+                    Chọn Tổ chuyên môn
+                  </label>
+                  <select
+                    id="ttcm-dept-select"
+                    value={selectedDepartmentFilter}
+                    onChange={(e) => handleDepartmentDropdownChange(e.target.value)}
+                    className="w-full h-9 px-3 rounded-xl border border-[#00736E] bg-white text-xs font-semibold text-[#003B3A] focus:outline-none focus:ring-2 focus:ring-[#00A19A]/30"
+                  >
+                    <option value="ALL">
+                      Tất cả Tổ chuyên môn có Tổ trưởng ({departments.length} tổ)
+                    </option>
+                    {departments.map((d) => (
+                      <option key={d.departmentId} value={d.departmentId}>
+                        {d.departmentName} ({d.recipients.length} Tổ trưởng)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
                     Hạn hoàn thành bổ sung (tùy chọn)
@@ -295,129 +407,119 @@ export function TtcmEmailNotifyModal({
                     className="w-full h-9 px-3 rounded-xl border border-[#CBD5E1] bg-white text-xs tabular-nums"
                   />
                 </div>
-                <div className="sm:col-span-2">
+
+                <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    CC thêm email (cách nhau bằng dấu phẩy, tùy chọn)
+                    CC thêm email (tùy chọn)
                   </label>
                   <input
                     type="text"
                     value={ccEmails}
                     onChange={(e) => setCcEmails(e.target.value)}
-                    placeholder="VD: gdcs@skylineschool.edu.vn, ktdbcl@skylineschool.edu.vn"
+                    placeholder="gdcs@skylineschool.edu.vn, ..."
                     className="w-full h-9 px-3 rounded-xl border border-[#CBD5E1] bg-white text-xs"
                   />
                 </div>
+
                 <div className="sm:col-span-3">
                   <label className="block font-semibold text-slate-700 mb-1">
-                    Ghi chú / Yêu cầu thêm gửi TTCM (hiển thị nổi bật trong email)
+                    Ghi chú / Yêu cầu thêm gửi Tổ trưởng (hiển thị nổi bật trong email)
                   </label>
                   <textarea
                     rows={2}
                     value={customNote}
                     onChange={(e) => setCustomNote(e.target.value)}
-                    placeholder="VD: Kính nhờ Thầy/Cô rà soát thêm các sáng kiến, giải hội thi Sở/Ngành và cập nhật trước kỳ họp tổng kết học kỳ..."
+                    placeholder="VD: Kính nhờ Thầy/Cô rà soát thêm các sáng kiến, giải hội thi Sở/Ngành và cập nhật trước kỳ họp tổng kết..."
                     className="w-full p-2.5 rounded-xl border border-[#CBD5E1] bg-white text-xs resize-y"
                   />
                 </div>
               </div>
 
-              {/* 2-Column Split: Department Selection (left) + Live Email Preview (right) */}
+              {/* 2-Column Split: Danh sách Tổ trưởng (left) + Live Email Preview (right) */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                {/* Left: Department list */}
+                {/* Left: Tổ trưởng list only */}
                 <div className="lg:col-span-5 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-[#003B3A] flex items-center gap-1.5">
-                      <Users className="w-4 h-4 text-[#00736E]" />
-                      <span>Chọn Tổ chuyên môn ({selectedDeptIds.length}/{departments.length})</span>
+                      <UserCheck className="w-4 h-4 text-[#00736E]" />
+                      <span>
+                        Danh sách Tổ trưởng ({selectedVisibleKeys.length}/{visibleLeaders.length})
+                      </span>
                     </span>
                     <button
                       type="button"
-                      onClick={toggleSelectAll}
+                      onClick={toggleSelectAllVisible}
                       className="text-[11px] font-semibold text-[#00736E] hover:underline"
                     >
-                      {selectedDeptIds.length === departments.length ? "Bỏ chọn tất cả" : "Chọn tất cả"}
+                      {visibleLeaders.length > 0 &&
+                      selectedVisibleKeys.length === visibleLeaders.length
+                        ? "Bỏ chọn tất cả"
+                        : "Chọn tất cả"}
                     </button>
                   </div>
 
                   <div className="max-h-[380px] overflow-y-auto space-y-2 pr-1">
-                    {departments.map((d) => {
-                      const checked = selectedDeptIds.includes(d.departmentId)
-                      const isPreview = previewDept?.departmentId === d.departmentId
-                      const hasEmail =
-                        d.recipients.length > 0 ||
-                        Boolean((extraEmailsByDept[d.departmentId] || "").includes("@"))
-                      return (
-                        <div
-                          key={d.departmentId}
-                          className={`p-3 rounded-xl border transition-all ${
-                            isPreview
-                              ? "border-[#003B3A] bg-[#F0FDFA]/70 ring-1 ring-[#003B3A]/30"
-                              : "border-[#E2E8F0] bg-white hover:border-slate-300"
-                          }`}
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <label className="flex items-start gap-2 cursor-pointer flex-1 min-w-0">
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={() => toggleDept(d.departmentId)}
-                                className="mt-0.5 accent-[#003B3A]"
-                              />
-                              <div className="min-w-0">
-                                <div className="font-bold text-[#003B3A] truncate">{d.departmentName}</div>
-                                <div className="text-[11px] text-slate-600 mt-0.5 tabular-nums">
-                                  GV có thành tích:{" "}
-                                  <strong>
-                                    {d.teachersWithAchievements}/{d.totalTeachersInDept}
-                                  </strong>{" "}
-                                  · {d.totalRecords} bản ghi
-                                </div>
-                              </div>
-                            </label>
-                            <button
-                              type="button"
-                              onClick={() => setPreviewDeptId(d.departmentId)}
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E2E8F0] bg-white text-[10.5px] font-semibold text-[#00736E] hover:border-[#00736E] shrink-0"
-                            >
-                              <Eye className="w-3 h-3" />
-                              <span>Xem</span>
-                            </button>
-                          </div>
-
-                          <div className="mt-2 pt-2 border-t border-[#E2E8F0]/70 text-[11px]">
-                            {d.recipients.length > 0 ? (
-                              <div className="text-slate-700">
-                                <span className="text-slate-500">TTCM/TPCM:</span>{" "}
-                                {d.recipients.map((r) => `${r.teacherName} (${r.email})`).join(", ")}
-                              </div>
-                            ) : (
-                              <div className="space-y-1">
-                                <div className="text-amber-700 font-medium">
-                                  Chưa có email TTCM tự động — nhập email nhận bổ sung:
-                                </div>
+                    {visibleLeaders.length === 0 ? (
+                      <div className="p-6 text-center rounded-xl border border-dashed border-[#CBD5E1] text-slate-500">
+                        Không có Tổ trưởng chuyên môn có địa chỉ email trong phạm vi đang chọn.
+                      </div>
+                    ) : (
+                      visibleLeaders.map((leader) => {
+                        const checked = selectedLeaderKeys.includes(leader.key)
+                        const isPreview = previewDept?.departmentId === leader.departmentId
+                        return (
+                          <div
+                            key={leader.key}
+                            className={`p-3 rounded-xl border transition-all ${
+                              isPreview
+                                ? "border-[#003B3A] bg-[#F0FDFA]/70 ring-1 ring-[#003B3A]/25"
+                                : "border-[#E2E8F0] bg-white hover:border-slate-300"
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <label className="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0">
                                 <input
-                                  type="text"
-                                  value={extraEmailsByDept[d.departmentId] || ""}
-                                  onChange={(e) =>
-                                    setExtraEmailsByDept((prev) => ({
-                                      ...prev,
-                                      [d.departmentId]: e.target.value,
-                                    }))
-                                  }
-                                  placeholder="ttcm@skylineschool.edu.vn"
-                                  className="w-full h-7 px-2 rounded-lg border border-amber-300 bg-white text-[11px]"
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleLeader(leader.key)}
+                                  className="mt-0.5 accent-[#003B3A]"
                                 />
-                              </div>
-                            )}
-                            {!hasEmail && checked && (
-                              <div className="text-[10.5px] text-rose-600 mt-1">
-                                Cần nhập email nhận nếu muốn gửi cho tổ này.
-                              </div>
-                            )}
+                                <div className="min-w-0">
+                                  <div className="font-bold text-[#003B3A] truncate">
+                                    {leader.teacherName}
+                                  </div>
+                                  <div className="text-[11px] text-slate-600 truncate">
+                                    {leader.email}
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                    <span className="px-2 py-0.5 rounded-md bg-[#003B3A]/8 border border-[#003B3A]/15 text-[10.5px] font-semibold text-[#003B3A]">
+                                      {leader.departmentName}
+                                    </span>
+                                    {leader.campusName && (
+                                      <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-[#F0FDFA] border border-[#CCFBF1] text-[10.5px] font-medium text-[#00736E]">
+                                        <Building2 className="w-2.5 h-2.5" />
+                                        {leader.campusName}
+                                      </span>
+                                    )}
+                                    <span className="text-[10.5px] text-slate-500 tabular-nums">
+                                      · {leader.teachersWithAchievements}/{leader.totalTeachersInDept} GV ({leader.totalRecords} bản ghi)
+                                    </span>
+                                  </div>
+                                </div>
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => setPreviewDeptId(leader.departmentId)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E2E8F0] bg-white text-[10.5px] font-semibold text-[#00736E] hover:border-[#00736E] shrink-0"
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>Xem</span>
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      )
-                    })}
+                        )
+                      })
+                    )}
                   </div>
                 </div>
 
@@ -443,7 +545,7 @@ export function TtcmEmailNotifyModal({
                       />
                     ) : (
                       <div className="py-16 text-center text-slate-400">
-                        Chọn một Tổ chuyên môn bên trái để xem trước email.
+                        Chọn một Tổ trưởng bên trái để xem trước email.
                       </div>
                     )}
                   </div>
@@ -459,7 +561,7 @@ export function TtcmEmailNotifyModal({
                     <tr className="bg-[#003B3A] border-b border-[#003B3A]">
                       <th className="py-2.5 px-3 text-[11px] font-semibold text-white">Thời gian</th>
                       <th className="py-2.5 px-3 text-[11px] font-semibold text-teal-100">Tổ chuyên môn</th>
-                      <th className="py-2.5 px-3 text-[11px] font-semibold text-teal-100">Người nhận (TTCM)</th>
+                      <th className="py-2.5 px-3 text-[11px] font-semibold text-teal-100">Tổ trưởng nhận email</th>
                       <th className="py-2.5 px-3 text-[11px] font-semibold text-teal-100">Số liệu lúc gửi</th>
                       <th className="py-2.5 px-3 text-[11px] font-semibold text-teal-100">Hạn bổ sung</th>
                       <th className="py-2.5 px-3 text-[11px] font-semibold text-[#5EEAD4]">Trạng thái</th>
@@ -470,7 +572,7 @@ export function TtcmEmailNotifyModal({
                     {logs.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="py-10 text-center text-slate-500">
-                          Chưa có lịch sử gửi email thông báo TTCM trong năm học này.
+                          Chưa có lịch sử gửi email thông báo Tổ trưởng trong năm học này.
                         </td>
                       </tr>
                     ) : (
@@ -480,7 +582,10 @@ export function TtcmEmailNotifyModal({
                             {new Date(l.sentAt).toLocaleString("vi-VN")}
                           </td>
                           <td className="py-2.5 px-3 font-semibold text-[#003B3A]">{l.departmentName}</td>
-                          <td className="py-2.5 px-3 text-slate-700 max-w-[200px] truncate" title={l.recipients.join(", ")}>
+                          <td
+                            className="py-2.5 px-3 text-slate-700 max-w-[200px] truncate"
+                            title={l.recipients.join(", ")}
+                          >
                             {l.recipients.join(", ")}
                           </td>
                           <td className="py-2.5 px-3 text-slate-700">
@@ -514,7 +619,7 @@ export function TtcmEmailNotifyModal({
         {/* Footer */}
         <div className="px-5 py-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between gap-2">
           <div className="text-[11px] text-slate-500">
-            Email có sẵn liên kết mở thẳng trang Quản lý thành tích GV theo đúng Tổ chuyên môn.
+            Chỉ hiển thị và gửi đến các Tổ trưởng chuyên môn (TTCM).
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -528,12 +633,12 @@ export function TtcmEmailNotifyModal({
             {tab === "COMPOSE" && academicYearId !== "ALL" && (
               <button
                 type="button"
-                disabled={sending || selectedDeptIds.length === 0}
+                disabled={sending || selectedVisibleKeys.length === 0}
                 onClick={handleSend}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#003B3A] text-white hover:bg-[#00524F] text-xs font-semibold disabled:opacity-50"
               >
                 {sending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                <span>Gửi email đến {selectedDeptIds.length} tổ chuyên môn</span>
+                <span>Gửi email đến {selectedVisibleKeys.length} Tổ trưởng</span>
               </button>
             )}
           </div>

@@ -95,6 +95,7 @@ export async function POST(req: NextRequest) {
       customNote: body?.customNote || null,
       ccEmails: body?.ccEmails || null,
       extraEmailsByDept: body?.extraEmailsByDept || undefined,
+      selectedEmailsByDept: body?.selectedEmailsByDept || undefined,
     })
 
     return NextResponse.json(result)
