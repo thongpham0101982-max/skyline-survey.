@@ -460,6 +460,187 @@ export interface ListTeacherAchievementsQuery {
   pageSize?: number
 }
 
+/**
+ * Automatically synchronizes confirmed Student Achievements (`prisma.achievement`)
+ * that have an assigned coaching teacher (`teacherId != null`) into `teacher_achievements`
+ * as `BOI_DUONG` records (CONFIRMED, PHU_TRACH_CHINH, NL_HO_TRO_HS).
+ * Strictly idempotent via `businessDedupKey` + `INSERT OR IGNORE`.
+ */
+export async function syncAssignedStudentAchievements(
+  academicYearId?: string
+): Promise<number> {
+  await ensureTeacherAchievementSchema()
+  const pAny = prisma as any
+  if (typeof pAny.$queryRawUnsafe !== "function" || typeof pAny.$executeRawUnsafe !== "function") {
+    return 0
+  }
+
+  const where: any = {
+    teacherId: { not: null },
+  }
+  if (academicYearId && academicYearId !== "ALL") {
+    where.academicYearId = academicYearId
+  }
+
+  const assigned = await prisma.achievement
+    .findMany({
+      where,
+      include: {
+        academicYear: { select: { id: true, name: true } },
+        teacher: {
+          select: {
+            id: true,
+            teacherCode: true,
+            teacherName: true,
+            campusId: true,
+            departmentId: true,
+            campus: { select: { id: true, campusCode: true, campusName: true } },
+            departmentRel: { select: { id: true, code: true, name: true } },
+          },
+        },
+        exam: {
+          select: {
+            id: true,
+            name: true,
+            category: { select: { name: true } },
+            round: { select: { name: true } },
+          },
+        },
+        students: {
+          include: {
+            student: { select: { studentName: true } },
+          },
+        },
+      },
+    })
+    .catch(() => [])
+
+  if (!assigned || assigned.length === 0) return 0
+
+  const existingSql =
+    academicYearId && academicYearId !== "ALL"
+      ? `SELECT "businessDedupKey" FROM "teacher_achievements" WHERE "groupType" = 'BOI_DUONG' AND "academicYearId" = ?`
+      : `SELECT "businessDedupKey" FROM "teacher_achievements" WHERE "groupType" = 'BOI_DUONG'`
+  const existingRows: any[] = await pAny
+    .$queryRawUnsafe(
+      existingSql,
+      ...(academicYearId && academicYearId !== "ALL" ? [academicYearId] : [])
+    )
+    .catch(() => [])
+  const existingKeys = new Set((existingRows || []).map((r) => String(r.businessDedupKey)))
+
+  let inserted = 0
+  const nowIso = new Date().toISOString()
+
+  for (const a of assigned) {
+    if (!a.teacher || !a.academicYear) continue
+    const dedupKey = buildBusinessDedupKey({
+      groupType: "BOI_DUONG",
+      teacherId: a.teacher.id,
+      academicYearId: a.academicYearId,
+      sourceStudentAchievementId: a.id,
+    })
+    if (existingKeys.has(dedupKey)) continue
+    existingKeys.add(dedupKey)
+
+    const examName = a.exam?.name || a.name
+    const examLevel = a.exam?.round?.name || a.exam?.category?.name || "Kỳ thi học sinh"
+    const sNames = (a.students || [])
+      .map((s) => s.student?.studentName)
+      .filter(Boolean) as string[]
+    const studentOrTeam =
+      sNames.length > 0
+        ? sNames.join(", ")
+        : a.type === "DONG_DOI"
+          ? "Đội thi"
+          : "Học sinh"
+    const lvlLabel = ACHIEVEMENT_LEVEL_LABELS[a.level] || a.level
+    const awardLabel = [lvlLabel, a.name && a.name !== lvlLabel ? a.name : ""]
+      .filter(Boolean)
+      .join(" — ")
+    const title = `${examName} (${lvlLabel} — ${studentOrTeam})`
+    const recognizingUnit = a.exam?.category?.name || "Kỳ thi & Thành tích học sinh SSM"
+    const recordedDate = a.createdAt ? a.createdAt.toISOString().slice(0, 10) : nowIso.slice(0, 10)
+
+    const id = `tach_${crypto.randomBytes(10).toString("hex")}`
+    const recordCode = generateRecordCode()
+
+    try {
+      await pAny.$executeRawUnsafe(
+        `INSERT OR IGNORE INTO "teacher_achievements" (
+          "id", "recordCode", "groupType", "teacherId", "teacherCodeSnapshot", "teacherNameSnapshot",
+          "academicYearId", "academicYearNameSnapshot", "campusId", "campusCodeSnapshot", "campusNameSnapshot",
+          "departmentId", "departmentCodeSnapshot", "departmentNameSnapshot", "assignmentSourceNote",
+          "achievementType", "title", "recognitionLevel", "organizingUnit", "recognizingUnit",
+          "recordedDate", "decisionNumber", "applicationScope", "workSummary", "resultSummary",
+          "primaryCompetencyCode", "linkedCoachingAchievementId", "evidenceUrl", "evidenceFileName",
+          "sourceStudentAchievementId", "coachingRole", "examNameSnapshot", "examLevelSnapshot",
+          "studentOrTeamSnapshot", "awardSnapshot", "businessDedupKey", "importBatchId",
+          "status", "submittedById", "submittedByName", "submittedAt",
+          "confirmedById", "confirmedByName", "confirmedAt",
+          "createdById", "createdByName", "createdAt", "updatedById", "updatedByName", "updatedAt"
+        ) VALUES (
+          ?, ?, 'BOI_DUONG', ?, ?, ?,
+          ?, ?, ?, ?, ?,
+          ?, ?, ?, 'Tự động đồng bộ từ Cổng Thành tích học sinh',
+          'BOI_DUONG_HS', ?, ?, NULL, ?,
+          ?, NULL, NULL, ?, ?,
+          'NL_HO_TRO_HS', NULL, NULL, NULL,
+          ?, 'PHU_TRACH_CHINH', ?, ?,
+          ?, ?, ?, NULL,
+          'CONFIRMED', 'SYSTEM', 'Cổng Thành tích học sinh', ?,
+          'SYSTEM', 'Cổng Thành tích học sinh', ?,
+          'SYSTEM', 'Cổng Thành tích học sinh', ?, 'SYSTEM', 'Cổng Thành tích học sinh', ?
+        )`,
+        id,
+        recordCode,
+        a.teacher.id,
+        a.teacher.teacherCode,
+        a.teacher.teacherName,
+        a.academicYear.id,
+        a.academicYear.name,
+        a.teacher.campus?.id || a.teacher.campusId,
+        a.teacher.campus?.campusCode || "",
+        a.teacher.campus?.campusName || "",
+        a.teacher.departmentRel?.id || a.teacher.departmentId || null,
+        a.teacher.departmentRel?.code || null,
+        a.teacher.departmentRel?.name || null,
+        title,
+        examLevel,
+        recognizingUnit,
+        recordedDate,
+        "Giáo viên bồi dưỡng học sinh đạt giải (tự động đồng bộ từ Cổng Kỳ thi & Thành tích học sinh).",
+        `${awardLabel} — ${studentOrTeam} (${examName})`,
+        a.id,
+        examName,
+        examLevel,
+        studentOrTeam,
+        awardLabel,
+        dedupKey,
+        nowIso,
+        nowIso,
+        nowIso,
+        nowIso
+      )
+
+      await pAny.$executeRawUnsafe(
+        `INSERT OR IGNORE INTO "teacher_achievement_history" (
+          "id", "achievementId", "action", "fromStatus", "toStatus", "reason", "actorUserId", "actorName", "actorRole", "createdAt"
+        ) VALUES (?, ?, 'CONFIRMED', NULL, 'CONFIRMED', 'Tự động đồng bộ từ Cổng Kỳ thi & Thành tích học sinh', 'SYSTEM', 'Hệ thống SSM', 'Đồng bộ tự động', ?)`,
+        `thist_${crypto.randomBytes(8).toString("hex")}`,
+        id,
+        nowIso
+      )
+
+      inserted++
+    } catch (err) {
+      console.warn("[syncAssignedStudentAchievements] skip row:", err)
+    }
+  }
+
+  return inserted
+}
+
 export async function listTeacherAchievements(
   scope: TeacherAchievementAccessScope,
   query: ListTeacherAchievementsQuery
@@ -472,6 +653,7 @@ export async function listTeacherAchievements(
   kpis: TeacherAchievementKpiSummary
 }> {
   await ensureTeacherAchievementSchema()
+  await syncAssignedStudentAchievements(query.academicYearId).catch(() => 0)
   if (!scope.canRead) {
     return {
       items: [],
@@ -1538,6 +1720,7 @@ export async function getConfirmedAchievementsForPortfolio(
   academicYearId: string
 ): Promise<TeacherAchievementItem[]> {
   await ensureTeacherAchievementSchema()
+  await syncAssignedStudentAchievements(academicYearId).catch(() => 0)
   const pAny = prisma as any
   const rows: any[] = await pAny
     .$queryRawUnsafe(
