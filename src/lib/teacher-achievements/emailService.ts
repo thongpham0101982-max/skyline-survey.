@@ -1,7 +1,6 @@
 import crypto from "crypto"
 import { prisma } from "@/lib/db"
 import { sendEmail, SKYLINE_LOGO_URL } from "@/lib/mail"
-import { resolveTtcmRecipientsForDepartment } from "@/lib/department-quality/emailService"
 import { ensureTeacherAchievementSchema } from "./schemaEnsure"
 import { syncAssignedStudentAchievements } from "./service"
 import {
@@ -99,6 +98,141 @@ export interface TtcmEmailLogItem {
 
 export function canSendTtcmNotification(scope: TeacherAchievementAccessScope): boolean {
   return scope.roleTier === "SYSTEM_QA_EXEC" || scope.roleTier === "CAMPUS_MANAGER"
+}
+
+function isStrictHeadTeacherPosition(pos?: string | null): boolean {
+  const raw = String(pos || "").trim()
+  if (!raw) return false
+  const upper = raw.toUpperCase()
+  const lower = raw.toLowerCase()
+  // Exclude deputy heads (TPCM / Tổ phó)
+  if (upper.includes("TPCM") || upper.includes("TO_PHO") || lower.includes("tổ phó")) {
+    return false
+  }
+  return (
+    upper === "TTCM" ||
+    upper === "TO_TRUONG" ||
+    upper.includes("TTCM") ||
+    lower.includes("tổ trưởng")
+  )
+}
+
+async function resolveStrictTtcmOnlyForDepartment(
+  departmentId: string,
+  campusId?: string | null
+): Promise<{
+  recipients: Array<{
+    teacherId: string
+    teacherName: string
+    email: string
+    position: string
+    campusName: string
+  }>
+  missingEmailLeaders: Array<{
+    teacherId: string
+    teacherName: string
+    position: string
+  }>
+}> {
+  const [assignments, directTeachers] = await Promise.all([
+    prisma.teacherDepartmentAssignment
+      .findMany({
+        where: { departmentId },
+        include: {
+          teacher: {
+            select: {
+              id: true,
+              teacherName: true,
+              email: true,
+              campusId: true,
+              position: true,
+              status: true,
+              campus: { select: { campusCode: true, campusName: true } },
+              user: { select: { email: true, status: true } },
+            },
+          },
+        },
+      })
+      .catch(() => []),
+    prisma.teacher
+      .findMany({
+        where: { departmentId, status: "ACTIVE" },
+        select: {
+          id: true,
+          teacherName: true,
+          email: true,
+          campusId: true,
+          position: true,
+          status: true,
+          campus: { select: { campusCode: true, campusName: true } },
+          user: { select: { email: true, status: true } },
+        },
+      })
+      .catch(() => []),
+  ])
+
+  const seenTeacherIds = new Set<string>()
+  const recipients: Array<{
+    teacherId: string
+    teacherName: string
+    email: string
+    position: string
+    campusName: string
+  }> = []
+  const missingEmailLeaders: Array<{
+    teacherId: string
+    teacherName: string
+    position: string
+  }> = []
+
+  const consider = (
+    t: {
+      id: string
+      teacherName: string
+      email: string | null
+      campusId: string
+      position: string
+      status: string
+      campus?: { campusCode: string; campusName: string } | null
+      user?: { email: string | null; status: string } | null
+    },
+    assignPosition?: string | null
+  ) => {
+    if (!t || t.status !== "ACTIVE") return
+    if (seenTeacherIds.has(t.id)) return
+    if (campusId && campusId !== "ALL" && t.campusId !== campusId) return
+    const isHead =
+      isStrictHeadTeacherPosition(assignPosition) || isStrictHeadTeacherPosition(t.position)
+    if (!isHead) return
+
+    seenTeacherIds.add(t.id)
+    const email = (t.email || t.user?.email || "").trim()
+    const posLabel = assignPosition || t.position || "TTCM"
+    if (email && email.includes("@")) {
+      recipients.push({
+        teacherId: t.id,
+        teacherName: t.teacherName,
+        email,
+        position: posLabel,
+        campusName: t.campus?.campusCode || t.campus?.campusName || "",
+      })
+    } else {
+      missingEmailLeaders.push({
+        teacherId: t.id,
+        teacherName: t.teacherName,
+        position: posLabel,
+      })
+    }
+  }
+
+  for (const a of assignments) {
+    if (a.teacher) consider(a.teacher, a.position)
+  }
+  for (const t of directTeachers) {
+    consider(t, t.position)
+  }
+
+  return { recipients, missingEmailLeaders }
 }
 
 function renderTtcmEmailHtml(params: {
@@ -222,7 +356,7 @@ function renderTtcmEmailHtml(params: {
       <!-- Body -->
       <div style="padding:22px 24px;">
         <p style="margin:0 0 12px;font-size:13.5px;line-height:1.6;">
-          Kính gửi Quý Thầy/Cô Tổ trưởng / Tổ phó chuyên môn <strong>${escapeHtml(params.departmentName)}</strong>${
+          Kính gửi Quý Thầy/Cô Tổ trưởng chuyên môn <strong>${escapeHtml(params.departmentName)}</strong>${
             params.recipientNames ? ` (${escapeHtml(params.recipientNames)})` : ""
           },
         </p>
@@ -426,23 +560,18 @@ export async function buildTtcmAchievementEmailPreview(
       else if (r.groupType === "BOI_DUONG") boiDuongCount++
     }
 
-    const recipientRes = await resolveTtcmRecipientsForDepartment(
+    const recipientRes = await resolveStrictTtcmOnlyForDepartment(
       dept.id,
       params.campusId && params.campusId !== "ALL" ? params.campusId : null
     )
 
-    const recipients = (recipientRes.recipients || []).map((r) => ({
-      teacherId: r.teacherId,
-      teacherName: r.teacherName,
-      email: r.email || "",
-      position: r.position,
-      campusName: r.campusName,
-    }))
-    const missingEmailLeaders = (recipientRes.missingRecipients || []).map((r) => ({
-      teacherId: r.teacherId,
-      teacherName: r.teacherName,
-      position: r.position,
-    }))
+    // Only include departments that actually have at least 1 active Tổ trưởng (TTCM)
+    if (recipientRes.recipients.length === 0 && recipientRes.missingEmailLeaders.length === 0) {
+      continue
+    }
+
+    const recipients = recipientRes.recipients
+    const missingEmailLeaders = recipientRes.missingEmailLeaders
 
     const sampleRecords = deptRecords.map((r) => ({
       teacherName: String(r.teacherNameSnapshot || ""),
@@ -565,6 +694,7 @@ export async function sendTtcmAchievementEmails(
     customNote?: string | null
     ccEmails?: string | null
     extraEmailsByDept?: Record<string, string>
+    selectedEmailsByDept?: Record<string, string[]>
   }
 ): Promise<{
   sentCount: number
@@ -611,9 +741,13 @@ export async function sendTtcmAchievementEmails(
       .map((e) => e.trim())
       .filter((e) => e.includes("@"))
 
-    const toEmails = Array.from(
-      new Set([...dept.recipients.map((r) => r.email).filter(Boolean), ...extraEmails])
-    )
+    const explicitPicked = params.selectedEmailsByDept?.[dept.departmentId]
+    const baseEmails =
+      Array.isArray(explicitPicked) && explicitPicked.length > 0
+        ? explicitPicked.filter((e) => e && e.includes("@"))
+        : dept.recipients.map((r) => r.email).filter(Boolean)
+
+    const toEmails = Array.from(new Set([...baseEmails, ...extraEmails]))
 
     if (toEmails.length === 0) {
       skippedCount++
