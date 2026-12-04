@@ -1046,8 +1046,8 @@ export function AchievementFormModal({
             </div>
           )}
 
-          {/* Competency & Evidence */}
-          <div className="pt-2 border-t border-[#E2E8F0] space-y-4">
+          {/* Competency */}
+          <div className="pt-2 border-t border-[#E2E8F0]">
             <div>
               <label htmlFor="ach-comp" className="block font-semibold text-slate-700 mb-1">
                 Năng lực chính đối chiếu <span className="text-rose-600">* (bắt buộc khi gửi xác nhận)</span>
@@ -1068,51 +1068,6 @@ export function AchievementFormModal({
               <p className="text-[11px] text-slate-500 mt-1">
                 Thành tích được dùng để tham chiếu năng lực trong hồ sơ giáo viên, không tự động quy đổi thành mức năng lực, xếp hạng hoặc KPI.
               </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="ach-work" className="block font-semibold text-slate-700 mb-1">
-                  {groupType === "BOI_DUONG"
-                    ? "Nội dung đóng góp bồi dưỡng"
-                    : "Phần việc thực tế đã triển khai"}
-                </label>
-                <textarea
-                  id="ach-work"
-                  rows={3}
-                  value={workSummary}
-                  onChange={(e) => setWorkSummary(e.target.value)}
-                  placeholder="Mô tả rõ vai trò, nội dung đóng góp thực tế của giáo viên..."
-                  className="w-full p-2.5 rounded-xl border border-[#E2E8F0] bg-white resize-y"
-                />
-              </div>
-              <div>
-                <label htmlFor="ach-result" className="block font-semibold text-slate-700 mb-1">
-                  Kết quả triển khai / Đối chiếu năng lực
-                </label>
-                <textarea
-                  id="ach-result"
-                  rows={3}
-                  value={resultSummary}
-                  onChange={(e) => setResultSummary(e.target.value)}
-                  placeholder="Kết quả đạt được, tác động đến học sinh, tổ chuyên môn hoặc hệ thống..."
-                  className="w-full p-2.5 rounded-xl border border-[#E2E8F0] bg-white resize-y"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="ach-evidence" className="block font-semibold text-slate-700 mb-1">
-                Đường dẫn minh chứng (tùy chọn)
-              </label>
-              <input
-                id="ach-evidence"
-                type="url"
-                value={evidenceUrl}
-                onChange={(e) => setEvidenceUrl(e.target.value)}
-                placeholder="https://... (link quyết định, giấy khen, học liệu trên Drive/OneDrive)"
-                className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] bg-white"
-              />
             </div>
           </div>
         </div>

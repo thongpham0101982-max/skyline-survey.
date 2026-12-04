@@ -1182,9 +1182,6 @@ export async function createTeacherAchievement(
 
   const workSummary = normalizeCleanText(input.workSummary) || null
   const resultSummary = normalizeCleanText(input.resultSummary) || null
-  if (input.submitImmediately && !workSummary && !resultSummary) {
-    return { error: "Vui lòng mô tả phần việc và kết quả để đối chiếu năng lực.", statusCode: 400 }
-  }
 
   const businessDedupKey = buildBusinessDedupKey({
     groupType,
@@ -1566,12 +1563,6 @@ export async function transitionTeacherAchievementStatus(
     if (!existing.primaryCompetencyCode) {
       return {
         error: "Mỗi bản ghi phải có một Năng lực chính trước khi gửi xác nhận.",
-        statusCode: 400,
-      }
-    }
-    if (!existing.workSummary && !existing.resultSummary) {
-      return {
-        error: "Vui lòng bổ sung phần việc và kết quả để đối chiếu năng lực trước khi gửi xác nhận.",
         statusCode: 400,
       }
     }
