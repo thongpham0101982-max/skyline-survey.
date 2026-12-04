@@ -419,7 +419,21 @@ export function RecognitionsTab({ data, loading, onRefresh }: RecognitionsTabPro
           open={modalOpen}
           groupType={activeGroup}
           academicYearId={data?.academicYear.id || ""}
-          teachers={data?.availableFilters.teachers || []}
+          departments={data?.availableFilters.departments || []}
+          teachers={(data?.availableFilters.teachers || []).map((t) => {
+            const ov = data?.overviewRows?.find((r) => r.teacherId === t.id)
+            return {
+              ...t,
+              departmentId: ov?.departmentId || null,
+              departmentName: ov?.departmentName || "",
+              campusName: ov?.campusName || "",
+            }
+          })}
+          defaultDepartmentId={
+            data?.filters.departmentId && data.filters.departmentId !== "ALL"
+              ? data.filters.departmentId
+              : ""
+          }
           defaultTeacherId={
             scope?.roleTier === "GV" ? scope.currentTeacherId : data?.filters.teacherId
           }
