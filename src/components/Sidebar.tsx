@@ -172,6 +172,7 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
     if (
       module === "TEACHER_PORTFOLIO" ||
       module === "TEACHER_ACHIEVEMENTS" ||
+      module === "TEACHER_ACHIEVEMENTS_LEDGER" ||
       module === "TEACHER_QUALITY_GOVERNANCE" ||
       module === "TEACHER_QUALITY_ACHIEVEMENT_DEV" ||
       module === "TEACHER_QUALITY_MONTHLY_OBS" ||
