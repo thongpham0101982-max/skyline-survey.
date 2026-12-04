@@ -30,6 +30,7 @@ import {
   type TeacherAchievementItem,
   type TeacherAssignmentCandidate,
 } from "@/lib/teacher-achievements/types"
+import { normalizeViSearch } from "@/lib/teacher-achievements/utils"
 
 export interface AchievementFormMetadata {
   scope: TeacherAchievementAccessScope
@@ -78,6 +79,8 @@ export function AchievementFormModal({
       defaultTeacherId ||
       (isTeacherOnly ? metadata.scope.actorTeacherId || "" : "")
   )
+  const [filterDeptId, setFilterDeptId] = useState<string>("ALL")
+  const [teacherQuery, setTeacherQuery] = useState<string>("")
   const [academicYearId, setAcademicYearId] = useState<string>(
     editingItem?.academicYearId || defaultAcademicYearId || metadata.academicYears[0]?.id || ""
   )
@@ -137,9 +140,11 @@ export function AchievementFormModal({
   useEffect(() => {
     if (!open) return
     setFormError(null)
+    setTeacherQuery("")
     if (editingItem) {
       setGroupType(editingItem.groupType)
       setTeacherId(editingItem.teacherId)
+      setFilterDeptId(editingItem.departmentId || "ALL")
       setAcademicYearId(editingItem.academicYearId)
       setCampusId(editingItem.campusId)
       setDepartmentId(editingItem.departmentId || "")
@@ -160,7 +165,10 @@ export function AchievementFormModal({
       setEvidenceUrl(editingItem.evidenceUrl || "")
     } else {
       setGroupType(defaultGroupType)
-      setTeacherId(defaultTeacherId || (isTeacherOnly ? metadata.scope.actorTeacherId || "" : ""))
+      const initTid = defaultTeacherId || (isTeacherOnly ? metadata.scope.actorTeacherId || "" : "")
+      setTeacherId(initTid)
+      const matchedT = metadata.teachers.find((t) => t.id === initTid)
+      setFilterDeptId(matchedT?.departmentId || "ALL")
       setAcademicYearId(defaultAcademicYearId || metadata.academicYears[0]?.id || "")
       setCampusId("")
       setDepartmentId("")
@@ -254,6 +262,23 @@ export function AchievementFormModal({
     () => studentResults.find((s) => s.id === sourceStudentAchievementId) || null,
     [studentResults, sourceStudentAchievementId]
   )
+
+  const campusCodeMap = useMemo(
+    () => new Map(metadata.campuses.map((c) => [c.id, c.campusCode])),
+    [metadata.campuses]
+  )
+
+  const filteredTeachers = useMemo(() => {
+    const q = normalizeViSearch(teacherQuery)
+    return metadata.teachers.filter((t) => {
+      if (filterDeptId !== "ALL" && t.departmentId !== filterDeptId) return false
+      if (q) {
+        const hay = normalizeViSearch(`${t.teacherCode} ${t.teacherName}`)
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
+  }, [metadata.teachers, filterDeptId, teacherQuery])
 
   // Auto-select default type & level when switching group tabs on create
   const handleGroupChange = (next: TeacherAchievementGroup) => {
@@ -460,45 +485,117 @@ export function AchievementFormModal({
             </div>
           )}
 
-          {/* Teacher & Academic Year */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label htmlFor="ach-teacher" className="block font-semibold text-slate-700 mb-1">
-                Giáo viên <span className="text-rose-600">*</span>
-              </label>
-              <select
-                id="ach-teacher"
-                value={teacherId}
-                disabled={isEdit || isTeacherOnly}
-                onChange={(e) => setTeacherId(e.target.value)}
-                className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#00A19A]/30 focus:border-[#00736E] disabled:bg-slate-50"
-              >
-                <option value="">-- Chọn giáo viên --</option>
-                {metadata.teachers.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.teacherCode} — {t.teacherName}
+          {/* Academic Year, Department & Teacher Picker */}
+          <div className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="ach-year" className="block font-semibold text-slate-700 mb-1">
+                  Năm học <span className="text-rose-600">*</span>
+                </label>
+                <select
+                  id="ach-year"
+                  value={academicYearId}
+                  disabled={isEdit}
+                  onChange={(e) => setAcademicYearId(e.target.value)}
+                  className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#00A19A]/30 focus:border-[#00736E] disabled:bg-slate-50"
+                >
+                  {metadata.academicYears.map((y) => (
+                    <option key={y.id} value={y.id}>
+                      {y.name} {y.status === "ACTIVE" ? "(Hiện hành)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="ach-dept-filter" className="block font-semibold text-slate-700 mb-1">
+                  Tổ chuyên môn
+                </label>
+                <select
+                  id="ach-dept-filter"
+                  value={filterDeptId}
+                  disabled={isEdit || isTeacherOnly}
+                  onChange={(e) => {
+                    const nextDept = e.target.value
+                    setFilterDeptId(nextDept)
+                    if (teacherId && nextDept !== "ALL") {
+                      const cur = metadata.teachers.find((t) => t.id === teacherId)
+                      if (cur && cur.departmentId !== nextDept) {
+                        setTeacherId("")
+                      }
+                    }
+                  }}
+                  className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#00A19A]/30 focus:border-[#00736E] disabled:bg-slate-50"
+                >
+                  <option value="ALL">
+                    Tất cả tổ chuyên môn ({metadata.teachers.length} GV)
                   </option>
-                ))}
-              </select>
+                  {metadata.departments.map((d) => {
+                    const cnt = metadata.teachers.filter((t) => t.departmentId === d.id).length
+                    return (
+                      <option key={d.id} value={d.id}>
+                        {d.name} ({cnt} GV)
+                      </option>
+                    )
+                  })}
+                </select>
+              </div>
             </div>
 
-            <div>
-              <label htmlFor="ach-year" className="block font-semibold text-slate-700 mb-1">
-                Năm học <span className="text-rose-600">*</span>
-              </label>
-              <select
-                id="ach-year"
-                value={academicYearId}
-                disabled={isEdit}
-                onChange={(e) => setAcademicYearId(e.target.value)}
-                className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#00A19A]/30 focus:border-[#00736E] disabled:bg-slate-50"
-              >
-                {metadata.academicYears.map((y) => (
-                  <option key={y.id} value={y.id}>
-                    {y.name} {y.status === "ACTIVE" ? "(Hiện hành)" : ""}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="ach-teacher-search" className="block font-semibold text-slate-700 mb-1">
+                  Tìm nhanh giáo viên
+                </label>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="ach-teacher-search"
+                    type="text"
+                    disabled={isEdit || isTeacherOnly}
+                    value={teacherQuery}
+                    onChange={(e) => setTeacherQuery(e.target.value)}
+                    placeholder="Nhập tên hoặc mã GV để lọc..."
+                    className="w-full h-9 pl-8 pr-3 rounded-xl border border-[#E2E8F0] bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#00A19A]/30 focus:border-[#00736E] disabled:bg-slate-50"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="ach-teacher" className="block font-semibold text-slate-700 mb-1">
+                  Giáo viên <span className="text-rose-600">*</span>
+                </label>
+                <select
+                  id="ach-teacher"
+                  value={teacherId}
+                  disabled={isEdit || isTeacherOnly}
+                  onChange={(e) => setTeacherId(e.target.value)}
+                  className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#00A19A]/30 focus:border-[#00736E] disabled:bg-slate-50"
+                >
+                  <option value="">
+                    -- Chọn giáo viên ({filteredTeachers.length} GV) --
                   </option>
-                ))}
-              </select>
+                  {teacherId &&
+                    !filteredTeachers.some((t) => t.id === teacherId) &&
+                    (() => {
+                      const cur = metadata.teachers.find((t) => t.id === teacherId)
+                      return cur ? (
+                        <option key={cur.id} value={cur.id}>
+                          {cur.teacherName} — {cur.teacherCode}
+                          {campusCodeMap.get(cur.campusId)
+                            ? ` (${campusCodeMap.get(cur.campusId)})`
+                            : ""}
+                        </option>
+                      ) : null
+                    })()}
+                  {filteredTeachers.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.teacherName} — {t.teacherCode}
+                      {campusCodeMap.get(t.campusId) ? ` (${campusCodeMap.get(t.campusId)})` : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 
