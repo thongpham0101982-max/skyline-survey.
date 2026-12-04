@@ -31,7 +31,6 @@ import {
   Grid3X3,
   Database,
   BarChart3,
-  Search,
   Trophy,
   TrendingUp,
   QrCode,
@@ -66,6 +65,7 @@ export interface AppCategoryItem {
 
 export const WORKHUB_MODULE_CODES = [
   "WORKHUB_OVERVIEW",
+  "WORKHUB_PLANS",
   "WORKHUB_KPIS",
 ] as const
 
@@ -87,6 +87,18 @@ export const APP_CATEGORIES: AppCategoryItem[] = [
         name: "Báo cáo thống kê học sinh",
         icon: FileText,
         href: "/admin/phan-tich-tong-hop/bao-cao-thong-ke-hoc-sinh",
+      },
+      {
+        code: "DEPARTMENT_TEACHER_QUALITY",
+        name: "Chất lượng tổ bộ môn phụ trách",
+        icon: Users,
+        href: "/admin/phan-tich-tong-hop/chat-luong-to-bo-mon",
+      },
+      {
+        code: "BELOW_STANDARD_PROGRESS_KPI",
+        name: "Thống kê HS dưới chuẩn & Tiến bộ",
+        icon: TrendingUp,
+        href: "/admin/phan-tich-tong-hop/thong-ke-hs-duoi-chuan",
       },
     ],
   },
@@ -127,23 +139,6 @@ export const APP_CATEGORIES: AppCategoryItem[] = [
     color: "sky",
     icon: Shield,
     modules: [
-      {
-        code: "KTDBCL_KHAO_THI_SO",
-        name: "Khảo thí Số (OMR & LMS)",
-        icon: QrCode,
-        href: "/admin/ktdbcl/khao-thi-so",
-        subModules: [
-          { code: "KTDBCL_KTS_OVERVIEW", name: "1. Tổng quan Khảo thí", href: "/admin/ktdbcl/khao-thi-so?tab=overview" },
-          { code: "KTDBCL_KTS_PERIODS", name: "2. Kỳ kiểm tra & Thi bù", href: "/admin/ktdbcl/khao-thi-so?tab=periods" },
-          { code: "KTDBCL_KTS_ASSIGNMENTS", name: "3. Phân công Khảo thí", href: "/admin/ktdbcl/khao-thi-so?tab=assignments" },
-          { code: "KTDBCL_KTS_PAPERS", name: "4. Ma trận & Hồ sơ đề", href: "/admin/ktdbcl/khao-thi-so?tab=papers" },
-          { code: "KTDBCL_KTS_SESSIONS", name: "5. Lịch & Coi kiểm tra", href: "/admin/ktdbcl/khao-thi-so?tab=sessions" },
-          { code: "KTDBCL_KTS_GRADING", name: "6. Chấm bài (OMR & LMS)", href: "/admin/ktdbcl/khao-thi-so?tab=grading" },
-          { code: "KTDBCL_KTS_RESULTS", name: "7. Kết quả & Duyệt điểm", href: "/admin/ktdbcl/khao-thi-so?tab=results" },
-          { code: "KTDBCL_KTS_REPORTS", name: "8. Báo cáo & Lưu trữ", href: "/admin/ktdbcl/khao-thi-so?tab=reports" },
-          { code: "KTDBCL_KTS_NOTIFICATIONS", name: "9. Thông báo Khảo thí", href: "/admin/ktdbcl/khao-thi-so?tab=notifications" },
-        ]
-      },
       {
         code: "KTDBCL_CONNECT",
         name: "KT&ĐBCL Connect",
@@ -355,6 +350,18 @@ export const APP_CATEGORIES: AppCategoryItem[] = [
     modules: [
       { code: "TEACHERS", name: "Quản lý Giáo viên", icon: GraduationCap, href: "/admin/teachers" },
       {
+        code: "TEACHER_PORTFOLIO",
+        name: "Hồ sơ giáo viên",
+        icon: UserCheck,
+        href: "/admin/ho-so-giao-vien",
+      },
+      {
+        code: "TEACHER_ACHIEVEMENTS",
+        name: "Quản lý kết quả, thành tích giáo viên",
+        icon: Trophy,
+        href: "/admin/thanh-tich-giao-vien",
+      },
+      {
         code: "TEACHER_QUALITY_GOVERNANCE",
         name: "Thành tích và bồi dưỡng GV",
         icon: Award,
@@ -400,16 +407,14 @@ export const APP_CATEGORIES: AppCategoryItem[] = [
     ]
   },
   {
-    id: "STUDENT_LOOKUP",
-    name: "Tra cứu Học sinh",
+    id: "STUDENTS",
+    name: "Học sinh",
     color: "teal",
-    icon: Search,
+    icon: GraduationCap,
     modules: [
-      { code: "TRA_CUU_HO_SO", name: "1. Tra cứu Hồ sơ", icon: Users, href: "/admin/tra-cuu-hoc-sinh/ho-so" },
-      { code: "TRA_CUU_KQHT", name: "2. Tra cứu Kết quả học tập", icon: FileText, href: "/admin/tra-cuu-hoc-sinh/ket-qua" },
-      { code: "TRA_CUU_XEP_LOAI", name: "3. Tra cứu Xếp loại học tập", icon: CheckCircle2, href: "/admin/tra-cuu-hoc-sinh/xep-loai" },
-      { code: "TRA_CUU_THANH_TICH", name: "4. Tra cứu Thành tích", icon: Trophy, href: "/admin/tra-cuu-hoc-sinh/thanh-tich" },
       { code: "ADMIN_STUDENT_PROFILES", name: "Hồ sơ học sinh (CV năng lực)", icon: Users, href: "/admin/ho-so-hoc-sinh?v=2.1" },
+      { code: "STUDENT_REWARDS", name: "Quản lý khen thưởng", icon: Award, href: "/admin/khen-thuong" },
+      { code: "STUDENT_HONORS", name: "Vinh danh học sinh", icon: Trophy, href: "/admin/vinh-danh-hoc-sinh" },
     ]
   },
   {
@@ -566,4 +571,3 @@ export const ALL_APP_MODULES = APP_CATEGORIES.flatMap(c => {
     return [m];
   });
 }).filter((m: any) => !!m.code);
-

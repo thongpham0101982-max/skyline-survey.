@@ -45,29 +45,69 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   try {
     const pAny = prisma as any
-    readableModules = await getRoleReadableModules(roleCode)
-    if (session?.user?.id) {
-      const subjectScope = await resolveAccountGradebookScope(session.user.id, roleCode).catch(() => null)
-      if (subjectScope?.hasExplicitSubjectAssignment) {
-        ;[
-          "KTDBCL_GRADE_REMARKS",
-          "KTDBCL_GRADE_CTQT",
-          "KTDBCL_THONG_KE_BAO_CAO",
-          "KTDBCL_TK_DIEM_TB",
-          "KTDBCL_TK_TIEN_DO",
-          "KTDBCL_TK_DUYET_MO_SO",
-          "KTDBCL_TK_PHAN_HOI",
-          "KTDBCL_PHAN_TICH_THKQ",
-          "KTDBCL_GIAM_SAT_TIEN_DO",
-          "KTDBCL_GSTD_HS_THIEU_DIEM",
-          "KTDBCL_GSTD_TINH_HINH_NHAP",
-          "KTDBCL_XUAT_BANG_DIEM",
-        ].forEach((code) => {
-          if (!readableModules.includes(code)) readableModules.push(code)
-        })
-      }
+    const currentUserId = session?.user?.id || ""
+
+    const [
+      baseReadableModules,
+      subjectScope,
+      ktdbclWeeklyAllowed,
+      pendingTaskCount,
+      teacher,
+    ] = await Promise.all([
+      getRoleReadableModules(roleCode),
+      currentUserId
+        ? resolveAccountGradebookScope(currentUserId, roleCode).catch(() => null)
+        : Promise.resolve(null),
+      isUserAuthorizedForKtdbclWeeklyReports(currentUserId || undefined, roleCode).catch(() => false),
+      pAny && pAny.workTask
+        ? pAny.workTask
+            .count({
+              where: {
+                OR: [
+                  { assignedToUserId: currentUserId, progress: { in: ["PENDING", "IN_PROGRESS"] } },
+                  { assignedToRole: roleCode, assignedToUserId: null, progress: { in: ["PENDING", "IN_PROGRESS"] } },
+                ],
+              },
+            })
+            .catch(() => 0)
+        : Promise.resolve(0),
+      currentUserId
+        ? prisma.teacher
+            .findUnique({
+              where: { userId: currentUserId },
+              select: {
+                position: true,
+                id: true,
+                departmentAssignments: { select: { position: true } },
+              },
+            })
+            .catch(() => null)
+        : Promise.resolve(null),
+    ])
+
+    readableModules = [...baseReadableModules]
+    taskCount = pendingTaskCount
+    isKtdbclWeeklyAllowed = ktdbclWeeklyAllowed
+
+    if (subjectScope?.hasExplicitSubjectAssignment) {
+      ;[
+        "KTDBCL_GRADE_REMARKS",
+        "KTDBCL_GRADE_CTQT",
+        "KTDBCL_THONG_KE_BAO_CAO",
+        "KTDBCL_TK_DIEM_TB",
+        "KTDBCL_TK_TIEN_DO",
+        "KTDBCL_TK_DUYET_MO_SO",
+        "KTDBCL_TK_PHAN_HOI",
+        "KTDBCL_PHAN_TICH_THKQ",
+        "KTDBCL_GIAM_SAT_TIEN_DO",
+        "KTDBCL_GSTD_HS_THIEU_DIEM",
+        "KTDBCL_GSTD_TINH_HINH_NHAP",
+        "KTDBCL_XUAT_BANG_DIEM",
+      ].forEach((code) => {
+        if (!readableModules.includes(code)) readableModules.push(code)
+      })
     }
-    isKtdbclWeeklyAllowed = await isUserAuthorizedForKtdbclWeeklyReports(session?.user?.id, roleCode).catch(() => false)
+
     if (isKtdbclWeeklyAllowed) {
       if (!readableModules.includes("WEEKLY_REPORTS")) readableModules.push("WEEKLY_REPORTS")
       WORKHUB_MODULE_CODES.forEach((code) => {
@@ -78,38 +118,21 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         (m) => m !== "WEEKLY_REPORTS" && !m.startsWith("WORKHUB_")
       )
     }
-    if (pAny && pAny.workTask) {
-      const currentUserId = (session?.user as any)?.id || ""
-      taskCount = await pAny.workTask.count({
-        where: {
-          OR: [
-            { assignedToUserId: currentUserId, progress: { in: ["PENDING", "IN_PROGRESS"] } },
-            { assignedToRole: roleCode, assignedToUserId: null, progress: { in: ["PENDING", "IN_PROGRESS"] } }
-          ]
-        }
-      }).catch(() => 0)
-    }
-    if (session?.user?.id) {
-      const teacher = await prisma.teacher.findUnique({
-        where: { userId: session.user.id },
-        select: {
-          position: true,
-          id: true,
-          departmentAssignments: { select: { position: true } },
-        }
-      }).catch(() => null)
-      if (teacher) {
-        hasTeacherProfile = true
-        const posUp = String(teacher.position || "").toUpperCase()
-        isTTCM =
-          posUp.includes("TTCM") ||
-          posUp.includes("TPCM") ||
-          (teacher.departmentAssignments || []).some((da: any) =>
-            ["TTCM", "TPCM", "TO_TRUONG"].includes(String(da.position || "").toUpperCase())
-          )
-        if (!readableModules.includes("DEPARTMENT_TEACHER_QUALITY")) {
-          readableModules.push("DEPARTMENT_TEACHER_QUALITY")
-        }
+
+    if (teacher) {
+      hasTeacherProfile = true
+      const posUp = String(teacher.position || "").toUpperCase()
+      isTTCM =
+        posUp.includes("TTCM") ||
+        posUp.includes("TPCM") ||
+        (teacher.departmentAssignments || []).some((da: any) =>
+          ["TTCM", "TPCM", "TO_TRUONG"].includes(String(da.position || "").toUpperCase())
+        )
+      if (!readableModules.includes("DEPARTMENT_TEACHER_QUALITY")) {
+        readableModules.push("DEPARTMENT_TEACHER_QUALITY")
+      }
+      if (isTTCM && !readableModules.includes("TEACHER_PORTFOLIO")) {
+        readableModules.push("TEACHER_PORTFOLIO")
       }
     }
   } catch (error) {
@@ -140,10 +163,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     const isSharedTaskRoute =
       currentPath.startsWith("/admin/tasks") ||
       currentPath.startsWith("/admin/phan-tich-tong-hop/chat-luong-to-bo-mon") ||
+      currentPath.startsWith("/admin/ho-so-giao-vien") ||
+      currentPath.startsWith("/admin/thanh-tich-giao-vien") ||
       (isKtdbclWeeklyAllowed &&
         (currentPath.startsWith("/admin/weekly-reports") ||
           currentPath.startsWith("/admin/workhub")))
-    const adminOnlyModules = readableModules.filter(m => !["TASKS", "WEEKLY_REPORTS", "DEPARTMENT_TEACHER_QUALITY"].includes(m) && !m.startsWith("WORKHUB_"))
+    const adminOnlyModules = readableModules.filter(m => !["TASKS", "WEEKLY_REPORTS", "DEPARTMENT_TEACHER_QUALITY", "TEACHER_PORTFOLIO", "TEACHER_ACHIEVEMENTS"].includes(m) && !m.startsWith("WORKHUB_"))
     if (adminOnlyModules.length === 0 && !isSharedTaskRoute) {
       redirect("/teacher")
     }
