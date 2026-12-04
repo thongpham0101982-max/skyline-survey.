@@ -196,7 +196,7 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
               <span className="font-semibold text-[#003B3A]">Thành tích & Bồi dưỡng GV</span>
             </div>
             <h1 className="mt-1 text-lg sm:text-xl font-bold text-[#003B3A] tracking-tight">
-              Hồ sơ Thành tích, Dự giờ & Bồi dưỡng Giáo viên theo năm học
+              Hồ sơ Thành tích & Bồi dưỡng Giáo viên theo năm học
             </h1>
           </div>
 
