@@ -186,7 +186,7 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
   return (
     <div className="min-h-screen bg-[#F8FAFC] p-4 sm:p-6 space-y-4">
       {/* Masthead */}
-      <div className="rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#003B3A] bg-white px-5 py-4 shadow-xs space-y-3">
+      <div className="rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#003B3A] bg-gradient-to-r from-white via-white to-[#F0FDFA]/80 px-5 py-4 shadow-xs space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 text-xs text-[#00736E] font-medium">
@@ -202,8 +202,8 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
 
           <div className="flex flex-wrap items-center gap-2">
             {data?.scope.roleDisplayLabel && (
-              <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-slate-700">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#008B85]" />
+              <span className="inline-flex items-center gap-1.5 rounded-xl border border-[#CCFBF1] bg-[#F0FDFA] px-3 py-1.5 text-xs font-semibold text-[#00736E]">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#00A19A]" />
                 {data.scope.roleDisplayLabel}
               </span>
             )}
@@ -211,37 +211,35 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
               type="button"
               onClick={fetchWorkspace}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-[#F8FAFC] disabled:opacity-60 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBD5E1] bg-white px-3 py-1.5 text-xs font-semibold text-[#003B3A] hover:border-[#00A19A] hover:bg-[#F0FDFA] disabled:opacity-60 transition-colors"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              <RefreshCw className={`h-3.5 w-3.5 text-[#008B85] ${loading ? "animate-spin" : ""}`} />
               Làm mới
             </button>
           </div>
         </div>
 
-        {/* 5-Screen Navigation Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#F1F5F9]">
+        {/* Navigation Tabs */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-[#E2E8F0]/80">
           {SCREEN_TABS.map((tab) => {
             const Icon = tab.icon
             const active = activeTab === tab.key
             const badge =
               tab.key === "coaching" && data
                 ? data.overviewSummary.coachingActiveCount
-                : tab.key === "monthly-observation" && data && data.monthlySummary.totalPendingForms > 0
-                  ? data.monthlySummary.totalPendingForms
-                  : null
+                : null
             return (
               <button
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors tabular-nums ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all tabular-nums ${
                   active
-                    ? "bg-[#003B3A] text-white shadow-xs"
-                    : "bg-[#F8FAFC] text-slate-600 border border-[#E2E8F0] hover:bg-[#F0FDFA] hover:text-[#00736E]"
+                    ? "bg-[#003B3A] text-white shadow-sm"
+                    : "bg-white text-slate-700 border border-[#E2E8F0] hover:border-[#00A19A] hover:bg-[#F0FDFA] hover:text-[#00736E]"
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className={`h-3.5 w-3.5 ${active ? "text-[#5EEAD4]" : "text-[#008B85]"}`} />
                 <span>{tab.label}</span>
                 {badge !== null && badge > 0 && (
                   <span
