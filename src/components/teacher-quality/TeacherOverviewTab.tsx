@@ -1,6 +1,6 @@
 "use client"
 
-import React from "react"
+import React, { useMemo, useState } from "react"
 import {
   AlertTriangle,
   Award,
@@ -38,6 +38,33 @@ function toneClass(tone: ComplianceStatusItem["tone"]): string {
   }
 }
 
+function hasObservedCount(display?: string | null): boolean {
+  const m = String(display || "").trim().match(/^(\d+)/)
+  return m ? Number(m[1]) > 0 : false
+}
+
+function hasTeacherOverviewInfo(row: TeacherOverviewRow): boolean {
+  const hasAchievementOrNps =
+    row.deptAwardCount > 0 ||
+    row.systemAwardCount > 0 ||
+    row.studentCompetitionCount > 0 ||
+    row.aiTechCount > 0 ||
+    row.totalRecognitionCount > 0 ||
+    row.npsGvcnScore !== null ||
+    row.npsGvbmScore !== null ||
+    row.npsGvcnResponses > 0 ||
+    row.npsGvbmResponses > 0
+
+  const hasObservation =
+    row.monthTaughtObserved > 0 ||
+    row.monthPendingForms > 0 ||
+    hasObservedCount(row.monthObservedDisplay)
+
+  const hasCoaching = row.coachingTotalCount > 0 || row.coachingActiveCount > 0
+
+  return hasAchievementOrNps || hasObservation || hasCoaching
+}
+
 export function TeacherOverviewTab({
   data,
   loading,
@@ -48,6 +75,10 @@ export function TeacherOverviewTab({
 }: TeacherOverviewTabProps) {
   const summary = data?.overviewSummary
   const rows = data?.overviewRows || []
+  const [showAllTeachers, setShowAllTeachers] = useState(false)
+
+  const rowsWithInfo = useMemo(() => rows.filter(hasTeacherOverviewInfo), [rows])
+  const visibleRows = showAllTeachers ? rows : rowsWithInfo
 
   return (
     <div className="space-y-4">
@@ -143,6 +174,43 @@ export function TeacherOverviewTab({
 
       {/* Sky-Line Academic Ledger Table */}
       <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+          <div className="text-slate-600">
+            {showAllTeachers ? (
+              <span>
+                Đang hiển thị toàn bộ <strong className="text-[#003B3A]">{rows.length}</strong> giáo viên theo dõi
+              </span>
+            ) : (
+              <span>
+                Chỉ hiển thị <strong className="text-[#003B3A]">{rowsWithInfo.length}</strong> / {rows.length} giáo viên có thông tin thành tích, dự giờ hoặc bồi dưỡng
+              </span>
+            )}
+          </div>
+          <div className="inline-flex p-0.5 rounded-xl bg-white border border-[#E2E8F0]">
+            <button
+              type="button"
+              onClick={() => setShowAllTeachers(false)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                !showAllTeachers
+                  ? "bg-[#003B3A] text-white"
+                  : "text-slate-600 hover:text-[#003B3A]"
+              }`}
+            >
+              Có thông tin ({rowsWithInfo.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAllTeachers(true)}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                showAllTeachers
+                  ? "bg-[#003B3A] text-white"
+                  : "text-slate-600 hover:text-[#003B3A]"
+              }`}
+            >
+              Tất cả GV ({rows.length})
+            </button>
+          </div>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead className="bg-[#003B3A] border-b border-[#003B3A]">
@@ -172,14 +240,29 @@ export function TeacherOverviewTab({
                     Đang tải hồ sơ giáo viên...
                   </td>
                 </tr>
-              ) : rows.length === 0 ? (
+              ) : visibleRows.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-12 text-center text-slate-500">
-                    Không tìm thấy giáo viên phù hợp với bộ lọc hiện tại.
+                    <div className="space-y-1.5">
+                      <div>
+                        {rows.length === 0
+                          ? "Không tìm thấy giáo viên phù hợp với bộ lọc hiện tại."
+                          : "Chưa có giáo viên nào phát sinh dữ liệu thành tích, dự giờ hoặc bồi dưỡng trong phạm vi đang chọn."}
+                      </div>
+                      {rows.length > 0 && !showAllTeachers && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAllTeachers(true)}
+                          className="text-xs font-semibold text-[#00736E] hover:underline"
+                        >
+                          Xem toàn bộ {rows.length} giáo viên
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ) : (
-                rows.map((row) => (
+                visibleRows.map((row) => (
                   <tr key={row.teacherId} className="transition-colors align-middle hover:bg-[#F8FAFC]">
                     {/* Họ tên GV + Thâm niên Sky-Line ngay sau họ tên */}
                     <td className="py-3 px-3 align-middle min-w-[240px]">
@@ -304,7 +387,7 @@ export function TeacherOverviewTab({
         </div>
         <div className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-[11px] text-slate-500 flex items-center justify-between">
           <span>Bấm vào tên giáo viên để mở Hồ sơ giáo viên theo năm học.</span>
-          <span className="tabular-nums font-medium text-slate-600">{rows.length} giáo viên</span>
+          <span className="tabular-nums font-medium text-slate-600">{visibleRows.length} giáo viên</span>
         </div>
       </div>
     </div>
