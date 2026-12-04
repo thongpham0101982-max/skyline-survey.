@@ -49,6 +49,10 @@ export const SIDEBAR_TRANSLATIONS: SidebarTranslations = {
       vi: "Quản lý kết quả, thành tích giáo viên",
       en: "Teacher Results & Achievements",
     },
+    TEACHER_ACHIEVEMENTS_LEDGER: {
+      vi: "1. Kết quả & Thành tích GV",
+      en: "1. Teacher Results & Achievements",
+    },
     TEACHER_QUALITY_GOVERNANCE: {
       vi: "Thành tích và bồi dưỡng GV",
       en: "Teacher Achievements & Development",
@@ -62,8 +66,8 @@ export const SIDEBAR_TRANSLATIONS: SidebarTranslations = {
       en: "Monthly Class Observations",
     },
     TEACHER_QUALITY_COACHING: {
-      vi: "Bồi dưỡng & Phát triển CM",
-      en: "Coaching & Professional Development",
+      vi: "2. Bồi dưỡng & Phát triển CM",
+      en: "2. Coaching & Professional Development",
     },
 
     // SYSTEM_KPIS
