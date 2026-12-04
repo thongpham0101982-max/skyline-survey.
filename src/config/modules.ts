@@ -360,18 +360,6 @@ export const APP_CATEGORIES: AppCategoryItem[] = [
         name: "Quản lý kết quả, thành tích giáo viên",
         icon: Trophy,
         href: "/admin/thanh-tich-giao-vien",
-        subModules: [
-          {
-            code: "TEACHER_ACHIEVEMENTS_LEDGER",
-            name: "1. Kết quả & Thành tích GV",
-            href: "/admin/thanh-tich-giao-vien",
-          },
-          {
-            code: "TEACHER_QUALITY_COACHING",
-            name: "2. Bồi dưỡng & Phát triển CM",
-            href: "/admin/phan-tich-tong-hop/quan-tri-chat-luong-giao-vien?section=coaching",
-          },
-        ],
       },
       {
         code: "CO_VAN_HOC_TAP",
