@@ -38,7 +38,6 @@ function getDefaultVietnamMonth(): string {
 
 function resolveInitialTab(raw?: string): TeacherQualityScreenTab {
   if (raw === "recognitions" || raw === "vinh-danh") return "recognitions"
-  if (raw === "monthly-observation" || raw === "du-gio-thang") return "monthly-observation"
   if (raw === "coaching" || raw === "boi-duong") return "coaching"
   if (raw === "reports" || raw === "bao-cao") return "reports"
   return "overview"
@@ -47,7 +46,6 @@ function resolveInitialTab(raw?: string): TeacherQualityScreenTab {
 const SCREEN_TABS: Array<{ key: TeacherQualityScreenTab; label: string; icon: any }> = [
   { key: "overview", label: "Tổng quan GV", icon: Users },
   { key: "recognitions", label: "Vinh danh & Ghi nhận", icon: Award },
-  { key: "monthly-observation", label: "Dự giờ theo tháng", icon: ClipboardCheck },
   { key: "coaching", label: "Bồi dưỡng & Phát triển CM", icon: BookOpenCheck },
   { key: "reports", label: "Báo cáo", icon: BarChart3 },
 ]
