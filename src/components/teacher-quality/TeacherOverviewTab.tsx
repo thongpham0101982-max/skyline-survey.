@@ -5,9 +5,12 @@ import {
   AlertTriangle,
   Award,
   BookOpenCheck,
+  Building2,
   CheckCircle2,
   ClipboardCheck,
   Loader2,
+  Sparkles,
+  Trophy,
   Users,
 } from "lucide-react"
 import type {
@@ -30,7 +33,7 @@ function toneClass(tone: ComplianceStatusItem["tone"]): string {
     case "emerald":
       return "bg-emerald-50 text-emerald-700 border-emerald-200"
     case "amber":
-      return "bg-amber-50 text-amber-700 border-amber-200"
+      return "bg-amber-50 text-amber-800 border-amber-200"
     case "rose":
       return "bg-rose-50 text-rose-700 border-rose-200"
     default:
@@ -38,9 +41,16 @@ function toneClass(tone: ComplianceStatusItem["tone"]): string {
   }
 }
 
+function parseObservedFraction(display?: string | null): { done: number; target: number } {
+  const s = String(display || "").trim()
+  const frac = s.match(/^(\d+)\s*\/\s*(\d+)/)
+  if (frac) return { done: Number(frac[1]), target: Number(frac[2]) }
+  const single = s.match(/^(\d+)/)
+  return { done: single ? Number(single[1]) : 0, target: 0 }
+}
+
 function hasObservedCount(display?: string | null): boolean {
-  const m = String(display || "").trim().match(/^(\d+)/)
-  return m ? Number(m[1]) > 0 : false
+  return parseObservedFraction(display).done > 0
 }
 
 function hasTeacherOverviewInfo(row: TeacherOverviewRow): boolean {
@@ -65,6 +75,16 @@ function hasTeacherOverviewInfo(row: TeacherOverviewRow): boolean {
   return hasAchievementOrNps || hasObservation || hasCoaching
 }
 
+function getInitials(name: string): string {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+  if (parts.length === 0) return "GV"
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+}
+
 export function TeacherOverviewTab({
   data,
   loading,
@@ -82,54 +102,76 @@ export function TeacherOverviewTab({
 
   return (
     <div className="space-y-4">
-      {/* Unified Ledger Summary Strip */}
+      {/* Vivid Sky-Line Academic Ledger KPI Cards */}
       {summary && (
-        <div className="grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 lg:divide-x divide-[#E2E8F0] rounded-2xl border border-[#E2E8F0] bg-white shadow-xs overflow-hidden tabular-nums">
-          <div className="p-4">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-              <Users className="h-3.5 w-3.5 text-[#008B85]" />
-              <span>Giáo viên theo dõi</span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 tabular-nums">
+          {/* Card 1: Deep Pine */}
+          <div className="rounded-2xl border border-[#E2E8F0] border-t-4 border-t-[#003B3A] bg-white p-4 shadow-xs hover:shadow-sm transition-shadow">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-semibold text-slate-600">Giáo viên theo dõi</span>
+              <div className="w-8 h-8 rounded-xl bg-[#003B3A]/10 text-[#003B3A] flex items-center justify-center shrink-0">
+                <Users className="h-4 w-4" />
+              </div>
             </div>
-            <div className="mt-1 text-xl font-bold text-[#003B3A]">{summary.totalTeachers}</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
-              Năm học {data?.academicYear.name}
+            <div className="mt-2 flex items-baseline gap-1.5">
+              <span className="text-2xl font-bold text-[#003B3A]">{summary.totalTeachers}</span>
+              <span className="text-[11px] text-slate-500">giáo viên</span>
+            </div>
+            <div className="mt-1.5 text-[11px] text-slate-500 flex items-center justify-between">
+              <span>Năm học {data?.academicYear.name}</span>
+              <span className="font-semibold text-[#00736E]">{rowsWithInfo.length} có dữ liệu</span>
             </div>
           </div>
 
-          <div className="p-4">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-              <Award className="h-3.5 w-3.5 text-[#00A19A]" />
-              <span>Vinh danh & Ghi nhận</span>
+          {/* Card 2: Brand Teal */}
+          <div className="rounded-2xl border border-[#CCFBF1] border-t-4 border-t-[#00A19A] bg-gradient-to-b from-[#F0FDFA]/60 to-white p-4 shadow-xs hover:shadow-sm transition-shadow">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-semibold text-[#00736E]">Vinh danh & Ghi nhận</span>
+              <div className="w-8 h-8 rounded-xl bg-[#00A19A]/15 text-[#00736E] flex items-center justify-center shrink-0">
+                <Award className="h-4 w-4" />
+              </div>
             </div>
-            <div className="mt-1 text-xl font-bold text-[#003B3A]">{summary.totalRecognitions}</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
+            <div className="mt-2 flex items-baseline gap-1.5">
+              <span className="text-2xl font-bold text-[#003B3A]">{summary.totalRecognitions}</span>
+              <span className="text-[11px] text-slate-500">ghi nhận</span>
+            </div>
+            <div className="mt-1.5 text-[11px] text-[#00736E] font-medium">
               {summary.dedupStudentCompetitions} kết quả HS (đã lọc trùng)
             </div>
           </div>
 
-          <div className="p-4">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Đủ định mức dự giờ</span>
+          {/* Card 3: Emerald */}
+          <div className="rounded-2xl border border-emerald-200/80 border-t-4 border-t-emerald-600 bg-gradient-to-b from-emerald-50/40 to-white p-4 shadow-xs hover:shadow-sm transition-shadow">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-semibold text-emerald-800">Đủ định mức dự giờ</span>
+              <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                <CheckCircle2 className="h-4 w-4" />
+              </div>
             </div>
-            <div className="mt-1 text-xl font-bold text-emerald-700">
-              {summary.observedCompliantCount}
+            <div className="mt-2 flex items-baseline gap-1.5">
+              <span className="text-2xl font-bold text-emerald-700">
+                {summary.observedCompliantCount}
+              </span>
+              <span className="text-[11px] text-slate-500">giáo viên</span>
             </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
-              {data?.monthLabel} · {summary.noQuotaCount} chưa có ĐM
+            <div className="mt-1.5 text-[11px] text-slate-600">
+              {data?.monthLabel} · <span className="text-slate-500">{summary.noQuotaCount} chưa có ĐM</span>
             </div>
           </div>
 
-          <div className="p-4">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-              <ClipboardCheck className="h-3.5 w-3.5 text-rose-600" />
-              <span>Chưa dự / Còn thiếu tiết</span>
+          {/* Card 4: Rose / Amber */}
+          <div className="rounded-2xl border border-rose-200/80 border-t-4 border-t-rose-600 bg-gradient-to-b from-rose-50/40 to-white p-4 shadow-xs hover:shadow-sm transition-shadow">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-semibold text-rose-800">Chưa dự / Còn thiếu tiết</span>
+              <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                <ClipboardCheck className="h-4 w-4" />
+              </div>
             </div>
-            <div className="mt-1 flex items-baseline gap-2">
+            <div className="mt-2 flex items-baseline gap-2">
               <button
                 type="button"
                 onClick={onJumpToUnobserved}
-                className="text-xl font-bold text-rose-700 hover:underline"
+                className="text-2xl font-bold text-rose-700 hover:underline"
                 title="Xem danh sách GV chưa dự giờ"
               >
                 {summary.unobservedCount}
@@ -137,35 +179,40 @@ export function TeacherOverviewTab({
               <button
                 type="button"
                 onClick={onJumpToShortfall}
-                className="text-xs font-semibold text-amber-700 hover:underline"
+                className="rounded-md bg-amber-100/80 border border-amber-200 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-200/70"
                 title="Xem danh sách GV còn thiếu tiết"
               >
                 +{summary.shortfallCount} thiếu tiết
               </button>
             </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">Bấm số để lọc nhanh</div>
+            <div className="mt-1.5 text-[11px] text-rose-700/80 font-medium">
+              Theo dõi tiến độ {data?.monthLabel}
+            </div>
           </div>
 
-          <div className="p-4">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
-              <BookOpenCheck className="h-3.5 w-3.5 text-[#008B85]" />
-              <span>Bồi dưỡng chuyên môn</span>
+          {/* Card 5: Deep Teal */}
+          <div className="rounded-2xl border border-[#E2E8F0] border-t-4 border-t-[#00736E] bg-white p-4 shadow-xs hover:shadow-sm transition-shadow">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-semibold text-[#003B3A]">Bồi dưỡng chuyên môn</span>
+              <div className="w-8 h-8 rounded-xl bg-[#00736E]/12 text-[#00736E] flex items-center justify-center shrink-0">
+                <BookOpenCheck className="h-4 w-4" />
+              </div>
             </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-xl font-bold text-[#00736E]">{summary.coachingActiveCount}</span>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-bold text-[#00736E]">{summary.coachingActiveCount}</span>
               <span className="text-[11px] text-slate-500">đang mở</span>
               {summary.coachingOverdueCount > 0 && (
                 <button
                   type="button"
                   onClick={onJumpToOverdueCoaching}
-                  className="inline-flex items-center gap-0.5 rounded bg-rose-50 border border-rose-200 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-100"
+                  className="inline-flex items-center gap-0.5 rounded-md bg-rose-50 border border-rose-200 px-1.5 py-0.5 text-[10px] font-semibold text-rose-700 hover:bg-rose-100"
                 >
                   <AlertTriangle className="h-3 w-3" />
                   {summary.coachingOverdueCount} quá hạn
                 </button>
               )}
             </div>
-            <div className="text-[11px] text-slate-500 mt-0.5">
+            <div className="mt-1.5 text-[11px] text-emerald-700 font-medium">
               {summary.coachingCompletedCount} đã hoàn thành
             </div>
           </div>
@@ -174,8 +221,9 @@ export function TeacherOverviewTab({
 
       {/* Sky-Line Academic Ledger Table */}
       <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
-          <div className="text-slate-600">
+        <div className="px-4 py-3 border-b border-[#E2E8F0] bg-gradient-to-r from-[#F0FDFA]/70 via-white to-white flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+          <div className="text-slate-700 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[#00A19A]" />
             {showAllTeachers ? (
               <span>
                 Đang hiển thị toàn bộ <strong className="text-[#003B3A]">{rows.length}</strong> giáo viên theo dõi
@@ -186,13 +234,13 @@ export function TeacherOverviewTab({
               </span>
             )}
           </div>
-          <div className="inline-flex p-0.5 rounded-xl bg-white border border-[#E2E8F0]">
+          <div className="inline-flex p-0.5 rounded-xl bg-[#F1F5F9] border border-[#E2E8F0]">
             <button
               type="button"
               onClick={() => setShowAllTeachers(false)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+              className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-all ${
                 !showAllTeachers
-                  ? "bg-[#003B3A] text-white"
+                  ? "bg-[#003B3A] text-white shadow-2xs"
                   : "text-slate-600 hover:text-[#003B3A]"
               }`}
             >
@@ -201,9 +249,9 @@ export function TeacherOverviewTab({
             <button
               type="button"
               onClick={() => setShowAllTeachers(true)}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+              className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-all ${
                 showAllTeachers
-                  ? "bg-[#003B3A] text-white"
+                  ? "bg-[#003B3A] text-white shadow-2xs"
                   : "text-slate-600 hover:text-[#003B3A]"
               }`}
             >
@@ -211,6 +259,7 @@ export function TeacherOverviewTab({
             </button>
           </div>
         </div>
+
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead className="bg-[#003B3A] border-b border-[#003B3A]">
@@ -262,132 +311,223 @@ export function TeacherOverviewTab({
                   </td>
                 </tr>
               ) : (
-                visibleRows.map((row) => (
-                  <tr key={row.teacherId} className="transition-colors align-middle hover:bg-[#F8FAFC]">
-                    {/* Họ tên GV + Thâm niên Sky-Line ngay sau họ tên */}
-                    <td className="py-3 px-3 align-middle min-w-[240px]">
-                      <div className="flex flex-wrap items-baseline gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onOpenProfile(row)}
-                          className="font-semibold text-[#003B3A] hover:text-[#008B85] hover:underline text-left"
-                        >
-                          {row.teacherName}
-                        </button>
-                        <span className="rounded-md bg-[#F0FDFA] border border-[#CCFBF1] px-1.5 py-0.5 text-[10px] font-medium text-[#00736E]">
-                          {row.seniorityLabel}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        {row.teacherCode} · {row.positions.join(", ")}
-                      </div>
-                    </td>
+                visibleRows.map((row) => {
+                  const totalAwards = row.deptAwardCount + row.systemAwardCount
+                  const obsFrac = parseObservedFraction(row.monthObservedDisplay)
+                  const obsPct =
+                    obsFrac.target > 0
+                      ? Math.min(100, Math.round((obsFrac.done / obsFrac.target) * 100))
+                      : 0
 
-                    {/* Cơ sở · Tổ CM */}
-                    <td className="py-3 px-3 align-middle min-w-[170px]">
-                      <div className="font-medium text-slate-800">{row.campusName}</div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">{row.departmentName}</div>
-                    </td>
-
-                    {/* Tóm tắt thành tích 5 nhóm */}
-                    <td className="py-3 px-3 align-middle min-w-[210px]">
-                      <div className="flex flex-wrap gap-1.5 text-[11px]">
-                        <span className="rounded-md bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 text-slate-700">
-                          Khen thưởng:{" "}
-                          <strong className="text-[#003B3A]">
-                            {row.deptAwardCount + row.systemAwardCount}
-                          </strong>
-                        </span>
-                        <span className="rounded-md bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 text-slate-700">
-                          BD HS thi:{" "}
-                          <strong className="text-[#003B3A]">{row.studentCompetitionCount}</strong>
-                        </span>
-                        <span className="rounded-md bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 text-slate-700">
-                          AI/CN: <strong className="text-[#003B3A]">{row.aiTechCount}</strong>
-                        </span>
-                      </div>
-                      {(row.npsGvcnScore !== null || row.npsGvbmScore !== null) && (
-                        <div className="mt-1 flex flex-wrap gap-2 text-[11px] text-[#00736E]">
-                          {row.npsGvcnScore !== null && (
-                            <span>
-                              NPS GVCN: <strong>{row.npsGvcnScore > 0 ? `+${row.npsGvcnScore}` : row.npsGvcnScore}</strong> ({row.npsGvcnResponses})
-                            </span>
-                          )}
-                          {row.npsGvbmScore !== null && (
-                            <span>
-                              NPS GVBM: <strong>{row.npsGvbmScore > 0 ? `+${row.npsGvbmScore}` : row.npsGvbmScore}</strong> ({row.npsGvbmResponses})
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Tình trạng dự giờ tháng */}
-                    <td className="py-3 px-3 align-middle min-w-[220px]">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span
-                          className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${toneClass(
-                            row.observingCompliance.tone
-                          )}`}
-                        >
-                          Đi dự: {row.observingCompliance.label}
-                        </span>
-                        <span className="text-[11px] text-slate-500">
-                          ({row.monthObservedDisplay})
-                        </span>
-                      </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <span
-                          className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${toneClass(
-                            row.teachingCompliance.tone
-                          )}`}
-                        >
-                          Dạy học: {row.teachingCompliance.label}
-                        </span>
-                        <span className="text-[11px] text-slate-500">
-                          ({row.monthTaughtObserved} tiết được dự)
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* Bồi dưỡng đang thực hiện */}
-                    <td className="py-3 px-3 align-middle min-w-[180px]">
-                      {row.coachingTotalCount === 0 ? (
-                        <span className="text-slate-400">Chưa có nhiệm vụ</span>
-                      ) : (
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-[#003B3A]">
-                              {row.coachingActiveCount} đang mở
-                            </span>
-                            <span className="text-slate-400">·</span>
-                            <span className="text-emerald-700 font-medium">
-                              {row.coachingCompletedCount} hoàn thành
-                            </span>
+                  return (
+                    <tr
+                      key={row.teacherId}
+                      className="transition-colors align-middle hover:bg-[#F0FDFA]/50"
+                    >
+                      {/* Họ tên GV + Avatar chữ cái đầu + Thâm niên */}
+                      <td className="py-3 px-3 align-middle min-w-[250px]">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#003B3A] to-[#00736E] text-white text-[11px] font-bold flex items-center justify-center shrink-0 shadow-2xs">
+                            {getInitials(row.teacherName)}
                           </div>
-                          {row.coachingOverdueCount > 0 && (
-                            <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 border border-rose-200 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
-                              <AlertTriangle className="h-3 w-3" />
-                              {row.coachingOverdueCount} quá hạn
-                            </span>
-                          )}
-                          {row.coachingOverdueCount === 0 && row.coachingDueSoonCount > 0 && (
-                            <span className="inline-flex items-center rounded-md bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
-                              {row.coachingDueSoonCount} sắp đến hạn
-                            </span>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => onOpenProfile(row)}
+                                className="font-bold text-[#003B3A] hover:text-[#008B85] hover:underline text-left"
+                              >
+                                {row.teacherName}
+                              </button>
+                              <span className="rounded-md bg-[#F0FDFA] border border-[#CCFBF1] px-1.5 py-0.5 text-[10px] font-semibold text-[#00736E]">
+                                {row.seniorityLabel}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-500 mt-0.5">
+                              {row.teacherCode} ·{" "}
+                              <span className="font-medium text-slate-600">
+                                {row.positions.join(", ")}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Cơ sở · Tổ CM */}
+                      <td className="py-3 px-3 align-middle min-w-[170px]">
+                        <div className="inline-flex items-center gap-1 rounded-md bg-[#003B3A]/8 border border-[#003B3A]/15 px-2 py-0.5 text-[11px] font-bold text-[#003B3A]">
+                          <Building2 className="w-3 h-3 text-[#00736E]" />
+                          <span>{row.campusName}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-600 font-medium mt-1">
+                          {row.departmentName}
+                        </div>
+                      </td>
+
+                      {/* Tóm tắt thành tích & NPS (highlight có màu khi > 0) */}
+                      <td className="py-3 px-3 align-middle min-w-[230px]">
+                        <div className="flex flex-wrap gap-1.5 text-[11px]">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-medium ${
+                              totalAwards > 0
+                                ? "bg-amber-50 border-amber-200 text-amber-900"
+                                : "bg-[#F8FAFC] border-[#E2E8F0] text-slate-400"
+                            }`}
+                          >
+                            <Award className={`w-3 h-3 ${totalAwards > 0 ? "text-amber-600" : "text-slate-300"}`} />
+                            <span>Khen thưởng:</span>
+                            <strong className={totalAwards > 0 ? "text-amber-900" : "text-slate-500"}>
+                              {totalAwards}
+                            </strong>
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-medium ${
+                              row.studentCompetitionCount > 0
+                                ? "bg-[#F0FDFA] border-[#99F6E4] text-[#003B3A]"
+                                : "bg-[#F8FAFC] border-[#E2E8F0] text-slate-400"
+                            }`}
+                          >
+                            <Trophy
+                              className={`w-3 h-3 ${
+                                row.studentCompetitionCount > 0 ? "text-[#008B85]" : "text-slate-300"
+                              }`}
+                            />
+                            <span>BD HS thi:</span>
+                            <strong
+                              className={
+                                row.studentCompetitionCount > 0 ? "text-[#00736E]" : "text-slate-500"
+                              }
+                            >
+                              {row.studentCompetitionCount}
+                            </strong>
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-medium ${
+                              row.aiTechCount > 0
+                                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                                : "bg-[#F8FAFC] border-[#E2E8F0] text-slate-400"
+                            }`}
+                          >
+                            <Sparkles
+                              className={`w-3 h-3 ${
+                                row.aiTechCount > 0 ? "text-emerald-600" : "text-slate-300"
+                              }`}
+                            />
+                            <span>AI/CN:</span>
+                            <strong className={row.aiTechCount > 0 ? "text-emerald-800" : "text-slate-500"}>
+                              {row.aiTechCount}
+                            </strong>
+                          </span>
+                        </div>
+                        {(row.npsGvcnScore !== null || row.npsGvbmScore !== null) && (
+                          <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px]">
+                            {row.npsGvcnScore !== null && (
+                              <span className="rounded-md bg-[#F0FDFA] border border-[#CCFBF1] px-2 py-0.5 text-[#00736E] font-medium">
+                                NPS GVCN:{" "}
+                                <strong>
+                                  {row.npsGvcnScore > 0 ? `+${row.npsGvcnScore}` : row.npsGvcnScore}
+                                </strong>{" "}
+                                ({row.npsGvcnResponses})
+                              </span>
+                            )}
+                            {row.npsGvbmScore !== null && (
+                              <span className="rounded-md bg-[#F0FDFA] border border-[#CCFBF1] px-2 py-0.5 text-[#00736E] font-medium">
+                                NPS GVBM:{" "}
+                                <strong>
+                                  {row.npsGvbmScore > 0 ? `+${row.npsGvbmScore}` : row.npsGvbmScore}
+                                </strong>{" "}
+                                ({row.npsGvbmResponses})
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </td>
+
+                      {/* Tình trạng dự giờ tháng + thanh tiến độ nhỏ */}
+                      <td className="py-3 px-3 align-middle min-w-[240px]">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${toneClass(
+                              row.observingCompliance.tone
+                            )}`}
+                          >
+                            Đi dự: {row.observingCompliance.label}
+                          </span>
+                          <span className="text-[11px] font-medium text-slate-600">
+                            ({row.monthObservedDisplay})
+                          </span>
+                          {obsFrac.target > 0 && (
+                            <div
+                              className="w-14 h-1.5 rounded-full bg-slate-200 overflow-hidden"
+                              title={`Hoàn thành ${obsPct}% định mức đi dự`}
+                            >
+                              <div
+                                className={`h-full rounded-full ${
+                                  obsPct >= 100
+                                    ? "bg-emerald-500"
+                                    : obsPct > 0
+                                      ? "bg-amber-500"
+                                      : "bg-rose-400"
+                                }`}
+                                style={{ width: `${obsPct}%` }}
+                              />
+                            </div>
                           )}
                         </div>
-                      )}
-                    </td>
-                  </tr>
-                ))
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${toneClass(
+                              row.teachingCompliance.tone
+                            )}`}
+                          >
+                            Dạy học: {row.teachingCompliance.label}
+                          </span>
+                          <span className="text-[11px] text-slate-500">
+                            ({row.monthTaughtObserved} tiết được dự)
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Bồi dưỡng đang thực hiện */}
+                      <td className="py-3 px-3 align-middle min-w-[180px]">
+                        {row.coachingTotalCount === 0 ? (
+                          <span className="inline-flex items-center rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1 text-[11px] text-slate-400">
+                            Chưa có nhiệm vụ
+                          </span>
+                        ) : (
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded-md bg-[#F0FDFA] border border-[#CCFBF1] px-2 py-0.5 font-semibold text-[#003B3A]">
+                                {row.coachingActiveCount} đang mở
+                              </span>
+                              <span className="rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-emerald-700 font-semibold">
+                                {row.coachingCompletedCount} xong
+                              </span>
+                            </div>
+                            {row.coachingOverdueCount > 0 && (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 border border-rose-200 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
+                                <AlertTriangle className="h-3 w-3" />
+                                {row.coachingOverdueCount} quá hạn
+                              </span>
+                            )}
+                            {row.coachingOverdueCount === 0 && row.coachingDueSoonCount > 0 && (
+                              <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                                {row.coachingDueSoonCount} sắp đến hạn
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })
               )}
             </tbody>
           </table>
         </div>
         <div className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-[11px] text-slate-500 flex items-center justify-between">
           <span>Bấm vào tên giáo viên để mở Hồ sơ giáo viên theo năm học.</span>
-          <span className="tabular-nums font-medium text-slate-600">{visibleRows.length} giáo viên</span>
+          <span className="tabular-nums font-semibold text-[#003B3A]">{visibleRows.length} giáo viên</span>
         </div>
       </div>
     </div>
