@@ -17,6 +17,7 @@ import {
   FileSpreadsheet,
   Filter,
   Loader2,
+  Mail,
   Plus,
   RefreshCw,
   Search,
@@ -44,6 +45,7 @@ import {
 } from "./AchievementFormModal"
 import { AchievementDetailDrawer } from "./AchievementDetailDrawer"
 import { AchievementImportModal } from "./AchievementImportModal"
+import { TtcmEmailNotifyModal } from "./TtcmEmailNotifyModal"
 
 interface TeacherAchievementsWorkspaceProps {
   profileBasePath?: string
@@ -74,7 +76,9 @@ export function TeacherAchievementsWorkspace({
   // Filters
   const [academicYearId, setAcademicYearId] = useState<string>("")
   const [campusId, setCampusId] = useState<string>("ALL")
-  const [departmentId, setDepartmentId] = useState<string>("ALL")
+  const [departmentId, setDepartmentId] = useState<string>(
+    () => searchParams?.get("departmentId") || "ALL"
+  )
   const [activeTab, setActiveTab] = useState<"ALL" | TeacherAchievementGroup>("ALL")
   const [statusFilter, setStatusFilter] = useState<"ALL" | TeacherAchievementStatus>("ALL")
   const [searchText, setSearchText] = useState<string>("")
@@ -108,6 +112,7 @@ export function TeacherAchievementsWorkspace({
   const [formOpen, setFormOpen] = useState(false)
   const [editingItem, setEditingItem] = useState<TeacherAchievementItem | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [emailModalOpen, setEmailModalOpen] = useState(false)
   const [detailId, setDetailId] = useState<string | null>(
     initialDetailId || searchParams?.get("detailId") || null
   )
@@ -352,6 +357,16 @@ export function TeacherAchievementsWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {(scope.roleTier === "SYSTEM_QA_EXEC" || scope.roleTier === "CAMPUS_MANAGER") && (
+            <button
+              type="button"
+              onClick={() => setEmailModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#00736E] bg-[#F0FDFA] text-[#00736E] hover:bg-[#CCFBF1]/70 text-xs font-semibold shadow-2xs transition-colors"
+            >
+              <Mail className="w-4 h-4" />
+              <span>Gửi mail TTCM</span>
+            </button>
+          )}
           {scope.canCreate && (
             <button
               type="button"
@@ -1055,6 +1070,18 @@ export function TeacherAchievementsWorkspace({
           setStatusFilter("DRAFT")
           setPage(1)
         }}
+      />
+
+      {/* TTCM Email Notification Modal */}
+      <TtcmEmailNotifyModal
+        open={emailModalOpen}
+        onClose={() => setEmailModalOpen(false)}
+        academicYearId={academicYearId}
+        academicYearName={
+          metadata.academicYears.find((y) => y.id === academicYearId)?.name || "Tất cả năm học"
+        }
+        campusId={campusId}
+        defaultDepartmentId={departmentId}
       />
     </div>
   )

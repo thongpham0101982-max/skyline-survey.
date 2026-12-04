@@ -111,6 +111,31 @@ const ACHIEVEMENT_DDL_STATEMENTS: string[] = [
     "committedAt" DATETIME
   )`,
   `CREATE INDEX IF NOT EXISTS "teacher_achievement_import_logs_actor_idx" ON "teacher_achievement_import_logs"("actorUserId", "createdAt" DESC)`,
+  `CREATE TABLE IF NOT EXISTS "teacher_achievement_email_logs" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "academicYearId" TEXT NOT NULL,
+    "academicYearName" TEXT NOT NULL,
+    "departmentId" TEXT NOT NULL,
+    "departmentName" TEXT NOT NULL,
+    "campusId" TEXT,
+    "recipientsJson" TEXT NOT NULL DEFAULT '[]',
+    "ccEmails" TEXT,
+    "subject" TEXT NOT NULL,
+    "deadlineDate" TEXT,
+    "customNote" TEXT,
+    "totalTeachersInDept" INTEGER NOT NULL DEFAULT 0,
+    "teachersWithAchievements" INTEGER NOT NULL DEFAULT 0,
+    "totalRecords" INTEGER NOT NULL DEFAULT 0,
+    "confirmedCount" INTEGER NOT NULL DEFAULT 0,
+    "pendingCount" INTEGER NOT NULL DEFAULT 0,
+    "draftCount" INTEGER NOT NULL DEFAULT 0,
+    "status" TEXT NOT NULL DEFAULT 'SENT',
+    "errorMessage" TEXT,
+    "sentById" TEXT NOT NULL,
+    "sentByName" TEXT NOT NULL,
+    "sentAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE INDEX IF NOT EXISTS "teacher_achievement_email_logs_year_idx" ON "teacher_achievement_email_logs"("academicYearId", "sentAt" DESC)`,
 ]
 
 export function resetTeacherAchievementSchemaForTest(): void {
