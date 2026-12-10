@@ -15,6 +15,11 @@ function parseSmartDate(d: any): Date | null {
   return isNaN(parsed.getTime()) ? null : parsed;
 }
 
+import {
+  isPreschoolHeightCriterion,
+  isPreschoolWeightCriterion,
+  parsePreschoolPhysicalNote,
+} from "@/lib/preschool-workflow"
 import { sendEmail } from "@/lib/mail"
 import {
   getPreschoolDevelopmentSummary,
@@ -476,16 +481,18 @@ export async function POST(req) {
       let heightStr = "Chưa đo";
       let weightStr = "Chưa đo";
 
-      const heightCrit = scores.find(s => s.criteria.code.endsWith("_01") || s.criteria.name.toLowerCase().includes("chiều cao"));
-      const weightCrit = scores.find(s => s.criteria.code.endsWith("_02") || s.criteria.name.toLowerCase().includes("cân nặng"));
+      const heightCrit = scores.find((s: any) => isPreschoolHeightCriterion(s.criteria));
+      const weightCrit = scores.find((s: any) => isPreschoolWeightCriterion(s.criteria));
 
       if (heightCrit) {
-        heightVal = parseMetricValue(heightCrit.note);
-        heightStr = heightCrit.note || "Chưa đo";
+        const parsedH = parsePreschoolPhysicalNote(heightCrit.note);
+        heightVal = parsedH.numericValue;
+        heightStr = parsedH.measureText || "Chưa đo";
       }
       if (weightCrit) {
-        weightVal = parseMetricValue(weightCrit.note);
-        weightStr = weightCrit.note || "Chưa đo";
+        const parsedW = parsePreschoolPhysicalNote(weightCrit.note);
+        weightVal = parsedW.numericValue;
+        weightStr = parsedW.measureText || "Chưa đo";
       }
 
       let bmiVal: number | null = null;
@@ -933,8 +940,8 @@ export async function POST(req) {
         CS5: { bghmn: "monghatn@skylineschool.edu.vn, ngocltb@skylineschool.edu.vn", gdcs: "trungdq1@skylineschool.edu.vn, oanhntk@skylineschool.edu.vn" },
       };
 
-      let configuredKtdbclEmails: string[] = ["ktdbcl@skylineschool.edu.vn"];
-      let ktdbclEnabled = true;
+      let configuredKtdbclEmails: string[] = [];
+      let ktdbclEnabled = false;
       let autoMergeDbStaff = true;
       let parsedPreschoolCfg: any = null;
       let parsedGeneralCfg: any = null;
@@ -965,8 +972,8 @@ export async function POST(req) {
           const list = activeCfg.ktdbclEmails
             .split(/[,;\n]+/)
             .map((s: string) => s.trim())
-            .filter((s: string) => s && s.includes("@"));
-          if (list.length > 0) configuredKtdbclEmails = list;
+            .filter((s: string) => s && s.includes("@") && s.toLowerCase() !== "ktdbcl@skylineschool.edu.vn");
+          configuredKtdbclEmails = list;
         }
       }
 
@@ -1365,6 +1372,7 @@ export async function POST(req) {
         outcome,
         admissionResult,
         approverName: student.gdcsApprovalUser || "Giám đốc Điều hành Cơ sở",
+        approvedAt: student.gdcsApprovalDate || new Date(),
         comment: student.gdcsApprovalComment || (outcome === "DAT" ? "Đồng ý tiếp nhận theo đề xuất của BGH Mầm non." : "Cần trao đổi thêm với Phụ huynh."),
         campusStr,
         campusCode,
@@ -1401,6 +1409,7 @@ export async function POST(req) {
         student,
         decision,
         approverName: student.bghApprovalUser || "BGH / Nhóm trưởng Mầm non",
+        approvedAt: student.bghApprovalDate || new Date(),
         comment:
           student.bghApprovalComment ||
           (decision === "DE_XUAT_DAT"
@@ -1466,13 +1475,7 @@ export async function POST(req) {
         checked: true
       });
 
-      // 2. Add Default Ban Khảo thí
-      recipients.push({
-        name: "Ban Khảo thí Hệ thống",
-        email: "ktdbcl@skylineschool.edu.vn",
-        role: "BGH",
-        checked: true
-      });
+      // 2. Không thêm hòm thư chung Ban KT&ĐBCL (ktdbcl@skylineschool.edu.vn) vào danh sách nhận email xét duyệt
 
             // 3. Add all active teachers from the same campus (Email nhận thông báo)
       if (campus) {
@@ -1899,9 +1902,9 @@ export async function POST(req) {
           recipients.push(tuVanEmail);
         }
 
-        // 2. Add Default Ban Khảo thí
+        // 2. Không đổ email về hòm thư chung ktdbcl@skylineschool.edu.vn
         if (roles.includes("BGH")) {
-          recipients.push("ktdbcl@skylineschool.edu.vn");
+          // Bỏ qua hòm thư chung ktdbcl@skylineschool.edu.vn
         }
 
         // 3. Add Tổ / Môn dạy (Teacher department)
@@ -2405,12 +2408,20 @@ export async function PUT(req) {
 
 export async function DELETE(req) {
   try {
+    const session = await auth();
+    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const role = String((session.user as any)?.role || "").toUpperCase().trim();
+    if (["PARENT", "STUDENT"].includes(role)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
     const ids = searchParams.get("ids");
     
     if (ids) {
-      const idArr = ids.split(",");
+      const idArr = ids.split(",").map(s => s.trim()).filter(Boolean);
+      if (idArr.length === 0) return NextResponse.json({ error: "Missing ids" }, { status: 400 });
       await (prisma as any).preschoolInputAssessmentStudent.deleteMany({ where: { id: { in: idArr } } });
       return NextResponse.json({ success: true, count: idArr.length });
     }
@@ -2426,7 +2437,11 @@ export async function DELETE(req) {
 export async function PATCH(req: any) {
   try {
     const session = await auth();
-    if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const role = String((session.user as any)?.role || "").toUpperCase().trim();
+    if (["PARENT", "STUDENT"].includes(role)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const body = await req.json();
     const { action, ids, targetPeriodId, targetBatchId } = body;

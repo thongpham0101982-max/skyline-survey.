@@ -22,6 +22,7 @@ import {
   isBmKtdbclTemplate,
   BM_SHEET_STATUS_OPTIONS,
 } from "@/lib/pvdh/constants";
+import { DateInput } from "@/components/ui/date-input"
 
 interface PvdhTemplateConfigPanelProps {
   campuses?: any[];
@@ -658,8 +659,7 @@ export function PvdhTemplateConfigPanel({
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Hiệu lực từ</label>
-                <input
-                  type="date"
+                <DateInput
                   value={editFrom}
                   disabled={!canManage || isImmutable}
                   onChange={(e) => setEditFrom(e.target.value)}
@@ -668,8 +668,7 @@ export function PvdhTemplateConfigPanel({
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Đến ngày</label>
-                <input
-                  type="date"
+                <DateInput
                   value={editTo}
                   disabled={!canManage || isImmutable}
                   onChange={(e) => setEditTo(e.target.value)}

@@ -1,21 +1,12 @@
 "use client"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo } from "react"
+import Link from "next/link"
 import { useSearchParams, useRouter } from "next/navigation"
-import { GraduationCap, Baby, AlertCircle, Mail, Settings } from "lucide-react"
+import { AlertCircle, ClipboardList } from "lucide-react"
 import { XetDuyetK12Client } from "./k12-client"
 import { XetDuyetMamNonClient } from "./mam-non-client"
-import {
-  EmailRoutingConfigModal,
-  parseSavedEmailRoutingConfig,
-  type EmailRoutingConfigData
-} from "./EmailRoutingConfigModal"
-import {
-  isSuperAdminRole,
-  isKtdbclEntranceRole,
-  isGdcsOrBghEntranceRole,
-  isGiaoVuEntranceRole,
-  isTuVanEntranceRole,
-} from "@/lib/entrance-progress/constants"
+import { EntranceLevelSwitcher } from "@/components/entrance/EntranceLevelSwitcher"
+import { resolveEntrancePermissions } from "@/lib/entrance-progress/permissions"
 
 interface Props {
   academicYears: any[]
@@ -58,30 +49,13 @@ export function XetDuyetKetQuaClient({
   const router = useRouter()
   const tabParam = searchParams?.get("tab")
 
-  const userRole = (currentUser?.role || "").toUpperCase().trim()
-  const isAdmin = isSuperAdminRole(userRole) || isKtdbclEntranceRole(userRole)
-  const isBghPreschoolRole = ["BGH_MN", "BGH MN", "BGH_MAM_NON", "BGH MẦM NON", "BGH MÂM NON"].includes(userRole)
-  const isGdcsRole = isGdcsOrBghEntranceRole(userRole) && !isBghPreschoolRole
-  const isGiaoVuRole = isGiaoVuEntranceRole(userRole)
-  const isReadOnlyViewer = isGiaoVuRole || isTuVanEntranceRole(userRole)
-
-  // Kiểm tra quyền truy cập chi tiết
-  const hasK12 = isAdmin || isGdcsRole || isGiaoVuRole || rolePermissions.some(p => p.canRead && (
-    p.module === "INPUT_ASSESSMENTS_REPORTS" ||
-    p.module === "XDKQ_K12" ||
-    p.module === "XET_DUYET_K12" ||
-    p.module === "XET_DUYET_KET_QUA"
-  ))
-  const hasPreschool = isAdmin || 
-                        isBghPreschoolRole ||
-                        isGdcsRole ||
-                        isGiaoVuRole ||
-                        rolePermissions.some(p => p.canRead && (
-                          p.module === "XDKQ_MAM_NON" ||
-                          p.module === "XET_DUYET_MAM_NON" ||
-                          p.module === "XET_DUYET_KET_QUA" ||
-                          p.module === "PRESCHOOL_INPUT_ASSESSMENTS"
-                        ))
+  const entrancePerms = useMemo(
+    () => resolveEntrancePermissions(currentUser?.role, rolePermissions),
+    [currentUser?.role, rolePermissions]
+  )
+  const isReadOnlyViewer = entrancePerms.isReadOnlyApproval
+  const hasK12 = entrancePerms.canViewApproval && entrancePerms.canAccessK12
+  const hasPreschool = entrancePerms.canViewApproval && entrancePerms.canAccessPreschool
 
   const isPreschoolParam = tabParam === "preschool" || tabParam === "mam-non"
 
@@ -92,10 +66,6 @@ export function XetDuyetKetQuaClient({
     : hasK12 ? "k12" : (hasPreschool ? "preschool" : null)
 
   const [activeTab, setActiveTab] = useState<"k12" | "preschool" | null>(defaultTab)
-  const [isEmailRoutingModalOpen, setIsEmailRoutingModalOpen] = useState(false)
-  const [emailRoutingConfig, setEmailRoutingConfig] = useState<EmailRoutingConfigData>(() =>
-    parseSavedEmailRoutingConfig(configs)
-  )
 
   useEffect(() => {
     if ((tabParam === "preschool" || tabParam === "mam-non") && hasPreschool && activeTab !== "preschool") {
@@ -156,44 +126,29 @@ export function XetDuyetKetQuaClient({
               Chế độ theo dõi (Chỉ xem)
             </span>
           )}
-          {activeTab === "preschool" && !isReadOnlyViewer && (
-            <button
-              type="button"
-              onClick={() => setIsEmailRoutingModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#003B3A] bg-[#F0FDFA] border border-[#CCFBF1] hover:bg-[#CCFBF1]/70 transition-colors cursor-pointer whitespace-nowrap"
-              title="Thiết lập cấu hình gửi email thông báo xét duyệt đến GĐCS, Tư vấn Cơ sở, Giáo vụ Cơ sở & Ban KT&ĐBCL"
+          {((activeTab === "k12" && hasK12) || (activeTab === "preschool" && hasPreschool)) && (
+            <Link
+              href={activeTab === "preschool" ? "/admin/ket-qua-khao-sat?tab=preschool" : "/admin/ket-qua-khao-sat?tab=general"}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#003B3A] bg-[#F0FDFA] border border-[#99F6E4] hover:bg-[#CCFBF1] transition-colors whitespace-nowrap"
+              title={
+                activeTab === "preschool"
+                  ? "Mở bảng tra cứu kết quả theo đợt, danh sách khảo sát lại và theo dõi nhập học Mầm non"
+                  : "Mở bảng tra cứu kết quả theo đợt, danh sách khảo sát lại và theo dõi nhập học K-12"
+              }
             >
-              <Settings className="w-3.5 h-3.5 text-[#008B85]" />
-              <span>Cấu hình gửi email</span>
-            </button>
+              <ClipboardList className="w-3.5 h-3.5 text-[#008B85]" />
+              <span>KQ theo đợt, KS lại &amp; Nhập học</span>
+            </Link>
           )}
 
-          {hasK12 && hasPreschool && (
-            <div className="flex w-full sm:w-auto p-1 bg-[#F8FAFC] rounded-xl gap-1 shrink-0 border border-[#E2E8F0]">
-              <button
-                onClick={() => handleTabChange("k12")}
-                className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap ${
-                  activeTab === "k12"
-                    ? "bg-[#003B3A] text-white shadow-2xs"
-                    : "text-slate-600 hover:text-[#003B3A] hover:bg-white"
-                }`}
-              >
-                <GraduationCap className={`w-3.5 h-3.5 ${activeTab === "k12" ? "text-[#00A19A]" : "text-slate-500"}`} />
-                <span>Phổ thông K-12</span>
-              </button>
-              <button
-                onClick={() => handleTabChange("preschool")}
-                className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap ${
-                  activeTab === "preschool"
-                    ? "bg-[#003B3A] text-white shadow-2xs"
-                    : "text-slate-600 hover:text-[#003B3A] hover:bg-white"
-                }`}
-              >
-                <Baby className={`w-3.5 h-3.5 ${activeTab === "preschool" ? "text-[#00A19A]" : "text-slate-500"}`} />
-                <span>Bậc Mầm non</span>
-              </button>
-            </div>
-          )}
+          <EntranceLevelSwitcher
+            activeLevel={activeTab === "preschool" ? "preschool" : "k12"}
+            onChange={handleTabChange}
+            canAccessK12={hasK12}
+            canAccessPreschool={hasPreschool}
+            k12Label="Phổ thông K-12"
+            preschoolLabel="Bậc Mầm non"
+          />
         </div>
       </header>
 
@@ -231,18 +186,6 @@ export function XetDuyetKetQuaClient({
           />
         )}
       </div>
-
-      {/* Modal cấu hình gửi email dùng chung cho cả K-12 & Mầm non */}
-      <EmailRoutingConfigModal
-        isOpen={isEmailRoutingModalOpen}
-        onClose={() => setIsEmailRoutingModalOpen(false)}
-        config={emailRoutingConfig}
-        onSaved={(newCfg) => setEmailRoutingConfig(newCfg)}
-        campuses={campuses}
-        teachers={teachers}
-        gdcsUsers={gdcsUsers}
-        giaoVuCSUsers={giaoVuCSUsers}
-      />
     </div>
   )
 }

@@ -6,7 +6,7 @@ export default auth((req) => {
   const { pathname } = req.nextUrl
   
     if (
-    pathname.toLowerCase().includes('hocsinh') ||
+    pathname.toLowerCase().startsWith('/hocsinh') ||
     pathname.startsWith('/alumni') ||
     pathname === '/offline' ||
     pathname === '/sw.js' ||

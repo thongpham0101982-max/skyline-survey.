@@ -122,7 +122,7 @@ export function MysticCardDeckModal({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-black uppercase tracking-widest text-amber-300 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/30">
+                <span className="text-[11px] font-black text-amber-300 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/30">
                   Game Hóa Sư Phạm
                 </span>
                 <span className="text-xs text-teal-200/70 font-medium">Bốc thẻ định mệnh</span>
@@ -192,7 +192,7 @@ export function MysticCardDeckModal({
                   rarityBadge = "Đột Phá"
                   rarityPoints = "+120 IP"
                 } else if (card.rarityTier === "EPIC_AI" || card.isAiChallenge) {
-                  rarityColor = "from-teal-600/20 to-fuchsia-900/40 border-teal-500/40 text-teal-700"
+                  rarityColor = "from-teal-600/20 to-teal-900/40 border-teal-500/40 text-teal-700"
                   rarityBadge = "Huyền Thoại AI"
                   rarityPoints = "+150 IP"
                 }
@@ -216,7 +216,7 @@ export function MysticCardDeckModal({
                         <div className="w-16 h-16 rounded-2xl bg-teal-500/10 border border-teal-400/30 flex items-center justify-center text-amber-300 mb-4 shadow-[0_0_15px_rgba(245,158,11,0.15)] group-hover:scale-110 transition-transform">
                           <Sparkles className="w-8 h-8" />
                         </div>
-                        <span className="text-[11px] font-black uppercase tracking-widest text-teal-300/80 mb-1">
+                        <span className="text-[11px] font-black text-teal-300/80 mb-1">
                           Lá Bài #{idx + 1}
                         </span>
                         <h4 className="text-base font-bold text-white mb-2">Thẻ Bài Đổi Mới</h4>

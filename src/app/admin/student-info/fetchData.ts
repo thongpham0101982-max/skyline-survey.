@@ -1,7 +1,15 @@
 import { prisma } from "@/lib/db"
 import { getDefaultAcademicYear } from "@/lib/academicYear"
 import { auth } from "@/lib/auth"
-import { suggestPreschoolForm, PRESCHOOL_FORM_REGISTRY } from "@/lib/preschool-workflow"
+import {
+  PRESCHOOL_FORM_REGISTRY,
+  isPreschoolHeightCriterion,
+  isPreschoolPhysicalCriterion,
+  isPreschoolWeightCriterion,
+  parsePreschoolPhysicalNote,
+  resolvePreschoolAdmissionResult,
+  suggestPreschoolForm,
+} from "@/lib/preschool-workflow"
 
 export async function fetchStudentInfoPageData(options?: {
   pageMode?: "danh-sach" | "ket-qua";
@@ -24,6 +32,7 @@ export async function fetchStudentInfoPageData(options?: {
   let academicYears: any[] = [];
   let campuses: any[] = [];
   let giaoVuCSUsers: any[] = [];
+  let nhomTruongUsers: any[] = [];
   let teachers: any[] = [];
   let departments: any[] = [];
 
@@ -69,6 +78,7 @@ export async function fetchStudentInfoPageData(options?: {
         academicYearsResult,
         campusesResult,
         giaoVuCSUsersResult,
+        nhomTruongUsersResult,
         departmentsResult,
         teachersResult,
         examBoardUsersResult,
@@ -91,8 +101,36 @@ export async function fetchStudentInfoPageData(options?: {
           orderBy: { campusName: "asc" }
         }).catch(() => []) : Promise.resolve([]),
         !isKetQuaMode && pAny.user ? pAny.user.findMany({
-          where: { role: { in: ["GĐ_CS", "GIAO_VU", "GDCS", "GIAO_VU_CS"] } },
+          where: {
+            status: "ACTIVE",
+            role: { in: ["GĐ_CS", "GIAO_VU", "GDCS", "GIAO_VU_CS"] },
+            OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }]
+          },
           select: { id: true, fullName: true }
+        }).catch(() => []) : Promise.resolve([]),
+        !isKetQuaMode && pAny.user ? pAny.user.findMany({
+          where: {
+            status: "ACTIVE",
+            AND: [
+              { OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }] },
+              {
+                OR: [
+                  { role: { in: ["BGH_MN", "BGH MN", "NHOM_TRUONG_MN", "NHOM_TRUONG", "NHOM_TRUONG_CM", "BGH_MAM_NON"] } },
+                  { email: { in: ["yenlth@skylineschool.edu.vn", "yendhb@skylineschool.edu.vn", "thanhmaitt@skylineschool.edu.vn", "quyenlth@skylineschool.edu.vn", "chault@skylineschool.edu.vn", "monghatn@skylineschool.edu.vn", "ngocltb@skylineschool.edu.vn"] } },
+                  { teacher: { email: { in: ["yenlth@skylineschool.edu.vn", "yendhb@skylineschool.edu.vn", "thanhmaitt@skylineschool.edu.vn", "quyenlth@skylineschool.edu.vn", "chault@skylineschool.edu.vn", "monghatn@skylineschool.edu.vn", "ngocltb@skylineschool.edu.vn"] } } }
+                ]
+              }
+            ]
+          },
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            role: true,
+            campusAssignments: { select: { campusId: true } },
+            teacher: { select: { email: true, campusId: true } }
+          },
+          orderBy: { fullName: "asc" }
         }).catch(() => []) : Promise.resolve([]),
         !isKetQuaMode && pAny.department ? pAny.department.findMany({
           where: { status: "ACTIVE" }, orderBy: { name: "asc" }
@@ -118,11 +156,21 @@ export async function fetchStudentInfoPageData(options?: {
           orderBy: { teacherName: "asc" }
         }).catch(() => []) : Promise.resolve([]),
         !isKetQuaMode && pAny.user ? pAny.user.findMany({
-          where: { role: { in: ["KT_DBCL", "KHAO_THI", "ĐBCL", "DBCL", "ADMIN"] } },
+          where: {
+            status: "ACTIVE",
+            role: { in: ["KT_DBCL", "KHAO_THI", "ĐBCL", "DBCL", "ADMIN"] },
+            OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }]
+          },
           select: { id: true, fullName: true }
         }).catch(() => []) : Promise.resolve([]),
         !isKetQuaMode && pAny.user ? pAny.user.findMany({
-          where: { OR: [{ role: { in: ["GDCS", "GĐCS", "GD_CS", "GĐ_CS", "gdcs", "gđcs", "gđ_cs", "gd_cs"] } }, { teacher: { position: { in: ["GĐCS", "GDCS", "GĐ_CS", "GD_CS"] } } }, { teacher: { positions: { contains: "GĐCS" } } }, { teacher: { positions: { contains: "GDCS" } } }] },
+          where: {
+            status: "ACTIVE",
+            AND: [
+              { OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }] },
+              { OR: [{ role: { in: ["GDCS", "GĐCS", "GD_CS", "GĐ_CS", "gdcs", "gđcs", "gđ_cs", "gd_cs"] } }, { teacher: { position: { in: ["GĐCS", "GDCS", "GĐ_CS", "GD_CS"] } } }, { teacher: { positions: { contains: "GĐCS" } } }, { teacher: { positions: { contains: "GDCS" } } }] }
+            ]
+          },
           select: { id: true, fullName: true, email: true }
         }).catch(() => []) : Promise.resolve([]),
         pAny.assessmentSubject ? pAny.assessmentSubject.findMany({
@@ -158,6 +206,16 @@ export async function fetchStudentInfoPageData(options?: {
       academicYears = academicYearsResult;
       campuses = campusesResult;
       giaoVuCSUsers = giaoVuCSUsersResult;
+      nhomTruongUsers = (nhomTruongUsersResult || []).map((u: any) => ({
+        id: u.id,
+        fullName: u.fullName,
+        email: (u.teacher?.email && u.teacher.email.includes("@")) ? u.teacher.email : (u.email || ""),
+        role: u.role,
+        campusIds: Array.from(new Set([
+          ...((u.campusAssignments || []).map((a: any) => a.campusId).filter(Boolean)),
+          ...(u.teacher?.campusId ? [u.teacher.campusId] : [])
+        ]))
+      }));
       departments = departmentsResult;
       teachers = teachersResult;
       examBoardUsers = examBoardUsersResult;
@@ -241,21 +299,36 @@ export async function fetchStudentInfoPageData(options?: {
               })
         ]);
 
-        // Enrich preschoolStudents with Tên biểu mẫu khảo sát & tiêu chí Đạt / Chưa thể hiện / Không đạt
+        // Enrich preschoolStudents with Tên biểu mẫu khảo sát, Y tế B4A, B5/B4B (loại trừ Chiều cao/Cân nặng khỏi Đạt/Chưa thể hiện), Tâm lý & Xét duyệt
         if (!isDanhSachMode && preschoolStudents.length > 0) {
           const psIds = preschoolStudents.map((s: any) => s.id);
           const [psDevScores, psRoundRows] = await Promise.all([
             pAny.preschoolDevScore
               ? pAny.preschoolDevScore.findMany({
                   where: { studentId: { in: psIds } },
-                  select: { studentId: true, result: true },
+                  select: {
+                    studentId: true,
+                    result: true,
+                    note: true,
+                    criteria: {
+                      select: {
+                        code: true,
+                        name: true,
+                        area: { select: { code: true, name: true } },
+                      },
+                    },
+                  },
                 }).catch(() => [])
               : Promise.resolve([]),
             (async () => {
               try {
                 const placeholders = psIds.map(() => "?").join(",");
                 return await prisma.$queryRawUnsafe<any[]>(
-                  `SELECT "studentId", "roundNumber", "formCode", "suggestedFormCode"
+                  `SELECT "studentId", "roundNumber", "roundType", "formCode", "suggestedFormCode",
+                          "heightCm", "weightKg", "bmi", "physicalStatus", "medicalCheckedAt",
+                          "teacherSubmittedAt", "criteriaPayloadJson", "experienceObservation",
+                          "psychologyPayloadJson", "psychologistSubmittedAt", "msTeamsReported",
+                          "reviewDecision", "gdcsDecision"
                    FROM "PreschoolAssessmentRound"
                    WHERE "studentId" IN (${placeholders})
                    ORDER BY "roundNumber" ASC`,
@@ -267,9 +340,35 @@ export async function fetchStudentInfoPageData(options?: {
             })(),
           ]);
 
-          const scoreAggByStudent: Record<string, { total: number; dat: number; chuaTheHien: number; khongDat: number }> = {};
+          const scoreAggByStudent: Record<string, {
+            total: number;
+            dat: number;
+            chuaTheHien: number;
+            khongDat: number;
+            heightCm: number | null;
+            weightKg: number | null;
+          }> = {};
           for (const sc of psDevScores || []) {
-            const agg = scoreAggByStudent[sc.studentId] || { total: 0, dat: 0, chuaTheHien: 0, khongDat: 0 };
+            const agg = scoreAggByStudent[sc.studentId] || {
+              total: 0,
+              dat: 0,
+              chuaTheHien: 0,
+              khongDat: 0,
+              heightCm: null,
+              weightKg: null,
+            };
+            if (isPreschoolHeightCriterion(sc.criteria)) {
+              const { numericValue } = parsePreschoolPhysicalNote(sc.note);
+              if (numericValue != null) agg.heightCm = numericValue;
+              scoreAggByStudent[sc.studentId] = agg;
+              continue;
+            }
+            if (isPreschoolWeightCriterion(sc.criteria)) {
+              const { numericValue } = parsePreschoolPhysicalNote(sc.note);
+              if (numericValue != null) agg.weightKg = numericValue;
+              scoreAggByStudent[sc.studentId] = agg;
+              continue;
+            }
             agg.total += 1;
             if (sc.result === "DAT") agg.dat += 1;
             else if (sc.result === "KHONG_DAT") agg.khongDat += 1;
@@ -283,7 +382,14 @@ export async function fetchStudentInfoPageData(options?: {
           }
 
           preschoolStudents = preschoolStudents.map((s: any) => {
-            const agg = scoreAggByStudent[s.id] || { total: 0, dat: 0, chuaTheHien: 0, khongDat: 0 };
+            const agg = scoreAggByStudent[s.id] || {
+              total: 0,
+              dat: 0,
+              chuaTheHien: 0,
+              khongDat: 0,
+              heightCm: null,
+              weightKg: null,
+            };
             const rnd = roundByStudent[s.id] || null;
             const sug = suggestPreschoolForm({
               dateOfBirth: s.dateOfBirth,
@@ -292,15 +398,82 @@ export async function fetchStudentInfoPageData(options?: {
             });
             const formCode = rnd?.formCode || rnd?.suggestedFormCode || sug.suggestedFormCode;
             const formDef = PRESCHOOL_FORM_REGISTRY[formCode];
+
+            // Fallback sang criteriaPayloadJson khi PreschoolDevScore chưa có dữ liệu
+            let totalScored = agg.total;
+            let datCount = agg.dat;
+            let chuaTheHienCount = agg.chuaTheHien;
+            let khongDatCount = agg.khongDat;
+            if (totalScored === 0 && rnd?.criteriaPayloadJson) {
+              try {
+                const parsed = JSON.parse(rnd.criteriaPayloadJson);
+                const list = Array.isArray(parsed?.criteria) ? parsed.criteria : [];
+                for (const c of list) {
+                  if (isPreschoolPhysicalCriterion({ code: c.code, name: c.name, area: c.area })) continue;
+                  if (!c.result) continue;
+                  totalScored += 1;
+                  if (c.result === "DAT" || c.result === "Đạt") datCount += 1;
+                  else if (c.result === "KHONG_DAT" || c.result === "Không đạt") khongDatCount += 1;
+                  else chuaTheHienCount += 1;
+                }
+              } catch {}
+            }
+
+            const effHeight = rnd?.heightCm != null ? Number(rnd.heightCm) : agg.heightCm;
+            const effWeight = rnd?.weightKg != null ? Number(rnd.weightKg) : agg.weightKg;
+            const effBmi =
+              rnd?.bmi != null
+                ? Number(rnd.bmi)
+                : effHeight && effWeight && effHeight > 0
+                  ? Math.round((effWeight / Math.pow(effHeight / 100, 2)) * 10) / 10
+                  : null;
+
+            const effAdmissionResult =
+              s.admissionResult && s.admissionResult !== "Chưa duyệt"
+                ? s.admissionResult
+                : (s.gdcsApprovalStatus || rnd?.gdcsDecision)
+                  ? resolvePreschoolAdmissionResult({
+                      bghStatus: s.bghApprovalStatus || rnd?.reviewDecision,
+                      gdcsStatus: s.gdcsApprovalStatus || rnd?.gdcsDecision,
+                    })
+                  : s.admissionResult || "";
+
+            const hasHealthCheck = Boolean(rnd?.medicalCheckedAt || (effHeight && effWeight));
+            const hasAnyResult = Boolean(
+              totalScored > 0 ||
+                hasHealthCheck ||
+                rnd?.teacherSubmittedAt ||
+                rnd?.experienceObservation ||
+                rnd?.psychologistSubmittedAt ||
+                s.devAssessmentResult ||
+                s.probationaryResult ||
+                s.probationaryBghStatus ||
+                s.trialPsychologyConclusion
+            );
+
             return {
               ...s,
+              admissionResult: effAdmissionResult,
               devScoreSummary: {
-                totalScored: agg.total,
-                datCount: agg.dat,
-                chuaTheHienCount: agg.chuaTheHien,
-                khongDatCount: agg.khongDat,
+                totalScored,
+                datCount,
+                chuaTheHienCount,
+                khongDatCount,
+                pctDat: totalScored > 0 ? Math.round((datCount / totalScored) * 100) : 0,
                 formCode,
                 formTitle: formDef?.shortTitle || formCode,
+                heightCm: effHeight,
+                weightKg: effWeight,
+                bmi: effBmi,
+                physicalStatus: rnd?.physicalStatus || null,
+                hasHealthCheck,
+                teacherSubmittedAt: rnd?.teacherSubmittedAt || null,
+                experienceObservation: rnd?.experienceObservation || null,
+                reviewDecision: rnd?.reviewDecision || s.bghApprovalStatus || null,
+                gdcsDecision: rnd?.gdcsDecision || s.gdcsApprovalStatus || null,
+                psychologistSubmittedAt: rnd?.psychologistSubmittedAt || null,
+                msTeamsReported: Boolean(rnd?.msTeamsReported),
+                hasAnyResult,
               },
             };
           });
@@ -367,6 +540,7 @@ export async function fetchStudentInfoPageData(options?: {
     academicYears: safeJson(academicYears),
     examBoardUsers: safeJson(examBoardUsers),
     giaoVuCSUsers: safeJson(giaoVuCSUsers),
+    nhomTruongUsers: safeJson(nhomTruongUsers),
     gdcsUsers: safeJson(gdcsUsers),
     subjects: safeJson(subjects),
     allSubjects: safeJson(allSubjects),

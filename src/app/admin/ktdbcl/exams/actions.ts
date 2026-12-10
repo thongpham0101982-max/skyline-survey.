@@ -36,6 +36,19 @@ async function verifyPermission(actionType: "create" | "update" | "delete") {
   throw new Error("Forbidden: Bạn không có quyền thực hiện thao tác này trên Kỳ thi.")
 }
 
+async function resolveActorName(userId: string): Promise<string | null> {
+  if (!userId) return null
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { fullName: true, email: true },
+    })
+    return user?.fullName || user?.email || userId
+  } catch {
+    return userId
+  }
+}
+
 function getYearCodePrefix(yearName?: string | null) {
   const m = (yearName || "").match(/(\d{4})/)
   const yearSuffix = m ? m[1].slice(-2) : String(new Date().getFullYear()).slice(-2)
@@ -193,6 +206,7 @@ export async function createExamAction(data: {
     },
   })
 
+  revalidatePath("/admin/ktdbcl/dashboard")
   revalidatePath("/admin/ktdbcl/exams")
   revalidatePath("/admin/ktdbcl/results")
   revalidatePath("/admin/ktdbcl/students")
@@ -211,10 +225,11 @@ export async function updateExamAction(data: {
   departmentId?: string
   plan?: string
   isPriority?: boolean
+  isCompleted?: boolean
   academicYearId?: string
   grade?: string
 }) {
-  await verifyPermission("update")
+  const session = await verifyPermission("update")
 
   const { id, ...rest } = data
   if (!id) throw new Error("ID kỳ thi không hợp lệ.")
@@ -299,6 +314,22 @@ export async function updateExamAction(data: {
     updateData.isPriority = !!rest.isPriority
   }
 
+  if (rest.isCompleted !== undefined) {
+    const nextCompleted = !!rest.isCompleted
+    const current = await prisma.exam.findUnique({
+      where: { id },
+      select: { isCompleted: true },
+    })
+    updateData.isCompleted = nextCompleted
+    if (nextCompleted && !current?.isCompleted) {
+      updateData.completedAt = new Date()
+      updateData.completedBy = await resolveActorName(session.userId)
+    } else if (!nextCompleted) {
+      updateData.completedAt = null
+      updateData.completedBy = null
+    }
+  }
+
   if (rest.grade !== undefined) {
     updateData.grade = rest.grade ? rest.grade.trim() : null
   }
@@ -346,6 +377,7 @@ export async function updateExamAction(data: {
     })
   }
 
+  revalidatePath("/admin/ktdbcl/dashboard")
   revalidatePath("/admin/ktdbcl/exams")
   revalidatePath("/admin/ktdbcl/results")
   revalidatePath("/admin/ktdbcl/students")
@@ -393,6 +425,7 @@ export async function bulkAssignExamYearAction(data: {
     },
   })
 
+  revalidatePath("/admin/ktdbcl/dashboard")
   revalidatePath("/admin/ktdbcl/exams")
   revalidatePath("/admin/ktdbcl/results")
   revalidatePath("/admin/ktdbcl/students")
@@ -477,6 +510,7 @@ export async function cloneExamsToYearAction(data: {
     clonedExams.push(created)
   }
 
+  revalidatePath("/admin/ktdbcl/dashboard")
   revalidatePath("/admin/ktdbcl/exams")
   revalidatePath("/admin/ktdbcl/results")
   revalidatePath("/admin/ktdbcl/students")
@@ -488,11 +522,93 @@ export async function cloneExamsToYearAction(data: {
   }
 }
 
+export async function toggleExamCompletionAction(data: {
+  id: string
+  isCompleted: boolean
+}) {
+  const session = await verifyPermission("update")
+  if (!data.id) throw new Error("ID kỳ thi không hợp lệ.")
+
+  const nextCompleted = !!data.isCompleted
+  const actorName = nextCompleted ? await resolveActorName(session.userId) : null
+
+  const updated = await prisma.exam.update({
+    where: { id: data.id },
+    data: {
+      isCompleted: nextCompleted,
+      completedAt: nextCompleted ? new Date() : null,
+      completedBy: actorName,
+    },
+    include: {
+      category: true,
+      round: true,
+      department: true,
+      academicYear: { select: { id: true, name: true } },
+      _count: {
+        select: {
+          students: true,
+          achievements: true,
+        },
+      },
+    },
+  })
+
+  revalidatePath("/admin/ktdbcl/dashboard")
+  revalidatePath("/admin/ktdbcl/exams")
+  revalidatePath("/admin/ktdbcl/results")
+  revalidatePath("/admin/ktdbcl/students")
+  return { success: true, exam: updated }
+}
+
+export async function bulkSetExamCompletionAction(data: {
+  examIds: string[]
+  isCompleted: boolean
+}) {
+  const session = await verifyPermission("update")
+  const examIds = Array.from(new Set((data.examIds || []).filter(Boolean)))
+  if (examIds.length === 0) throw new Error("Vui lòng chọn ít nhất 1 kỳ thi.")
+
+  const nextCompleted = !!data.isCompleted
+  const actorName = nextCompleted ? await resolveActorName(session.userId) : null
+
+  await prisma.exam.updateMany({
+    where: { id: { in: examIds } },
+    data: {
+      isCompleted: nextCompleted,
+      completedAt: nextCompleted ? new Date() : null,
+      completedBy: actorName,
+    },
+  })
+
+  const updatedExams = await prisma.exam.findMany({
+    where: { id: { in: examIds } },
+    include: {
+      category: true,
+      round: true,
+      department: true,
+      academicYear: { select: { id: true, name: true } },
+      _count: {
+        select: {
+          students: true,
+          achievements: true,
+        },
+      },
+    },
+  })
+
+  revalidatePath("/admin/ktdbcl/dashboard")
+  revalidatePath("/admin/ktdbcl/exams")
+  revalidatePath("/admin/ktdbcl/results")
+  revalidatePath("/admin/ktdbcl/students")
+  return { success: true, exams: updatedExams }
+}
+
 export async function deleteExamAction(id: string) {
   await verifyPermission("delete")
   if (!id) throw new Error("ID kỳ thi không hợp lệ.")
 
   await prisma.exam.delete({ where: { id } })
+  revalidatePath("/admin/ktdbcl/dashboard")
   revalidatePath("/admin/ktdbcl/exams")
   revalidatePath("/admin/ktdbcl/results")
   revalidatePath("/admin/ktdbcl/students")

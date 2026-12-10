@@ -19,6 +19,7 @@ import {
 } from '@/lib/reflection-pride/catalog-and-engine';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
@@ -62,9 +63,11 @@ function isAdminOrQualityManager(caller: any): boolean {
  */
 export async function GET(request: NextRequest) {
   try {
-    await ensureReflectionPrideTables();
+    const [, caller] = await Promise.all([
+      ensureReflectionPrideTables(),
+      resolveAdvisoryCaller(),
+    ]);
 
-    const caller = await resolveAdvisoryCaller();
     if (!caller || !caller.authenticated || caller.actorRole === 'STUDENT' || caller.actorRole === 'PARENT') {
       return NextResponse.json(
         { error: 'Truy cập bị từ chối. Chỉ dành cho Ban Giám hiệu, Ban KT&ĐBCL và Quản trị hệ thống.' },
@@ -93,7 +96,15 @@ export async function GET(request: NextRequest) {
         ? caller.campusIds[0]
         : requestedCampusId;
 
-    const [academicYearsRaw, campusesRaw] = await Promise.all([
+    // 1. Truy vấn song song tất cả các bảng độc lập trong 1 round-trip thay vì tuần tự
+    const [
+      academicYearsRaw,
+      campusesRaw,
+      allPeriodsRaw,
+      teachersAll,
+      rawReflectionsAllYear,
+      rawNpsResponsesAllYear,
+    ] = await Promise.all([
       prisma.academicYear.findMany({
         where: { isOff: false },
         orderBy: { startDate: 'desc' },
@@ -101,6 +112,18 @@ export async function GET(request: NextRequest) {
       prisma.campus.findMany({
         orderBy: { campusName: 'asc' },
       }),
+      prisma.$queryRawUnsafe<any[]>(
+        `SELECT * FROM "reflection_pride_periods" ORDER BY "createdAt" DESC`
+      ),
+      prisma.teacher.findMany({
+        select: { id: true, teacherName: true, homeroomClass: true },
+      }),
+      prisma.$queryRawUnsafe<any[]>(
+        `SELECT "id", "periodId", "academicYearId", "semester", "campusId", "classId", "gradeLevel", "studentId", "criteriaVersion", "status", "criteriaRatingsJson", "gvcnComment", "cvhtLinkedGoalId" FROM "student_quality_reflections"`
+      ),
+      prisma.$queryRawUnsafe<any[]>(
+        `SELECT "id", "periodId", "academicYearId", "semester", "campusId", "classId", "gradeLevel", "criteriaVersion", "npsScore", "prideDriversJson", "proudMomentText", "improvementSuggestion" FROM "pride_nps_anonymous_responses"`
+      ),
     ]);
 
     const academicYears = academicYearsRaw.map((y: any) => ({
@@ -124,11 +147,6 @@ export async function GET(request: NextRequest) {
 
     const selectedYearId = activeYear?.id || requestedYearId || '2026-2027';
 
-    // 2. Lấy tất cả các kỳ khảo sát từ bảng reflection_pride_periods
-    const allPeriodsRaw = await prisma.$queryRawUnsafe<any[]>(
-      `SELECT * FROM "reflection_pride_periods" ORDER BY "createdAt" DESC`
-    );
-
     const allPeriods = allPeriodsRaw.map((p) => ({
       ...p,
       title: p.name || p.title || p.code,
@@ -150,7 +168,7 @@ export async function GET(request: NextRequest) {
           allPeriods[0] ||
           null;
 
-    // 3. Lấy danh sách lớp Khối 4–12
+    // 2. Lấy danh sách lớp Khối 4–12 theo năm học
     const allClassesRaw = await prisma.class.findMany({
       where: {
         status: 'ACTIVE',
@@ -171,11 +189,13 @@ export async function GET(request: NextRequest) {
             orderBy: [{ grade: 'asc' }, { className: 'asc' }],
           });
 
-    // Lấy thông tin GVCN
-    const teachersAll = await prisma.teacher.findMany({
-      select: { id: true, teacherName: true, homeroomClass: true },
-    });
     const teacherById = new Map(teachersAll.map((t) => [t.id, t.teacherName]));
+    const teacherByHomeroomClass = new Map<string, string>();
+    for (const t of teachersAll) {
+      if (t.homeroomClass && !teacherByHomeroomClass.has(t.homeroomClass)) {
+        teacherByHomeroomClass.set(t.homeroomClass, t.teacherName);
+      }
+    }
 
     const eligibleClassesAll = classesPool
       .filter((cls: any) => isEligibleGrade4To12(cls.grade, cls.className))
@@ -186,7 +206,7 @@ export async function GET(request: NextRequest) {
         campusCode: cls.campus?.campusCode || '',
         homeroomTeacherName:
           (cls.homeroomTeacherId && teacherById.get(cls.homeroomTeacherId)) ||
-          teachersAll.find((t) => t.homeroomClass === cls.className)?.teacherName ||
+          (cls.className && teacherByHomeroomClass.get(cls.className)) ||
           'GVCN Sky-Line',
       }));
 
@@ -219,28 +239,41 @@ export async function GET(request: NextRequest) {
     const filteredClassIds = new Set(filteredClasses.map((c) => c.id));
     const allEligibleClassIds = eligibleClassesAll.map((c) => c.id);
 
-    const allStudentsInEligibleClasses =
+    // 3. Dùng groupBy để đếm sĩ số theo (classId, campusId) thay vì kéo toàn bộ >1.200 bản ghi Student
+    const studentCountsByClassCampus =
       allEligibleClassIds.length > 0
-        ? await prisma.student.findMany({
+        ? await prisma.student.groupBy({
+            by: ['classId', 'campusId'],
             where: {
               classId: { in: allEligibleClassIds },
               status: 'ACTIVE',
             },
-            select: {
-              id: true,
-              studentCode: true,
-              studentName: true,
-              classId: true,
-              campusId: true,
-            },
+            _count: { id: true },
           })
         : [];
 
-    // 5. Truy vấn dữ liệu gốc `student_quality_reflections` và `pride_nps_anonymous_responses`
-    const [rawReflectionsAllYear, rawNpsResponsesAllYear] = await Promise.all([
-      prisma.$queryRawUnsafe<any[]>(`SELECT * FROM "student_quality_reflections"`),
-      prisma.$queryRawUnsafe<any[]>(`SELECT * FROM "pride_nps_anonymous_responses"`),
-    ]);
+    const studentCountByClassId = new Map<string, number>();
+    for (const row of studentCountsByClassCampus) {
+      if (row.classId) {
+        studentCountByClassId.set(
+          row.classId,
+          (studentCountByClassId.get(row.classId) || 0) + row._count.id
+        );
+      }
+    }
+
+    const countStudentsForClassIds = (classIds: Set<string>, alsoMatchCampusId?: string): number => {
+      let total = 0;
+      for (const row of studentCountsByClassCampus) {
+        if (
+          (row.classId && classIds.has(row.classId)) ||
+          (alsoMatchCampusId && row.campusId === alsoMatchCampusId)
+        ) {
+          total += row._count.id;
+        }
+      }
+      return total;
+    };
 
     const passThresholdPct =
       selectedPeriod?.ip21PassThresholdPct ?? IP21_OFFICIAL_CONFIG.studentPassThresholdPct;
@@ -302,11 +335,10 @@ export async function GET(request: NextRequest) {
     });
 
     function computeGroupMetrics(
-      studentsInGroup: typeof allStudentsInEligibleClasses,
+      totalStudents: number,
       reflectionsInGroup: typeof recalcReflectionsAllYear,
       npsRawInGroup: typeof rawNpsResponsesAllYear
     ) {
-      const totalStudents = studentsInGroup.length;
       const submittedList = reflectionsInGroup.filter(
         (r) => String(r.status).toUpperCase() === 'SUBMITTED'
       );
@@ -371,7 +403,10 @@ export async function GET(request: NextRequest) {
       const qualitiesBreakdown = SKYLINE_5_QUALITIES_CATALOG.map((q) => {
         const scores = submittedList
           .map((r) => {
-            const qRes = r.calc.qualities.find((item) => item.qualityCode === q.code);
+            const qRes = r.calc.qualities.find(
+              (item: { qualityCode: string; ratedCriteriaCount: number; averageScore: number }) =>
+                item.qualityCode === q.code
+            );
             return qRes && qRes.ratedCriteriaCount > 0 ? qRes.averageScore : null;
           })
           .filter((v): v is number => v !== null);
@@ -470,21 +505,34 @@ export async function GET(request: NextRequest) {
       };
     }
 
-    const filteredStudents = allStudentsInEligibleClasses.filter(
-      (s) => s.classId && filteredClassIds.has(s.classId)
-    );
+    const filteredStudentsCount = countStudentsForClassIds(filteredClassIds);
     const overallMetrics = computeGroupMetrics(
-      filteredStudents,
+      filteredStudentsCount,
       activeReflectionsFiltered,
       activeNpsFiltered
     );
 
-    const classSummaries = filteredClasses.map((cls) => {
-      const clsStudents = allStudentsInEligibleClasses.filter((s) => s.classId === cls.id);
-      const clsReflections = activeReflectionsFiltered.filter((r) => r.classId === cls.id);
-      const clsNps = activeNpsFiltered.filter((n) => n.classId === cls.id);
+    const reflectionsByClassId = new Map<string, typeof activeReflectionsFiltered>();
+    for (const r of activeReflectionsFiltered) {
+      if (!r.classId) continue;
+      const list = reflectionsByClassId.get(r.classId);
+      if (list) list.push(r);
+      else reflectionsByClassId.set(r.classId, [r]);
+    }
+    const npsByClassId = new Map<string, typeof activeNpsFiltered>();
+    for (const n of activeNpsFiltered) {
+      if (!n.classId) continue;
+      const list = npsByClassId.get(n.classId);
+      if (list) list.push(n);
+      else npsByClassId.set(n.classId, [n]);
+    }
 
-      const m = computeGroupMetrics(clsStudents, clsReflections, clsNps);
+    const classSummaries = filteredClasses.map((cls) => {
+      const clsStudentCount = studentCountByClassId.get(cls.id) || 0;
+      const clsReflections = reflectionsByClassId.get(cls.id) || [];
+      const clsNps = npsByClassId.get(cls.id) || [];
+
+      const m = computeGroupMetrics(clsStudentCount, clsReflections, clsNps);
       const gradeNum = normalizeGradeNumber(cls.grade, cls.name);
 
       return {
@@ -532,9 +580,7 @@ export async function GET(request: NextRequest) {
       .map((cp) => {
         const cpClasses = periodScopedClasses.filter((c) => c.campusId === cp.id);
         const cpClassIds = new Set(cpClasses.map((c) => c.id));
-        const cpStudents = allStudentsInEligibleClasses.filter(
-          (s) => (s.classId && cpClassIds.has(s.classId)) || s.campusId === cp.id
-        );
+        const cpStudentCount = countStudentsForClassIds(cpClassIds, cp.id);
         const cpReflections = recalcReflectionsAllYear.filter((r) => {
           if (requestedPeriodId && requestedPeriodId !== 'ALL') {
             if (r.periodId !== requestedPeriodId) return false;
@@ -554,7 +600,7 @@ export async function GET(request: NextRequest) {
           return n.campusId === cp.id || (n.classId && cpClassIds.has(n.classId));
         });
 
-        const m = computeGroupMetrics(cpStudents, cpReflections, cpNps);
+        const m = computeGroupMetrics(cpStudentCount, cpReflections, cpNps);
         return {
           campusId: cp.id,
           campusCode: cp.code,
@@ -588,9 +634,7 @@ export async function GET(request: NextRequest) {
           return normalizeGradeNumber(c.grade, c.name) === gNum;
         });
         const gClassIds = new Set(gClasses.map((c) => c.id));
-        const gStudents = allStudentsInEligibleClasses.filter(
-          (s) => s.classId && gClassIds.has(s.classId)
-        );
+        const gStudentCount = countStudentsForClassIds(gClassIds);
         const gReflections = recalcReflectionsAllYear.filter((r) => {
           if (requestedPeriodId && requestedPeriodId !== 'ALL') {
             if (r.periodId !== requestedPeriodId) return false;
@@ -614,7 +658,7 @@ export async function GET(request: NextRequest) {
           );
         });
 
-        const m = computeGroupMetrics(gStudents, gReflections, gNps);
+        const m = computeGroupMetrics(gStudentCount, gReflections, gNps);
         return {
           gradeLevel: String(gNum),
           gradeLabel: `Khối ${gNum}`,
@@ -675,7 +719,7 @@ export async function GET(request: NextRequest) {
         return true;
       });
 
-      const m = computeGroupMetrics(filteredStudents, semReflections, semNps);
+      const m = computeGroupMetrics(filteredStudentsCount, semReflections, semNps);
       return {
         semester: semCode,
         label: semCode === 'HK1' ? 'Học kỳ I (HK1)' : 'Học kỳ II (HK2)',
@@ -841,9 +885,10 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    await ensureReflectionPrideTables();
-
-    const caller = await resolveAdvisoryCaller();
+    const [, caller] = await Promise.all([
+      ensureReflectionPrideTables(),
+      resolveAdvisoryCaller(),
+    ]);
     if (!caller || !isAdminOrQualityManager(caller)) {
       return NextResponse.json(
         { error: 'Chỉ Admin / Ban KT&ĐBCL / BGH mới có quyền quản lý kỳ khảo sát.' },

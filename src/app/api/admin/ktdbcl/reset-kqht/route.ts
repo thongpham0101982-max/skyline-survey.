@@ -15,51 +15,61 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => ({}))
-    const academicYearName = body.academicYear || "2025-2026"
+    const academicYearInput = String(body.academicYear || "").trim()
+    if (!academicYearInput) {
+      return NextResponse.json(
+        { success: false, error: "Vui lòng chỉ định năm học cần reset (academicYear)." },
+        { status: 400 }
+      )
+    }
 
-    // Find AcademicYear by name
+    // Find exact AcademicYear by id or name — never fall back to unscoped wipe
     const academicYear = await prisma.academicYear.findFirst({
       where: {
         OR: [
-          { name: { contains: "2025-2026" } },
-          { code: { contains: "2025-2026" } }
-        ]
-      }
+          { id: academicYearInput },
+          { name: academicYearInput },
+          { name: { contains: academicYearInput } },
+        ],
+      },
     })
 
-    let deletedScores = { count: 0 }
-    let deletedSummaries = { count: 0 }
-
-    if (academicYear) {
-      // Find students in this academic year
-      const students = await prisma.student.findMany({
-        where: { academicYearId: academicYear.id },
-        select: { id: true }
-      })
-      const studentIds = students.map(s => s.id)
-
-      if (studentIds.length > 0) {
-        deletedScores = await prisma.studentTermScore.deleteMany({
-          where: { studentId: { in: studentIds } }
-        })
-        deletedSummaries = await prisma.studentTermSummary.deleteMany({
-          where: { studentId: { in: studentIds } }
-        })
-      } else {
-        deletedScores = await prisma.studentTermScore.deleteMany({})
-        deletedSummaries = await prisma.studentTermSummary.deleteMany({})
-      }
-    } else {
-      // Fallback: Delete all term scores and summaries
-      deletedScores = await prisma.studentTermScore.deleteMany({})
-      deletedSummaries = await prisma.studentTermSummary.deleteMany({})
+    if (!academicYear) {
+      return NextResponse.json(
+        { success: false, error: `Không tìm thấy năm học "${academicYearInput}" — đã hủy thao tác để bảo vệ dữ liệu.` },
+        { status: 404 }
+      )
     }
+
+    const students = await prisma.student.findMany({
+      where: { academicYearId: academicYear.id },
+      select: { id: true },
+    })
+    const studentIds = students.map((s) => s.id)
+
+    if (studentIds.length === 0) {
+      return NextResponse.json({
+        success: true,
+        message: `Năm học ${academicYear.name} không có học sinh nào — không có bản ghi KQHT nào bị xóa.`,
+        deletedScoresCount: 0,
+        deletedSummariesCount: 0,
+      })
+    }
+
+    const [deletedScores, deletedSummaries] = await prisma.$transaction([
+      prisma.studentTermScore.deleteMany({
+        where: { studentId: { in: studentIds } },
+      }),
+      prisma.studentTermSummary.deleteMany({
+        where: { studentId: { in: studentIds } },
+      }),
+    ])
 
     return NextResponse.json({
       success: true,
-      message: `Đã reset và xóa sạch dữ liệu Kết quả Học tập (MOET) năm học ${academicYearName}!`,
+      message: `Đã reset dữ liệu Kết quả Học tập (MOET) năm học ${academicYear.name}!`,
       deletedScoresCount: deletedScores.count,
-      deletedSummariesCount: deletedSummaries.count
+      deletedSummariesCount: deletedSummaries.count,
     })
   } catch (error: any) {
     console.error("Error resetting KQHT data:", error)

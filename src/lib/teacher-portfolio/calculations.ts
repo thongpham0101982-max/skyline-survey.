@@ -5,7 +5,12 @@ import {
   formatProgressDisplay,
   SCORE_BUCKETS,
 } from "@/lib/department-quality/calculations"
+import { evaluateStudentProgressOutcome } from "@/lib/advisory/progress-outcome"
 import type {
+  PortfolioAdvisoryClassRow,
+  PortfolioAdvisoryProgressOutcome,
+  PortfolioAdvisoryProgressSection,
+  PortfolioAdvisoryStudentRow,
   PortfolioKpiItem,
   PortfolioNpsBatchItem,
   PortfolioObservationCriterionStat,
@@ -15,6 +20,7 @@ import type {
   PortfolioQualityClassSubjectRow,
   PortfolioQualityStudentRow,
   PortfolioTaskItem,
+  PortfolioTeacherAiTierBadge,
 } from "./types"
 
 const EPS = 1e-9
@@ -981,4 +987,466 @@ export function deduplicateByKey<T>(items: T[], getKey: (item: T) => string): T[
     }
   }
   return result
+}
+
+// ---------------------------------------------------------------------------
+// 7. GVCN ACADEMIC ADVISORY PROGRESS METRICS (Reconciled with Advisory module)
+// ---------------------------------------------------------------------------
+
+export interface RawAdvisoryClassInput {
+  classId: string
+  className: string
+  campusId: string
+  campusCode: string
+  campusName: string
+  grade: string
+  level: string
+}
+
+export interface RawAdvisoryStudentInput {
+  studentId: string
+  studentCode: string
+  studentName: string
+  classId: string
+  goals: Array<{
+    achievementLevel?: string | null
+    progressOutcome?: string | null
+  }>
+  trackingLogs: Array<{
+    progressStatus?: string | null
+    goalCompletionLevel?: number | null
+  }>
+  termEvaluations: Array<{
+    term?: string | null
+    semester?: string | null
+    goalCompletionLevel?: number | null
+  }>
+  consultationLogs: Array<{
+    meetingDate?: Date | string | null
+    notes?: string | null
+    content?: string | null
+    status?: string | null
+  }>
+  statusColor?: string | null
+}
+
+const ADVISORY_OUTCOME_LABELS: Record<PortfolioAdvisoryProgressOutcome, string> = {
+  ACHIEVED: "Đạt mục tiêu",
+  MAKING_PROGRESS: "Có tiến bộ",
+  NO_PROGRESS: "Chưa tiến bộ",
+  INSUFFICIENT_DATA: "Chưa đánh giá",
+}
+
+export function isPreschoolAdvisoryClass(cls: {
+  level?: string | null
+  grade?: string | null
+  className?: string | null
+}): boolean {
+  const lvl = String(cls.level || "").toLowerCase()
+  const grd = String(cls.grade || "").toLowerCase()
+  const name = String(cls.className || "").toLowerCase()
+  return (
+    lvl.includes("mầm") ||
+    lvl.includes("mam") ||
+    lvl.includes("preschool") ||
+    name.includes("mầm") ||
+    name.includes("mam") ||
+    ["mam", "choi", "la", "nha_tre", "mam_non"].includes(grd)
+  )
+}
+
+export function isValidAdvisoryConsultationLog(log: {
+  notes?: string | null
+  content?: string | null
+  status?: string | null
+}): boolean {
+  const notes = String(log.notes || "").toLowerCase()
+  if (notes.includes("[gradeperiod:") || notes.includes("trao đổi giữa gvcn")) {
+    return false
+  }
+  const status = String(log.status || "").toUpperCase().trim()
+  if (status === "DRAFT" || status === "CANCELLED" || status === "SCHEDULED") {
+    return false
+  }
+  return true
+}
+
+function roundPercent1(numerator: number, denominator: number): number | null {
+  if (denominator <= 0) return null
+  return Number(((numerator / denominator) * 100).toFixed(1))
+}
+
+function formatDateShortVi(d?: Date | string | null): string | null {
+  if (!d) return null
+  const dt = new Date(d)
+  if (Number.isNaN(dt.getTime())) return null
+  const dd = String(dt.getDate()).padStart(2, "0")
+  const mm = String(dt.getMonth() + 1).padStart(2, "0")
+  const yyyy = dt.getFullYear()
+  return `${dd}/${mm}/${yyyy}`
+}
+
+export function computeAdvisoryProgressSection(params: {
+  classes: RawAdvisoryClassInput[]
+  students: RawAdvisoryStudentInput[]
+  deployedGrades: string[]
+  appliedTerm: string
+  appliedTermLabel: string
+  canViewStudentDetails: boolean
+  sourceRoute: string
+}): PortfolioAdvisoryProgressSection {
+  const {
+    classes,
+    students,
+    deployedGrades,
+    appliedTerm,
+    appliedTermLabel,
+    canViewStudentDetails,
+    sourceRoute,
+  } = params
+
+  if (classes.length === 0) {
+    return {
+      isAssigned: false,
+      deployedGrades,
+      appliedTerm,
+      appliedTermLabel,
+      totalClasses: 0,
+      totalStudents: 0,
+      withGoalsCount: 0,
+      withGoalsRate: null,
+      consultedStudentsCount: 0,
+      consultedRate: null,
+      totalConsultationSessions: 0,
+      consultedEvaluatedCount: 0,
+      consultedAchievedCount: 0,
+      consultedMakingProgressCount: 0,
+      consultedProgressedCount: 0,
+      consultedNoProgressCount: 0,
+      consultedInsufficientDataCount: 0,
+      progressRateAfterConsultation: null,
+      progressDisplayAfterConsultation: "—",
+      evaluatedCount: 0,
+      achievedCount: 0,
+      makingProgressCount: 0,
+      progressedCount: 0,
+      noProgressCount: 0,
+      insufficientDataCount: 0,
+      overallProgressRate: null,
+      overallProgressDisplay: "—",
+      rows: [],
+      canViewStudentDetails,
+      sourceRoute,
+      note: null,
+    }
+  }
+
+  const studentsByClass = new Map<string, RawAdvisoryStudentInput[]>()
+  for (const st of students) {
+    const arr = studentsByClass.get(st.classId) || []
+    arr.push(st)
+    studentsByClass.set(st.classId, arr)
+  }
+
+  const activeTermUpper = String(appliedTerm || "").trim().toUpperCase()
+  const classRows: PortfolioAdvisoryClassRow[] = []
+
+  for (const cls of classes) {
+    const clsStudents = studentsByClass.get(cls.classId) || []
+    const studentRows: PortfolioAdvisoryStudentRow[] = []
+
+    let withGoalsCount = 0
+    let consultedStudentsCount = 0
+    let totalConsultationSessions = 0
+
+    let consultedAchievedCount = 0
+    let consultedMakingProgressCount = 0
+    let consultedNoProgressCount = 0
+    let consultedInsufficientDataCount = 0
+
+    let achievedCount = 0
+    let makingProgressCount = 0
+    let noProgressCount = 0
+    let insufficientDataCount = 0
+
+    for (const st of clsStudents) {
+      const validConsults = (st.consultationLogs || []).filter(isValidAdvisoryConsultationLog)
+      validConsults.sort((a, b) => {
+        const ta = a.meetingDate ? new Date(a.meetingDate).getTime() : 0
+        const tb = b.meetingDate ? new Date(b.meetingDate).getTime() : 0
+        return tb - ta
+      })
+
+      const goalCount = (st.goals || []).length
+      const hasGoals = goalCount > 0
+      const consultationCount = validConsults.length
+      const isConsulted = consultationCount > 0
+      const latestConsultationDateVi =
+        validConsults.length > 0 ? formatDateShortVi(validConsults[0].meetingDate) : null
+
+      if (hasGoals) withGoalsCount += 1
+      if (isConsulted) {
+        consultedStudentsCount += 1
+        totalConsultationSessions += consultationCount
+      }
+
+      const outcome = evaluateStudentProgressOutcome({
+        goals: st.goals || [],
+        trackingLogs: st.trackingLogs || [],
+        termEvaluations: st.termEvaluations || [],
+        term: appliedTerm,
+      })
+
+      if (outcome === "ACHIEVED") achievedCount += 1
+      else if (outcome === "MAKING_PROGRESS") makingProgressCount += 1
+      else if (outcome === "NO_PROGRESS") noProgressCount += 1
+      else insufficientDataCount += 1
+
+      if (isConsulted) {
+        if (outcome === "ACHIEVED") consultedAchievedCount += 1
+        else if (outcome === "MAKING_PROGRESS") consultedMakingProgressCount += 1
+        else if (outcome === "NO_PROGRESS") consultedNoProgressCount += 1
+        else consultedInsufficientDataCount += 1
+      }
+
+      const matchedEval =
+        (st.termEvaluations || []).find(
+          (e) =>
+            activeTermUpper &&
+            (String(e.term || "").toUpperCase() === activeTermUpper ||
+              String(e.semester || "").toUpperCase() === activeTermUpper)
+        ) ||
+        (st.termEvaluations || [])[0] ||
+        null
+      const rubricLevel =
+        matchedEval && Number(matchedEval.goalCompletionLevel || 0) > 0
+          ? Number(matchedEval.goalCompletionLevel)
+          : null
+
+      const evidenceParts: string[] = []
+      if (isConsulted) {
+        evidenceParts.push(`${consultationCount} phiên 1:1`)
+      } else {
+        evidenceParts.push("Chưa có phiên 1:1")
+      }
+      if (rubricLevel !== null) {
+        evidenceParts.push(`Rubric ${rubricLevel}/5`)
+      } else if ((st.trackingLogs || []).length > 0) {
+        evidenceParts.push(`${st.trackingLogs.length} mốc theo dõi`)
+      } else if (hasGoals) {
+        evidenceParts.push(`${goalCount} mục tiêu SMART`)
+      } else {
+        evidenceParts.push("Chưa lập mục tiêu")
+      }
+
+      const rawColor = String(st.statusColor || "").toUpperCase()
+      const statusColor: PortfolioAdvisoryStudentRow["statusColor"] = !hasGoals
+        ? "UNSUBMITTED"
+        : rawColor === "RED" || rawColor === "YELLOW" || rawColor === "GREEN"
+          ? (rawColor as "RED" | "YELLOW" | "GREEN")
+          : "GREEN"
+
+      studentRows.push({
+        studentId: st.studentId,
+        studentCode: st.studentCode,
+        studentName: st.studentName,
+        classId: cls.classId,
+        className: cls.className,
+        hasGoals,
+        goalCount,
+        consultationCount,
+        isConsulted,
+        latestConsultationDateVi,
+        statusColor,
+        progressOutcome: outcome,
+        progressOutcomeLabel: ADVISORY_OUTCOME_LABELS[outcome],
+        rubricLevel,
+        evidenceSummary: evidenceParts.join(" • "),
+      })
+    }
+
+    const totalStudents = clsStudents.length
+    const consultedProgressedCount = consultedAchievedCount + consultedMakingProgressCount
+    const consultedEvaluatedCount = consultedProgressedCount + consultedNoProgressCount
+    const progressRateAfterConsultation = roundPercent1(
+      consultedProgressedCount,
+      consultedEvaluatedCount
+    )
+
+    const progressedCount = achievedCount + makingProgressCount
+    const evaluatedCount = progressedCount + noProgressCount
+    const overallProgressRate = roundPercent1(progressedCount, evaluatedCount)
+
+    // Sort students: consulted first, then outcome priority, then name
+    const outcomeOrder: Record<PortfolioAdvisoryProgressOutcome, number> = {
+      ACHIEVED: 0,
+      MAKING_PROGRESS: 1,
+      NO_PROGRESS: 2,
+      INSUFFICIENT_DATA: 3,
+    }
+    studentRows.sort((a, b) => {
+      if (a.isConsulted !== b.isConsulted) return a.isConsulted ? -1 : 1
+      if (outcomeOrder[a.progressOutcome] !== outcomeOrder[b.progressOutcome]) {
+        return outcomeOrder[a.progressOutcome] - outcomeOrder[b.progressOutcome]
+      }
+      return a.studentName.localeCompare(b.studentName, "vi")
+    })
+
+    classRows.push({
+      classId: cls.classId,
+      className: cls.className,
+      campusId: cls.campusId,
+      campusCode: cls.campusCode,
+      campusName: cls.campusName,
+      grade: cls.grade,
+      level: cls.level,
+      totalStudents,
+      withGoalsCount,
+      withGoalsRate: roundPercent1(withGoalsCount, totalStudents),
+      consultedStudentsCount,
+      consultedRate: roundPercent1(consultedStudentsCount, totalStudents),
+      totalConsultationSessions,
+      consultedEvaluatedCount,
+      consultedAchievedCount,
+      consultedMakingProgressCount,
+      consultedProgressedCount,
+      consultedNoProgressCount,
+      consultedInsufficientDataCount,
+      progressRateAfterConsultation,
+      progressDisplayAfterConsultation: formatProgressDisplay(
+        consultedProgressedCount,
+        consultedEvaluatedCount
+      ),
+      evaluatedCount,
+      achievedCount,
+      makingProgressCount,
+      progressedCount,
+      noProgressCount,
+      insufficientDataCount,
+      overallProgressRate,
+      overallProgressDisplay: formatProgressDisplay(progressedCount, evaluatedCount),
+      students: canViewStudentDetails ? studentRows : [],
+    })
+  }
+
+  const totalStudents = classRows.reduce((acc, r) => acc + r.totalStudents, 0)
+  const withGoalsCount = classRows.reduce((acc, r) => acc + r.withGoalsCount, 0)
+  const consultedStudentsCount = classRows.reduce((acc, r) => acc + r.consultedStudentsCount, 0)
+  const totalConsultationSessions = classRows.reduce((acc, r) => acc + r.totalConsultationSessions, 0)
+
+  const consultedAchievedCount = classRows.reduce((acc, r) => acc + r.consultedAchievedCount, 0)
+  const consultedMakingProgressCount = classRows.reduce(
+    (acc, r) => acc + r.consultedMakingProgressCount,
+    0
+  )
+  const consultedProgressedCount = consultedAchievedCount + consultedMakingProgressCount
+  const consultedNoProgressCount = classRows.reduce((acc, r) => acc + r.consultedNoProgressCount, 0)
+  const consultedInsufficientDataCount = classRows.reduce(
+    (acc, r) => acc + r.consultedInsufficientDataCount,
+    0
+  )
+  const consultedEvaluatedCount = consultedProgressedCount + consultedNoProgressCount
+
+  const achievedCount = classRows.reduce((acc, r) => acc + r.achievedCount, 0)
+  const makingProgressCount = classRows.reduce((acc, r) => acc + r.makingProgressCount, 0)
+  const progressedCount = achievedCount + makingProgressCount
+  const noProgressCount = classRows.reduce((acc, r) => acc + r.noProgressCount, 0)
+  const insufficientDataCount = classRows.reduce((acc, r) => acc + r.insufficientDataCount, 0)
+  const evaluatedCount = progressedCount + noProgressCount
+
+  const progressRateAfterConsultation = roundPercent1(
+    consultedProgressedCount,
+    consultedEvaluatedCount
+  )
+  const overallProgressRate = roundPercent1(progressedCount, evaluatedCount)
+
+  let note: string | null = null
+  if (consultedStudentsCount === 0 && evaluatedCount === 0) {
+    note =
+      "Chưa ghi nhận phiên cố vấn 1:1 hoặc phiếu đánh giá tiến bộ mục tiêu trong kỳ đang xem. Tỷ lệ HS tiến bộ sau cố vấn sẽ tự động cập nhật khi GVCN hoàn tất cố vấn và đánh giá tiến bộ trên phân hệ Cố vấn học tập."
+  } else if (consultedStudentsCount > 0 && consultedEvaluatedCount === 0) {
+    note = `Đã ghi nhận ${consultedStudentsCount} HS được cố vấn 1:1 (${totalConsultationSessions} phiên), nhưng chưa có bằng chứng đánh giá tiến bộ sau cố vấn (Mục tiêu SMART / Rubric kỳ / Nhật ký theo dõi).`
+  }
+
+  return {
+    isAssigned: true,
+    deployedGrades,
+    appliedTerm,
+    appliedTermLabel,
+    totalClasses: classRows.length,
+    totalStudents,
+    withGoalsCount,
+    withGoalsRate: roundPercent1(withGoalsCount, totalStudents),
+    consultedStudentsCount,
+    consultedRate: roundPercent1(consultedStudentsCount, totalStudents),
+    totalConsultationSessions,
+    consultedEvaluatedCount,
+    consultedAchievedCount,
+    consultedMakingProgressCount,
+    consultedProgressedCount,
+    consultedNoProgressCount,
+    consultedInsufficientDataCount,
+    progressRateAfterConsultation,
+    progressDisplayAfterConsultation: formatProgressDisplay(
+      consultedProgressedCount,
+      consultedEvaluatedCount
+    ),
+    evaluatedCount,
+    achievedCount,
+    makingProgressCount,
+    progressedCount,
+    noProgressCount,
+    insufficientDataCount,
+    overallProgressRate,
+    overallProgressDisplay: formatProgressDisplay(progressedCount, evaluatedCount),
+    rows: classRows,
+    canViewStudentDetails,
+    sourceRoute,
+    note,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 8. SKY-LINE AI TEACHER TIER BADGE EXTRACTION (STRICTLY T2 ONLY)
+// ---------------------------------------------------------------------------
+
+export const AI_T2_STANDARD_TYPE_CODE = "DANH_HIEU_AI_T2"
+
+export function extractTeacherAiTierBadge(
+  teacherAwards: Array<{
+    achievementType?: string | null
+    title: string
+    eventBatch?: string | null
+    issuingAuthority?: string | null
+    recordedDate?: string | null
+  }>
+): PortfolioTeacherAiTierBadge | null {
+  // Priority 1: Standardized official achievementType code (DANH_HIEU_AI_T2)
+  for (const award of teacherAwards || []) {
+    if (String(award.achievementType || "").trim().toUpperCase() === AI_T2_STANDARD_TYPE_CODE) {
+      return {
+        tier: "T2",
+        title: award.title || "T2 – Nhà giáo dẫn dắt tác động AI",
+        issuingAuthority: award.issuingAuthority || null,
+        recordedDate: award.recordedDate || null,
+      }
+    }
+  }
+
+  // Priority 2: Backward-compatible match for previously recorded confirmed T2 achievements
+  for (const award of teacherAwards || []) {
+    const title = String(award.title || "")
+    const batch = String(award.eventBatch || "")
+    const combined = `${title} ${batch}`
+    if (/\bT2\b/i.test(combined) || normalizeViSearch(title).includes("nha giao dan dat tac dong ai")) {
+      return {
+        tier: "T2",
+        title: award.title,
+        issuingAuthority: award.issuingAuthority || null,
+        recordedDate: award.recordedDate || null,
+      }
+    }
+  }
+
+  return null
 }

@@ -1,4 +1,5 @@
-"use client";
+"use client"
+import { SkylineBannerOverlay } from "@/components/ui/SkylineBannerOverlay";
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -163,12 +164,13 @@ export default function TeacherSkylineJourneyPage() {
   return (
     <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
       {/* Header */}
-      <div className="bg-gradient-to-r from-teal-800 via-teal-700 to-sky-800 rounded-3xl p-6 text-white shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
+      <div className="relative overflow-hidden bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] rounded-3xl p-6 text-white shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <SkylineBannerOverlay />
+        <div className="relative z-10 flex items-center gap-4">
           <SkylineBirdCharacter mood="EXPLORER" size="md" />
           <div>
-            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase bg-white/15 px-3 py-1 rounded-full">
-              <span>👩‍🏫 Quản lý Hành trình Sky-Line</span>
+            <div className="inline-flex items-center gap-2 text-xs font-medium bg-white/10 backdrop-blur-md border border-white/20 text-teal-200 px-3 py-1 rounded-full">
+              <span>Quản lý Hành trình Sky-Line</span>
               <span>•</span>
               <span>
                 {classRole === "GVCN"
@@ -176,10 +178,10 @@ export default function TeacherSkylineJourneyPage() {
                   : "Giáo viên Môn học đặc thù (Giáo dục Tài chính)"}
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-black mt-1">
-              Điều phối Chặng Phiêu Lưu & Theo dõi Kết quả Game ({selectedClass?.curriculumTitle || "Đảo Tài Chính Khối 1–5"})
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight mt-1.5">
+              Điều phối Chặng Phiêu Lưu &amp; Kết quả Game ({selectedClass?.curriculumTitle || "Đảo Tài Chính Khối 1–5"})
             </h1>
-            <p className="text-xs text-teal-100 mt-0.5">
+            <p className="text-xs md:text-sm text-teal-100 mt-1">
               Xong mỗi game, kết quả điểm số, tiêu chuẩn đạt được và phản hồi thực hành của học sinh đều được cập nhật tức thì cho GVBM và Quản trị.
             </p>
           </div>

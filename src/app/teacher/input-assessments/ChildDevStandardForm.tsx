@@ -42,6 +42,7 @@ import {
     getTciEvaluationStatusLabel,
     getTciSignatureStatusLabel,
 } from "@/lib/tci/constants";
+import { DateInput } from "@/components/ui/date-input"
 
 interface ChildDevStandardFormProps {
     student: any;
@@ -750,8 +751,7 @@ export default function ChildDevStandardForm({
                                 )}
                                 <div className="flex items-center gap-1.5">
                                     <span>Ngày khảo sát:</span>
-                                    <input
-                                        type="date"
+                                    <DateInput
                                         disabled={readOnly}
                                         value={assessmentDate}
                                         onChange={(e) => {

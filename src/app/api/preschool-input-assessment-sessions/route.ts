@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
+import { assertActiveUsers } from "@/lib/active-teacher-guard"
 import { auth } from "@/lib/auth"
 
 export async function GET(req: Request) {
@@ -150,6 +151,14 @@ export async function POST(req: Request) {
       )
     }
 
+    if (Array.isArray(examinerUserIds) && examinerUserIds.length > 0) {
+      const ids = examinerUserIds.map((item: any) => (typeof item === "string" ? item : item?.userId))
+      const activeCheck = await assertActiveUsers(ids)
+      if (!activeCheck.ok) {
+        return NextResponse.json({ error: activeCheck.error }, { status: 400 })
+      }
+    }
+
     let finalCode = sessionCode
     if (!finalCode) {
       const dateStr = new Date(sessionDate).toISOString().slice(0, 10).replace(/-/g, "")
@@ -213,6 +222,15 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
+    const authSession = await auth()
+    if (!authSession?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+    const role = String((authSession.user as any)?.role || "").toUpperCase().trim()
+    if (["PARENT", "STUDENT"].includes(role)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
+
     const { searchParams } = new URL(req.url)
     const id = searchParams.get("id")
 

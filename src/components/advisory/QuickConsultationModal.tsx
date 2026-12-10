@@ -6,6 +6,7 @@ import {
   ArrowRight, ShieldCheck, User, BookOpen, Send, RefreshCw,
   HeartHandshake, HelpCircle, Check, Award, UserCheck
 } from "lucide-react"
+import { DateInput } from "@/components/ui/date-input"
 
 interface QuickConsultationModalProps {
   isOpen: boolean
@@ -793,7 +794,7 @@ export default function QuickConsultationModal({
                     value={admissionPlacement}
                     onChange={e => setAdmissionPlacement(e.target.value)}
                     placeholder="Đề xuất khối lớp, hệ học và phương án giáo viên đồng hành trong 2 tuần đầu..."
-                    className="w-full px-3 py-2 rounded-xl bg-white border border-teal-200 text-xs font-medium focus:ring-2 focus:ring-indigo-600 focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-teal-200 text-xs font-medium focus:ring-2 focus:ring-teal-600 focus:outline-none"
                   />
                 </div>
 
@@ -825,8 +826,7 @@ export default function QuickConsultationModal({
                     <label className="block text-xs font-black text-slate-700 uppercase tracking-wider mb-1">
                       Ngày tư vấn:
                     </label>
-                    <input
-                      type="date"
+                    <DateInput
                       value={meetingDate}
                       onChange={e => setMeetingDate(e.target.value)}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-teal-600 focus:outline-none"
@@ -927,8 +927,7 @@ export default function QuickConsultationModal({
                   <div className="flex items-center gap-2 pt-1">
                     <Clock className="w-3.5 h-3.5 text-teal-700 shrink-0" />
                     <span className="text-xs text-teal-800 font-bold">Hạn chót:</span>
-                    <input
-                      type="date"
+                    <DateInput
                       value={deadline}
                       onChange={e => setDeadline(e.target.value)}
                       className="px-2.5 py-1 rounded-lg bg-white border border-teal-200 text-xs font-medium focus:ring-2 focus:ring-teal-600 focus:outline-none"

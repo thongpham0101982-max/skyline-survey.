@@ -2,11 +2,13 @@
 
 import { Printer } from "lucide-react"
 import { formatDecimalVi, formatPercentVi } from "@/lib/department-quality/calculations"
-import { formatNpsSigned } from "@/lib/teacher-portfolio/calculations"
+import { extractTeacherAiTierBadge, formatNpsSigned } from "@/lib/teacher-portfolio/calculations"
 import type { TeacherPortfolioDetailResponse } from "@/lib/teacher-portfolio/types"
+import { TeacherAiTierAvatar } from "./TeacherAiTierAvatar"
 
 export function TeacherPortfolioPrintView({ data }: { data: TeacherPortfolioDetailResponse }) {
-  const { profile, assignments, tasks, kpis, competency, quality, nps, achievements, summary } = data
+  const { profile, assignments, tasks, kpis, competency, quality, advisoryProgress, nps, achievements, summary } = data
+  const aiTierBadge = extractTeacherAiTierBadge(achievements.teacherAwards)
   const exportDate = new Date(data.generatedAt).toLocaleString("vi-VN")
   const semesterLabel =
     data.semester === "HK1" ? "Học kỳ I" : data.semester === "HK2" ? "Học kỳ II" : "Cả năm học"
@@ -53,17 +55,13 @@ export function TeacherPortfolioPrintView({ data }: { data: TeacherPortfolioDeta
 
         {/* 1. Profile Info */}
         <div className="flex items-center gap-4 bg-[#F8FAFC] p-3.5 rounded-xl border border-[#E2E8F0]">
-          {profile.avatarUrl ? (
-            <img
-              src={profile.avatarUrl}
-              alt={profile.teacherName}
-              className="w-16 h-16 rounded-xl object-cover border-2 border-[#003B3A] shrink-0"
-            />
-          ) : (
-            <div className="w-16 h-16 rounded-xl bg-[#003B3A] text-white font-bold text-xl flex items-center justify-center shrink-0">
-              {profile.initials}
-            </div>
-          )}
+          <TeacherAiTierAvatar
+            avatarUrl={profile.avatarUrl}
+            teacherName={profile.teacherName}
+            initials={profile.initials}
+            badge={aiTierBadge}
+            size="print"
+          />
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 flex-1">
             <div>
               <div className="text-[10.5px] text-slate-500">Họ và tên / Mã GV</div>
@@ -170,6 +168,47 @@ export function TeacherPortfolioPrintView({ data }: { data: TeacherPortfolioDeta
                     <td className="py-1.5 px-2 text-right font-semibold">{r.improvedDisplay}</td>
                     <td className="py-1.5 px-2 text-right">{formatDecimalVi(r.baselineStdDev)}</td>
                     <td className="py-1.5 px-2 text-right">{formatDecimalVi(r.currentStdDev)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* 4B. GVCN Academic Advisory Progress */}
+        {advisoryProgress?.isAssigned && (
+          <div className="space-y-1.5">
+            <h2 className="text-xs font-bold text-[#003B3A] border-b border-[#E2E8F0] pb-1">
+              Cố vấn học tập (GVCN) & Tỷ lệ HS tiến bộ sau khi cố vấn ({advisoryProgress.appliedTermLabel})
+            </h2>
+            <table className="w-full border-collapse text-[11px]">
+              <thead>
+                <tr className="bg-[#003B3A] text-white">
+                  <th className="py-1.5 px-2 text-left">Lớp chủ nhiệm (CVHT)</th>
+                  <th className="py-1.5 px-2 text-right">Sĩ số</th>
+                  <th className="py-1.5 px-2 text-right">Có mục tiêu SMART</th>
+                  <th className="py-1.5 px-2 text-right">Đã cố vấn 1:1</th>
+                  <th className="py-1.5 px-2 text-right">Tiến bộ sau cố vấn</th>
+                  <th className="py-1.5 px-2 text-right">Tiến bộ toàn lớp ĐG</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0]">
+                {advisoryProgress.rows.map((r) => (
+                  <tr key={r.classId}>
+                    <td className="py-1.5 px-2 font-medium">{r.className}</td>
+                    <td className="py-1.5 px-2 text-right">{r.totalStudents}</td>
+                    <td className="py-1.5 px-2 text-right">
+                      {r.withGoalsCount}/{r.totalStudents}
+                    </td>
+                    <td className="py-1.5 px-2 text-right">
+                      {r.consultedStudentsCount}/{r.totalStudents} ({r.totalConsultationSessions} phiên)
+                    </td>
+                    <td className="py-1.5 px-2 text-right font-semibold text-emerald-700">
+                      {r.progressDisplayAfterConsultation}
+                    </td>
+                    <td className="py-1.5 px-2 text-right font-semibold">
+                      {r.overallProgressDisplay}
+                    </td>
                   </tr>
                 ))}
               </tbody>

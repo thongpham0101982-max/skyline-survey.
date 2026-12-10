@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getAdminSession } from "@/lib/session";
 import { sendAssignmentNotificationEmails } from "@/lib/special-subjects/assignment-mail";
 import { getSpecialSubjectGrades, isGradeApplicableForSubject } from "@/lib/specialSubjectsPortfolio";
+import { assertActiveTeachers, getActiveTeacherIdSet } from "@/lib/active-teacher-guard";
 
 export async function GET(req: NextRequest) {
   try {
@@ -396,6 +397,10 @@ export async function POST(req: NextRequest) {
       const skippedNonSystemSClasses = [];
       const skippedWrongGradeClasses = [];
 
+      const activeHrSet = await getActiveTeacherIdSet(
+        targetClasses.map((cls: any) => cls.homeroomTeacherId)
+      );
+
       for (const cls of targetClasses) {
         const clsGrade = String(cls.grade || "").replace(/\D/g, "");
         const clsEduSys = String(cls.educationSystem || "HNS").toUpperCase().trim();
@@ -411,7 +416,7 @@ export async function POST(req: NextRequest) {
           continue;
         }
 
-        if (!cls.homeroomTeacherId) {
+        if (!cls.homeroomTeacherId || !activeHrSet.has(cls.homeroomTeacherId)) {
           skippedClasses.push(cls.className);
           continue;
         }
@@ -483,6 +488,11 @@ export async function POST(req: NextRequest) {
         }
       }
 
+      const activeCheck = await assertActiveTeachers([teacherId]);
+      if (!activeCheck.ok) {
+        return NextResponse.json({ error: activeCheck.error }, { status: 400 });
+      }
+
       const assignment = await upsertClassAssignment(classId, teacherId);
       results.push(assignment);
     }
@@ -524,6 +534,11 @@ export async function PUT(req: NextRequest) {
     const { id, teacherId, subjectId, sendNotificationEmail = false } = body;
     if (!id || !teacherId) {
       return NextResponse.json({ error: "Thiếu ID phân công hoặc giáo viên phụ trách" }, { status: 400 });
+    }
+
+    const activeCheck = await assertActiveTeachers([teacherId]);
+    if (!activeCheck.ok) {
+      return NextResponse.json({ error: activeCheck.error }, { status: 400 });
     }
 
     const updated = await (prisma as any).specialTeachingAssignment.update({

@@ -594,10 +594,35 @@ export function parseWorkbookToNormalizedRows(buffer: Buffer): {
       continue;
     }
 
-    // 2. KET / PET Historical Sheets
+    // 2. KET / PET Historical & Current Sheets (supports separate KET / PET sheets or combined KET_PET sheet with Exam column)
     // Header: ["Năm học"(0), "STT"(1), "Mã SKL"(2), "Họ và tên"(3), "Khối"(4), "Lớp"(5), "Cơ sở"(6), "Điểm"(7), "Giải/Thành tích"(8)]
-    if (trimmedSheet === 'KET' || trimmedSheet === 'PET') {
-      const examType = trimmedSheet as 'KET' | 'PET';
+    const isCombinedKetPetSheet =
+      (trimmedSheet.includes('KET') && trimmedSheet.includes('PET')) ||
+      trimmedSheet === 'CAMBRIDGE_MAIN';
+    if (trimmedSheet === 'KET' || trimmedSheet === 'PET' || isCombinedKetPetSheet) {
+      const headerRow = (matrix[0] || []).map((cell: any) =>
+        stripVietnameseAccents(normalizeVietnameseText(cell))
+      );
+      const examColIdx = headerRow.findIndex(
+        (h) =>
+          h.includes('BAI THI') ||
+          h.includes('KY THI') ||
+          h.includes('EXAM') ||
+          h === 'CAP DO' ||
+          h === 'LEVEL'
+      );
+      const scoreColIdx = headerRow.findIndex(
+        (h) => h.includes('OVERALL') || h.includes('DIEM') || h.includes('SCALE') || h.includes('SCORE')
+      );
+      const gradeColIdx = headerRow.findIndex(
+        (h) =>
+          h.includes('GRADE') ||
+          h.includes('CEFR') ||
+          h.includes('GIAI') ||
+          h.includes('THANH TICH') ||
+          h.includes('XEP LOAI')
+      );
+
       let count = 0;
       let lastYear = '2022-2023';
       for (let r = 1; r < matrix.length; r++) {
@@ -615,12 +640,67 @@ export function parseWorkbookToNormalizedRows(buffer: Buffer): {
         const classRecovery = recoverClassFromExcelCell(line[5]);
         const grade = inferGradeFromClassName(classRecovery.className, normalizeVietnameseText(line[4]));
         const campusCode = normalizeCampusCode(line[6]);
-        const rawScale = line[7] !== '' && line[7] !== null ? Number(line[7]) : null;
-        const rawStatement = normalizeVietnameseText(line[8]);
+
+        const resolvedScoreIdx = scoreColIdx >= 0 ? scoreColIdx : 7;
+        const resolvedGradeIdx = gradeColIdx >= 0 ? gradeColIdx : 8;
+        const rawScale =
+          line[resolvedScoreIdx] !== '' && line[resolvedScoreIdx] !== null && line[resolvedScoreIdx] !== undefined
+            ? Number(line[resolvedScoreIdx])
+            : null;
+        const rawStatement = normalizeVietnameseText(line[resolvedGradeIdx]);
+
+        // Determine explicit examType (KET vs PET)
+        let resolvedExamType: 'KET' | 'PET' | null =
+          trimmedSheet === 'KET' ? 'KET' : trimmedSheet === 'PET' ? 'PET' : null;
+        if (examColIdx >= 0) {
+          const examCell = normalizeVietnameseText(line[examColIdx]).toUpperCase();
+          if (examCell.includes('KET') || examCell.includes('A2 KEY')) resolvedExamType = 'KET';
+          else if (examCell.includes('PET') || examCell.includes('B1 PRELIM')) resolvedExamType = 'PET';
+        }
 
         const warnings: string[] = [];
         if (classRecovery.warning) warnings.push(classRecovery.warning);
 
+        if (!resolvedExamType) {
+          rows.push({
+            sheetName,
+            rowNumber: r + 1,
+            examFamily: 'CAMBRIDGE_MAIN',
+            examType: 'KET',
+            sessionCode: `CAM-UNSPECIFIED-${academicYearText}`,
+            sessionName: `Kỳ thi Cambridge KET/PET chưa rõ bài thi (${academicYearText})`,
+            academicYearText,
+            examDate: null,
+            examMonth: null,
+            examYear: parseInt(academicYearText.slice(-4), 10) || null,
+            rawStudentCode,
+            studentName: name,
+            studentDob: null,
+            campusCode,
+            grade,
+            className: classRecovery.className,
+            eduSystem: inferEduSystemFromClassName(classRecovery.className, 'CAMBRIDGE_MAIN'),
+            sittingStatus: 'COMPLETED',
+            dataCompleteness: 'HISTORICAL_OVERALL_ONLY',
+            camOverallScale: rawScale !== null && !isNaN(rawScale) ? Math.round(rawScale) : null,
+            camCalculatedAverage: null,
+            camOfficialGrade: null,
+            camOfficialStatement: rawStatement || null,
+            camCefrLevel: null,
+            camAwardedCertificate: false,
+            camMeetsTargetLevel: false,
+            camExceedsLevel: false,
+            skills: [],
+            validationStatus: 'ERROR',
+            validationMessages: [
+              'Cần xác định rõ bài thi là KET (A2 Key) hay PET (B1 Preliminary) trước khi import.',
+            ],
+            rawPayload: { row: line },
+          });
+          continue;
+        }
+
+        const examType = resolvedExamType;
         const evalRes =
           rawScale !== null && !isNaN(rawScale)
             ? evaluateCamMainSuiteResult({
@@ -630,18 +710,17 @@ export function parseWorkbookToNormalizedRows(buffer: Buffer): {
               })
             : null;
 
-        if (evalRes && evalRes.camOfficialGrade === 'BELOW_THRESHOLD') {
+        if (evalRes?.needsReview && evalRes.reviewReasons.length > 0) {
+          for (const reason of evalRes.reviewReasons) {
+            warnings.push(`Cần đối chiếu: ${reason}`);
+          }
+        }
+
+        if (evalRes && !evalRes.needsReview && evalRes.camOfficialGrade === 'BELOW_THRESHOLD') {
           warnings.push(
             `Điểm Cambridge Scale (${evalRes.camOverallScale}) dưới ngưỡng cấp chứng chỉ (${
               examType === 'KET' ? 100 : 120
             }) — Ghi nhận trạng thái Not Reported / Below Threshold, tuyệt đối không ép thành Grade C.`
-          );
-        }
-
-        const normalizedGradeFromText = normalizeCamGradeString(rawStatement, examType);
-        if (evalRes && normalizedGradeFromText && normalizedGradeFromText !== evalRes.camOfficialGrade) {
-          warnings.push(
-            `Nhãn xếp loại gốc "${rawStatement}" khác với quy chuẩn điểm ${evalRes.camOverallScale} (${evalRes.camOfficialGrade}).`
           );
         }
 
@@ -679,7 +758,12 @@ export function parseWorkbookToNormalizedRows(buffer: Buffer): {
           rawPayload: { row: line },
         });
       }
-      sheetsSummary.push({ sheetName, detectedType: examType, totalRows: count, status: 'PARSED' });
+      sheetsSummary.push({
+        sheetName,
+        detectedType: isCombinedKetPetSheet ? 'KET / PET' : trimmedSheet,
+        totalRows: count,
+        status: 'PARSED',
+      });
       continue;
     }
 

@@ -73,39 +73,54 @@ export function OverviewClient({ initialData }: { initialData: OverviewData }) {
         showGradeAndClass={false}
       />
 
-      {/* Guided 4-Step End-to-End Timetable Roadmap */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#003B3A] p-4 shadow-xs tabular-nums">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div>
+      {/* Guided 5-Task Timetable Workflow Strip */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#003B3A] p-3.5 shadow-xs tabular-nums">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xs font-bold text-[#003B3A]">
-              Lộ trình 4 bước lập Thời khóa biểu chuẩn Sky-Line (40 tiết/tuần)
+              Danh mục 5 đầu việc chia Thời khóa biểu chuẩn Sky-Line (40 tiết/tuần)
             </h2>
-            <p className="text-[11px] text-slate-500 mt-0.5">
-              Đi lần lượt từ Bước 1 → Bước 4 để đảm bảo đủ định mức QĐ 82/2026, đồng bộ GVVN/GVNN và gom cụm lịch giáo viên liên cơ sở trước khi chia tự động
-            </p>
+            <span className="px-2 py-0.5 rounded-md bg-[#F0FDFA] text-[#00736E] border border-teal-200 text-[11px] font-semibold">
+              Bộ giải 3 tầng: CP-MRV • Kempe Chain • Tabu
+            </span>
           </div>
+          <span className="text-[11px] text-slate-500">
+            Đảm bảo khớp 100% phân công giảng dạy, tránh xung đột liên cơ sở CS1–CS5
+          </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2">
           <Link
             href={buildPageHref("/admin/thoi-khoa-bieu/cau-hinh")}
-            className="rounded-xl border border-[#E2E8F0] hover:border-[#00A19A] bg-[#F8FAFC]/70 hover:bg-[#F0FDFA]/40 p-3 transition-colors"
+            className="rounded-xl border border-[#E2E8F0] hover:border-[#00A19A] bg-[#F8FAFC]/70 hover:bg-[#F0FDFA]/40 p-2.5 transition-colors"
           >
             <div className="text-xs font-bold text-[#003B3A]">
-              Bước 1. Khung giờ & Quy tắc
+              Đầu việc 1. Khung giờ & Tiết neo
             </div>
             <p className="text-[11px] text-slate-600 mt-1">
-              Thiết lập ca Sáng/Chiều, tiết cố định (Chào cờ/HĐTT), phòng chức năng, lịch bận và thời gian di chuyển CS1–CS5.
+              Thiết lập ca Sáng/Chiều, tiết cố định (Chào cờ/HĐTT), lịch bận và di chuyển liên cơ sở.
             </p>
           </Link>
 
           <Link
             href={buildPageHref("/admin/thoi-khoa-bieu/phan-cong")}
-            className="rounded-xl border border-[#E2E8F0] hover:border-[#00A19A] bg-[#F8FAFC]/70 hover:bg-[#F0FDFA]/40 p-3 transition-colors"
+            className="rounded-xl border border-[#E2E8F0] hover:border-[#00A19A] bg-[#F8FAFC]/70 hover:bg-[#F0FDFA]/40 p-2.5 transition-colors"
+          >
+            <div className="text-xs font-bold text-[#003B3A]">
+              Đầu việc 2. Chuẩn khung 40 tiết
+            </div>
+            <p className="text-[11px] text-slate-600 mt-1">
+              Áp chuẩn QĐ 82/2026 đủ 40 tiết/tuần cho Hệ S & Hệ I, kiểm soát các môn vượt định mức.
+            </p>
+          </Link>
+
+          <Link
+            href={buildPageHref("/admin/thoi-khoa-bieu/phan-cong")}
+            className="rounded-xl border border-[#E2E8F0] hover:border-[#00A19A] bg-[#F8FAFC]/70 hover:bg-[#F0FDFA]/40 p-2.5 transition-colors"
           >
             <div className="flex items-center justify-between gap-1.5">
               <span className="text-xs font-bold text-[#003B3A]">
-                Bước 2. Định mức 40t & Phân công
+                Đầu việc 3. Khớp phân công GV
               </span>
               <span
                 className={`px-1.5 py-0.2 rounded text-[10px] font-semibold ${
@@ -115,39 +130,39 @@ export function OverviewClient({ initialData }: { initialData: OverviewData }) {
                 }`}
               >
                 {metrics.missingAssignmentCount > 0
-                  ? `Thiếu ${metrics.missingAssignmentCount} GV`
-                  : "Đủ GV"}
+                  ? `Thiếu ${metrics.missingAssignmentCount}`
+                  : "Đủ 100%"}
               </span>
             </div>
             <p className="text-[11px] text-slate-600 mt-1">
-              Áp chuẩn 40 tiết QĐ 82/2026 cho Hệ S & Hệ I, đồng bộ từ Phân công giảng dạy và tách tiết GVVN / GVNN.
+              Đối chiếu chính xác GV chính, tách tiết GVVN + GVNN, CTQT, môn đặc thù và GVCN.
             </p>
           </Link>
 
           <Link
             href={buildPageHref("/admin/thoi-khoa-bieu/xep-lich")}
-            className="rounded-xl border border-[#00A19A]/40 hover:border-[#00A19A] bg-[#F0FDFA]/50 hover:bg-[#F0FDFA] p-3 transition-colors"
+            className="rounded-xl border border-[#00A19A]/40 hover:border-[#00A19A] bg-[#F0FDFA]/50 hover:bg-[#F0FDFA] p-2.5 transition-colors"
           >
             <div className="flex items-center justify-between gap-1.5">
               <span className="text-xs font-bold text-[#003B3A]">
-                Bước 3. Xếp TKB (Kéo thả & Tự động)
+                Đầu việc 4. Chia lịch & Đóng cặp
               </span>
               <span className="px-1.5 py-0.2 rounded bg-white text-[#00736E] border border-teal-200 text-[10px] font-semibold">
                 {metrics.scheduledWeeklyTotal}/{metrics.requiredWeeklyTotal}t
               </span>
             </div>
             <p className="text-[11px] text-slate-600 mt-1">
-              Lọc xếp & khóa cụm GV dạy nhiều cơ sở trước, sau đó chạy Chia tự động (nhớ lịch nền & đóng cặp luân phiên).
+              Ưu tiên cụm GV liên cơ sở, giải tự động CP-MRV + Kempe + Tabu, ghép cặp 0.5 luân phiên.
             </p>
           </Link>
 
           <Link
             href={buildPageHref("/admin/thoi-khoa-bieu/ban-hanh")}
-            className="rounded-xl border border-[#E2E8F0] hover:border-[#00A19A] bg-[#F8FAFC]/70 hover:bg-[#F0FDFA]/40 p-3 transition-colors"
+            className="rounded-xl border border-[#E2E8F0] hover:border-[#00A19A] bg-[#F8FAFC]/70 hover:bg-[#F0FDFA]/40 p-2.5 transition-colors"
           >
             <div className="flex items-center justify-between gap-1.5">
               <span className="text-xs font-bold text-[#003B3A]">
-                Bước 4. Duyệt & Ban hành
+                Đầu việc 5. Kiểm định & Ban hành
               </span>
               <span
                 className={`px-1.5 py-0.2 rounded text-[10px] font-semibold ${
@@ -160,7 +175,7 @@ export function OverviewClient({ initialData }: { initialData: OverviewData }) {
               </span>
             </div>
             <p className="text-[11px] text-slate-600 mt-1">
-              Kiểm định 10 quy tắc bắt buộc, phê duyệt hiệu lực và công bố đồng bộ sang cổng Giáo viên, Phụ huynh & Học sinh.
+              Kiểm định 10 quy tắc bắt buộc, phê duyệt và ban hành sang cổng GV, Phụ huynh & Học sinh.
             </p>
           </Link>
         </div>

@@ -18,6 +18,7 @@ export default async function TeachingAssignmentsPage() {
     taMetaRows
   ] = await Promise.all([
     prisma.teacher.findMany({
+      where: { status: "ACTIVE" },
       orderBy: { teacherName: 'asc' },
       include: {
         departmentRel: true,

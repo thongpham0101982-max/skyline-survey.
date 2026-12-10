@@ -108,6 +108,8 @@ export default function StudentHollandCareerHub({
   const [payload, setPayload] = useState<HollandHubPayload | null>(null)
 
   const [advisorNote, setAdvisorNote] = useState("")
+  const [publishToParent, setPublishToParent] = useState(true)
+  const [consultStatus, setConsultStatus] = useState("NONE")
   const [savingNote, setSavingNote] = useState(false)
   const [noteMessage, setNoteMessage] = useState<string | null>(null)
 
@@ -139,6 +141,8 @@ export default function StudentHollandCareerHub({
         careerIntensiveGuidance: json.careerIntensiveGuidance || null
       })
       setAdvisorNote(json.latestCompleted?.advisorReviewNote || "")
+      setPublishToParent(Boolean(json.latestCompleted?.isPublishedToParent ?? true))
+      setConsultStatus(json.latestCompleted?.consultationRequestStatus || "NONE")
     } catch (err: any) {
       setError(err?.message || "Lỗi kết nối máy chủ")
     } finally {
@@ -222,7 +226,10 @@ export default function StudentHollandCareerHub({
           id: payload.latestCompleted.id,
           action: "ADVISOR_REVIEW_AND_PUBLISH",
           advisorReviewNote: advisorNote.trim(),
-          isPublishedToParent: true
+          isPublishedToParent: publishToParent,
+          ...(payload.latestCompleted.consultationRequested
+            ? { consultationRequestStatus: consultStatus }
+            : {})
         })
       })
       const json = await res.json()
@@ -402,7 +409,9 @@ export default function StudentHollandCareerHub({
                   )}
                 </div>
                 <p className="mt-1.5 text-xs text-slate-600 line-clamp-1">
-                  {guidance?.sessions?.[0]?.counselorName
+                  {guidance?.assignedCounselors && guidance.assignedCounselors.length > 0
+                    ? `GV phụ trách: ${guidance.assignedCounselors.map(c => c.teacherName).join(", ")}`
+                    : guidance?.sessions?.[0]?.counselorName
                     ? `GV tư vấn: ${guidance.sessions[0].counselorName}`
                     : "Dữ liệu đồng bộ tự động từ phân hệ Hỗ trợ & Tư vấn chuyên sâu."}
                 </p>
@@ -529,36 +538,77 @@ export default function StudentHollandCareerHub({
               )}
 
               {holland?.id ? (
-                <div className="space-y-2">
-                  <label className="block text-xs font-semibold text-slate-700">
-                    Nhận định định kỳ của GVCN / Cố vấn học tập (lưu vào hồ sơ Holland & Định hướng nghề nghiệp)
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={advisorNote}
-                    onChange={e => setAdvisorNote(e.target.value)}
-                    placeholder="Ghi nhận sự phù hợp giữa mã Holland, tiến trình tư vấn hướng nghiệp và mức độ hoàn thành mục tiêu học tập của học sinh..."
-                    className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00A19A]/30 focus:border-[#008B85]"
-                  />
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs text-slate-500">
-                      {noteMessage ? (
-                        <span className="text-emerald-700 font-medium">{noteMessage}</span>
-                      ) : holland.advisorName ? (
-                        <span>Cập nhật gần nhất bởi: {holland.advisorName}</span>
-                      ) : (
-                        <span>Nhận định này hỗ trợ Cố vấn đối chiếu nhanh khi chấm Rubric và trao đổi phụ huynh.</span>
-                      )}
+                <div className="space-y-3">
+                  {/* Chỉ hiển thị dải xử lý đề nghị 1:1 khi học sinh thực sự gửi yêu cầu */}
+                  {holland.consultationRequested && (
+                    <div className="rounded-xl bg-amber-50/80 border border-amber-200 p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                      <div className="space-y-0.5 min-w-0 flex-1">
+                        <div className="font-bold text-amber-900">
+                          Học sinh đề nghị Tư vấn 1:1 về kết quả Holland
+                        </div>
+                        {holland.consultationRequestTopic && (
+                          <p className="text-amber-950 font-medium">
+                            Chủ đề: {holland.consultationRequestTopic}
+                          </p>
+                        )}
+                        {holland.consultationRequestNote && (
+                          <p className="text-amber-900/90">{holland.consultationRequestNote}</p>
+                        )}
+                      </div>
+                      <select
+                        value={consultStatus}
+                        onChange={e => setConsultStatus(e.target.value)}
+                        className="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-xs font-semibold text-amber-950 focus:outline-none focus:border-[#008B85]"
+                      >
+                        <option value="PENDING">Chờ xếp lịch 1:1</option>
+                        <option value="SCHEDULED">Đã xếp lịch hẹn 1:1</option>
+                        <option value="COMPLETED">Đã hoàn thành tư vấn 1:1</option>
+                      </select>
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleSaveAdvisorNote}
-                      disabled={savingNote}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#003B3A] hover:bg-[#005250] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      <Save className="w-3.5 h-3.5" />
-                      <span>{savingNote ? "Đang lưu..." : "Lưu nhận định cố vấn"}</span>
-                    </button>
+                  )}
+
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="block text-xs font-semibold text-slate-700">
+                        Nhận định định kỳ của GVCN / Cố vấn học tập (lưu vào hồ sơ Holland & Định hướng nghề nghiệp)
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00736E] cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={publishToParent}
+                          onChange={e => setPublishToParent(e.target.checked)}
+                          className="rounded border-slate-300 text-[#008B85] focus:ring-[#008B85]"
+                        />
+                        <span>Công bố tới Phụ huynh</span>
+                      </label>
+                    </div>
+                    <textarea
+                      rows={3}
+                      value={advisorNote}
+                      onChange={e => setAdvisorNote(e.target.value)}
+                      placeholder="Ghi nhận sự phù hợp giữa mã Holland, tiến trình tư vấn hướng nghiệp và mức độ hoàn thành mục tiêu học tập của học sinh..."
+                      className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00A19A]/30 focus:border-[#008B85]"
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-xs text-slate-500">
+                        {noteMessage ? (
+                          <span className="text-emerald-700 font-medium">{noteMessage}</span>
+                        ) : holland.advisorName ? (
+                          <span>Cập nhật gần nhất bởi: {holland.advisorName}</span>
+                        ) : (
+                          <span>Nhận định này hỗ trợ Cố vấn đối chiếu nhanh khi chấm Rubric và trao đổi phụ huynh.</span>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleSaveAdvisorNote}
+                        disabled={savingNote}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#003B3A] hover:bg-[#005250] text-white text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        <span>{savingNote ? "Đang lưu..." : "Lưu nhận định cố vấn"}</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ) : (

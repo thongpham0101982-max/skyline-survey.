@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react"
+import { useFilterCatalogs } from "@/hooks/useFilterCatalogs"
 
 type CommitmentPeriodCode = "KSĐN" | "GK1" | "CK1" | "GK2" | "CK2"
 
@@ -128,7 +129,8 @@ export default function EntranceCommitmentReportView({
   initialAcademicYearId = "",
   embedded = false,
 }: EntranceCommitmentReportViewProps) {
-  const [academicYearId, setAcademicYearId] = useState<string>(initialAcademicYearId)
+  const { academicYears: catalogYears } = useFilterCatalogs({ loadCampuses: false })
+  const [academicYearId, setAcademicYearId] = useState<string>("")
   const [campusId, setCampusId] = useState<string>("ALL")
   const [classId, setClassId] = useState<string>("ALL")
   const [committedSubject, setCommittedSubject] = useState<string>("ALL")
@@ -140,7 +142,7 @@ export default function EntranceCommitmentReportView({
     isCampusRestricted?: boolean
     canExportExcel: boolean
   } | null>(null)
-  const [loading, setLoading] = useState<boolean>(true)
+  const [loading, setLoading] = useState<boolean>(false)
   const [exporting, setExporting] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -193,25 +195,28 @@ export default function EntranceCommitmentReportView({
   )
 
   useEffect(() => {
+    if (!academicYearId) {
+      setReportData(null)
+      setLoading(false)
+      return
+    }
     fetchReport({
-      yearId: initialAcademicYearId,
+      yearId: academicYearId,
       campId: "ALL",
       clsId: "ALL",
       subject: "ALL",
     })
-  }, [fetchReport, initialAcademicYearId])
+  }, [fetchReport, academicYearId])
 
   const handleYearChange = (newYearId: string) => {
     setAcademicYearId(newYearId)
     setCampusId("ALL")
     setClassId("ALL")
     setCommittedSubject("ALL")
-    fetchReport({
-      yearId: newYearId,
-      campId: "ALL",
-      clsId: "ALL",
-      subject: "ALL",
-    })
+    if (!newYearId) {
+      setReportData(null)
+      return
+    }
   }
 
   const handleCampusChange = (newCampusId: string) => {
@@ -382,10 +387,11 @@ export default function EntranceCommitmentReportView({
               id="filter-commitment-year"
               value={academicYearId}
               onChange={(e) => handleYearChange(e.target.value)}
-              disabled={loading && academicYears.length === 0}
+              disabled={loading && (academicYears.length === 0 && catalogYears.length === 0)}
               className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00A19A]/25 focus:border-[#008B85] tabular-nums"
             >
-              {academicYears.map((y) => (
+              <option value="">-- Chọn năm học --</option>
+              {(academicYears.length > 0 ? academicYears : catalogYears).map((y) => (
                 <option key={y.id} value={y.id}>
                   {y.name} {y.status === "ACTIVE" ? "(Hiện hành)" : ""}
                 </option>

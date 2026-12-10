@@ -521,7 +521,7 @@ export default function ParentCoordinationClient({ user }: Props) {
             ) : (
               <>
                 {/* Group 1: Giáo viên Chủ nhiệm */}
-                <div className="rounded-2xl border border-purple-200 bg-white p-4 shadow-xs">
+                <div className="rounded-2xl border border-teal-200 bg-white p-4 shadow-xs">
                   <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#6E3D89]">
                     <UserCheck className="h-4 w-4" />
                     <span>Giáo viên Chủ nhiệm hợp lệ (Lớp {activeChild.className})</span>
@@ -535,7 +535,7 @@ export default function ParentCoordinationClient({ user }: Props) {
                       activeChild.gvcnContacts.map((gvcn: any) => (
                         <div
                           key={gvcn.teacherId}
-                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-purple-100 bg-purple-50/40 p-3.5"
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-teal-100 bg-teal-50/40 p-3.5"
                         >
                           <div>
                             <div className="text-sm font-bold text-slate-900">
@@ -588,7 +588,7 @@ export default function ParentCoordinationClient({ user }: Props) {
                       activeChild.gvbmContacts.map((gvbm: any, idx: number) => (
                         <div
                           key={`${gvbm.teacherId}_${gvbm.subjectId}_${idx}`}
-                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 hover:border-purple-200"
+                          className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 hover:border-teal-200"
                         >
                           <div>
                             <span className="inline-block rounded bg-teal-50 px-2 py-0.5 text-[11px] font-bold text-[#00736E]">
@@ -609,7 +609,7 @@ export default function ParentCoordinationClient({ user }: Props) {
                           </div>
                           <button
                             onClick={() => handleStartContact(gvbm)}
-                            className="shrink-0 rounded-xl border border-purple-200 bg-purple-50 px-3 py-2 text-xs font-bold text-[#6E3D89] hover:bg-[#6E3D89] hover:text-white"
+                            className="shrink-0 rounded-xl border border-teal-200 bg-teal-50 px-3 py-2 text-xs font-bold text-[#6E3D89] hover:bg-[#6E3D89] hover:text-white"
                           >
                             Trao đổi
                           </button>
@@ -649,7 +649,7 @@ export default function ParentCoordinationClient({ user }: Props) {
                   }}
                   className={`rounded-xl border p-3 text-left transition ${
                     composer.roleType === 'GVCN'
-                      ? 'border-[#6E3D89] bg-purple-50/60 text-[#6E3D89]'
+                      ? 'border-[#6E3D89] bg-teal-50/60 text-[#6E3D89]'
                       : 'border-slate-200 text-slate-600'
                   }`}
                 >
@@ -672,7 +672,7 @@ export default function ParentCoordinationClient({ user }: Props) {
                   }}
                   className={`rounded-xl border p-3 text-left transition ${
                     composer.roleType === 'GVBM'
-                      ? 'border-[#6E3D89] bg-purple-50/60 text-[#6E3D89]'
+                      ? 'border-[#6E3D89] bg-teal-50/60 text-[#6E3D89]'
                       : 'border-slate-200 text-slate-600'
                   }`}
                 >
@@ -786,7 +786,7 @@ export default function ParentCoordinationClient({ user }: Props) {
                   {pendingAttachments.map((att, i) => (
                     <span
                       key={i}
-                      className="rounded-lg bg-purple-50 px-2.5 py-1 text-[11px] font-medium text-[#6E3D89]"
+                      className="rounded-lg bg-teal-50 px-2.5 py-1 text-[11px] font-medium text-[#6E3D89]"
                     >
                       {att.fileName}
                     </span>
@@ -907,7 +907,7 @@ export default function ParentCoordinationClient({ user }: Props) {
                         onClick={() => setSelectedThreadId(t.id)}
                         className={`cursor-pointer p-3 transition ${
                           selectedThreadId === t.id
-                            ? 'rounded-xl bg-purple-50 font-medium'
+                            ? 'rounded-xl bg-teal-50 font-medium'
                             : 'hover:bg-slate-50'
                         }`}
                       >
@@ -1011,7 +1011,7 @@ export default function ParentCoordinationClient({ user }: Props) {
                     className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5"
                   >
                     <div>
-                      <span className="rounded bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-[#6E3D89]">
+                      <span className="rounded bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-[#6E3D89]">
                         {ev.periodTitle} ({ev.semester})
                       </span>
                       <div className="mt-1 text-xs font-bold text-slate-900">
@@ -1158,7 +1158,7 @@ export default function ParentCoordinationClient({ user }: Props) {
 
             <form onSubmit={handleSubmitNpsSurvey} className="mt-4 space-y-4 text-xs">
               {/* Câu hỏi NPS chính thang 0-10 */}
-              <div className="rounded-xl border border-purple-200 bg-purple-50/40 p-3.5">
+              <div className="rounded-xl border border-teal-200 bg-teal-50/40 p-3.5">
                 <label className="font-bold text-slate-900">
                   Phần 1 (Chỉ số NPS - Thang 0 đến 10): Mức độ Quý Phụ huynh sẵn sàng giới thiệu / tin tưởng vào sự đồng hành giáo dục của Giáo viên? *
                 </label>
@@ -1171,7 +1171,7 @@ export default function ParentCoordinationClient({ user }: Props) {
                       className={`rounded-lg py-2 font-mono font-bold transition ${
                         surveyForm.npsScore === val
                           ? 'bg-[#6E3D89] text-white shadow-xs'
-                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-purple-100'
+                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-teal-100'
                       }`}
                     >
                       {val}

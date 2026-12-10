@@ -15,6 +15,7 @@ import {
   isSuperAdminRole,
 } from "./constants";
 import { ensureEntranceProgressSchema } from "./schemaInit";
+import { matchesPreschoolGrade } from "@/lib/preschool";
 
 export interface StageStateItem {
   stageNumber: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
@@ -410,12 +411,7 @@ function normalizeGradeNum(g?: string | null): string {
  * So khớp khối Mầm non
  */
 function matchesPreschoolGradeSimple(stGrade?: string | null, taGrade?: string | null): boolean {
-  const st = String(stGrade || "").toLowerCase().trim();
-  const ta = String(taGrade || "").toLowerCase().trim();
-  if (!ta || ta === "tất cả" || ta === "all") return true;
-  if (!st) return false;
-  if (st === ta || st.includes(ta) || ta.includes(st)) return true;
-  return false;
+  return matchesPreschoolGrade(stGrade, taGrade, { allowStageShift: true });
 }
 
 const GENERIC_ROLE_LABELS = new Set([

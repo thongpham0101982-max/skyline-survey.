@@ -1,7 +1,8 @@
 // @ts-nocheck
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { sendEmail } from "@/lib/mail";
+import { assertActiveUsers } from "@/lib/active-teacher-guard";
+import { sendEmail, formatVietnamEmailDateTime } from "@/lib/mail";
 import { auth } from "@/lib/auth";
 import { executeEntranceWorkflowAction } from "@/lib/entrance-progress/entranceProgressEngine";
 import {
@@ -16,6 +17,79 @@ import {
   requireEntranceOperationsSession,
   writeSecurityAuditLog,
 } from "@/lib/security-guard";
+
+async function ensureAssignmentScheduleTable() {
+  try {
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "InputAssessmentAssignmentSchedule" (
+        "id" TEXT PRIMARY KEY,
+        "assignmentId" TEXT NOT NULL UNIQUE,
+        "surveyDate" TEXT,
+        "surveyStartTime" TEXT,
+        "surveyEndTime" TEXT,
+        "surveyTimeNote" TEXT,
+        "updatedAt" TEXT NOT NULL
+      )
+    `);
+  } catch (err) {
+    console.error("ensureAssignmentScheduleTable error:", err);
+  }
+}
+
+function formatSurveyDateVi(isoDate?: string | null): string {
+  if (!isoDate) return "";
+  const raw = String(isoDate).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [y, m, d] = raw.split("-");
+    return `${d}/${m}/${y}`;
+  }
+  const dt = new Date(raw);
+  if (Number.isNaN(dt.getTime())) return raw;
+  const dd = String(dt.getDate()).padStart(2, "0");
+  const mm = String(dt.getMonth() + 1).padStart(2, "0");
+  const yyyy = dt.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+function formatSurveyScheduleDisplay(info: {
+  surveyDate?: string | null;
+  surveyStartTime?: string | null;
+  surveyEndTime?: string | null;
+  surveyTimeNote?: string | null;
+}): string {
+  const datePart = formatSurveyDateVi(info.surveyDate);
+  const start = String(info.surveyStartTime || "").trim();
+  const end = String(info.surveyEndTime || "").trim();
+  const timePart = start && end ? `${start} – ${end}` : start || end;
+  const notePart = String(info.surveyTimeNote || "").trim();
+  return [datePart, timePart, notePart].filter(Boolean).join(" • ");
+}
+
+async function fetchAssignmentSchedulesMap(assignmentIds: string[]): Promise<Map<string, any>> {
+  const map = new Map<string, any>();
+  if (!assignmentIds.length) return map;
+  try {
+    await ensureAssignmentScheduleTable();
+    const placeholders = assignmentIds.map(() => "?").join(",");
+    const rows: any[] = await prisma.$queryRawUnsafe(
+      `SELECT "assignmentId", "surveyDate", "surveyStartTime", "surveyEndTime", "surveyTimeNote"
+       FROM "InputAssessmentAssignmentSchedule"
+       WHERE "assignmentId" IN (${placeholders})`,
+      ...assignmentIds
+    );
+    for (const r of rows) {
+      map.set(r.assignmentId, {
+        surveyDate: r.surveyDate || "",
+        surveyStartTime: r.surveyStartTime || "",
+        surveyEndTime: r.surveyEndTime || "",
+        surveyTimeNote: r.surveyTimeNote || "",
+      });
+    }
+  } catch (err) {
+    console.error("fetchAssignmentSchedulesMap error:", err);
+  }
+  return map;
+}
 
 export async function GET(req) {
   try {
@@ -45,8 +119,24 @@ export async function GET(req) {
       },
       orderBy: { createdAt: 'desc' }
     });
+
+    const scheduleMap = await fetchAssignmentSchedulesMap(assignments.map((a: any) => a.id));
+    const enriched = assignments.map((a: any) => {
+      const saved = scheduleMap.get(a.id);
+      const fallbackSession = Array.isArray(a.batch?.sessions) && a.batch.sessions.length > 0 ? a.batch.sessions[0] : null;
+      const fallbackDate = fallbackSession?.sessionDate
+        ? new Date(fallbackSession.sessionDate).toISOString().slice(0, 10)
+        : "";
+      return {
+        ...a,
+        surveyDate: saved?.surveyDate || fallbackDate || "",
+        surveyStartTime: saved?.surveyStartTime || fallbackSession?.startTime || "",
+        surveyEndTime: saved?.surveyEndTime || fallbackSession?.endTime || "",
+        surveyTimeNote: saved?.surveyTimeNote || (fallbackSession?.room ? `Phòng ${fallbackSession.room}` : ""),
+      };
+    });
     
-    return NextResponse.json(assignments);
+    return NextResponse.json(enriched);
   } catch (error) {
     return NextResponse.json({ error: error?.message || "Internal Server Error" }, { status: 500 });
   }
@@ -63,11 +153,36 @@ export async function POST(req) {
     }
     const ctx = senderCtx.auth;
     const body = await req.json();
-    const { action, periodId, batchId, sessionId, assignments } = body;
+    const {
+      action,
+      periodId,
+      batchId,
+      sessionId,
+      assignments,
+      surveyDate,
+      surveyStartTime,
+      surveyEndTime,
+      surveyTimeNote,
+    } = body;
     
     if (action === "BULK_ASSIGN") {
        if (!Array.isArray(assignments)) {
            return NextResponse.json({ error: "assignments must be an array" }, { status: 400 });
+       }
+       const cleanSurveyDate = String(surveyDate || "").trim();
+       const cleanStartTime = String(surveyStartTime || "").trim();
+       const cleanEndTime = String(surveyEndTime || "").trim();
+       if (!cleanSurveyDate || !cleanStartTime || !cleanEndTime) {
+           return NextResponse.json(
+             { error: "Vui lòng chọn bắt buộc Ngày khảo sát và Thời gian khảo sát (Từ giờ – Đến giờ) trước khi xác nhận phân công." },
+             { status: 400 }
+           );
+       }
+       if (cleanEndTime <= cleanStartTime) {
+           return NextResponse.json(
+             { error: "Giờ kết thúc (Đến giờ) phải lớn hơn Giờ bắt đầu (Từ giờ)." },
+             { status: 400 }
+           );
        }
        let resolvedPeriodId = periodId || null;
        let resolvedBatchId = batchId || null;
@@ -229,9 +344,24 @@ export async function POST(req) {
           }
        }
 
+       const hasSchedulePayload = Boolean(
+          String(surveyDate || "").trim() ||
+          String(surveyStartTime || "").trim() ||
+          String(surveyEndTime || "").trim() ||
+          String(surveyTimeNote || "").trim()
+       );
+       if (hasSchedulePayload) {
+          await ensureAssignmentScheduleTable();
+       }
+
+       const activeUserCheck = await assertActiveUsers(assignmentsToProcess.map((a: any) => a?.teacherId));
+       if (!activeUserCheck.ok) {
+          return NextResponse.json({ error: activeUserCheck.error }, { status: 400 });
+       }
+
        for (const a of assignmentsToProcess) {
           try {
-             const existing = await prisma.inputAssessmentTeacherAssignment.findFirst({
+             let targetRecord = await prisma.inputAssessmentTeacherAssignment.findFirst({
                 where: {
                    periodId: resolvedPeriodId,
                    batchId: resolvedBatchId || null,
@@ -241,8 +371,8 @@ export async function POST(req) {
                    educationSystem: a.educationSystem
                 }
              });
-             if (!existing) {
-                await prisma.inputAssessmentTeacherAssignment.create({
+             if (!targetRecord) {
+                targetRecord = await prisma.inputAssessmentTeacherAssignment.create({
                    data: {
                       periodId: resolvedPeriodId,
                       batchId: resolvedBatchId || null,
@@ -252,6 +382,26 @@ export async function POST(req) {
                       educationSystem: a.educationSystem
                    }
                 });
+             }
+             if (hasSchedulePayload && targetRecord?.id) {
+                const schedId = `sched_${targetRecord.id}`;
+                await prisma.$executeRawUnsafe(
+                   `INSERT INTO "InputAssessmentAssignmentSchedule" ("id", "assignmentId", "surveyDate", "surveyStartTime", "surveyEndTime", "surveyTimeNote", "updatedAt")
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT("assignmentId") DO UPDATE SET
+                      "surveyDate" = excluded."surveyDate",
+                      "surveyStartTime" = excluded."surveyStartTime",
+                      "surveyEndTime" = excluded."surveyEndTime",
+                      "surveyTimeNote" = excluded."surveyTimeNote",
+                      "updatedAt" = excluded."updatedAt"`,
+                   schedId,
+                   targetRecord.id,
+                   String(surveyDate || "").trim() || null,
+                   String(surveyStartTime || "").trim() || null,
+                   String(surveyEndTime || "").trim() || null,
+                   String(surveyTimeNote || "").trim() || null,
+                   new Date().toISOString()
+                );
              }
              successCount++;
           } catch(err) {
@@ -334,11 +484,12 @@ export async function POST(req) {
                 }
 
                 const studentCount = matchedStudentIds.size > 0 ? matchedStudentIds.size : periodStudents.length;
+                const scheduleText = formatSurveyScheduleDisplay({ surveyDate, surveyStartTime, surveyEndTime, surveyTimeNote });
                 await prisma.notification.create({
                    data: {
                       userId: tId,
                       title: `[Phân công Phỏng vấn định hướng Phổ thông] ${batchName} - ${periodName}`,
-                      message: `Thầy/Cô được phân công Phỏng vấn định hướng Phổ thông • Kỳ: ${periodName} • Đợt: ${batchName} • Số lượng: ${studentCount} HS khảo sát${detailLabels.length > 0 ? ` (${detailLabels.join(", ")})` : ""}.`,
+                      message: `Thầy/Cô được phân công Phỏng vấn định hướng Phổ thông • Kỳ: ${periodName} • Đợt: ${batchName}${scheduleText ? ` • Thời gian khảo sát: ${scheduleText}` : ""} • Số lượng: ${studentCount} HS khảo sát${detailLabels.length > 0 ? ` (${detailLabels.join(", ")})` : ""}.`,
                       link: `/teacher/input-assessments?type=general&periodId=${resolvedPeriodId}&batchId=${resolvedBatchId || "all"}`,
                       type: "TASK_ASSIGNED",
                       category: "INPUT_ASSESSMENT",
@@ -388,6 +539,9 @@ export async function POST(req) {
                    include: {
                       campus: {
                          select: { id: true, campusCode: true, campusName: true }
+                      },
+                      sessions: {
+                         select: { id: true, sessionDate: true, startTime: true, endTime: true, room: true }
                       }
                    }
                 },
@@ -433,6 +587,9 @@ export async function POST(req) {
                    include: {
                       campus: {
                          select: { id: true, campusCode: true, campusName: true }
+                      },
+                      sessions: {
+                         select: { id: true, sessionDate: true, startTime: true, endTime: true, room: true }
                       }
                    }
                 },
@@ -456,12 +613,22 @@ export async function POST(req) {
           );
        }
        targetAssignments = allowedAssignments;
+       const notifyScheduleMap = await fetchAssignmentSchedulesMap(targetAssignments.map((a: any) => a.id));
 
        // Group assignments by (teacher, batch) so multi-batch sends never mix students across batches
        const teacherGroups: Record<string, any> = {};
        
        for (const a of targetAssignments) {
           const key = `${a.userId}__${a.batchId || "none"}`;
+          const sched = notifyScheduleMap.get(a.id);
+          const fallbackSession = Array.isArray(a.batch?.sessions) && a.batch.sessions.length > 0 ? a.batch.sessions[0] : null;
+          const fallbackDate = fallbackSession?.sessionDate
+            ? new Date(fallbackSession.sessionDate).toISOString().slice(0, 10)
+            : "";
+          const resolvedDate = sched?.surveyDate || fallbackDate || "";
+          const resolvedStart = sched?.surveyStartTime || fallbackSession?.startTime || "";
+          const resolvedEnd = sched?.surveyEndTime || fallbackSession?.endTime || "";
+          const resolvedNote = sched?.surveyTimeNote || (fallbackSession?.room ? `Phòng ${fallbackSession.room}` : "");
           if (!teacherGroups[key]) {
              teacherGroups[key] = {
                 userId: a.userId,
@@ -471,10 +638,19 @@ export async function POST(req) {
                 batch: a.batch || null,
                 periodName: a.period?.name || "Kỳ khảo sát",
                 batchName: a.batch?.name || "Tất cả các đợt",
+                surveyDate: resolvedDate,
+                surveyStartTime: resolvedStart,
+                surveyEndTime: resolvedEnd,
+                surveyTimeNote: resolvedNote,
                 grades: new Set<string>(),
                 educationSystems: new Set<string>(),
                 items: {}
               };
+           } else {
+             if (!teacherGroups[key].surveyDate && resolvedDate) teacherGroups[key].surveyDate = resolvedDate;
+             if (!teacherGroups[key].surveyStartTime && resolvedStart) teacherGroups[key].surveyStartTime = resolvedStart;
+             if (!teacherGroups[key].surveyEndTime && resolvedEnd) teacherGroups[key].surveyEndTime = resolvedEnd;
+             if (!teacherGroups[key].surveyTimeNote && resolvedNote) teacherGroups[key].surveyTimeNote = resolvedNote;
            }
            
            const subjectName = a.subject?.name || "Môn khảo sát";
@@ -739,9 +915,16 @@ export async function POST(req) {
                         <td bgcolor="#003B3A" style="padding: 26px 20px; text-align: center; background-color: #003B3A; background: linear-gradient(135deg, #003B3A 0%, #005B58 60%, #00A19A 100%);">
                           <table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" style="margin: 0 auto;">
                             <tr>
+                              <td align="center" style="padding-bottom: 10px;">
+                                <span style="display: inline-block; padding: 6px 16px; background-color: #FFFFFF; border-radius: 9999px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);">
+                                  <img src="https://ssm.skylineschool.edu.vn/logo.png" alt="Sky-Line" height="24" style="height: 24px; width: auto; display: block; border: 0;" />
+                                </span>
+                              </td>
+                            </tr>
+                            <tr>
                               <td align="center" style="padding-bottom: 6px;">
                                 <span style="display: inline-block; padding: 4px 14px; background-color: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 9999px; font-size: 11px; font-weight: 700; color: #FFFFFF; letter-spacing: 0.5px; text-transform: uppercase;">
-                                  <img src="https://ssm.skylineschool.edu.vn/logo.png" alt="Sky-Line" height="16" style="height: 16px; width: auto; vertical-align: middle; margin-right: 6px; display: inline-block; border: 0;" /><span style="vertical-align: middle;">HỆ THỐNG GIÁO DỤC SKY-LINE</span>
+                                  HỆ THỐNG GIÁO DỤC SKY-LINE
                                 </span>
                               </td>
                             </tr>
@@ -787,13 +970,36 @@ export async function POST(req) {
                               <td style="padding: 4px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">${batchLabel}</td>
                               <td style="padding: 4px 0; font-size: 13.5px; font-weight: 800; color: #047857;">${group.batchName}</td>
                             </tr>
+                            ${(() => {
+                              const emailSurveyDate = formatSurveyDateVi(group.surveyDate || group.batch?.startDate);
+                              const st = String(group.surveyStartTime || "").trim();
+                              const et = String(group.surveyEndTime || "").trim();
+                              const emailSurveyTime = [st && et ? `${st} – ${et}` : (st || et), String(group.surveyTimeNote || "").trim()].filter(Boolean).join(" • ");
+                              return `
+                                ${emailSurveyDate ? `<tr>
+                                  <td style="padding: 4px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">NGÀY KHẢO SÁT:</td>
+                                  <td style="padding: 4px 0; font-size: 13.5px; font-weight: 800; color: #003B3A;">${emailSurveyDate}</td>
+                                </tr>` : ""}
+                                ${emailSurveyTime ? `<tr>
+                                  <td style="padding: 4px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">THỜI GIAN KHẢO SÁT:</td>
+                                  <td style="padding: 4px 0; font-size: 13.5px; font-weight: 800; color: #00736E;">${emailSurveyTime}</td>
+                                </tr>` : ""}
+                              `;
+                            })()}
                             <tr>
                               <td style="padding: 4px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">SỐ LƯỢNG HS:</td>
                               <td style="padding: 4px 0; font-size: 13px; font-weight: 800; color: #B45309;">${studentCountBadge}</td>
                             </tr>
                             <tr>
-                              <td style="padding: 4px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">ĐƠN VỊ THÔNG BÁO:</td>
-                              <td style="padding: 4px 0; font-size: 13px; font-weight: 700; color: #1E293B;">Giáo vụ cơ sở ${branding.cleanCampusLabel || "Sky-Line"} <span style="font-weight: 500; color: #64748B;">(${senderCtx.senderName})</span></td>
+                              <td style="padding: 4px 0; width: 32%; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px; vertical-align: top;">${branding.isTeamLead ? "NHÓM TRƯỞNG PHÂN CÔNG:" : "ĐƠN VỊ THÔNG BÁO:"}</td>
+                              <td style="padding: 4px 0; font-size: 13px; font-weight: 700; color: #1E293B; line-height: 1.5;">
+                                <div>${branding.isTeamLead ? `${senderCtx.senderName} <span style="font-weight: 600; color: #00736E;">(${branding.senderUnitLabel})</span>` : `${branding.senderUnitLabel} <span style="font-weight: 500; color: #64748B;">(${senderCtx.senderName})</span>`}</div>
+                                ${senderCtx.senderEmail || senderCtx.senderPhone ? `<div style="font-size: 11.5px; font-weight: 500; color: #475569; margin-top: 2px;">${[senderCtx.senderEmail ? `Email: <a href="mailto:${senderCtx.senderEmail}" style="color: #00736E; text-decoration: none; font-weight: 600;">${senderCtx.senderEmail}</a>` : "", senderCtx.senderPhone ? `SĐT: <strong>${senderCtx.senderPhone}</strong>` : ""].filter(Boolean).join(" • ")}</div>` : ""}
+                              </td>
+                            </tr>
+                            <tr>
+                              <td style="padding: 4px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">THÔNG TIN NGÀY GỬI:</td>
+                              <td style="padding: 4px 0; font-size: 13px; font-weight: 700; color: #003B3A;">${formatVietnamEmailDateTime()}</td>
                             </tr>
                           </table>
                         </td>
@@ -896,11 +1102,12 @@ export async function POST(req) {
           
           try {
              const detailSummary = itemsArray.map((i: any) => `${i.subjectName} (Khối ${i.grade})`).join(", ");
+             const groupScheduleText = formatSurveyScheduleDisplay(group);
              await prisma.notification.create({
                 data: {
                    userId,
                    title: `[Phân công Phỏng vấn định hướng Phổ thông] ${group.batchName} - ${group.periodName}`,
-                   message: `Thầy/Cô được phân công Phỏng vấn định hướng Phổ thông • Kỳ: ${group.periodName} • Đợt: ${group.batchName} • Số lượng: ${matchedStudents.length} HS khảo sát${detailSummary ? ` (${detailSummary})` : ""}.`,
+                   message: `Thầy/Cô được phân công Phỏng vấn định hướng Phổ thông • Kỳ: ${group.periodName} • Đợt: ${group.batchName}${groupScheduleText ? ` • Thời gian khảo sát: ${groupScheduleText}` : ""} • Số lượng: ${matchedStudents.length} HS khảo sát${detailSummary ? ` (${detailSummary})` : ""}.`,
                    link: `/teacher/input-assessments?type=general&periodId=${group.periodId}&batchId=${group.batchId || "all"}`,
                    type: "TASK_ASSIGNED",
                    category: "INPUT_ASSESSMENT",

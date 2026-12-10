@@ -61,11 +61,40 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get("search")
     const studentType = searchParams.get("studentType")
 
+    // Enforce campus scope for campus-scoped roles (GDCS, GIAO_VU, GIAO_VU_CS)
+    const userRole = String((session.user as any)?.role || "").toUpperCase()
+    const isSystemWideRole = ["ADMIN", "ADMINISTRATOR", "KT_DBCL", "KHAO_THI", "ĐBCL", "DBCL"].includes(userRole)
+    let scopedCampusIds: string[] | null = null
+    if (!isSystemWideRole) {
+      const userId = (session.user as any)?.id
+      const assignments = userId
+        ? await prisma.userCampusAssignment.findMany({
+            where: { userId },
+            select: { campusId: true },
+          })
+        : []
+      scopedCampusIds = Array.from(new Set(assignments.map((a) => a.campusId).filter(Boolean)))
+      if (scopedCampusIds.length === 0) {
+        return NextResponse.json({ error: "Tài khoản chưa được phân quyền phạm vi cơ sở" }, { status: 403 })
+      }
+    }
+
     // Build filters
     const where: any = {}
     if (studentId) where.id = studentId
     if (academicYearId && academicYearId !== "all") where.academicYearId = academicYearId
-    if (campusId && campusId !== "all") where.campusId = campusId
+    if (scopedCampusIds) {
+      if (campusId && campusId !== "all") {
+        if (!scopedCampusIds.includes(campusId)) {
+          return NextResponse.json({ error: "Không có quyền truy cập hồ sơ học sinh thuộc cơ sở này" }, { status: 403 })
+        }
+        where.campusId = campusId
+      } else {
+        where.campusId = { in: scopedCampusIds }
+      }
+    } else if (campusId && campusId !== "all") {
+      where.campusId = campusId
+    }
     if (classId && classId !== "all") where.classId = classId
     if (studentType && studentType !== "ALL" && studentType !== "all") {
       if (studentType === "GIAO_LUU") {

@@ -50,7 +50,7 @@ export const LOGIN_TRANSLATIONS = {
     featureDrawer: {
       button: "Khám phá 12 phân hệ SSM / SQMS",
       modules: [
-        { index: "01", title: "Khảo thí Số & Đảm bảo Chất lượng", description: "Khảo thí số OMR & LMS, sổ điểm MOET (TT27/TT22) & CTQT, chứng chỉ quốc tế (IELTS, Cambridge, Edexcel) và phân tích phổ điểm." },
+        { index: "01", title: "Khảo thí & Đảm bảo Chất lượng", description: "Quản lý kỳ thi & thành tích, sổ điểm MOET (TT27/TT22) & CTQT, chứng chỉ quốc tế (IELTS, Cambridge, Edexcel) và phân tích phổ điểm." },
         { index: "02", title: "Hồ sơ Học sinh 360° & Tra cứu", description: "Học bạ điện tử tích lũy xuyên suốt K-12, Bản đồ năng lực Radar 360°, bảng vàng thành tích và xuất in PDF chuẩn A4." },
         { index: "03", title: "Cố vấn Học tập, Tâm lý & SGSI", description: "Sổ mục tiêu SMART, phân tích khoảng cách mục tiêu (GAP), chỉ số phát triển SGSI, cảnh báo sớm 3 màu và phụ đạo/bồi dưỡng." },
         { index: "04", title: "Dự giờ & Phát triển Chuyên môn", description: "Quản lý dự giờ K-12, Mầm non, Giáo viên nước ngoài (Song ngữ), ma trận dự giờ TTCM và trợ lý AI Growth đổi mới tiết dạy." },
@@ -116,7 +116,7 @@ export const LOGIN_TRANSLATIONS = {
     featureDrawer: {
       button: "Explore 12 SSM / SQMS Modules",
       modules: [
-        { index: "01", title: "Digital Testing & Quality Assurance", description: "OMR & LMS digital testing, MOET & International gradebooks, global certificates (IELTS, Cambridge, Edexcel), and analytics." },
+        { index: "01", title: "Testing & Quality Assurance", description: "Exams & achievements, MOET & International gradebooks, global certificates (IELTS, Cambridge, Edexcel), and score analytics." },
         { index: "02", title: "Student 360° Portfolio & Lookup", description: "Cumulative K-12 e-Portfolio, 360° Competency Radar charts, honor rolls, and international-standard A4 PDF publishing." },
         { index: "03", title: "Academic Advisory, Counseling & SGSI", description: "SMART goals, deterministic GAP analysis, SGSI sustainability index, 3-tier early warning, and tutoring/gifted support." },
         { index: "04", title: "Classroom Observation & AI Growth", description: "K-12, Preschool, and Foreign Teacher bilingual observations, HOD matrix, and AI Growth pedagogical coaching." },

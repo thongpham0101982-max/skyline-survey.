@@ -3,6 +3,11 @@ import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { ensureTriPartyTables } from '@/lib/advisory/triparty-sync';
 import { normalizeGoalCategory, getStandardCategoryMeta } from '@/lib/advisory/advisoryWeights';
+import {
+  getAdvisoryDeploymentConfig,
+  normalizeDeployedGradesList,
+  normalizeGradeToken
+} from '@/lib/advisory/deployment-config';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,16 +31,33 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const schoolYear = searchParams.get('schoolYear') || '2025-2026';
+    const academicYearId = (searchParams.get('academicYearId') || '').trim();
     const campusId = searchParams.get('campusId') || 'ALL';
     const gradeLevel = searchParams.get('gradeLevel') || 'ALL';
     const classId = searchParams.get('classId') || 'ALL';
+    const rawGradesParam = searchParams.get('grades');
 
     const userRole = ((session.user as any).role || '').toUpperCase();
     const userEmail = ((session.user as any).email || '').toLowerCase();
     const isAdmin = ['ADMIN', 'SUPER_ADMIN', 'BGH', 'GDCS', 'GĐCS', 'GIAO_VU'].some(r => userRole.includes(r));
 
+    let activeDeployedGrades: string[] = [];
+    const explicitDigestGrades =
+      rawGradesParam && rawGradesParam.trim()
+        ? normalizeDeployedGradesList(
+            rawGradesParam.split(',').map(s => s.trim()).filter(Boolean)
+          )
+        : [];
+    if (explicitDigestGrades.length > 0) {
+      activeDeployedGrades = explicitDigestGrades;
+    } else if (isAdmin) {
+      const cfg = await getAdvisoryDeploymentConfig(academicYearId || 'DEFAULT').catch(() => null);
+      activeDeployedGrades = cfg?.deployedGrades || [];
+    }
+
     // 1. Load authorized classes
     const classWhere: any = {};
+    if (academicYearId) classWhere.academicYearId = academicYearId;
     if (campusId && campusId !== 'ALL') classWhere.campusId = campusId;
     if (classId && classId !== 'ALL') classWhere.id = classId;
 
@@ -52,6 +74,10 @@ export async function GET(req: NextRequest) {
     });
 
     const authorizedClasses = allClasses.filter(c => {
+      const gToken = normalizeGradeToken(c.grade, c.className);
+      if (isAdmin && activeDeployedGrades.length > 0 && !activeDeployedGrades.includes(gToken)) {
+        return false;
+      }
       if (gradeLevel && gradeLevel !== 'ALL') {
         const g = String(c.grade || '').replace(/[^0-9]/g, '');
         if (g !== String(gradeLevel).replace(/[^0-9]/g, '')) return false;

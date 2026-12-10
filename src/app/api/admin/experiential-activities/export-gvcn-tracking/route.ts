@@ -194,8 +194,27 @@ export async function GET(req: Request) {
     const gvcnDetailList: any[] = [];
     const unevaluatedStudentsDetailList: any[] = [];
 
-    // Helper map of teacher info
+    // Batch-fetch all homeroomTeacherIds in 1 query (eliminates N+1 inside class loop)
+    const missingHrTeacherIds = Array.from(
+      new Set(
+        classes
+          .filter((cls: any) => !cls.teachers.some((t: any) => (t.roleInClass === "GVCN" || t.isHomeroom) && t.teacher) && cls.homeroomTeacherId)
+          .map((cls: any) => String(cls.homeroomTeacherId))
+      )
+    );
     const teacherCache = new Map<string, any>();
+    if (missingHrTeacherIds.length > 0) {
+      const hrTeachers = await prisma.teacher
+        .findMany({
+          where: { id: { in: missingHrTeacherIds } },
+          select: { id: true, teacherName: true, teacherCode: true, email: true, phone: true },
+        })
+        .catch(() => []);
+      for (const t of hrTeachers) {
+        teacherCache.set(t.id, t);
+      }
+    }
+
     for (const cls of classes) {
       // Find homeroom teacher
       let gvcnName = "";
@@ -210,10 +229,6 @@ export async function GET(req: Request) {
         gvcnEmail = hrAssignment.teacher.email || "";
         gvcnPhone = hrAssignment.teacher.phone || "";
       } else if (cls.homeroomTeacherId) {
-        if (!teacherCache.has(cls.homeroomTeacherId)) {
-          const t = await prisma.teacher.findUnique({ where: { id: cls.homeroomTeacherId } }).catch(() => null);
-          teacherCache.set(cls.homeroomTeacherId, t);
-        }
         const t = teacherCache.get(cls.homeroomTeacherId);
         if (t) {
           gvcnName = t.teacherName || "";

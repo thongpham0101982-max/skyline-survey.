@@ -4,9 +4,11 @@ import { useState, useEffect, useMemo, Suspense } from "react"
 import { useSearchParams } from "next/navigation"
 import SklPsychStatsDashboard from "@/components/advisory/SklPsychStatsDashboard"
 import AdvisoryJourneyTab from "@/components/advisory/AdvisoryJourneyTab"
+import AdvisoryEightStepDashboard from "@/components/advisory/AdvisoryEightStepDashboard"
 import UnifiedStudentProgressMatrix from "@/components/advisory/UnifiedStudentProgressMatrix"
 import AdminAdvisoryRolePreview, { type AdminRoleViewMode } from "@/components/advisory/AdminAdvisoryRolePreview"
 import CareerGuidanceAssignmentPanel from "@/components/advisory/CareerGuidanceAssignmentPanel"
+import AdvisoryPeriodicReportPanel from "@/components/advisory/AdvisoryPeriodicReportPanel"
 import * as XLSX from "xlsx"
 import { 
   Compass,
@@ -80,7 +82,7 @@ export default function AdminAdvisoryDashboard() {
 function AdminAdvisoryDashboardContent() {
   const searchParams = useSearchParams()
   const [roleViewMode, setRoleViewMode] = useState<AdminRoleViewMode>("ADMIN")
-  const [activeTab, setActiveTab] = useState<"presets" | "dashboard" | "journey" | "consultations" | "requests" | "skl_psych" | "progress_matrix">("progress_matrix")
+  const [activeTab, setActiveTab] = useState<"journey_dashboard" | "presets" | "dashboard" | "journey" | "consultations" | "periodic_report" | "requests" | "skl_psych" | "progress_matrix">("journey_dashboard")
 
   // Đồng bộ tab & chế độ xem theo vai trò từ URL searchParams
   useEffect(() => {
@@ -91,7 +93,9 @@ function AdminAdvisoryDashboardContent() {
       setRoleViewMode("ADMIN")
     }
     const tab = searchParams.get("tab")
-    if (tab === "consultations" || tab === "reports" || tab === "bao-cao-tong-hop" || tab === "bao-cao") {
+    if (tab === "journey_dashboard" || tab === "dashboard-8-buoc") {
+      setActiveTab("journey_dashboard")
+    } else if (tab === "consultations" || tab === "reports" || tab === "bao-cao-tong-hop" || tab === "bao-cao") {
       setActiveTab("consultations")
     } else if (tab === "dashboard") {
       setActiveTab("dashboard")
@@ -105,6 +109,8 @@ function AdminAdvisoryDashboardContent() {
       setActiveTab("journey")
     } else if (tab === "progress_matrix" || tab === "tien-do") {
       setActiveTab("progress_matrix")
+    } else if (tab === "periodic_report" || tab === "bao-cao-dinh-ky" || tab === "pdf") {
+      setActiveTab("periodic_report")
     }
   }, [searchParams])
 
@@ -331,28 +337,99 @@ function AdminAdvisoryDashboardContent() {
     }
   }
 
-  // --- QUY MÔ KHỐI ÁP DỤNG CỐ VẤN HỌC TẬP ---
+  // --- CẤU HÌNH KHỐI LỚP TRIỂN KHAI CỐ VẤN HỌC TẬP (LƯU CSDL THEO NĂM HỌC) ---
   const [appliedGrades, setAppliedGrades] = useState<string[]>([])
   const [availableGrades, setAvailableGrades] = useState<string[]>(["1","2","3","4","5","6","7","8","9","10","11","12"])
+  const [showGradeConfigPanel, setShowGradeConfigPanel] = useState<boolean>(false)
+  const [draftGrades, setDraftGrades] = useState<string[]>([])
+  const [savingGradeConfig, setSavingGradeConfig] = useState<boolean>(false)
+  const [gradeConfigMeta, setGradeConfigMeta] = useState<{ updatedBy?: string | null; updatedAt?: string | null }>({})
 
-  // Tải cấu hình quy mô khối áp dụng từ localStorage nếu có
+  // Tải cấu hình khối triển khai từ CSDL theo năm học (fallback localStorage)
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem("co_van_applied_grades")
-      if (saved) {
-        const parsed = JSON.parse(saved)
-        if (Array.isArray(parsed)) {
-          setAppliedGrades(parsed)
+    let cancelled = false
+    async function loadDeploymentConfig() {
+      try {
+        const qs = selectedAcademicYearId ? `?academicYearId=${encodeURIComponent(selectedAcademicYearId)}` : ""
+        const res = await fetch(`/api/advisory/deployment-config${qs}`, { cache: "no-store" })
+        if (res.ok) {
+          const data = await res.json()
+          if (!cancelled && Array.isArray(data.deployedGrades)) {
+            setAppliedGrades(data.deployedGrades)
+            setDraftGrades(data.deployedGrades)
+            setGradeConfigMeta({ updatedBy: data.updatedBy, updatedAt: data.updatedAt })
+            try {
+              localStorage.setItem("co_van_applied_grades", JSON.stringify(data.deployedGrades))
+            } catch {}
+            return
+          }
         }
-      }
-    } catch {}
-  }, [])
+      } catch {}
+      try {
+        const saved = localStorage.getItem("co_van_applied_grades")
+        if (saved && !cancelled) {
+          const parsed = JSON.parse(saved)
+          if (Array.isArray(parsed)) {
+            setAppliedGrades(parsed)
+            setDraftGrades(parsed)
+          }
+        }
+      } catch {}
+    }
+    loadDeploymentConfig()
+    return () => {
+      cancelled = true
+    }
+  }, [selectedAcademicYearId])
 
-  function handleSaveAppliedGrades(grades: string[]) {
-    setAppliedGrades(grades)
+  async function handleSaveAppliedGrades(grades: string[], closeAfterSave = false) {
+    const sorted = Array.from(new Set(grades)).sort((a, b) => Number(a) - Number(b))
+    const finalGrades = sorted.length >= availableGrades.length ? [] : sorted
+    setSavingGradeConfig(true)
     try {
-      localStorage.setItem("co_van_applied_grades", JSON.stringify(grades))
-    } catch {}
+      const res = await fetch("/api/advisory/deployment-config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          academicYearId: selectedAcademicYearId,
+          deployedGrades: finalGrades
+        })
+      })
+      if (res.ok) {
+        const data = await res.json()
+        const savedList = Array.isArray(data.deployedGrades) ? data.deployedGrades : finalGrades
+        setAppliedGrades(savedList)
+        setDraftGrades(savedList)
+        setGradeConfigMeta({ updatedBy: data.updatedBy, updatedAt: data.updatedAt })
+        try {
+          localStorage.setItem("co_van_applied_grades", JSON.stringify(savedList))
+        } catch {}
+        showToast(
+          savedList.length === 0
+            ? "Đã lưu cấu hình triển khai: Toàn trường (tất cả khối)."
+            : `Đã lưu cấu hình triển khai: Khối ${savedList.join(", ")}. Toàn bộ số liệu đã cập nhật bám sát các khối này.`
+        )
+        if (closeAfterSave) setShowGradeConfigPanel(false)
+      } else {
+        const err = await res.json().catch(() => ({}))
+        alert(err.error || "Không thể lưu cấu hình khối triển khai")
+      }
+    } catch (e: any) {
+      alert("Lỗi kết nối khi lưu cấu hình: " + (e?.message || ""))
+    } finally {
+      setSavingGradeConfig(false)
+    }
+  }
+
+  function formatDeployedGradesBadge(grades: string[]) {
+    if (!grades || grades.length === 0) return "Toàn trường"
+    const nums = grades.map(Number).filter(n => !Number.isNaN(n)).sort((a, b) => a - b)
+    if (nums.length === grades.length && nums.length >= 3) {
+      const isContiguous = nums.every((n, i) => i === 0 || n === nums[i - 1] + 1)
+      if (isContiguous) return `Khối ${nums[0]}–${nums[nums.length - 1]}`
+    }
+    if (grades.length <= 4) return `Khối ${grades.join(", ")}`
+    return `${grades.length} khối triển khai`
   }
 
   // --- TAB 3: ADJUSTMENT REQUESTS STATE ---
@@ -539,21 +616,24 @@ function AdminAdvisoryDashboardContent() {
     loadPresets()
   }, [selectedGradeGroup])
 
-  // Load Dashboard, Consultations & Master Data
+  // Load Master Data once on mount
   useEffect(() => {
     loadAcademicYears()
     loadCampuses()
-    if (false) {
-      loadAcademicYears()
-      loadCampuses()
+  }, [])
+
+  // Load Adjustment Requests for badge count and requests tab
+  useEffect(() => {
+    if (selectedAcademicYearId) {
+      loadAdminAdjustmentRequests()
     }
-  }, [activeTab])
+  }, [activeTab === "requests" ? "requests" : "badge", selectedAcademicYearId, selectedCampusId, requestStatusFilter])
 
   useEffect(() => {
     if (activeTab === "dashboard") {
       loadDashboard()
     }
-  }, [activeTab, selectedCampusId, selectedAcademicYearId, selectedStatusColor, dashboardGradeFilter])
+  }, [activeTab, selectedCampusId, selectedAcademicYearId, selectedStatusColor, dashboardGradeFilter, appliedGrades])
 
   async function loadAcademicYears() {
     try {
@@ -562,12 +642,6 @@ function AdminAdvisoryDashboardContent() {
         const data = await res.json()
         if (Array.isArray(data)) {
           setAcademicYears(data)
-          if (!selectedAcademicYearId) {
-            const active = data.find((y: any) => y.status === "ACTIVE" && !y.isOff) || data[0]
-            if (active) {
-              setSelectedAcademicYearId(active.id)
-            }
-          }
         }
       }
     } catch (e) {
@@ -625,7 +699,12 @@ function AdminAdvisoryDashboardContent() {
     const yearId = overrideYearId !== undefined ? overrideYearId : selectedAcademicYearId
     const grade = overrideGrade !== undefined ? overrideGrade : dashboardGradeFilter
     const query = overrideSearch !== undefined ? overrideSearch : searchQuery
-    const gradeParam = grade && grade !== "ALL" ? "&grade=" + encodeURIComponent(grade) : ""
+    const gradeParam =
+      grade && grade !== "ALL"
+        ? "&grade=" + encodeURIComponent(grade)
+        : appliedGrades.length > 0
+          ? "&grades=" + encodeURIComponent(appliedGrades.join(","))
+          : ""
     setLoadingDashboard(true)
     try {
       const url = "/api/admin/advisory/dashboard?campusId=" + selectedCampusId + "&academicYearId=" + yearId + "&statusColor=" + selectedStatusColor + gradeParam + "&search=" + encodeURIComponent(query) + "&_t=" + Date.now()
@@ -961,274 +1040,396 @@ function AdminAdvisoryDashboardContent() {
     }
   }
 
+  const isMonitoringGroup =
+    activeTab === "dashboard" || activeTab === "consultations" || activeTab === "journey" || activeTab === "periodic_report"
+
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16 font-sans text-slate-800">
-      
-      {/* Top Header Banner */}
-      <div className="bg-gradient-to-r from-[#003B3A] via-[#004D4A] to-[#48BFE3] rounded-3xl p-5 sm:p-6 text-white shadow-sm space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-black bg-white/15 border border-white/20 text-teal-100 uppercase tracking-wider w-fit">
-            <Compass className="w-3.5 h-3.5 text-teal-300" />
-            <span>BAN GIÁM HIỆU • BỘ PHẬN ĐÀO TẠO SKY-LINE</span>
+    <div className="space-y-4 max-w-[1440px] mx-auto pb-16 font-sans text-slate-800">
+      {/* Sky-Line Academic Ledger Masthead */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+        {/* Top Row: Title + Global Filters + Role View */}
+        <div className="px-4 sm:px-5 py-3.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+          <div className="border-l-4 border-[#003B3A] pl-3.5">
+            <h1 className="text-lg sm:text-xl font-bold text-[#003B3A] leading-tight">
+              Quản lý Cố vấn học tập
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Theo dõi mục tiêu, tư vấn 1:1, lộ trình đồng hành và hướng nghiệp toàn hệ thống
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 bg-white/10 border border-white/20 rounded-xl px-2.5 py-1">
-              <span className="text-[11px] font-bold text-teal-100">Năm học:</span>
+            {/* Global Academic Year Selector */}
+            <div className="inline-flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-2.5 py-1.5">
+              <Calendar className="w-3.5 h-3.5 text-[#00736E] shrink-0" />
               <select
+                aria-label="Chọn năm học"
                 value={selectedAcademicYearId}
                 onChange={e => setSelectedAcademicYearId(e.target.value)}
-                className="bg-transparent text-white text-xs font-extrabold focus:outline-none cursor-pointer"
+                className="bg-transparent text-slate-800 text-xs font-semibold focus:outline-none cursor-pointer"
               >
-                <option value="" className="text-slate-900">Năm học hiện tại</option>
+                <option value="">-- Chọn năm học --</option>
                 {academicYears.map(y => (
-                  <option key={y.id} value={y.id} className="text-slate-900">
+                  <option key={y.id} value={y.id}>
                     {y.name} {y.status === "ACTIVE" ? "(Hiện tại)" : ""}
                   </option>
                 ))}
               </select>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-white/10 border border-white/20 rounded-xl px-2.5 py-1">
-              <span className="text-[11px] font-bold text-teal-100">Cơ sở:</span>
+            {/* Global Campus Selector */}
+            <div className="inline-flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-2.5 py-1.5">
+              <Building2 className="w-3.5 h-3.5 text-[#00736E] shrink-0" />
               <select
+                aria-label="Chọn cơ sở"
                 value={selectedCampusId}
                 onChange={e => setSelectedCampusId(e.target.value)}
-                className="bg-transparent text-white text-xs font-extrabold focus:outline-none cursor-pointer"
+                className="bg-transparent text-slate-800 text-xs font-semibold focus:outline-none cursor-pointer"
               >
-                <option value="" className="text-slate-900">Tất cả Cơ sở</option>
+                <option value="">Tất cả cơ sở</option>
                 {campuses.map(c => (
-                  <option key={c.id} value={c.id} className="text-slate-900">
+                  <option key={c.id} value={c.id}>
                     {c.campusName}
                   </option>
                 ))}
               </select>
             </div>
+
+            {/* Global Deployed Grades Configuration Button */}
+            {roleViewMode === "ADMIN" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftGrades(appliedGrades)
+                  setShowGradeConfigPanel(prev => !prev)
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold border transition-colors cursor-pointer tabular-nums ${
+                  showGradeConfigPanel
+                    ? "bg-[#003B3A] text-white border-[#003B3A]"
+                    : appliedGrades.length > 0
+                      ? "bg-[#F0FDFA] text-[#003B3A] border-teal-300 hover:bg-teal-50"
+                      : "bg-[#F8FAFC] text-slate-700 border-[#E2E8F0] hover:bg-slate-100"
+                }`}
+                title="Cấu hình khối lớp triển khai Cố vấn học tập"
+              >
+                <Layers className={`w-3.5 h-3.5 shrink-0 ${showGradeConfigPanel ? "text-[#5EEAD4]" : "text-[#00736E]"}`} />
+                <span>Khối triển khai:</span>
+                <span className={showGradeConfigPanel ? "text-[#5EEAD4] font-bold" : "text-[#00736E] font-bold"}>
+                  {formatDeployedGradesBadge(appliedGrades)}
+                </span>
+              </button>
+            )}
+
+            <div className="hidden sm:block h-5 w-px bg-[#E2E8F0] mx-0.5" />
+
+            {/* Compact Role View Segmented Control */}
+            <div className="inline-flex items-center bg-[#F1F5F9] p-0.5 rounded-xl border border-[#E2E8F0]">
+              {([
+                { id: "ADMIN", label: "Quản trị", icon: Building2 },
+                { id: "GVCN", label: "GVCN", icon: UserCheck },
+                { id: "PHHS", label: "Phụ huynh", icon: HeartHandshake },
+                { id: "HOC_SINH", label: "Học sinh", icon: GraduationCap }
+              ] as const).map(item => {
+                const Icon = item.icon
+                const isSelected = roleViewMode === item.id
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setRoleViewMode(item.id)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+                      isSelected
+                        ? "bg-[#003B3A] text-white shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{item.label}</span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
         </div>
 
-        <div className="hidden">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-black bg-white/15 border border-white/20 text-teal-100 uppercase tracking-wider">
-            <Compass className="w-4 h-4 text-teal-300 animate-spin-slow" />
-            <span>BAN GIÁM HIỆU • BỘ PHẬN ĐÀO TẠO SKY-LINE</span>
-          </div>
-          </div>
-        </div>
-        <div className="space-y-1">
-          <h1 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2.5">
-            <span>Quản Lý Cố Vấn Học Tập 360°</span>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-black bg-emerald-400 text-emerald-950 uppercase">LIVE</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-teal-100/90 font-medium">
-            Quản lý thư viện Phiếu Mẫu Mục Tiêu Khối 2 đến Khối 12 • Tự động đồng bộ Học sinh, GVCN, Phụ huynh • Giám sát 360° toàn hệ thống.
-          </p>
-        </div>
+        {/* Inline Deployed Grades Configuration Drawer */}
+        {roleViewMode === "ADMIN" && showGradeConfigPanel && (
+          <div className="px-4 sm:px-5 py-3.5 border-t border-[#E2E8F0] bg-[#F8FAFC] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="border-l-4 border-[#008B85] pl-3">
+                <h3 className="text-xs sm:text-sm font-bold text-[#003B3A]">
+                  Cấu hình khối lớp triển khai Cố vấn học tập
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Mọi chỉ số KPI, tỷ lệ hoàn thành, bảng học sinh và báo cáo sẽ tính toán chính xác theo các khối được chọn.
+                </p>
+              </div>
 
-        {/* Chế độ xem theo Vai trò (Admin / GVCN / Phụ huynh / Học sinh) */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-white/15">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs font-semibold text-teal-100 mr-1">Chế độ xem:</span>
-            {([
-              { id: "ADMIN", label: "Quản trị (Toàn hệ thống)", icon: Building2 },
-              { id: "GVCN", label: "Giáo viên chủ nhiệm", icon: UserCheck },
-              { id: "PHHS", label: "Phụ huynh", icon: HeartHandshake },
-              { id: "HOC_SINH", label: "Học sinh", icon: GraduationCap }
-            ] as const).map(item => {
-              const Icon = item.icon
-              const isSelected = roleViewMode === item.id
-              return (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-slate-500 mr-0.5">Chọn nhanh:</span>
+                {[
+                  { label: "Toàn trường", grades: [] as string[] },
+                  { label: "K2–K12", grades: ["2","3","4","5","6","7","8","9","10","11","12"] },
+                  { label: "K6–K12", grades: ["6","7","8","9","10","11","12"] },
+                  { label: "K9–K12", grades: ["9","10","11","12"] },
+                  { label: "THPT (K10–K12)", grades: ["10","11","12"] },
+                  { label: "THCS (K6–K9)", grades: ["6","7","8","9"] },
+                  { label: "Tiểu học (K1–K5)", grades: ["1","2","3","4","5"] }
+                ].map(preset => {
+                  const isPresetActive =
+                    preset.grades.length === draftGrades.length &&
+                    preset.grades.every(g => draftGrades.includes(g))
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => setDraftGrades(preset.grades)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        isPresetActive
+                          ? "bg-[#003B3A] text-white border-[#003B3A]"
+                          : "bg-white text-slate-600 border-[#E2E8F0] hover:bg-slate-100"
+                      }`}
+                    >
+                      {preset.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                {availableGrades.map(g => {
+                  const isSelected = draftGrades.length === 0 || draftGrades.includes(g)
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      onClick={() => {
+                        if (draftGrades.length === 0) {
+                          setDraftGrades(availableGrades.filter(item => item !== g))
+                        } else if (draftGrades.includes(g)) {
+                          const next = draftGrades.filter(item => item !== g)
+                          setDraftGrades(next)
+                        } else {
+                          const next = [...draftGrades, g].sort((a, b) => Number(a) - Number(b))
+                          setDraftGrades(next.length === availableGrades.length ? [] : next)
+                        }
+                      }}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+                        isSelected
+                          ? "bg-[#003B3A] text-white border-[#003B3A]"
+                          : "bg-white text-slate-400 border-[#E2E8F0] hover:text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span
+                        className={`w-3.5 h-3.5 rounded-full inline-flex items-center justify-center text-[9px] font-bold ${
+                          isSelected ? "bg-[#5EEAD4] text-[#003B3A]" : "border border-slate-300"
+                        }`}
+                      >
+                        {isSelected ? "✓" : ""}
+                      </span>
+                      <span>Khối {g}</span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {gradeConfigMeta.updatedBy && (
+                  <span className="text-[11px] text-slate-400 hidden xl:inline">
+                    Cập nhật bởi {gradeConfigMeta.updatedBy}
+                  </span>
+                )}
                 <button
-                  key={item.id}
                   type="button"
-                  onClick={() => setRoleViewMode(item.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all inline-flex items-center gap-1.5 cursor-pointer ${
-                    isSelected
-                      ? "bg-[#5EEAD4] text-[#003B3A] shadow-sm"
-                      : "bg-white/10 text-white hover:bg-white/20 border border-white/15"
-                  }`}
+                  onClick={() => setShowGradeConfigPanel(false)}
+                  className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-[#E2E8F0] text-xs font-semibold cursor-pointer"
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                  <span>{item.label}</span>
+                  Đóng
                 </button>
-              )
-            })}
+                <button
+                  type="button"
+                  disabled={savingGradeConfig}
+                  onClick={() => handleSaveAppliedGrades(draftGrades, true)}
+                  className="px-3.5 py-1.5 rounded-xl bg-[#003B3A] hover:bg-[#004D4A] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-2xs"
+                >
+                  {savingGradeConfig ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#5EEAD4]" />
+                  ) : (
+                    <Check className="w-3.5 h-3.5 text-[#5EEAD4]" />
+                  )}
+                  <span>Lưu cấu hình khối</span>
+                </button>
+              </div>
+            </div>
           </div>
-          {roleViewMode !== "ADMIN" && (
-            <span className="text-[11px] font-medium text-teal-100">
-              Bộ lọc Năm học &amp; Cơ sở ở trên đang áp dụng cho chế độ xem này
-            </span>
-          )}
-        </div>
-
-        {/* Tab Switcher (chỉ hiển thị ở chế độ Quản trị) */}
-        {roleViewMode === "ADMIN" && (
-        <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-white/15">
-          <button
-            onClick={() => setActiveTab("dashboard")}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === "dashboard"
-                ? "bg-white text-[#003B3A] shadow-md"
-                : "bg-white/15 text-white hover:bg-white/25"
-            }`}
-          >
-            <BarChart3 className="w-4 h-4 text-teal-600" />
-            <span>1. Dashboard Giám Sát 360°</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("journey")}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === "journey"
-                ? "bg-white text-[#003B3A] shadow-md ring-2 ring-teal-300"
-                : "bg-teal-500/30 text-white border border-teal-300/40 hover:bg-teal-500/40"
-            }`}
-          >
-            <Layers className="w-4 h-4 text-teal-300" />
-            <span>2. Lộ Trình Cố Vấn (8 Giai Đoạn)</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("consultations")}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === "consultations"
-                ? "bg-white text-[#003B3A] shadow-md"
-                : "bg-white/15 text-white hover:bg-white/25"
-            }`}
-          >
-            <FileText className="w-4 h-4 text-blue-400" />
-            <span>3. Báo Cáo Tổng Hợp</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("progress_matrix")}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === "progress_matrix"
-                ? "bg-white text-[#003B3A] shadow-md ring-2 ring-teal-300"
-                : "bg-white/15 text-white hover:bg-white/25"
-            }`}
-          >
-            <Target className="w-4 h-4 text-teal-500" />
-            <span>Theo dõi tiến độ & Tiến bộ học sinh</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("skl_psych")}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === "skl_psych"
-                ? "bg-[#003B3A] text-white border border-teal-300/60 shadow-md"
-                : "bg-white/15 text-white hover:bg-white/25"
-            }`}
-          >
-            <Sparkles className="w-4 h-4 text-amber-300" />
-            <span>4. Hướng Nghiệp • SKL_PSYCH</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("presets")}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === "presets"
-                ? "bg-white text-[#003B3A] shadow-md"
-                : "bg-white/15 text-white hover:bg-white/25"
-            }`}
-          >
-            <BookOpen className="w-4 h-4 text-amber-300" />
-            <span>5. QL Phiếu Mẫu Mục Tiêu</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab("requests")}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === "requests"
-                ? "bg-white text-[#003B3A] shadow-md"
-                : "bg-white/15 text-white hover:bg-white/25"
-            }`}
-          >
-            <Edit3 className="w-4 h-4 text-emerald-300" />
-            <span>6. Yêu Cầu Mở Phiếu</span>
-          </button>
-        </div>
         )}
-        <div className="hidden">
-          <button
-            onClick={() => setActiveTab("presets")}
-            className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 ${
-              activeTab === "presets"
-                ? "bg-white text-[#003B3A] shadow-lg"
-                : "text-teal-100 hover:bg-white/10"
-            }`}
-          >
-            <BookOpen className="w-4 h-4" />
-            <span>QL Phiếu Mẫu Mục Tiêu</span>
-          </button>
 
-          <button
-            onClick={() => setActiveTab("dashboard")}
-            className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 ${
-              activeTab === "dashboard"
-                ? "bg-white text-[#003B3A] shadow-lg"
-                : "text-teal-100 hover:bg-white/10"
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span>Dashboard Giám Sát 360°</span>
-          </button>
+        {/* Primary Navigation Tabs (Single Clean Row for Admin Mode) */}
+        {roleViewMode === "ADMIN" && (
+          <div className="px-4 sm:px-5 border-t border-[#E2E8F0] bg-[#F8FAFC] flex items-center gap-1 overflow-x-auto">
+            <button
+              type="button"
+              onClick={() => setActiveTab("journey_dashboard")}
+              className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === "journey_dashboard"
+                  ? "border-[#003B3A] text-[#003B3A] bg-white"
+                  : "border-transparent text-slate-600 hover:text-[#003B3A] hover:bg-white/60"
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-[#008B85]" />
+              <span>Dashboard Cố vấn</span>
+            </button>
 
-          <button
-            onClick={() => setActiveTab("consultations")}
-            className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 ${
-              activeTab === "consultations"
-                ? "bg-white text-[#003B3A] shadow-lg"
-                : "text-teal-100 hover:bg-white/10"
-            }`}
-          >
-            <BarChart3 className="w-4 h-4" />
-            <span>Báo Cáo Tổng Hợp</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("progress_matrix")}
+              className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === "progress_matrix"
+                  ? "border-[#003B3A] text-[#003B3A] bg-white"
+                  : "border-transparent text-slate-600 hover:text-[#003B3A] hover:bg-white/60"
+              }`}
+            >
+              <Target className="w-3.5 h-3.5 text-[#008B85]" />
+              <span>Theo dõi tiến độ</span>
+            </button>
 
-          <button
-            onClick={() => setActiveTab("progress_matrix")}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer ${
-              activeTab === "progress_matrix"
-                ? "bg-white text-[#003B3A] shadow-md ring-2 ring-teal-300"
-                : "bg-white/15 text-white hover:bg-white/25"
-            }`}
-          >
-            <Target className="w-4 h-4 text-teal-500" />
-            <span>Theo dõi tiến độ & Tiến bộ học sinh</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!isMonitoringGroup) setActiveTab("dashboard")
+              }}
+              className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                isMonitoringGroup
+                  ? "border-[#003B3A] text-[#003B3A] bg-white"
+                  : "border-transparent text-slate-600 hover:text-[#003B3A] hover:bg-white/60"
+              }`}
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-[#008B85]" />
+              <span>Giám sát &amp; Báo cáo</span>
+            </button>
 
-          <button
-            onClick={() => setActiveTab("skl_psych")}
-            className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 ${
-              activeTab === "skl_psych"
-                ? "bg-[#003B3A] text-white border border-teal-300/60 shadow-lg"
-                : "text-teal-100 hover:bg-white/10"
-            }`}
-          >
-            <Sparkles className="w-4 h-4 text-amber-300" />
-            <span>Thống Kê Hướng Nghiệp • SKL_PSYCH</span>
-          </button>
-          <button
-            onClick={() => setActiveTab("journey")}
-            className={`px-4 py-2.5 rounded-xl text-xs font-black transition-all flex items-center gap-2 ${
-              activeTab === "journey"
-                ? "bg-white text-[#003B3A] shadow-lg ring-2 ring-teal-300"
-                : "text-teal-100 hover:bg-white/10"
-            }`}
-          >
-            <Layers className="w-4 h-4 text-teal-300" />
-            <span>Lộ Trình Cố Vấn (8 Giai Đoạn)</span>
-          </button>
-          <button className="hidden"><span></span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("skl_psych")}
+              className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === "skl_psych"
+                  ? "border-[#003B3A] text-[#003B3A] bg-white"
+                  : "border-transparent text-slate-600 hover:text-[#003B3A] hover:bg-white/60"
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[#008B85]" />
+              <span>Hướng nghiệp &amp; Tâm lý</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("presets")}
+              className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                activeTab === "presets"
+                  ? "border-[#003B3A] text-[#003B3A] bg-white"
+                  : "border-transparent text-slate-600 hover:text-[#003B3A] hover:bg-white/60"
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[#008B85]" />
+              <span>Phiếu mẫu mục tiêu</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("requests")}
+              className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer tabular-nums ${
+                activeTab === "requests"
+                  ? "border-[#003B3A] text-[#003B3A] bg-white"
+                  : "border-transparent text-slate-600 hover:text-[#003B3A] hover:bg-white/60"
+              }`}
+            >
+              <Unlock className="w-3.5 h-3.5 text-[#008B85]" />
+              <span>Yêu cầu mở phiếu</span>
+              {pendingRequestsCount > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                  {pendingRequestsCount}
+                </span>
+              )}
+            </button>
+          </div>
+        )}
+
+        {/* Sub-view switcher for Giám sát & Báo cáo group */}
+        {roleViewMode === "ADMIN" && isMonitoringGroup && (
+          <div className="px-4 sm:px-5 py-2 border-t border-[#E2E8F0] bg-white flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-1 bg-[#F8FAFC] p-0.5 rounded-xl border border-[#E2E8F0]">
+              <button
+                type="button"
+                onClick={() => setActiveTab("dashboard")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+                  activeTab === "dashboard"
+                    ? "bg-[#003B3A] text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>Giám sát mục tiêu 360°</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("consultations")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+                  activeTab === "consultations"
+                    ? "bg-[#003B3A] text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>Báo cáo tư vấn 1:1</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("journey")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+                  activeTab === "journey"
+                    ? "bg-[#003B3A] text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Lộ trình 8 giai đoạn</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("periodic_report")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+                  activeTab === "periodic_report"
+                    ? "bg-[#003B3A] text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Báo cáo định kỳ &amp; PDF</span>
+              </button>
+            </div>
+            <span className="text-[11px] text-slate-500">
+              Bộ lọc Năm học và Cơ sở phía trên đang áp dụng đồng bộ
+            </span>
+          </div>
+        )}
       </div>
 
       {toastMessage && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold flex items-center gap-3 animate-bounce">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-          <span>{toastMessage}</span>
+        <div className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{toastMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setToastMessage("")}
+            className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
+            aria-label="Đóng thông báo"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
       )}
 
@@ -1250,6 +1451,17 @@ function AdminAdvisoryDashboardContent() {
       {/* ========================================================================= */}
       {roleViewMode === "ADMIN" && (
       <>
+      {/* TAB JOURNEY_DASHBOARD: DASHBOARD CỐ VẤN HỌC TẬP 8 BƯỚC */}
+      {activeTab === "journey_dashboard" && (
+        <AdvisoryEightStepDashboard
+          role="ADMIN"
+          academicYearId={selectedAcademicYearId}
+          academicYearLabel={academicYears.find((y: any) => y.id === selectedAcademicYearId)?.name || ""}
+          defaultCampusId={selectedCampusId || "ALL"}
+          deployedGrades={appliedGrades}
+        />
+      )}
+
       {/* TAB PROGRESS_MATRIX: THEO DÕI TIẾN ĐỘ & TIẾN BỘ HỌC SINH (MỤC VIII & XI) */}
       {activeTab === "progress_matrix" && (
         <UnifiedStudentProgressMatrix
@@ -1258,6 +1470,7 @@ function AdminAdvisoryDashboardContent() {
           schoolYear={academicYears.find((y: any) => y.id === selectedAcademicYearId)?.name || ""}
           semester="HK1"
           defaultCampusId={selectedCampusId || "ALL"}
+          deployedGrades={appliedGrades}
           campusesList={campuses.map((cp: any) => ({
             id: cp.id,
             campusName: cp.campusName || cp.name || "Cơ sở",
@@ -1269,6 +1482,7 @@ function AdminAdvisoryDashboardContent() {
       {/* TAB JOURNEY: LỘ TRÌNH CỐ VẤN & ĐỒNG HÀNH HỌC SINH TOÀN TRƯỜNG (8 GIAI ĐOẠN + NHẮC VIỆC THÔNG MINH) */}
       {activeTab === "journey" && (
         <AdvisoryJourneyTab
+          key={`journey_${appliedGrades.join(",")}`}
           role="ADMIN"
           academicYearId={selectedAcademicYearId}
           selectedCampusId={selectedCampusId || "ALL"}
@@ -1277,6 +1491,16 @@ function AdminAdvisoryDashboardContent() {
             campusName: cp.campusName || cp.name || "Cơ sở",
             campusCode: cp.campusCode
           }))}
+        />
+      )}
+
+      {/* TAB PERIODIC_REPORT: BÁO CÁO GIÁM SÁT ĐỊNH KỲ 3 TRỤ CỘT & XUẤT PDF */}
+      {activeTab === "periodic_report" && (
+        <AdvisoryPeriodicReportPanel
+          academicYearId={selectedAcademicYearId}
+          campusId={selectedCampusId || "ALL"}
+          appliedGrades={appliedGrades}
+          availableGrades={availableGrades}
         />
       )}
 
@@ -1298,23 +1522,190 @@ function AdminAdvisoryDashboardContent() {
         </div>
       )}
 
+      {/* TAB REQUESTS: YÊU CẦU MỞ KHÓA ĐIỀU CHỈNH PHIẾU MỤC TIÊU */}
+      {activeTab === "requests" && (
+        <div className="space-y-4">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="border-l-4 border-[#003B3A] pl-3">
+              <h2 className="text-sm sm:text-base font-bold text-[#003B3A]">
+                Yêu cầu mở khóa điều chỉnh phiếu mục tiêu
+              </h2>
+              <p className="text-xs text-slate-500">
+                Phê duyệt hoặc từ chối đề nghị mở khóa phiếu mục tiêu từ học sinh và phụ huynh
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl bg-[#F1F5F9] p-0.5 border border-[#E2E8F0]">
+                {([
+                  { id: "ALL", label: "Tất cả" },
+                  { id: "PENDING", label: "Chờ duyệt" },
+                  { id: "APPROVED", label: "Đã mở khóa" },
+                  { id: "REJECTED", label: "Từ chối" }
+                ] as const).map(st => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setRequestStatusFilter(st.id)}
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                      requestStatusFilter === st.id
+                        ? "bg-[#003B3A] text-white shadow-2xs"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={loadAdminAdjustmentRequests}
+                disabled={loadingRequests}
+                className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-[#008B85] ${loadingRequests ? "animate-spin" : ""}`} />
+                <span>Làm mới</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left border-collapse tabular-nums">
+                <thead className="bg-[#003B3A] border-b border-[#003B3A]">
+                  <tr className="text-[11px] font-semibold">
+                    <th className="py-3 px-3 text-white whitespace-nowrap">Học sinh</th>
+                    <th className="py-3 px-3 text-teal-100 whitespace-nowrap">Lớp &amp; Cơ sở</th>
+                    <th className="py-3 px-3 text-teal-100 whitespace-nowrap">Lý do đề nghị</th>
+                    <th className="py-3 px-3 text-teal-100 whitespace-nowrap">Thời gian gửi</th>
+                    <th className="py-3 px-3 text-[#5EEAD4] whitespace-nowrap">Trạng thái</th>
+                    <th className="py-3 px-3 text-white text-right whitespace-nowrap">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
+                  {loadingRequests ? (
+                    <tr>
+                      <td colSpan={6} className="p-10 text-center text-slate-400 font-medium">
+                        Đang tải danh sách yêu cầu mở phiếu...
+                      </td>
+                    </tr>
+                  ) : adjustmentRequests.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="p-10 text-center text-slate-500 font-medium">
+                        Không có yêu cầu mở khóa phiếu mục tiêu nào trong bộ lọc hiện tại.
+                      </td>
+                    </tr>
+                  ) : (
+                    adjustmentRequests.map((req: any) => {
+                      const statusMeta =
+                        req.status === "APPROVED"
+                          ? { label: "Đã mở khóa", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" }
+                          : req.status === "REJECTED"
+                            ? { label: "Đã từ chối", cls: "bg-rose-50 text-rose-700 border-rose-200" }
+                            : { label: "Chờ duyệt", cls: "bg-amber-50 text-amber-800 border-amber-200" }
+
+                      return (
+                        <tr key={req.id} className="transition-colors align-middle hover:bg-[#F8FAFC]">
+                          <td className="py-3 px-3 align-middle">
+                            <div className="font-semibold text-slate-900">{req.studentName || "Học sinh"}</div>
+                            <div className="text-[11px] text-slate-500">{req.studentCode || "—"}</div>
+                          </td>
+                          <td className="py-3 px-3 align-middle">
+                            <div className="font-semibold text-slate-800">{req.className || "—"}</div>
+                            <div className="text-[11px] text-slate-500">{req.campusName || "—"}</div>
+                          </td>
+                          <td className="py-3 px-3 align-middle max-w-md">
+                            <p className="text-slate-700 leading-relaxed">{req.reason || "—"}</p>
+                            {req.teacherResponse && (
+                              <p className="text-[11px] text-[#00736E] mt-1">
+                                Phản hồi: {req.teacherResponse}
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 align-middle text-slate-600 whitespace-nowrap">
+                            {req.createdAt
+                              ? new Date(req.createdAt).toLocaleString("vi-VN", {
+                                  day: "2-digit",
+                                  month: "2-digit",
+                                  year: "numeric",
+                                  hour: "2-digit",
+                                  minute: "2-digit"
+                                })
+                              : "—"}
+                          </td>
+                          <td className="py-3 px-3 align-middle whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusMeta.cls}`}
+                            >
+                              {statusMeta.label}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3 align-middle text-right whitespace-nowrap">
+                            {req.status === "PENDING" ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={actionLoading}
+                                  onClick={() => handleAdminReview(req.id, "APPROVED")}
+                                  className="px-2.5 py-1 rounded-lg bg-[#003B3A] hover:bg-[#004D4A] text-white text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
+                                >
+                                  Phê duyệt
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={actionLoading}
+                                  onClick={() => handleAdminReview(req.id, "REJECTED")}
+                                  className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
+                                >
+                                  Từ chối
+                                </button>
+                              </div>
+                            ) : req.status === "APPROVED" ? (
+                              <button
+                                type="button"
+                                disabled={actionLoading}
+                                onClick={() => handleAdminLock(req.studentId)}
+                                className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
+                              >
+                                Khóa lại
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">Đã xử lý</span>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* TAB 1: QUẢN LÝ PHIẾU MẪU MỤC TIÊU (K1, K2, K3, K4-5, K6-8, K9-12) */}
       {/* ========================================================================= */}
       {activeTab === "presets" && (
-        <div className="space-y-6">
-          
+        <div className="space-y-4">
           {/* Grade Level Group Selector Tabs */}
-          <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-2">
-                <Layers className="w-4 h-4 text-teal-600" />
-                <span>CHỌN KHỐI HỌC CẤU HÌNH PHIẾU MỤC TIÊU MẪU (ÁP DỤNG KHỐI 2 - KHỐI 12):</span>
-              </span>
+          <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="border-l-4 border-[#003B3A] pl-3">
+                <h2 className="text-sm font-bold text-[#003B3A]">
+                  Cấu hình phiếu mẫu mục tiêu theo khối (Khối 2 – Khối 12)
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Chọn nhóm khối để xem, thêm mới hoặc chỉnh sửa danh mục mục tiêu gợi ý
+                </p>
+              </div>
               <button
+                type="button"
                 onClick={handleSeedDefaults}
-                className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black flex items-center gap-1.5 border border-slate-300 transition-all"
+                className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 border border-[#E2E8F0] transition-colors cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
+                <RefreshCw className="w-3.5 h-3.5 text-[#008B85]" />
                 <span>Khôi phục mẫu hệ thống</span>
               </button>
             </div>
@@ -1325,26 +1716,24 @@ function AdminAdvisoryDashboardContent() {
                 return (
                   <button
                     key={grp.key}
+                    type="button"
                     onClick={() => setSelectedGradeGroup(grp.key)}
-                    className={`p-3 rounded-2xl text-left border transition-all flex flex-col justify-between ${
+                    className={`p-3 rounded-xl text-left border transition-colors flex flex-col justify-between cursor-pointer ${
                       isSelected
-                        ? "bg-gradient-to-b from-[#003B3A] to-[#004D4A] text-white border-[#003B3A] shadow-md ring-2 ring-[#48BFE3]"
-                        : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                        ? "bg-[#003B3A] text-white border-[#003B3A] shadow-2xs"
+                        : "bg-[#F8FAFC] text-slate-700 border-[#E2E8F0] hover:bg-slate-100"
                     }`}
                   >
                     <div>
-                      <span className="font-black text-sm block">{grp.label}</span>
-                      <span className={`text-[10px] font-medium leading-tight block mt-1 line-clamp-2 ${
-                        isSelected ? "text-teal-200" : "text-slate-500"
-                      }`}>
+                      <span className="font-bold text-xs block">{grp.label}</span>
+                      <span
+                        className={`text-[11px] leading-snug block mt-1 line-clamp-2 ${
+                          isSelected ? "text-teal-100" : "text-slate-500"
+                        }`}
+                      >
                         {grp.desc}
                       </span>
                     </div>
-                    {isSelected && (
-                      <span className="mt-2 text-[9px] font-black uppercase bg-emerald-400 text-emerald-950 px-2 py-0.5 rounded-full inline-block w-fit">
-                        Đang chọn
-                      </span>
-                    )}
                   </button>
                 )
               })}
@@ -1456,47 +1845,20 @@ function AdminAdvisoryDashboardContent() {
       {/* TAB 2: DASHBOARD GIÁM SÁT 360° TOÀN TRƯỜNG */}
       {/* ========================================================================= */}
       {activeTab === "dashboard" && (
-        <div className="space-y-6">
-          
+        <div className="space-y-4">
           {/* Filters Bar */}
-          <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <span className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
-                <Filter className="w-4 h-4 text-teal-600" />
-                <span>BỘ LỌC PHÂN TÍCH TIẾN ĐỘ CỐ VẤN TOÀN HỆ THỐNG:</span>
-              </span>
+          <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="border-l-4 border-[#003B3A] pl-3">
+                <h2 className="text-sm font-bold text-[#003B3A]">
+                  Giám sát tiến độ thiết lập mục tiêu 360°
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Lọc theo khối, mức cảnh báo hoặc trạng thái nộp phiếu mục tiêu
+                </p>
+              </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {/* Academic Year Filter */}
-                <select
-                  value={selectedAcademicYearId}
-                  onChange={e => {
-                    const newYearId = e.target.value
-                    setSelectedAcademicYearId(newYearId)
-                    loadDashboard(newYearId)
-                  }}
-                  className="px-3 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-black border border-slate-300 outline-none cursor-pointer"
-                >
-                  <option value="">Năm học hiện tại</option>
-                  {academicYears.map(y => (
-                    <option key={y.id} value={y.id}>
-                      {y.name} {y.status === "ACTIVE" ? "(Hiện tại)" : ""}
-                    </option>
-                  ))}
-                </select>
-
-                {/* Campus Filter */}
-                <select
-                  value={selectedCampusId}
-                  onChange={e => setSelectedCampusId(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-black border border-slate-300 outline-none cursor-pointer"
-                >
-                  <option value="">Tất cả Cơ sở</option>
-                  {campuses.map(c => (
-                    <option key={c.id} value={c.id}>{c.campusName}</option>
-                  ))}
-                </select>
-
                 {/* Grade Filter */}
                 <select
                   value={dashboardGradeFilter}
@@ -1504,9 +1866,9 @@ function AdminAdvisoryDashboardContent() {
                     setDashboardGradeFilter(e.target.value)
                     loadDashboard(undefined, e.target.value)
                   }}
-                  className="px-3 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-black border border-slate-300 outline-none cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-xl bg-white text-slate-700 text-xs font-semibold border border-[#E2E8F0] outline-none cursor-pointer focus:border-[#008B85]"
                 >
-                  <option value="ALL">Tất cả Khối học</option>
+                  <option value="ALL">Tất cả khối học</option>
                   {(dashboardData?.availableGrades || ["1","2","3","4","5","6","7","8","9","10","11","12"]).map((g: string) => (
                     <option key={g} value={g}>Khối {g}</option>
                   ))}
@@ -1516,10 +1878,10 @@ function AdminAdvisoryDashboardContent() {
                 <select
                   value={selectedStatusColor}
                   onChange={e => setSelectedStatusColor(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-black border border-slate-300 outline-none cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-xl bg-white text-slate-700 text-xs font-semibold border border-[#E2E8F0] outline-none cursor-pointer focus:border-[#008B85]"
                 >
                   <option value="ALL">Tất cả trạng thái cảnh báo</option>
-                  <option value="GREEN">Bình thường & Phát triển</option>
+                  <option value="GREEN">Bình thường &amp; Phát triển</option>
                   <option value="YELLOW">Cần theo dõi thêm</option>
                   <option value="RED">Cần hỗ trợ đặc biệt</option>
                 </select>
@@ -1528,7 +1890,7 @@ function AdminAdvisoryDashboardContent() {
                 <select
                   value={dashboardSubmissionFilter}
                   onChange={e => setDashboardSubmissionFilter(e.target.value as any)}
-                  className="px-3 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-black border border-slate-300 outline-none cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-xl bg-white text-slate-700 text-xs font-semibold border border-[#E2E8F0] outline-none cursor-pointer focus:border-[#008B85]"
                 >
                   <option value="ALL">Tất cả tiến độ nộp</option>
                   <option value="SUBMITTED">Đã nộp phiếu mục tiêu</option>
@@ -1984,192 +2346,25 @@ function AdminAdvisoryDashboardContent() {
       {/* TAB 4: THEO DÕI HOẠT ĐỘNG TƯ VẤN (ADMIN BGH CỐ VẤN HỌC TẬP) */}
       {/* ========================================================================= */}
       {activeTab === "consultations" && (
-        <div className="space-y-6">
-          
-          {/* QUY MÔ KHỐI ÁP DỤNG CỐ VẤN HỌC TẬP */}
-          <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <Layers className="w-5 h-5 text-teal-600 shrink-0" />
-                <span className="text-xs font-black text-slate-800 uppercase tracking-wider">
-                  QUY MÔ KHỐI ÁP DỤNG CỐ VẤN HỌC TẬP:
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-teal-50 text-teal-800 border border-teal-200">
-                  {appliedGrades.length === 0
-                    ? `Toàn trường (${availableGrades.length} khối)`
-                    : `Đang áp dụng ${appliedGrades.length}/${availableGrades.length} khối`}
-                </span>
-              </div>
-
-              {/* Quick Preset Buttons */}
-              <div className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
-                <span className="text-slate-400 text-[11px] mr-1 font-medium">Chọn nhanh:</span>
-                <button
-                  type="button"
-                  onClick={() => handleSaveAppliedGrades([])}
-                  className={`px-2.5 py-1 rounded-lg transition-all text-[11px] font-bold ${
-                    appliedGrades.length === 0
-                      ? "bg-[#003B3A] text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  Tất cả (K1 - K12)
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSaveAppliedGrades(["2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"])}
-                  className={`px-2.5 py-1 rounded-lg transition-all text-[11px] font-bold ${
-                    appliedGrades.length === 11 && !appliedGrades.includes("1")
-                      ? "bg-[#003B3A] text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  K2 - K12 (Chuẩn phiếu mẫu)
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSaveAppliedGrades(["6", "7", "8", "9", "10", "11", "12"])}
-                  className={`px-2.5 py-1 rounded-lg transition-all text-[11px] font-bold ${
-                    appliedGrades.length === 7 && appliedGrades.every(g => ["6", "7", "8", "9", "10", "11", "12"].includes(g))
-                      ? "bg-[#003B3A] text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  Trung học (K6 - K12)
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSaveAppliedGrades(["1", "2", "3", "4", "5"])}
-                  className={`px-2.5 py-1 rounded-lg transition-all text-[11px] font-bold ${
-                    appliedGrades.length === 5 && appliedGrades.every(g => ["1", "2", "3", "4", "5"].includes(g))
-                      ? "bg-[#003B3A] text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  Tiểu học (K1 - K5)
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSaveAppliedGrades(["6", "7", "8", "9"])}
-                  className={`px-2.5 py-1 rounded-lg transition-all text-[11px] font-bold ${
-                    appliedGrades.length === 4 && appliedGrades.every(g => ["6", "7", "8", "9"].includes(g))
-                      ? "bg-[#003B3A] text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  THCS (K6 - K9)
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleSaveAppliedGrades(["10", "11", "12"])}
-                  className={`px-2.5 py-1 rounded-lg transition-all text-[11px] font-bold ${
-                    appliedGrades.length === 3 && appliedGrades.every(g => ["10", "11", "12"].includes(g))
-                      ? "bg-[#003B3A] text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  THPT (K10 - K12)
-                </button>
-              </div>
-            </div>
-
-            {/* Grade Pills Multi-select Grid */}
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-              <span className="text-xs font-bold text-slate-500 mr-1">Tùy chọn Khối:</span>
-              {availableGrades.map(g => {
-                const isSelected = appliedGrades.length === 0 || appliedGrades.includes(g)
-                return (
-                  <button
-                    key={g}
-                    type="button"
-                    onClick={() => {
-                      if (appliedGrades.length === 0) {
-                        const next = availableGrades.filter(item => item !== g)
-                        handleSaveAppliedGrades(next)
-                      } else if (appliedGrades.includes(g)) {
-                        const next = appliedGrades.filter(item => item !== g)
-                        handleSaveAppliedGrades(next)
-                      } else {
-                        const next = [...appliedGrades, g].sort((a, b) => Number(a) - Number(b))
-                        if (next.length === availableGrades.length) {
-                          handleSaveAppliedGrades([])
-                        } else {
-                          handleSaveAppliedGrades(next)
-                        }
-                      }
-                    }}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 ${
-                      isSelected
-                        ? "bg-teal-700 text-white shadow-xs ring-1 ring-teal-800"
-                        : "bg-slate-100 text-slate-400 hover:bg-slate-200 border border-slate-200"
-                    }`}
-                  >
-                    <span className={`w-3.5 h-3.5 rounded-full flex items-center justify-center text-[10px] ${
-                      isSelected ? "bg-white text-teal-800 font-black" : "border border-slate-300"
-                    }`}>
-                      {isSelected ? "✓" : ""}
-                    </span>
-                    <span>Khối {g}</span>
-                  </button>
-                )
-              })}
-
-              {appliedGrades.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => handleSaveAppliedGrades([])}
-                  className="text-[11px] font-bold text-teal-700 hover:text-teal-900 underline ml-2"
-                >
-                  Chọn lại tất cả
-                </button>
-              )}
-            </div>
-          </div>
-
+        <div className="space-y-4">
           {/* Filter Bar */}
-          <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-sm space-y-4">
+          <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-xs space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <BarChart3 className="w-5 h-5 text-teal-600 shrink-0" />
-                <span className="text-xs font-black text-slate-700 uppercase tracking-wider">
-                  BỘ LỌC BÁO CÁO TIẾN ĐỘ TƯ VẤN TOÀN HỆ THỐNG:
-                </span>
+              <div className="border-l-4 border-[#003B3A] pl-3">
+                <h2 className="text-sm font-bold text-[#003B3A]">
+                  Báo cáo tiến độ tư vấn 1:1
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Lọc theo trạng thái hoàn thành tư vấn hoặc tìm lớp, giáo viên, học sinh
+                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {/* Academic Year */}
-                <select
-                  value={selectedAcademicYearId}
-                  onChange={e => setSelectedAcademicYearId(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-black border border-slate-300 outline-none"
-                >
-                  {academicYears.map(y => (
-                    <option key={y.id} value={y.id}>{y.name} {y.status === "ACTIVE" ? "(Hiện tại)" : ""}</option>
-                  ))}
-                </select>
-
-                {/* Campus Filter */}
-                <select
-                  value={selectedCampusId}
-                  onChange={e => setSelectedCampusId(e.target.value)}
-                  className="px-3 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-black border border-slate-300 outline-none"
-                >
-                  <option value="">Tất cả Cơ sở</option>
-                  {campuses.map(c => (
-                    <option key={c.id} value={c.id}>{c.campusName}</option>
-                  ))}
-                </select>
-
                 {/* Status Filter */}
                 <select
                   value={consultationStatusFilter}
                   onChange={e => setConsultationStatusFilter(e.target.value as any)}
-                  className="px-3 py-2 rounded-xl bg-slate-100 text-slate-800 text-xs font-black border border-slate-300 outline-none"
+                  className="px-2.5 py-1.5 rounded-xl bg-white text-slate-700 text-xs font-semibold border border-[#E2E8F0] outline-none cursor-pointer focus:border-[#008B85]"
                 >
                   <option value="ALL">Tất cả trạng thái tư vấn</option>
                   <option value="CONSULTED">Đã có HS được tư vấn</option>

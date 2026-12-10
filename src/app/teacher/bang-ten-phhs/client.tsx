@@ -1,5 +1,7 @@
 'use client';
 
+import { SkylineBannerOverlay } from '@/components/ui/SkylineBannerOverlay';
+
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -717,22 +719,18 @@ export default function NameplateGeneratorClient() {
       {/* GIAO DIỆN ĐIỀU KHIỂN DÀNH CHO GVCN / QUẢN LÝ (Ẩn khi nhấn lệnh In) */}
       <div className="no-print space-y-6 pb-12">
         {/* BANNER TIÊU ĐỀ & ĐƯỜNG DẪN CHỨC NĂNG */}
-        <div className="bg-gradient-to-r from-[#2E1065] via-[#4C1D95] to-[#003B3A] rounded-2xl p-5 sm:p-6 text-white shadow-lg relative overflow-hidden">
-          <div className="absolute -right-10 -top-10 w-52 h-52 rounded-full bg-purple-400/15 blur-2xl pointer-events-none" />
+        <div className="relative overflow-hidden bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] rounded-3xl p-6 text-white shadow-xl">
+          <SkylineBannerOverlay />
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-purple-200 uppercase tracking-wider">
-                <span>SSM SKY-LINE</span>
-                <span>•</span>
-                <span>Phối hợp &amp; Họp PHHS</span>
-                <span>•</span>
-                <span className="text-amber-300">Bảng tên học sinh</span>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-medium text-teal-200 mb-1">
+                <QrCode className="w-3.5 h-3.5 text-teal-300" />
+                <span>Phối hợp &amp; Họp PHHS • Bảng tên học sinh</span>
               </div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-2.5">
-                <QrCode className="w-6 h-6 text-amber-300 shrink-0" />
-                <span>Thiết Kế &amp; In Bảng Tên Học Sinh – Họp Phụ Huynh Sky-Line</span>
+              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+                Thiết kế &amp; In Bảng tên Học sinh – Họp Phụ huynh
               </h1>
-              <p className="text-xs sm:text-sm text-purple-100/90 max-w-3xl">
+              <p className="text-xs md:text-sm text-teal-100 max-w-3xl">
                 Tự động đồng bộ danh sách học sinh từ SSM, sinh mã QR Hồ sơ học tập cá nhân bảo mật và dàn trang chuẩn khổ A4 đứng (02 bảng tên gập chữ A <strong className="text-white">21 × 7 cm</strong> trên mỗi tờ A4).
               </p>
             </div>
@@ -775,12 +773,12 @@ export default function NameplateGeneratorClient() {
                 type="button"
                 onClick={() => handleExportPdf()}
                 disabled={studentsToPrint.length === 0 || isExportingPdf}
-                className="px-4 py-2 rounded-xl bg-white text-[#2E1065] hover:bg-purple-50 text-xs font-black flex items-center gap-1.5 shadow-md transition cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-white text-[#2E1065] hover:bg-teal-50 text-xs font-black flex items-center gap-1.5 shadow-md transition cursor-pointer disabled:opacity-50"
               >
                 {isExportingPdf ? (
-                  <Loader2 className="w-4 h-4 animate-spin text-purple-700" />
+                  <Loader2 className="w-4 h-4 animate-spin text-teal-700" />
                 ) : (
-                  <FileDown className="w-4 h-4 text-purple-700" />
+                  <FileDown className="w-4 h-4 text-teal-700" />
                 )}
                 <span>Xuất PDF ({Math.ceil(studentsToPrint.length / 2)} trang A4)</span>
               </button>
@@ -816,12 +814,12 @@ export default function NameplateGeneratorClient() {
                 }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition cursor-pointer ${
                   isDemoTestMode
-                    ? 'bg-purple-100 text-purple-900 border-purple-300 shadow-2xs'
+                    ? 'bg-teal-100 text-teal-900 border-teal-300 shadow-2xs'
                     : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'
                 }`}
                 title="Kiểm thử nghiệm thu với học sinh có họ tên dài (30+ ký tự) và nhiều cấp học"
               >
-                <FlaskConical className="w-3.5 h-3.5 text-purple-700" />
+                <FlaskConical className="w-3.5 h-3.5 text-teal-700" />
                 <span>
                   {isDemoTestMode ? 'Đang bật dữ liệu Kiểm thử mẫu' : 'Kiểm thử Tên dài & Đa cấp học'}
                 </span>
@@ -858,7 +856,7 @@ export default function NameplateGeneratorClient() {
                     classId: '',
                   });
                 }}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600 disabled:opacity-75"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600 disabled:opacity-75"
               >
                 {accessScope !== 'GVCN' && (
                   <option value="ALL">Tất cả Cơ sở được phân quyền</option>
@@ -888,8 +886,9 @@ export default function NameplateGeneratorClient() {
                     classId: '',
                   });
                 }}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
               >
+                <option value="">-- Chọn năm học --</option>
                 {academicYears.map((ay) => (
                   <option key={ay.id} value={ay.id}>
                     Năm học {ay.name} {ay.status === 'ACTIVE' ? '(Hiện hành)' : ''}
@@ -914,7 +913,7 @@ export default function NameplateGeneratorClient() {
                   }))
                 }
                 placeholder="Vững nội lực - Hướng tương lai"
-                className="w-full px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200 text-xs font-extrabold text-[#35186B] focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
+                className="w-full px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200 text-xs font-extrabold text-[#35186B] focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
                 title="Chủ đề năm học tự động đồng bộ theo Năm học trên SSM (Hiển thị trên cả Mặt trước và Mặt sau bảng tên)"
               />
             </div>
@@ -937,7 +936,7 @@ export default function NameplateGeneratorClient() {
                     classId: newCls,
                   });
                 }}
-                className="w-full px-3 py-2 rounded-xl bg-purple-50/60 border border-purple-200 text-xs font-extrabold text-[#2E1065] focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
+                className="w-full px-3 py-2 rounded-xl bg-teal-50/60 border border-teal-200 text-xs font-extrabold text-[#2E1065] focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
               >
                 {classes.length === 0 ? (
                   <option value="">-- Chưa có lớp phân công --</option>
@@ -969,7 +968,7 @@ export default function NameplateGeneratorClient() {
                     colorThemeId: e.target.value as NameplateColorThemeId,
                   }))
                 }
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-600"
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-600"
               >
                 {NAMEPLATE_COLOR_THEME_LIST.map((theme) => (
                   <option key={theme.id} value={theme.id}>
@@ -987,7 +986,7 @@ export default function NameplateGeneratorClient() {
                 <Sparkles className="w-3.5 h-3.5 text-[#5B21B6]" />
                 <span>5. Chọn Mẫu Thiết Kế Bảng Tên Theo Cấp Học (04 Nhóm Mẫu Chuẩn Sky-Line)</span>
               </label>
-              <span className="text-[11px] font-semibold text-purple-700">
+              <span className="text-[11px] font-semibold text-teal-700">
                 Đang chọn: <strong>{activeTemplateMeta.name}</strong>
               </span>
             </div>
@@ -1004,7 +1003,7 @@ export default function NameplateGeneratorClient() {
                     }
                     className={`text-left p-3 rounded-xl border transition-all cursor-pointer flex flex-col justify-between ${
                       isSelected
-                        ? 'bg-purple-50/90 border-[#5B21B6] ring-2 ring-[#5B21B6]/20 shadow-xs'
+                        ? 'bg-teal-50/90 border-[#5B21B6] ring-2 ring-[#5B21B6]/20 shadow-xs'
                         : 'bg-white hover:bg-slate-50 border-slate-200'
                     }`}
                   >
@@ -1064,7 +1063,7 @@ export default function NameplateGeneratorClient() {
                     illustrationMode: e.target.value as CharacterIllustrationMode,
                   }))
                 }
-                className="w-full px-3 py-1.5 rounded-xl bg-purple-50/70 border border-purple-200 text-xs font-extrabold text-[#2E1065]"
+                className="w-full px-3 py-1.5 rounded-xl bg-teal-50/70 border border-teal-200 text-xs font-extrabold text-[#2E1065]"
               >
                 <option value="STUDENT_PHOTO">
                   100% Ảnh Học sinh qua Cổng ảnh học sinh (Mặc định)
@@ -1201,7 +1200,7 @@ export default function NameplateGeneratorClient() {
                     {activeDataset.filter((s) => s.hasPortalPhoto).length}/
                     {activeDataset.length}
                   </span>
-                  <span className="text-[11px] font-bold text-purple-700 bg-purple-50 px-2.5 py-0.5 rounded-full border border-purple-200">
+                  <span className="text-[11px] font-bold text-teal-700 bg-teal-50 px-2.5 py-0.5 rounded-full border border-teal-200">
                     Đã chọn in: {selectedIds.size}/{activeDataset.length}
                   </span>
                 </div>
@@ -1216,7 +1215,7 @@ export default function NameplateGeneratorClient() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Tìm họ tên học sinh hoặc mã HS..."
-                    className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:border-purple-600"
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:border-teal-600"
                   />
                 </div>
                 <button
@@ -1272,7 +1271,7 @@ export default function NameplateGeneratorClient() {
                           onClick={() => setFocusedStudentId(s.id)}
                           className={`transition cursor-pointer ${
                             isFocused
-                              ? 'bg-purple-50/90 font-bold'
+                              ? 'bg-teal-50/90 font-bold'
                               : 'hover:bg-slate-50/80'
                           }`}
                         >
@@ -1332,7 +1331,7 @@ export default function NameplateGeneratorClient() {
                                     </button>
                                   )}
                                   {s.studentName.length >= 25 && (
-                                    <span className="inline-block text-[9px] font-bold px-1.5 py-0.2 bg-purple-50 text-purple-700 border border-purple-200 rounded">
+                                    <span className="inline-block text-[9px] font-bold px-1.5 py-0.2 bg-teal-50 text-teal-700 border border-teal-200 rounded">
                                       Co chữ ({s.studentName.length} ký tự)
                                     </span>
                                   )}
@@ -1392,7 +1391,7 @@ export default function NameplateGeneratorClient() {
                                   handleQrAction(s, 'rotateQrToken')
                                 }
                                 title="Đổi liên kết bảo mật mới cho mã QR của học sinh này"
-                                className="p-1 rounded hover:bg-slate-200 text-slate-500 hover:text-purple-700 transition cursor-pointer"
+                                className="p-1 rounded hover:bg-slate-200 text-slate-500 hover:text-teal-700 transition cursor-pointer"
                               >
                                 <RefreshCw
                                   className={`w-3 h-3 ${
@@ -1411,7 +1410,7 @@ export default function NameplateGeneratorClient() {
                           >
                             <button
                               type="button"
-                              className="p-1 rounded hover:bg-purple-100 text-[#5B21B6] cursor-pointer"
+                              className="p-1 rounded hover:bg-teal-100 text-[#5B21B6] cursor-pointer"
                             >
                               {isChecked ? (
                                 <CheckSquare className="w-4 h-4 text-[#5B21B6]" />

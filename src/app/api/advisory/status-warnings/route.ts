@@ -1,7 +1,7 @@
 import { triggerFeatureBadgeUpdate } from "@/lib/badge-service"
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
-import { auth } from "@/lib/auth"
+import { staffAuth as auth } from "@/lib/security-guard"
 
 export const dynamic = "force-dynamic"
 

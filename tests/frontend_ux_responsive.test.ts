@@ -70,8 +70,22 @@ describe('Frontend, UI/UX & Responsive Audit (Giai đoạn 7)', () => {
       expect(parentLayout).toContain('overflow-x-auto')
 
       expect(adminLayout).toContain('AdminMobileBottomNav')
-      expect(teacherLayout).toContain('TeacherMobileBottomNav')
+      expect(
+        teacherLayout.includes('TeacherMobileBottomNav') || teacherLayout.includes('PwaBottomNav')
+      ).toBe(true)
       expect(parentLayout).toContain('ParentMobileBottomNav')
+    })
+
+    it('Provides accessible RowActionMenu ("⋯") component for consolidated table row actions', () => {
+      const menuPath = path.join(process.cwd(), 'src/components/ui/RowActionMenu.tsx')
+      expect(fs.existsSync(menuPath)).toBe(true)
+      const content = fs.readFileSync(menuPath, 'utf-8')
+
+      expect(content).toContain('export function RowActionMenu')
+      expect(content).toContain('aria-haspopup="menu"')
+      expect(content).toContain('role="menu"')
+      expect(content).toContain('role="menuitem"')
+      expect(content).toContain('Escape')
     })
   })
 })

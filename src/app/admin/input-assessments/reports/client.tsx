@@ -7,6 +7,9 @@ import {
   X, CheckCircle, CheckCircle2, AlertCircle, Download, Upload, Star, Heart, Sparkles, UserCheck, Eye, Send, ClipboardList, Mail, GraduationCap, Phone, Loader2, PenLine, Tag, Check, Printer, FileText, Monitor, Smartphone
 } from "lucide-react"
 import { AdmissionDossierTab } from "./AdmissionDossierTab"
+import { MonthlyGdcsReportPanel } from "@/components/entrance/MonthlyGdcsReportPanel"
+import { EntranceLevelSwitcher } from "@/components/entrance/EntranceLevelSwitcher"
+import { resolveEntrancePermissions } from "@/lib/entrance-progress/permissions"
 import {
   AdmissionDossierGroup,
   createDefaultAdmissionDossierGroups,
@@ -46,6 +49,36 @@ const getCampusDefaultManager = (campusCodeOrName: string) => {
   return "Trần Thị Thanh";
 };
 
+// Lọc bỏ các chuỗi mô tả chung như "Giám đốc Cơ sở (Duyệt qua Email)", "GĐCS...", chỉ giữ lại Họ tên thật
+const sanitizeDirectorPersonName = (rawName?: string | null): string => {
+  const cleaned = String(rawName || "")
+    .replace(/\s*\([^)]*(?:duyệt|email|mail|phê duyệt|ký)[^)]*\)\s*/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "";
+  const lower = cleaned.toLowerCase();
+  const genericPatterns = [
+    "giám đốc cơ sở",
+    "giam doc co so",
+    "giám đốc điều hành",
+    "giam doc dieu hanh",
+    "gđcs",
+    "gdcs",
+    "duyệt qua email",
+    "duyet qua email",
+    "duyệt qua mail",
+    "duyet qua mail",
+    "ban giám hiệu",
+    "hội đồng tuyển sinh",
+    "hệ thống",
+    "admin",
+  ];
+  if (genericPatterns.some((pat) => lower === pat || lower.includes(pat))) {
+    return "";
+  }
+  return cleaned;
+};
+
 // Default template strings
 const defaultPreschoolInvitation = `Hội đồng Tuyển sinh Hệ thống Giáo dục Sky-Line trân trọng gửi lời chào và lời chúc sức khỏe, an khang đến Quý phụ huynh cùng gia đình.
 
@@ -74,6 +107,26 @@ Gia đình cam kết thực hiện đầy đủ các nội dung sau:
 3. Tham gia đầy đủ các chương trình hội thảo, hoạt động trải nghiệm dành cho Phụ huynh và học sinh do nhà trường tổ chức.
 
 Bản cam kết được thực hiện dưới sự đồng thuận của cả hai bên và có giá trị kể từ ngày ký.`;
+
+const defaultPreschoolThankYou = `Về kết quả khảo sát định hướng đầu vào bậc Mầm non
+
+Hội đồng Tuyển sinh Trường Mầm non Sky-Line ({{admissionCampus}}) trân trọng gửi lời chào sức khỏe và lời cảm ơn chân thành đến Quý phụ huynh đã tin tưởng, lựa chọn và đồng hành cùng con tham gia buổi Khảo sát định hướng đầu vào nhóm lớp {{grade}} hệ {{surveyFormType}} năm học {{academicYear}}.
+
+Qua quá trình quan sát và đánh giá chuyên môn một cách khách quan, toàn diện theo độ tuổi, Hội đồng Tuyển sinh nhận thấy tại thời điểm hiện tại con cần thêm thời gian chuẩn bị và rèn luyện một số kỹ năng nền tảng để có thể hòa nhập tốt nhất với chương trình học tập tại Sky-Line. Vì vậy, Nhà trường rất tiếc chưa thể tiếp nhận con trong đợt khảo sát này.
+
+Sky-Line luôn trân trọng từng bước trưởng thành của con và sẵn sàng lắng nghe, chia sẻ thêm thông tin tư vấn chuyên môn nếu Quý phụ huynh cần hỗ trợ lộ trình rèn luyện cho con trong thời gian tới. Nhà trường rất mong sẽ có cơ hội đón chào con quay lại tham gia khảo sát ở những đợt tuyển sinh tiếp theo.
+
+Kính chúc Quý phụ huynh và gia đình nhiều sức khỏe, bình an; chúc con luôn vui khỏe, hồn nhiên và phát triển thật tốt!`;
+
+const defaultThuCamOn = `Về kết quả phỏng vấn định hướng và khảo sát đầu vào
+
+Hội đồng Tuyển sinh Hệ thống Giáo dục Sky-Line ({{admissionCampus}}) trân trọng gửi lời cảm ơn chân thành đến Quý phụ huynh và em học sinh đã tin tưởng, dành thời gian tham gia quá trình phỏng vấn định hướng và khảo sát đầu vào lớp {{grade}} hệ {{surveyFormType}} năm học {{academicYear}}.
+
+Qua đánh giá khách quan của Hội đồng chuyên môn, Nhà trường ghi nhận sự cố gắng và tinh thần nghiêm túc của em trong suốt buổi khảo sát. Tuy nhiên, đối chiếu với yêu cầu chuẩn đầu vào của chương trình học tại Sky-Line trong năm học này, Hội đồng Tuyển sinh rất tiếc chưa thể tiếp nhận em vào học ở đợt khảo sát hiện tại.
+
+Sky-Line tin rằng mỗi học sinh đều có nhịp độ phát triển và thế mạnh riêng. Bộ phận Tư vấn Tuyển sinh và chuyên môn của Nhà trường luôn sẵn sàng trao đổi chi tiết hơn về kết quả khảo sát để đồng hành cùng gia đình định hướng lộ trình bồi dưỡng phù hợp cho em. Nhà trường rất mong được chào đón em trở lại trong các đợt khảo sát tiếp theo khi em đã sẵn sàng.
+
+Kính chúc Quý phụ huynh cùng gia đình sức khỏe, hạnh phúc và chúc em luôn giữ vững niềm tin, nỗ lực tiến bộ trên hành trình học tập phía trước!`;
 
 const defaultThuMoi = `Hội đồng Tuyển sinh Hệ thống Giáo dục Sky-Line trân trọng gửi lời chào và lời chúc sức khỏe, an khang đến Quý phụ huynh cùng gia đình.
 
@@ -285,13 +338,20 @@ const renderTemplate = (content: string, student: any, academicYearName?: string
   const extSubs1 = extractCommittedSubjects(student);
   const comSubs = extSubs1.length > 0 ? extSubs1.join(", ") : "";
     
-  const { actualCampusName, schoolNameFull, truongName } = getCampusAndSchoolName(student?.admissionCampus);
+  const rawCampusHint =
+    student?.admissionCampus ||
+    student?.registeredCampus ||
+    student?.campusName ||
+    student?.batch?.name ||
+    "";
+  const { actualCampusName, schoolNameFull, truongName } = getCampusAndSchoolName(rawCampusHint);
   const scoresObj = getStudentScoresForTemplate(student);
 
   return content
     .replace(/\{\{fullName\}\}/g, student?.fullName || "")
     .replace(/\{\{grade\}\}/g, student?.grade || "")
     .replace(/\{\{admissionCampus\}\}/g, actualCampusName)
+    .replace(/\s*\(Cơ sở\s*\)/gi, "")
     .replace(/\{\{schoolName\}\}/g, schoolNameFull)
     .replace(/\{\{truong\}\}/g, truongName)
     .replace(/\{\{academicYear\}\}/g, student?.academicYear || academicYearName || "2026-2027")
@@ -310,7 +370,7 @@ const renderTemplate = (content: string, student: any, academicYearName?: string
     .replace(/\{\{devAssessmentResult\}\}/g, student?.devAssessmentResult || "");
 };
 
-const inp = "w-full bg-slate-50 border border-slate-200 rounded-2xl pl-4 pr-4 py-3 outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-400/10 text-sm font-medium text-slate-700 transition-all shadow-sm";
+const inp = "w-full bg-slate-50 border border-slate-200 rounded-2xl pl-4 pr-4 py-3 outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-400/10 text-sm font-medium text-slate-700 transition-all shadow-sm";
 
 function Toast({ msg, type }: { msg: string; type: string }) {
   return (
@@ -324,7 +384,7 @@ function Toast({ msg, type }: { msg: string; type: string }) {
 function Field({ label, required, children }: any) {
   return (
     <div className="space-y-1.5">
-      <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">
+      <label className="block text-[11px] font-black text-slate-400 ml-1">
         {label}{required && <span className="text-rose-500 ml-1">*</span>}
       </label>
       {children}
@@ -350,20 +410,48 @@ function Modal({ open, onClose, title, children, footer, size = "md" }: any) {
 }
 
 export function ReportsClient({
-  academicYears, campuses, giaoVuCSUsers, gdcsUsers, teachers, departments, generalPeriods, preschoolPeriods, currentUser
+  academicYears, campuses, giaoVuCSUsers, gdcsUsers, teachers, departments, generalPeriods, preschoolPeriods, currentUser, rolePermissions = []
 }: any) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  const [yearId, setYearId] = useState(() => getDefaultAcademicYearClient(academicYears)?.id || "");
+  const entrancePerms = useMemo(
+    () => resolveEntrancePermissions(currentUser?.role, rolePermissions),
+    [currentUser?.role, rolePermissions]
+  );
+  const canAccessK12 = entrancePerms.canAccessK12;
+  const canAccessPreschool = entrancePerms.canAccessPreschool;
+
+  const [yearId, setYearId] = useState(() => {
+    if (typeof window !== "undefined") {
+      const stored = localStorage.getItem("selectedAcademicYear");
+      if (stored && (academicYears || []).some((ay: any) => ay.id === stored)) return stored;
+    }
+    return getDefaultAcademicYearClient(academicYears)?.id || "";
+  });
+  useEffect(() => {
+    const syncYear = () => {
+      const stored = localStorage.getItem("selectedAcademicYear");
+      if (stored && (academicYears || []).some((ay: any) => ay.id === stored)) {
+        setYearId(stored);
+      } else {
+        const def = getDefaultAcademicYearClient(academicYears);
+        if (def?.id) setYearId(def.id);
+      }
+    };
+    window.addEventListener("academicYearChanged", syncYear);
+    return () => window.removeEventListener("academicYearChanged", syncYear);
+  }, [academicYears]);
   const selectedYearObj = useMemo(() => {
     return (academicYears || []).find((ay: any) => ay.id === yearId);
   }, [academicYears, yearId]);
   const selectedYearName = selectedYearObj?.name || getDefaultAcademicYearClient(academicYears)?.name || "2026-2027";
-  const [tab, setTab] = useState("report_config");
-  const [selectedLevel, setSelectedLevel] = useState<"preschool" | "high">("high");
+  const [tab, setTab] = useState("letters");
+  const [selectedLevel, setSelectedLevel] = useState<"preschool" | "high">(
+    !canAccessK12 && canAccessPreschool ? "preschool" : "high"
+  );
   const [toast, setToast] = useState<{ msg: string; type: string } | null>(null);
   const [confirm, setConfirm] = useState<{ msg: string; fn: () => void } | null>(null);
 
@@ -441,6 +529,8 @@ export function ReportsClient({
   const [selectedReportStudent, setSelectedReportStudent] = useState<any>(null);
   const [isInvitation, setIsInvitation] = useState(false);
   const [isCommitment, setIsCommitment] = useState(false);
+  const [isThankYou, setIsThankYou] = useState(false);
+  const [autoPrintPending, setAutoPrintPending] = useState(false);
 
   const previewDossier = useMemo(() => {
     const mapPreviewTarget = (key: string): { groupId: string; grade: number } => {
@@ -576,13 +666,16 @@ export function ReportsClient({
       }
     }
 
-    const savedDir = typeof window !== "undefined" ? (localStorage.getItem('report_config_director_' + targetCampus.id) || "") : "";
+    const savedDir = sanitizeDirectorPersonName(
+      typeof window !== "undefined" ? (localStorage.getItem('report_config_director_' + targetCampus.id) || "") : ""
+    );
+    const cleanApproverName = sanitizeDirectorPersonName(preferredApproverName);
     const resolvedDirectorName =
-      (preferredApproverName && preferredApproverName !== "Giám đốc Cơ sở" ? preferredApproverName : "") ||
+      sanitizeDirectorPersonName(targetCampus.manager?.fullName) ||
+      sanitizeDirectorPersonName(matchedTeacher?.user?.fullName) ||
+      sanitizeDirectorPersonName(matchedTeacher?.teacherName) ||
       savedDir ||
-      targetCampus.manager?.fullName ||
-      matchedTeacher?.user?.fullName ||
-      matchedTeacher?.teacherName ||
+      cleanApproverName ||
       getCampusDefaultManager(targetCampus.campusName || targetCampus.campusCode || "");
 
     const digitalSignatureUrl = matchedProfile?.visualAppearanceUrl || "";
@@ -639,8 +732,20 @@ export function ReportsClient({
 
     // Load defaults if no saved configs
     const defaultText = selectedLevel === "preschool"
-      ? (rcReportType === "thu_moi" ? defaultPreschoolInvitation : rcReportType === "cam_ket_hoc_tap" ? defaultPreschoolCommitment : defaultPreschoolCongratulations)
-      : (rcReportType === "thu_moi" ? defaultThuMoi : rcReportType === "cam_ket_hoc_tap" ? defaultCamKet : defaultThuChucMung);
+      ? (rcReportType === "thu_moi"
+          ? defaultPreschoolInvitation
+          : rcReportType === "cam_ket_hoc_tap"
+          ? defaultPreschoolCommitment
+          : rcReportType === "thu_cam_on"
+          ? defaultPreschoolThankYou
+          : defaultPreschoolCongratulations)
+      : (rcReportType === "thu_moi"
+          ? defaultThuMoi
+          : rcReportType === "cam_ket_hoc_tap"
+          ? defaultCamKet
+          : rcReportType === "thu_cam_on"
+          ? defaultThuCamOn
+          : defaultThuChucMung);
 
     const mLogo = localStorage.getItem('report_config_master_logo') || "";
     const mBg = localStorage.getItem('report_config_master_background') || "";
@@ -655,7 +760,19 @@ export function ReportsClient({
       ? defaultText
       : (rawSavedContent || defaultText);
     setRcContent(resolvedContent);
-    setRcTitle(globalData.title || campusData.title || (rcReportType === "thu_moi" ? "THƯ MỜI" : rcReportType === "cam_ket_hoc_tap" ? "BẢN CAM KẾT HỌC TẬP" : rcReportType === "bao_cao_dinh_huong" ? "BÁO CÁO NHẬN DIỆN VÀ ĐỊNH HƯỚNG ĐẦU VÀO HỌC SINH" : "THƯ CHÚC MỪNG"));
+    setRcTitle(
+      globalData.title ||
+      campusData.title ||
+      (rcReportType === "thu_moi"
+        ? "THƯ MỜI"
+        : rcReportType === "cam_ket_hoc_tap"
+        ? "BẢN CAM KẾT HỌC TẬP"
+        : rcReportType === "thu_cam_on"
+        ? "THƯ CẢM ƠN"
+        : rcReportType === "bao_cao_dinh_huong"
+        ? "BÁO CÁO NHẬN DIỆN VÀ ĐỊNH HƯỚNG ĐẦU VÀO HỌC SINH"
+        : "THƯ CHÚC MỪNG")
+    );
     
     const gdcsSigInfo = resolveGdcsSignatureInfoForCampus(campusObj);
     const savedSignature = gdcsSigInfo.digitalSignatureUrl || localStorage.getItem('report_config_signature_' + rcCampusId) || campusData.signature || mSig || "";
@@ -665,12 +782,12 @@ export function ReportsClient({
     setRcDirectorName(savedDirector);
   }, [rcCampusId, rcReportType, rcTargetGroup, selectedLevel, campuses, teachers, gdcsUsers]);
 
-  // Force Congratulations report type for preschool level to exclude invitation and commitment templates
+  // Cho phép cấu hình đầy đủ Thư chúc mừng, Cam kết học tập & Thư cảm ơn cho cả Mầm non (chỉ ẩn báo cáo định hướng K12)
   useEffect(() => {
-    if (selectedLevel === "preschool") {
+    if (selectedLevel === "preschool" && rcReportType === "bao_cao_dinh_huong") {
       setRcReportType("thu_chuc_mung");
     }
-  }, [selectedLevel]);
+  }, [selectedLevel, rcReportType]);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -776,10 +893,21 @@ export function ReportsClient({
   const [searchQuery, setSearchQuery] = useState("");
   const [students, setStudents] = useState<any[]>([]);
   const [loadingStudents, setLoadingStudents] = useState(false);
-  const [pendingDeepLink, setPendingDeepLink] = useState<{ studentId: string; docType: string } | null>(null);
+  const [pendingDeepLink, setPendingDeepLink] = useState<{
+    studentId: string;
+    docType: string;
+    autoDownload?: boolean;
+    periodId?: string;
+    batchId?: string;
+  } | null>(null);
+  const deepLinkInitRef = useRef(false);
 
-  // Default to 'all' when level changes
+  // Default to 'all' when level changes (skip wiping period/batch during initial email deep-link load)
   useEffect(() => {
+    if (deepLinkInitRef.current) {
+      deepLinkInitRef.current = false;
+      return;
+    }
     setCPeriodId("all");
     setCBatchId("all");
     setCResultFilter("all");
@@ -787,7 +915,9 @@ export function ReportsClient({
     setStudents([]);
   }, [selectedLevel]);
 
-  // Deep-link handler from Email links (?tab=letters&studentId=...&docType=thu_chuc_mung|cam_ket_hoc_tap&level=high|preschool)
+  const [monthlyDeepLink, setMonthlyDeepLink] = useState<{ month?: string; campus?: string }>({});
+
+  // Deep-link handler from Email links (?tab=letters&studentId=...&docType=thu_chuc_mung|cam_ket_hoc_tap|thu_cam_on&level=high|preschool&autoDownload=1)
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
@@ -797,18 +927,36 @@ export function ReportsClient({
     const qLevel = params.get("level");
     const qPeriodId = params.get("periodId");
     const qBatchId = params.get("batchId");
+    const qAutoDownload = params.get("autoDownload") === "1";
+    const qMonth = params.get("month") || undefined;
+    const qCampus = params.get("campus") || undefined;
 
-    if (qLevel === "preschool" || qLevel === "high") {
+    if ((qLevel === "preschool" && canAccessPreschool) || (qLevel === "high" && canAccessK12)) {
+      if (qPeriodId || qBatchId || qStudentId) {
+        deepLinkInitRef.current = true;
+      }
       setSelectedLevel(qLevel);
     }
-    if (qTab && ["report_config", "admission_documents", "letters", "results"].includes(qTab)) {
+    if (qTab && ["report_config", "admission_documents", "letters", "results", "monthly_gdcs"].includes(qTab)) {
       setTab(qTab);
+    }
+    if (qMonth || qCampus) {
+      setMonthlyDeepLink({ month: qMonth, campus: qCampus });
     }
     if (qPeriodId) setCPeriodId(qPeriodId);
     if (qBatchId) setCBatchId(qBatchId);
     if (qStudentId) {
       setTab("letters");
-      setPendingDeepLink({ studentId: qStudentId, docType: qDocType });
+      if (qDocType === "thu_cam_on") {
+        setCResultFilter("full_all");
+      }
+      setPendingDeepLink({
+        studentId: qStudentId,
+        docType: qDocType,
+        autoDownload: qAutoDownload,
+        periodId: qPeriodId || undefined,
+        batchId: qBatchId || undefined,
+      });
     }
   }, []);
 
@@ -820,13 +968,28 @@ export function ReportsClient({
     if (matched) {
       const isCom = pendingDeepLink.docType === "cam_ket_hoc_tap";
       const isInv = pendingDeepLink.docType === "thu_moi";
+      const isTY = pendingDeepLink.docType === "thu_cam_on";
       setIsInvitation(isInv);
       setIsCommitment(isCom);
+      setIsThankYou(isTY);
       setSelectedReportStudent(matched);
       setIsPrintModalOpen(true);
+      if (pendingDeepLink.autoDownload) {
+        setAutoPrintPending(true);
+      }
       setPendingDeepLink(null);
     }
   }, [pendingDeepLink, loadingStudents, students]);
+
+  // Tự động kích hoạt hộp thoại Xuất/Tải PDF khi mở từ link tải trực tiếp trong Email (?autoDownload=1)
+  useEffect(() => {
+    if (!autoPrintPending || !isPrintModalOpen || !selectedReportStudent) return;
+    const timer = window.setTimeout(() => {
+      setAutoPrintPending(false);
+      handlePrintPDF();
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [autoPrintPending, isPrintModalOpen, selectedReportStudent]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -887,11 +1050,18 @@ export function ReportsClient({
         matchResult = resVal === "Đạt" || resVal === "Đại";
       } else if (cResultFilter === "cam_ket") {
         matchResult = resVal === "Đạt cam kết";
+      } else if (cResultFilter === "khong_dat") {
+        matchResult = resVal.toLowerCase().includes("không đạt");
       } else if (cResultFilter === "full_all") {
         matchResult = true;
       } else {
-        // default "all": ONLY eligible passed/committed students
-        matchResult = resVal.includes("Đạt") || resVal.includes("Đại") || resVal.includes("DAT") || resVal.includes("MIỄN");
+        // default "all": eligible passed/committed + failed (for Thank You letter)
+        matchResult =
+          resVal.includes("Đạt") ||
+          resVal.includes("Đại") ||
+          resVal.includes("DAT") ||
+          resVal.includes("MIỄN") ||
+          resVal.toLowerCase().includes("không đạt");
       }
 
       // search query
@@ -933,7 +1103,7 @@ export function ReportsClient({
         studentGroup = "khoi_1";
       }
 
-      const baseKey = isInvitation ? 'thu_moi' : isCommitment ? 'cam_ket_hoc_tap' : 'thu_chuc_mung';
+      const baseKey = isInvitation ? 'thu_moi' : isCommitment ? 'cam_ket_hoc_tap' : isThankYou ? 'thu_cam_on' : 'thu_chuc_mung';
       const typeKey = selectedLevel === "preschool" ? baseKey + "_preschool" : baseKey + "_" + studentGroup;
       const fallbackTypeKey = selectedLevel === "preschool" ? baseKey + "_preschool" : baseKey + "_all";
 
@@ -952,7 +1122,7 @@ export function ReportsClient({
       if (savedCampus) { try { campusData = JSON.parse(savedCampus); } catch (e) {} }
       if (savedGlobal) { try { globalData = JSON.parse(savedGlobal); } catch (e) {} }
 
-      const mergedTitle = globalData.title || campusData.title || (isInvitation ? "THƯ MỜI" : isCommitment ? "BẢN CAM KẾT HỌC TẬP" : "THƯ CHÚC MỪNG");
+      const mergedTitle = globalData.title || campusData.title || (isInvitation ? "THƯ MỜI" : isCommitment ? "BẢN CAM KẾT HỌC TẬP" : isThankYou ? "THƯ CẢM ƠN" : "THƯ CHÚC MỪNG");
       const mLogo = localStorage.getItem('report_config_master_logo') || "";
       const mBg = localStorage.getItem('report_config_master_background') || "";
       const mFooter = localStorage.getItem('report_config_master_footer') || "";
@@ -964,14 +1134,16 @@ export function ReportsClient({
       if (selectedLevel === "preschool") {
          if (isCommitment) defaultText = defaultPreschoolCommitment;
          else if (isInvitation) defaultText = defaultPreschoolInvitation;
+         else if (isThankYou) defaultText = defaultPreschoolThankYou;
          else defaultText = defaultPreschoolCongratulations;
       } else {
          if (isCommitment) defaultText = defaultCamKet;
          else if (isInvitation) defaultText = defaultThuMoi;
+         else if (isThankYou) defaultText = defaultThuCamOn;
          else defaultText = defaultThuChucMung;
       }
       const rawMergedContent = globalData.content || campusData.content || "";
-      const mergedContent = (selectedLevel !== "preschool" && !isCommitment && !isInvitation && isLegacyThuChucMung(rawMergedContent))
+      const mergedContent = (selectedLevel !== "preschool" && !isCommitment && !isInvitation && !isThankYou && isLegacyThuChucMung(rawMergedContent))
         ? defaultText
         : (rawMergedContent || defaultText);
       const mergedFooter = mFooter || globalData.footer || campusData.footer || DEFAULT_FOOTER_URL;
@@ -983,12 +1155,11 @@ export function ReportsClient({
       const rawSig = gdcsSigInfo.digitalSignatureUrl || localStorage.getItem('report_config_signature_' + targetCampus.id) || campusData.signature || mSig || "";
       const campusSig = isApproved ? rawSig : "";
       const campusDir =
-        (isApproved && selectedReportStudent.signatureName && selectedReportStudent.signatureName !== "Giám đốc Cơ sở"
-          ? selectedReportStudent.signatureName
-          : "") ||
-        localStorage.getItem('report_config_director_' + targetCampus.id) ||
-        campusData.directorName ||
-        gdcsSigInfo.directorName;
+        sanitizeDirectorPersonName(gdcsSigInfo.directorName) ||
+        sanitizeDirectorPersonName(localStorage.getItem('report_config_director_' + targetCampus.id)) ||
+        sanitizeDirectorPersonName(campusData.directorName) ||
+        (isApproved ? sanitizeDirectorPersonName(selectedReportStudent.signatureName) : "") ||
+        getCampusDefaultManager(targetCampus.campusName || targetCampus.campusCode || "");
 
       return {
         title: mergedTitle,
@@ -1005,7 +1176,7 @@ export function ReportsClient({
       };
     }
     return null;
-  }, [selectedReportStudent, isInvitation, isCommitment, selectedLevel, campuses, teachers, gdcsUsers]);
+  }, [selectedReportStudent, isInvitation, isCommitment, isThankYou, selectedLevel, campuses, teachers, gdcsUsers]);
 
   // Selected campus and its specific department emails (Giáo vụ, GĐCS, Tư vấn)
   const selectedCampusObj = useMemo(() => {
@@ -1284,10 +1455,12 @@ export function ReportsClient({
       if (selectedLevel === "preschool") {
          if (customBaseKey === "cam_ket_hoc_tap") { defaultText = defaultPreschoolCommitment || ""; defaultTitle = "BẢN CAM KẾT HỌC TẬP"; }
          else if (customBaseKey === "thu_moi") { defaultText = defaultPreschoolInvitation || ""; defaultTitle = "THƯ MỜI"; }
+         else if (customBaseKey === "thu_cam_on") { defaultText = defaultPreschoolThankYou || ""; defaultTitle = "THƯ CẢM ƠN"; }
          else defaultText = defaultPreschoolCongratulations;
       } else {
          if (customBaseKey === "cam_ket_hoc_tap") { defaultText = defaultCamKet || ""; defaultTitle = "BẢN CAM KẾT HỌC TẬP"; }
          else if (customBaseKey === "thu_moi") { defaultText = defaultThuMoi || ""; defaultTitle = "THƯ MỜI"; }
+         else if (customBaseKey === "thu_cam_on") { defaultText = defaultThuCamOn || ""; defaultTitle = "THƯ CẢM ƠN"; }
          else defaultText = defaultThuChucMung;
       }
 
@@ -1312,12 +1485,11 @@ export function ReportsClient({
       const rawSig = gdcsSigInfo.digitalSignatureUrl || localStorage.getItem('report_config_signature_' + targetCampus.id) || campusData.signature || mSig || "";
       const campusSig = isApproved ? rawSig : "";
       const campusDir =
-        (isApproved && student.signatureName && student.signatureName !== "Giám đốc Cơ sở"
-          ? student.signatureName
-          : "") ||
-        localStorage.getItem('report_config_director_' + targetCampus.id) ||
-        campusData.directorName ||
-        gdcsSigInfo.directorName;
+        sanitizeDirectorPersonName(gdcsSigInfo.directorName) ||
+        sanitizeDirectorPersonName(localStorage.getItem('report_config_director_' + targetCampus.id)) ||
+        sanitizeDirectorPersonName(campusData.directorName) ||
+        (isApproved ? sanitizeDirectorPersonName(student.signatureName) : "") ||
+        getCampusDefaultManager(targetCampus.campusName || targetCampus.campusCode || "");
 
       return {
         title: mergedTitle,
@@ -1352,7 +1524,13 @@ export function ReportsClient({
     const extSubs2 = extractCommittedSubjects(student);
     const comSubs = extSubs2.length > 0 ? extSubs2.join(", ") : "";
       
-    const { actualCampusName, schoolNameFull, truongName } = getCampusAndSchoolName(student?.admissionCampus);
+    const rawCampusHint =
+      student?.admissionCampus ||
+      student?.registeredCampus ||
+      student?.campusName ||
+      student?.batch?.name ||
+      "";
+    const { actualCampusName, schoolNameFull, truongName } = getCampusAndSchoolName(rawCampusHint);
 
     const academicYearNameForEmail = activePeriod?.academicYear?.name || selectedYearName || "2026-2027";
     const renderedContent = (config.content || "")
@@ -1362,6 +1540,7 @@ export function ReportsClient({
       .replace(/{{hocKy}}/g, student?.hocKy || "1")
       .replace(/{{surveyFormType}}/g, student?.surveyFormType || "")
       .replace(/{{admissionCampus}}/g, actualCampusName)
+      .replace(/\s*\(Cơ sở\s*\)/gi, "")
       .replace(/{{schoolName}}/g, schoolNameFull)
       .replace(/{{truong}}/g, truongName)
       .replace(/{{directorNote}}/g, student?.directorNote || "")
@@ -1480,7 +1659,7 @@ export function ReportsClient({
           : '';
 
         page2Html = '<div class="print-page">' +
-            getImgTag(config.background || DEFAULT_WATERMARK_SVG, "print-watermark", "display: block; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 130mm; height: auto; opacity: 1; z-index: 0; pointer-events: none;", "Watermark") +
+            getImgTag(config.background || DEFAULT_WATERMARK_SVG, "print-watermark", "display: block; position: absolute; top: 52%; left: 50%; transform: translate(-50%, -50%); width: 110mm; max-width: 54%; max-height: 110mm; height: auto; object-fit: contain; opacity: 0.9; z-index: 0; pointer-events: none;", "Watermark") +
             '<div class="header-container" style="display: flex; flex-direction: column; border-bottom: 1.5px solid #00A19A; padding-bottom: 6px; margin-bottom: 12px; position: relative; z-index: 10;">' +
               '<div style="display: flex; align-items: center; justify-content: space-between;">' +
                 logoHtml +
@@ -1548,12 +1727,15 @@ export function ReportsClient({
           '.print-watermark {' +
             'display: block;' +
             'position: absolute;' +
-            'top: 50%;' +
+            'top: 52%;' +
             'left: 50%;' +
             'transform: translate(-50%, -50%);' +
-            'width: 130mm;' +
+            'width: 110mm;' +
+            'max-width: 54%;' +
+            'max-height: 110mm;' +
             'height: auto;' +
-            'opacity: 1;' +
+            'object-fit: contain;' +
+            'opacity: 0.9;' +
             'z-index: 0;' +
             'pointer-events: none;' +
           '}' +
@@ -1651,7 +1833,7 @@ export function ReportsClient({
       '</head>' +
       '<body>' +
         '<div class="print-page">' +
-          getImgTag(config.background || DEFAULT_WATERMARK_SVG, "print-watermark", "display: block; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 130mm; height: auto; opacity: 1; z-index: 0; pointer-events: none;", "Watermark") +
+          getImgTag(config.background || DEFAULT_WATERMARK_SVG, "print-watermark", "display: block; position: absolute; top: 52%; left: 50%; transform: translate(-50%, -50%); width: 110mm; max-width: 54%; max-height: 110mm; height: auto; object-fit: contain; opacity: 0.9; z-index: 0; pointer-events: none;", "Watermark") +
           '<div class="header-container" style="display: flex; flex-direction: column; border-bottom: 1.5px solid #00A19A; padding-bottom: 6px; margin-bottom: 12px; position: relative; z-index: 10;">' +
             '<div style="display: flex; align-items: center; justify-content: space-between;">' +
               logoHtml +
@@ -2263,7 +2445,7 @@ export function ReportsClient({
         <>
           {/* PAGE 1: CONGRATULATIONS & COMMITMENTS LIST */}
           <div className="bg-white rounded-none border border-slate-300 w-[210mm] min-w-[210mm] max-w-[210mm] h-[297mm] min-h-[297mm] p-[15mm_20mm_32mm_22mm] box-border relative flex flex-col justify-start overflow-hidden select-none font-sans text-slate-800 leading-normal" style={{ fontFamily: '"Open Sans", Arial, sans-serif' }}>
-            <img crossOrigin={(studentCampusConfig?.background || DEFAULT_WATERMARK_SVG).startsWith("data:") ? undefined : "anonymous"} className="print-watermark" src={studentCampusConfig?.background || DEFAULT_WATERMARK_SVG} alt="Watermark" style={{ display: "block", position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: "130mm", height: "auto", opacity: 1, zIndex: 0, pointerEvents: "none" }} />
+            <img crossOrigin={(studentCampusConfig?.background || DEFAULT_WATERMARK_SVG).startsWith("data:") ? undefined : "anonymous"} className="print-watermark" src={studentCampusConfig?.background || DEFAULT_WATERMARK_SVG} alt="Watermark" style={{ display: "block", position: "absolute", top: "52%", left: "50%", transform: "translate(-50%, -50%)", width: "110mm", maxWidth: "54%", maxHeight: "110mm", height: "auto", objectFit: "contain", opacity: 0.9, zIndex: 0, pointerEvents: "none" }} />
             <div className="relative z-10 flex flex-col justify-start h-full">
               <div>
                 <div className="header-container" style={{ display: "flex", flexDirection: "column", borderBottom: "1.5px solid #00A19A", paddingBottom: "6px", marginBottom: "12px" }}>
@@ -2291,7 +2473,7 @@ export function ReportsClient({
 
           {/* PAGE 2: EXPECTATIONS & SIGNATURES */}
           <div className="bg-white rounded-none border border-slate-300 w-[210mm] min-w-[210mm] max-w-[210mm] h-[297mm] min-h-[297mm] p-[15mm_20mm_32mm_22mm] box-border relative flex flex-col justify-start overflow-hidden select-none font-sans text-slate-800 leading-normal" style={{ fontFamily: '"Open Sans", Arial, sans-serif' }}>
-            <img crossOrigin={(studentCampusConfig?.background || DEFAULT_WATERMARK_SVG).startsWith("data:") ? undefined : "anonymous"} className="print-watermark" src={studentCampusConfig?.background || DEFAULT_WATERMARK_SVG} alt="Watermark" style={{ display: "block", position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: "130mm", height: "auto", opacity: 1, zIndex: 0, pointerEvents: "none" }} />
+            <img crossOrigin={(studentCampusConfig?.background || DEFAULT_WATERMARK_SVG).startsWith("data:") ? undefined : "anonymous"} className="print-watermark" src={studentCampusConfig?.background || DEFAULT_WATERMARK_SVG} alt="Watermark" style={{ display: "block", position: "absolute", top: "52%", left: "50%", transform: "translate(-50%, -50%)", width: "110mm", maxWidth: "54%", maxHeight: "110mm", height: "auto", objectFit: "contain", opacity: 0.9, zIndex: 0, pointerEvents: "none" }} />
             <div className="relative z-10">
               <div className="header-container" style={{ display: "flex", flexDirection: "column", borderBottom: "1.5px solid #00A19A", paddingBottom: "6px", marginBottom: "12px" }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
@@ -2337,7 +2519,7 @@ export function ReportsClient({
       <>
         {/* PAGE 1: THE LETTER */}
         <div className={`bg-white rounded-none border border-slate-300 w-[210mm] min-w-[210mm] max-w-[210mm] h-[297mm] min-h-[297mm] max-h-[297mm] overflow-hidden box-border relative flex flex-col justify-start select-none font-sans text-slate-800 leading-normal ${isCommitmentReport ? 'p-[13mm_19mm_28mm_21mm]' : 'p-[15mm_20mm_32mm_22mm]'}`} style={{ fontFamily: '"Open Sans", Arial, sans-serif' }}>
-          <img crossOrigin={(studentCampusConfig?.background || DEFAULT_WATERMARK_SVG).startsWith("data:") ? undefined : "anonymous"} className="print-watermark" src={studentCampusConfig?.background || DEFAULT_WATERMARK_SVG} alt="Watermark" style={{ display: "block", position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: "130mm", height: "auto", opacity: 1, zIndex: 0, pointerEvents: "none" }} />
+          <img crossOrigin={(studentCampusConfig?.background || DEFAULT_WATERMARK_SVG).startsWith("data:") ? undefined : "anonymous"} className="print-watermark" src={studentCampusConfig?.background || DEFAULT_WATERMARK_SVG} alt="Watermark" style={{ display: "block", position: "absolute", top: "52%", left: "50%", transform: "translate(-50%, -50%)", width: "110mm", maxWidth: "54%", maxHeight: "110mm", height: "auto", objectFit: "contain", opacity: 0.9, zIndex: 0, pointerEvents: "none" }} />
 
           <div className="relative z-10 flex flex-col justify-start h-full">
             <div>
@@ -2421,7 +2603,7 @@ export function ReportsClient({
         {/* PAGE 2: ADMISSION CHECKLIST */}
         {modalDocList && modalDocList.length > 0 && !isInvitation && !isCommitment && selectedLevel !== "preschool" && (
           <div className="bg-white rounded-none border border-slate-300 w-[210mm] min-w-[210mm] max-w-[210mm] h-[297mm] min-h-[297mm] p-[15mm_20mm_32mm_22mm] box-border relative flex flex-col justify-start overflow-hidden select-none font-sans text-slate-800 leading-normal" style={{ fontFamily: '"Open Sans", Arial, sans-serif' }}>
-            <img crossOrigin={(studentCampusConfig?.background || DEFAULT_WATERMARK_SVG).startsWith("data:") ? undefined : "anonymous"} className="print-watermark" src={studentCampusConfig?.background || DEFAULT_WATERMARK_SVG} alt="Watermark" style={{ display: "block", position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: "130mm", height: "auto", opacity: 1, zIndex: 0, pointerEvents: "none" }} />
+            <img crossOrigin={(studentCampusConfig?.background || DEFAULT_WATERMARK_SVG).startsWith("data:") ? undefined : "anonymous"} className="print-watermark" src={studentCampusConfig?.background || DEFAULT_WATERMARK_SVG} alt="Watermark" style={{ display: "block", position: "absolute", top: "52%", left: "50%", transform: "translate(-50%, -50%)", width: "110mm", maxWidth: "54%", maxHeight: "110mm", height: "auto", objectFit: "contain", opacity: 0.9, zIndex: 0, pointerEvents: "none" }} />
 
             <div className="relative z-10 flex flex-col h-full justify-start">
               <div>
@@ -2492,7 +2674,7 @@ export function ReportsClient({
 
   if (!mounted) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] text-slate-400 font-bold uppercase tracking-widest text-xs">
+      <div className="flex flex-col items-center justify-center min-h-[400px] text-slate-400 font-bold text-xs">
         Đang tải trang...
       </div>
     );
@@ -2502,74 +2684,78 @@ export function ReportsClient({
       {toast && <Toast msg={toast.msg} type={toast.type} />}
       {confirm && <ConfirmDialog open={true} onClose={() => setConfirm(null)} onConfirm={confirm.fn} message={confirm.msg} />}
 
-      {/* Main Header / Top Selectors */}
-      <div className="bg-white border border-slate-200 shadow-sm rounded-3xl p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 bg-gradient-to-br from-teal-600 to-emerald-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-100">
-            <ClipboardList className="w-6 h-6"/>
+      {/* Sky-Line Academic Ledger Masthead */}
+      <header className="bg-white border border-[#E2E8F0] border-l-4 border-l-[#003B3A] shadow-[0_1px_2px_rgba(15,23,42,0.03)] rounded-2xl px-4 py-3.5 sm:px-5 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1] text-[11px] font-semibold whitespace-nowrap">
+              Báo cáo &amp; Văn bản đầu ra
+            </span>
+            <h1 className="text-base sm:text-lg font-bold text-[#003B3A] tracking-tight">
+              {selectedLevel === "preschool"
+                ? "Báo cáo & Xuất văn bản Mầm non"
+                : "Báo cáo & Xuất văn bản Phổ thông K-12"}
+            </h1>
           </div>
-          <div>
-            <h1 className="text-xl font-extrabold text-slate-800 tracking-tight">Trung tâm Xuất Báo cáo KSNL</h1>
-            <p className="text-xs text-slate-400 font-bold uppercase tracking-wider mt-0.5">Xuất mẫu in, Thư chúc mừng và Cam kết học tập</p>
-          </div>
+          <p className="text-xs text-slate-500 font-medium mt-0.5">
+            Xuất thư chúc mừng, trả kết quả, báo cáo tháng GĐCS và thiết lập mẫu in
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto md:justify-end">
+        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto md:justify-end">
           {/* School Year Selector */}
-          <div className="flex items-center gap-2 hover:border-slate-300 transition-colors shadow-sm relative group cursor-pointer text-xs font-semibold">
-            <Calendar className="w-4 h-4 text-teal-700" />
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#00A19A] transition-colors relative group cursor-pointer text-xs font-semibold tabular-nums">
+            <Calendar className="w-3.5 h-3.5 text-[#008B85]" />
             <select
               value={yearId}
               onChange={e => setYearId(e.target.value)}
-              className="bg-transparent text-xs font-bold text-slate-700 outline-none cursor-pointer appearance-none pr-6 z-10"
+              className="bg-transparent text-xs font-semibold text-[#003B3A] outline-none cursor-pointer appearance-none pr-5 z-10"
             >
+              <option value="" className="bg-white text-slate-700 font-medium">-- Chọn năm học --</option>
               {(academicYears || []).filter((ay: any) => !ay.isOff).map((ay: any) => (
                 <option key={ay.id} value={ay.id} className="bg-white text-slate-700 font-medium">
                   Năm học {ay.name}
                 </option>
               ))}
             </select>
-            <div className="absolute right-3.5 pointer-events-none text-slate-400 group-hover:text-teal-700 transition-colors">
+            <div className="absolute right-2.5 pointer-events-none text-slate-400 group-hover:text-[#008B85] transition-colors">
               <ChevronDown className="w-3.5 h-3.5" />
             </div>
           </div>
 
-          {/* Level toggle switch */}
-          <div className="bg-slate-100 p-1.5 rounded-2xl border border-slate-200 flex gap-1.5 shadow-inner">
-            <button
-              onClick={() => setSelectedLevel("high")}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black tracking-tight transition-all duration-300 ${selectedLevel === "high" ? "bg-white text-teal-600 shadow-md scale-[1.02]" : "text-slate-500 hover:text-slate-800"}`}
-            >
-              <GraduationCap className="w-4 h-4 text-teal-700" />
-              Khảo thí Phổ thông
-            </button>
-            <button
-              onClick={() => setSelectedLevel("preschool")}
-              className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black tracking-tight transition-all duration-300 ${selectedLevel === "preschool" ? "bg-white text-teal-800 shadow-md scale-[1.02]" : "text-slate-500 hover:text-slate-800"}`}
-            >
-              <Baby className="w-4 h-4 text-teal-700" />
-              Khảo thí Mầm non
-            </button>
-          </div>
+          <EntranceLevelSwitcher
+            activeLevel={selectedLevel === "preschool" ? "preschool" : "k12"}
+            onChange={(lvl) => setSelectedLevel(lvl === "preschool" ? "preschool" : "high")}
+            canAccessK12={canAccessK12}
+            canAccessPreschool={canAccessPreschool}
+            k12Label="Phổ thông K-12"
+            preschoolLabel="Mầm non"
+          />
         </div>
-      </div>
+      </header>
 
-      {/* Main Tabs Navigation */}
-      <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-1.5">
+      {/* Main Tabs Navigation (Sentence case, Sky-Line Academic Ledger) */}
+      <div className="bg-white border border-[#E2E8F0] shadow-xs rounded-2xl p-1.5">
         <div className="flex flex-wrap gap-1">
           {[
-            { id: "report_config", label: "Cấu hình báo cáo", icon: Settings },
-            ...(selectedLevel === "high" ? [{ id: "admission_documents", label: "Hồ sơ", icon: Tag }] : []),
             { id: "letters", label: "Xuất thư chúc mừng", icon: GraduationCap },
-            { id: "results", label: "Trả kết quả", icon: BarChart3 }
+            { id: "results", label: "Trả kết quả", icon: BarChart3 },
+            { id: "monthly_gdcs", label: "Báo cáo tháng GĐCS", icon: Calendar },
+            ...(selectedLevel === "high" ? [{ id: "admission_documents", label: "Hồ sơ nhập học", icon: Tag }] : []),
+            ...(entrancePerms.canConfig ? [{ id: "report_config", label: "Cấu hình mẫu in", icon: Settings }] : []),
           ].map(t => (
             <button
               key={t.id}
+              type="button"
               onClick={() => setTab(t.id)}
-              className={`flex items-center gap-2 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-wider transition-all duration-200 ${tab === t.id ? "bg-[#003B3A] text-white shadow-md shadow-indigo-100" : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"}`}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                tab === t.id
+                  ? "bg-[#003B3A] text-white shadow-2xs"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-[#003B3A]"
+              }`}
             >
-              <t.icon className={`w-4 h-4 ${tab === t.id ? "text-white" : "text-slate-400"}`} />
-              {t.label}
+              <t.icon className={`w-3.5 h-3.5 ${tab === t.id ? "text-[#5EEAD4]" : "text-slate-400"}`} />
+              <span>{t.label}</span>
             </button>
           ))}
         </div>
@@ -2606,8 +2792,9 @@ export function ReportsClient({
                 <select value={rcReportType} onChange={e => setRcReportType(e.target.value)} className={inp}>
 
                   <option value="thu_chuc_mung">Thư chúc mừng</option>
-                  {selectedLevel !== "preschool" && <option value="cam_ket_hoc_tap">Cam kết học tập</option>}
-                  <option value="bao_cao_dinh_huong">🌟 Báo cáo nhận diện & định hướng đầu vào (Phiếu 2 Tab)</option>
+                  <option value="cam_ket_hoc_tap">Cam kết học tập</option>
+                  <option value="thu_cam_on">Thư cảm ơn (Không đạt)</option>
+                  {selectedLevel !== "preschool" && <option value="bao_cao_dinh_huong">🌟 Báo cáo nhận diện & định hướng đầu vào (Phiếu 2 Tab)</option>}
                 </select>
               </Field>
 
@@ -2632,8 +2819,20 @@ export function ReportsClient({
                 <button
                   onClick={() => {
                     const defaultText = selectedLevel === "preschool"
-                      ? (rcReportType === "thu_moi" ? defaultPreschoolInvitation : rcReportType === "cam_ket_hoc_tap" ? defaultPreschoolCommitment : defaultPreschoolCongratulations)
-                      : (rcReportType === "thu_moi" ? defaultThuMoi : rcReportType === "cam_ket_hoc_tap" ? defaultCamKet : defaultThuChucMung);
+                      ? (rcReportType === "thu_moi"
+                          ? defaultPreschoolInvitation
+                          : rcReportType === "cam_ket_hoc_tap"
+                          ? defaultPreschoolCommitment
+                          : rcReportType === "thu_cam_on"
+                          ? defaultPreschoolThankYou
+                          : defaultPreschoolCongratulations)
+                      : (rcReportType === "thu_moi"
+                          ? defaultThuMoi
+                          : rcReportType === "cam_ket_hoc_tap"
+                          ? defaultCamKet
+                          : rcReportType === "thu_cam_on"
+                          ? defaultThuCamOn
+                          : defaultThuChucMung);
                     setRcContent(defaultText);
                   }}
                   className="text-[10px] font-extrabold text-teal-600 hover:underline cursor-pointer"
@@ -2662,7 +2861,7 @@ export function ReportsClient({
               <div className="grid grid-cols-2 gap-4">
                 {/* Logo */}
                 <div>
-                  <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">Logo Trường</label>
+                  <label className="block text-[11px] font-black text-slate-400 mb-2">Logo Trường</label>
                   <div className="flex items-center gap-2">
                     {rcLogo ? (
                       <div className="relative h-12 px-2 rounded-xl border border-slate-200 bg-white flex items-center justify-center p-1 group">
@@ -2681,7 +2880,7 @@ export function ReportsClient({
 
                 {/* Signature */}
                 <div>
-                  <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">Chữ ký số GĐCS</label>
+                  <label className="block text-[11px] font-black text-slate-400 mb-2">Chữ ký số GĐCS</label>
                   <div className="flex items-center gap-2">
                     {rcSignature ? (
                       <div className="relative h-12 px-2 rounded-xl border border-teal-200 bg-teal-50/40 flex items-center justify-center p-1 group">
@@ -2701,7 +2900,7 @@ export function ReportsClient({
 
                 {/* Background */}
                 <div>
-                  <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">Watermark nền</label>
+                  <label className="block text-[11px] font-black text-slate-400 mb-2">Watermark nền</label>
                   <div className="flex items-center gap-2">
                     {rcBackground ? (
                       <div className="relative h-12 px-2 rounded-xl border border-slate-200 bg-white flex items-center justify-center p-1 group">
@@ -2720,7 +2919,7 @@ export function ReportsClient({
 
                 {/* Footer */}
                 <div>
-                  <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-2">Footer Văn bản</label>
+                  <label className="block text-[11px] font-black text-slate-400 mb-2">Footer Văn bản</label>
                   <div className="flex items-center gap-2">
                     {rcFooter ? (
                       <div className="relative h-12 px-2 rounded-xl border border-slate-200 bg-white flex items-center justify-center p-1 group">
@@ -2739,7 +2938,7 @@ export function ReportsClient({
               </div>
             </div>
 
-            <button onClick={saveReportConfig} className="w-full hover:bg-[#003B3A] text-white font-black text-xs uppercase tracking-widest shadow-lg shadow-indigo-100 transition-all flex items-center justify-center gap-2 cursor-pointer text-xs font-semibold">
+            <button onClick={saveReportConfig} className="w-full hover:bg-[#003B3A] text-white font-black text-xs shadow-lg shadow-teal-100 transition-all flex items-center justify-center gap-2 cursor-pointer text-xs font-semibold">
               <Check className="w-4 h-4" /> Lưu cấu hình mẫu in
             </button>
           </div>
@@ -2777,7 +2976,7 @@ export function ReportsClient({
             return (
               <div className="lg:col-span-7 shadow-inner p-8 flex flex-col justify-between min-h-[500px] text-xs font-semibold">
                 <div className="flex items-center justify-between mb-5 flex-wrap gap-2">
-                  <span className="text-[10px] font-black text-teal-700 uppercase tracking-widest">Khung Xem trước thiết kế A4 thực tế</span>
+                  <span className="text-[10px] font-black text-teal-700">Khung Xem trước thiết kế A4 thực tế</span>
                   {((selectedLevel === "high" && rcReportType === "thu_chuc_mung") || (rcReportType === "cam_ket_hoc_tap" && isSplitTemp)) && (
                     <div className="flex items-center gap-1 bg-slate-200/60 p-0.5 rounded-lg text-[10px]">
                       <button 
@@ -2796,7 +2995,7 @@ export function ReportsClient({
                   )}
                 </div>
                 <div className={`bg-white rounded-2xl border border-slate-200 px-8 py-6 shadow-lg flex flex-col justify-between w-full relative ${rcReportType === 'cam_ket_hoc_tap' && !isSplitTemp ? 'aspect-auto overflow-visible h-auto' : 'aspect-[210/297] overflow-hidden'}`}>
-                  {/* Background Watermark for Preview */}
+                  {/* Background Watermark for Preview (Co giãn tỷ lệ chuẩn khổ A4 210x297mm) */}
                   <div 
                     className="absolute pointer-events-none"
                     style={{
@@ -2804,11 +3003,11 @@ export function ReportsClient({
                       backgroundRepeat: 'no-repeat',
                       backgroundPosition: 'center',
                       backgroundSize: 'contain',
-                      opacity: 1,
-                      top: '50%',
+                      opacity: 0.9,
+                      top: '52%',
                       left: '50%',
-                      width: '72%',
-                      height: '72%',
+                      width: '52%',
+                      height: '42%',
                       transform: 'translate(-50%, -50%)'
                     }}
                   />
@@ -3131,69 +3330,70 @@ export function ReportsClient({
             </div>
           </div>
 
-          {/* SINGLE-ROW FILTERS BAR */}
-          <div className="bg-slate-50/70 border border-slate-200/80 rounded-2xl p-3 sm:p-4">
+          {/* SINGLE-ROW FILTERS BAR — Sky-Line Academic Ledger */}
+          <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl p-3.5 sm:p-4">
             <div className="flex flex-wrap items-end gap-3 w-full">
               {/* 1. Kỳ Khảo sát */}
               <div className="flex-1 min-w-[170px] group">
-                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider mb-1 flex items-center gap-1">
-                  <Calendar className="w-3 h-3 text-teal-600" /> Kỳ Khảo sát
+                <label className="text-[11px] font-semibold text-slate-600 mb-1.5 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-[#00736E]" /> Kỳ khảo sát
                 </label>
                 <div className="relative">
                   <select 
                     value={cPeriodId} 
                     onChange={e => { setCPeriodId(e.target.value); setCBatchId("all"); }} 
-                    className="w-full bg-white border border-slate-200 pl-3 pr-8 h-[38px] text-xs font-bold text-slate-700 rounded-xl outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 appearance-none cursor-pointer transition-all shadow-sm"
+                    className="w-full bg-white border border-[#E2E8F0] pl-3 pr-8 h-[38px] text-xs font-semibold text-slate-800 rounded-xl outline-none focus:border-[#008B85] focus:ring-2 focus:ring-teal-500/20 appearance-none cursor-pointer transition-all shadow-2xs"
                   >
                     <option value="all">Tất cả các kỳ</option>
                     {activePeriods.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                     {activePeriods.length === 0 && <option value="">Không có kỳ nào</option>}
                   </select>
-                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-hover:text-teal-600 transition-colors" />
+                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-hover:text-[#00736E] transition-colors" />
                 </div>
               </div>
 
               {/* 2. Đợt Khảo sát */}
               <div className="flex-1 min-w-[150px] group">
-                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider mb-1 flex items-center gap-1">
-                  <ClipboardList className="w-3 h-3 text-teal-600" /> Đợt Khảo sát
+                <label className="text-[11px] font-semibold text-slate-600 mb-1.5 flex items-center gap-1.5">
+                  <ClipboardList className="w-3.5 h-3.5 text-[#00736E]" /> Đợt khảo sát
                 </label>
                 <div className="relative">
                   <select 
                     value={cBatchId} 
                     onChange={e => setCBatchId(e.target.value)} 
-                    className="w-full bg-white border border-slate-200 pl-3 pr-8 h-[38px] text-xs font-bold text-slate-700 rounded-xl outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 appearance-none cursor-pointer transition-all shadow-sm"
+                    className="w-full bg-white border border-[#E2E8F0] pl-3 pr-8 h-[38px] text-xs font-semibold text-slate-800 rounded-xl outline-none focus:border-[#008B85] focus:ring-2 focus:ring-teal-500/20 appearance-none cursor-pointer transition-all shadow-2xs"
                   >
                     <option value="all">Tất cả các đợt</option>
                     {activeBatches.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                   </select>
-                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-hover:text-teal-600 transition-colors" />
+                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-hover:text-[#00736E] transition-colors" />
                 </div>
               </div>
 
               {/* 3. Kết quả Phê duyệt */}
-              <div className="flex-1 min-w-[180px] group">
-                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider mb-1 flex items-center gap-1">
-                  <UserCheck className="w-3 h-3 text-teal-600" /> Kết quả Phê duyệt
+              <div className="flex-1 min-w-[190px] group">
+                <label className="text-[11px] font-semibold text-slate-600 mb-1.5 flex items-center gap-1.5">
+                  <UserCheck className="w-3.5 h-3.5 text-[#00736E]" /> Kết quả phê duyệt
                 </label>
                 <div className="relative">
                   <select 
                     value={cResultFilter} 
                     onChange={e => setCResultFilter(e.target.value)} 
-                    className="w-full bg-white border border-slate-200 pl-3 pr-8 h-[38px] text-xs font-bold text-slate-700 rounded-xl outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 appearance-none cursor-pointer transition-all shadow-sm"
+                    className="w-full bg-white border border-[#E2E8F0] pl-3 pr-8 h-[38px] text-xs font-semibold text-slate-800 rounded-xl outline-none focus:border-[#008B85] focus:ring-2 focus:ring-teal-500/20 appearance-none cursor-pointer transition-all shadow-2xs"
                   >
-                    <option value="all">Tất cả (Đạt & Đạt cam kết)</option>
+                    <option value="all">Tất cả (Đạt, Cam kết &amp; Không đạt)</option>
                     <option value="dat">Đạt</option>
                     <option value="cam_ket">Đạt cam kết</option>
+                    <option value="khong_dat">Không đạt (Thư cảm ơn)</option>
                     <option value="full_all">Tất cả trạng thái (Gồm Chưa duyệt)</option>
                   </select>
-                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-hover:text-teal-600 transition-colors" />
+                  <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 group-hover:text-[#00736E] transition-colors" />
                 </div>
               </div>
 
               {/* 4. Nút Xuất File */}
               <div className="group">
-                <label className="text-[9px] font-black uppercase text-transparent tracking-wider mb-1 block select-none">Xuất</label>
+                <label className="text-[11px] font-semibold text-transparent mb-1.5 block select-none">Xuất</label>
                 <button
                   onClick={() => {
                     const csvData = [
@@ -3224,24 +3424,24 @@ export function ReportsClient({
                     link.click();
                     document.body.removeChild(link);
                   }}
-                  className="h-[38px] px-4 bg-teal-50 hover:bg-teal-600 text-teal-700 hover:text-white border border-teal-200 rounded-xl font-bold text-xs uppercase tracking-wider shadow-sm transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                  className="h-[38px] px-4 bg-[#F0FDFA] hover:bg-[#003B3A] text-[#003B3A] hover:text-white border border-teal-200 rounded-xl font-semibold text-xs shadow-2xs transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                 >
-                  <Download className="w-4 h-4"/>
-                  Xuất File
+                  <Download className="w-3.5 h-3.5"/>
+                  Xuất CSV
                 </button>
               </div>
 
               {/* 5. Tìm học sinh */}
               <div className="flex-1 min-w-[200px] group">
-                <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider mb-1 flex items-center gap-1">
-                  <Search className="w-3 h-3 text-teal-600" /> Tìm học sinh
+                <label className="text-[11px] font-semibold text-slate-600 mb-1.5 flex items-center gap-1.5">
+                  <Search className="w-3.5 h-3.5 text-[#00736E]" /> Tìm học sinh
                 </label>
                 <div className="relative">
                   <input
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
                     placeholder="Tìm tên hoặc mã học sinh..."
-                    className="w-full bg-white border border-slate-200 pl-9 pr-3 h-[38px] text-xs font-bold text-slate-700 rounded-xl outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 shadow-sm transition-all"
+                    className="w-full bg-white border border-[#E2E8F0] pl-9 pr-3 h-[38px] text-xs font-semibold text-slate-800 rounded-xl outline-none focus:border-[#008B85] focus:ring-2 focus:ring-teal-500/20 shadow-2xs transition-all"
                   />
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 </div>
@@ -3249,37 +3449,37 @@ export function ReportsClient({
             </div>
           </div>
 
-          {/* Students Grid */}
-          <div className="overflow-hidden border border-slate-100 rounded-2xl shadow-sm">
+          {/* Students Grid — Sky-Line Academic Ledger Table */}
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
             {loadingStudents ? (
               <div className="flex flex-col items-center justify-center py-20 space-y-3 bg-white">
-                <Loader2 className="w-8 h-8 text-teal-700 animate-spin" />
-                <p className="text-xs font-black text-slate-400 uppercase tracking-widest animate-pulse">Đang tải danh sách học sinh...</p>
+                <Loader2 className="w-8 h-8 text-[#00736E] animate-spin" />
+                <p className="text-xs font-semibold text-slate-500">Đang tải danh sách học sinh...</p>
               </div>
             ) : filteredStudents.length === 0 ? (
-              <div className="text-center py-20 text-slate-400 bg-white">
-                <Users className="w-12 h-12 mx-auto mb-3 opacity-30 text-teal-700 animate-bounce duration-1000" />
-                <p className="text-sm font-black text-slate-500">Không tìm thấy học sinh nào trong đợt này</p>
-                <p className="text-xs text-slate-400 mt-1 font-semibold">Vui lòng điều chỉnh bộ lọc hoặc từ khóa tìm kiếm</p>
+              <div className="text-center py-16 text-slate-400 bg-white">
+                <Users className="w-10 h-10 mx-auto mb-3 opacity-35 text-[#00736E]" />
+                <p className="text-sm font-bold text-slate-600">Không tìm thấy học sinh phù hợp</p>
+                <p className="text-xs text-slate-400 mt-1">Vui lòng điều chỉnh bộ lọc hoặc từ khóa tìm kiếm</p>
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm border-collapse">
-                  <thead className="bg-[#003B3A] text-xs font-semibold text-white border-b border-[#003B3A]">
-                    <tr className="text-[10px] border-b font-semibold">
-                      <th className="p-2.5 text-center w-12 border border-white/15 font-semibold">STT</th>
-                      <th className="p-2.5 border border-white/15 font-semibold">Mã HS</th>
-                      <th className="p-2.5 border border-white/15 font-semibold">Học sinh</th>
-                      <th className="p-2.5 text-center border border-white/15 font-semibold">Giới tính</th>
-                      <th className="p-2.5 text-center border border-white/15 font-semibold">Khối</th>
-                      <th className="p-2.5 border border-white/15 font-semibold">Hệ</th>
-                      <th className="p-2.5 border border-white/15 font-semibold">Kết quả Phê duyệt</th>
-                      <th className="p-2.5 border border-white/15 font-semibold">Môn Cam kết</th>
-                      <th className="p-2.5 text-center w-[90px] border border-white/15 font-semibold">Thư mời</th>
-                      <th className="p-2.5 text-center w-[90px] border border-white/15 font-semibold">Cam kết</th>
+                <table className="w-full text-left border-collapse tabular-nums">
+                  <thead className="bg-[#003B3A] border-b border-[#003B3A]">
+                    <tr className="text-[11px] font-semibold whitespace-nowrap">
+                      <th className="py-3 px-3 text-center w-12 text-teal-100">STT</th>
+                      <th className="py-3 px-3 text-teal-100">Mã HS</th>
+                      <th className="py-3 px-3 text-white">Học sinh</th>
+                      <th className="py-3 px-3 text-center text-teal-100">Giới tính</th>
+                      <th className="py-3 px-3 text-center text-teal-100">Khối</th>
+                      <th className="py-3 px-3 text-teal-100">Hệ</th>
+                      <th className="py-3 px-3 text-[#5EEAD4]">Kết quả phê duyệt</th>
+                      <th className="py-3 px-3 text-teal-100">Môn cam kết</th>
+                      <th className="py-3 px-3 text-center w-[135px] text-white">Thư / Văn bản</th>
+                      <th className="py-3 px-3 text-center w-[105px] text-white">Cam kết</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2E8F0] bg-white">
+                  <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
                     {paginatedStudents.map((s, idx) => {
                       const sttIndex = (currentPage - 1) * pageSize + idx + 1;
                       const gender = s.gender === "M" || s.gender === "MALE" || s.gender === "Nam" ? "Nam" : s.gender === "F" || s.gender === "FEMALE" || s.gender === "Nữ" ? "Nữ" : "—";
@@ -3334,21 +3534,31 @@ export function ReportsClient({
                           <td className="p-2.5 text-center border border-slate-200">
                             {isPassed ? (
                               <button
-                                onClick={() => { setIsInvitation(false); setIsCommitment(false); setSelectedReportStudent(s); setIsPrintModalOpen(true); }}
-                                className="p-2 text-emerald-600 hover:bg-emerald-500 hover:text-white border border-emerald-200 rounded-lg transition-all shadow-sm mx-auto flex items-center justify-center"
-                                title="Thư Chúc mừng / Thư Mời"
+                                onClick={() => { setIsInvitation(false); setIsCommitment(false); setIsThankYou(false); setSelectedReportStudent(s); setIsPrintModalOpen(true); }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-white bg-[#003B3A] hover:bg-[#005854] rounded-lg transition-all shadow-xs mx-auto text-[11px] font-semibold cursor-pointer"
+                                title="Xem & tải Thư Chúc mừng"
                               >
-                                <Send className="w-4 h-4" />
+                                <Send className="w-3.5 h-3.5" />
+                                <span>Chúc mừng</span>
+                              </button>
+                            ) : result.toLowerCase().includes("không đạt") ? (
+                              <button
+                                onClick={() => { setIsInvitation(false); setIsCommitment(false); setIsThankYou(true); setSelectedReportStudent(s); setIsPrintModalOpen(true); }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition-all shadow-xs mx-auto text-[11px] font-semibold cursor-pointer"
+                                title="Xem & tải Thư Cảm ơn"
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                                <span>Cảm ơn</span>
                               </button>
                             ) : (
                               <span className="text-[10px] font-bold text-slate-300">—</span>
                             )}
                           </td>
                           <td className="p-2.5 text-center border border-slate-200">
-                            {isPassed && selectedLevel !== "preschool" && (result.includes("cam kết") || result.includes("Đạt cam kết")) ? (
+                            {isPassed && (result.toLowerCase().includes("cam kết") || result.includes("Đạt cam kết")) ? (
                               <button
-                                onClick={() => { setIsInvitation(false); setIsCommitment(true); setSelectedReportStudent(s); setIsPrintModalOpen(true); }}
-                                className="p-2 text-amber-600 hover:bg-amber-500 hover:text-white border border-amber-200 rounded-lg transition-all shadow-sm mx-auto flex items-center justify-center"
+                                onClick={() => { setIsInvitation(false); setIsCommitment(true); setIsThankYou(false); setSelectedReportStudent(s); setIsPrintModalOpen(true); }}
+                                className="p-2 text-amber-600 hover:bg-amber-500 hover:text-white border border-amber-200 rounded-lg transition-all shadow-sm mx-auto flex items-center justify-center cursor-pointer"
                                 title="Cam kết học tập"
                               >
                                 <PenLine className="w-4 h-4" />
@@ -3473,12 +3683,12 @@ export function ReportsClient({
               
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-center space-y-1 text-xs font-semibold tabular-nums">
-                  <span className="text-[10px] font-black text-teal-700 uppercase tracking-widest block">Tổng học sinh</span>
+                  <span className="text-[10px] font-black text-teal-700 block">Tổng học sinh</span>
                   <span className="text-2xl font-black text-slate-800 block">{filteredStudents.length}</span>
                 </div>
 
                 <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-100 text-center space-y-1 text-xs font-semibold tabular-nums">
-                  <span className="text-[10px] font-black text-emerald-600 uppercase tracking-widest block">Số em đạt</span>
+                  <span className="text-[10px] font-black text-emerald-600 block">Số em đạt</span>
                   <span className="text-2xl font-black text-emerald-700 block">
                     {filteredStudents.filter(s => {
                       const r = s.admissionResult || s.devAssessmentResult || "";
@@ -3489,7 +3699,7 @@ export function ReportsClient({
               </div>
 
               <div className="space-y-2.5 pt-1">
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 block">Chi tiết theo trạng thái phê duyệt</span>
+                <span className="text-[10px] font-black text-slate-400 ml-1 block">Chi tiết theo trạng thái phê duyệt</span>
                 <div className="space-y-1.5">
                   {Array.from(new Set(filteredStudents.map(s => s.admissionResult || s.devAssessmentResult || "Chưa duyệt"))).map(st => {
                     const count = filteredStudents.filter(s => (s.admissionResult || s.devAssessmentResult || "Chưa duyệt") === st).length;
@@ -3645,12 +3855,21 @@ export function ReportsClient({
                           <td className="p-3 text-center border border-slate-200 whitespace-nowrap">
                             {isPassed ? (
                               <button
-                                onClick={() => { setIsInvitation(false); setIsCommitment(false); setSelectedReportStudent(s); setIsPrintModalOpen(true); }}
+                                onClick={() => { setIsInvitation(false); setIsCommitment(false); setIsThankYou(false); setSelectedReportStudent(s); setIsPrintModalOpen(true); }}
                                 className="px-2.5 py-1 text-emerald-700 bg-emerald-50 hover:bg-emerald-600 hover:text-white border border-emerald-200 rounded-lg transition-all shadow-2xs mx-auto inline-flex items-center justify-center gap-1 text-[11px] font-bold cursor-pointer whitespace-nowrap"
                                 title="Mở liên kết xem / in Thư chúc mừng"
                               >
                                 <FileText className="w-3.5 h-3.5" />
                                 <span>Thư chúc mừng</span>
+                              </button>
+                            ) : result.toLowerCase().includes("không đạt") ? (
+                              <button
+                                onClick={() => { setIsInvitation(false); setIsCommitment(false); setIsThankYou(true); setSelectedReportStudent(s); setIsPrintModalOpen(true); }}
+                                className="px-2.5 py-1 text-slate-700 bg-slate-100 hover:bg-slate-600 hover:text-white border border-slate-300 rounded-lg transition-all shadow-2xs mx-auto inline-flex items-center justify-center gap-1 text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                                title="Mở liên kết xem / in Thư cảm ơn"
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                                <span>Thư cảm ơn</span>
                               </button>
                             ) : (
                               <span className="text-slate-300">—</span>
@@ -3659,7 +3878,7 @@ export function ReportsClient({
                           <td className="p-3 text-center border border-slate-200 whitespace-nowrap">
                             {hasCommitment ? (
                               <button
-                                onClick={() => { setIsInvitation(false); setIsCommitment(true); setSelectedReportStudent(s); setIsPrintModalOpen(true); }}
+                                onClick={() => { setIsInvitation(false); setIsCommitment(true); setIsThankYou(false); setSelectedReportStudent(s); setIsPrintModalOpen(true); }}
                                 className="px-2.5 py-1 text-amber-700 bg-amber-50 hover:bg-amber-500 hover:text-white border border-amber-200 rounded-lg transition-all shadow-2xs mx-auto inline-flex items-center justify-center gap-1 text-[11px] font-bold cursor-pointer whitespace-nowrap"
                                 title="Mở liên kết xem / in Bản cam kết học tập"
                               >
@@ -3747,10 +3966,18 @@ export function ReportsClient({
           onConfirm={(msg, fn) => setConfirm({ msg, fn })}
         />
       )}
+
+      {/* ===== TAB: BÁO CÁO THÁNG GĐCS & GĐBAN KT&ĐBCL ===== */}
+      {tab === "monthly_gdcs" && (
+        <MonthlyGdcsReportPanel
+          initialMonth={monthlyDeepLink.month}
+          initialCampus={monthlyDeepLink.campus}
+        />
+      )}
       <Modal 
         open={isPrintModalOpen} 
         onClose={() => setIsPrintModalOpen(false)} 
-        title={isInvitation ? "Mẫu Thư mời khảo sát" : isCommitment ? "Bản Cam kết học tập" : "Mẫu Thư Chúc mừng"} 
+        title={isInvitation ? "Mẫu Thư mời khảo sát" : isCommitment ? "Bản Cam kết học tập" : isThankYou ? "Mẫu Thư Cảm ơn" : "Mẫu Thư Chúc mừng"} 
         size="xl" 
         footer={
           <div className="flex items-center justify-between gap-4 w-full">
@@ -3778,7 +4005,7 @@ export function ReportsClient({
                 <FileText className="w-4 h-4" />
               </div>
               <div className="flex flex-col">
-                <span className="font-bold text-slate-800 text-xs">Xem trước {isInvitation ? "Thư mời" : isCommitment ? "Bản Cam kết" : "Thư Chúc mừng"}</span>
+                <span className="font-bold text-slate-800 text-xs">Xem trước {isInvitation ? "Thư mời" : isCommitment ? "Bản Cam kết" : isThankYou ? "Thư Cảm ơn" : "Thư Chúc mừng"}</span>
                 <span className="text-[11px] text-slate-500 font-medium">Khổ giấy A4 chuẩn • Bấm "Xuất File PDF" để lưu về máy</span>
               </div>
             </div>

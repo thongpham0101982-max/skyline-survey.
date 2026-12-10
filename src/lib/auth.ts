@@ -28,7 +28,13 @@ function cleanAuthEnv(val?: string | null): string {
   return s
 }
 
-const safeAuthSecret = cleanAuthEnv(process.env.AUTH_SECRET) || cleanAuthEnv(process.env.NEXTAUTH_SECRET) || "skyline-survey-super-secret-key-change-in-production"
+const configuredAuthSecret = cleanAuthEnv(process.env.AUTH_SECRET) || cleanAuthEnv(process.env.NEXTAUTH_SECRET)
+if (!configuredAuthSecret && process.env.NODE_ENV === "production") {
+  console.error("[SECURITY] AUTH_SECRET / NEXTAUTH_SECRET is not configured in production!")
+}
+const safeAuthSecret =
+  configuredAuthSecret ||
+  (process.env.NODE_ENV === "production" ? "" : "skyline-survey-dev-only-secret")
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   secret: safeAuthSecret,
@@ -185,7 +191,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       },
     }),
   ],
-  session: { strategy: "jwt" },
+  session: {
+    strategy: "jwt",
+    maxAge: 24 * 60 * 60, // 24 giờ thay vì mặc định 30 ngày (OWASP ASVS)
+    updateAge: 60 * 60,
+  },
   events: {
     async signIn({ user }) {
       await prisma.auditLog.create({
@@ -230,6 +240,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         session.user.id = token.id as string
         ;(session.user as any).role = token.role as string
         ;(session.user as any).campusIds = token.campusIds as string[]
+        ;(session.user as any).allowedCampusIds = token.campusIds as string[]
       }
       return session
     },

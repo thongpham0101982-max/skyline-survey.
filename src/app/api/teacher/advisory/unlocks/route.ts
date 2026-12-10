@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
-import { auth } from "@/lib/auth"
+import { requireStaffSession } from "@/lib/security-guard"
 import { getDefaultAcademicYear } from "@/lib/academicYear"
 
 export const dynamic = "force-dynamic"
@@ -32,8 +32,8 @@ function calculateSprintProgress(startDate: Date | string, endDate: Date | strin
 
 export async function GET(req: Request) {
   try {
-    const session = await auth()
-    if (!session) return jsonResponse({ error: "Chưa đăng nhập" }, 401)
+    const staff = await requireStaffSession()
+    if (!staff) return jsonResponse({ error: "Chưa đăng nhập hoặc không có quyền" }, 401)
 
     const { searchParams } = new URL(req.url)
     const classId = searchParams.get("classId")

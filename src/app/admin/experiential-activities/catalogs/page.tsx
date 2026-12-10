@@ -6,10 +6,11 @@ import {
   Building2, BookOpen, Calendar, MapPin, Edit3, Trash2, 
   RefreshCw, Award, Tag, Ban, RotateCcw, CheckSquare, 
   UserCheck, Users, Sliders, CheckCircle2, Send, ArrowUpDown, Eye,
-  Clock, X, Printer
+  Clock, X, Printer, ChevronDown, SlidersHorizontal, MoreHorizontal
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { ExperientialTabs } from '@/components/ExperientialTabs';
+import { SkylineBannerOverlay } from '@/components/ui/SkylineBannerOverlay';
 import { 
   ActivityCatalogItem,
   CatalogActivityCategory,
@@ -152,6 +153,8 @@ function ActivityCatalogsContent() {
   const [monthFilter, setMonthFilter] = useState<string>('ALL'); // 'ALL' | '1'..'12' | 'OTHER'
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'ALLOCATED' | 'UNALLOCATED' | 'CANCELLED'>('ALL');
   const [timeSortOrder, setTimeSortOrder] = useState<'desc' | 'asc'>('desc');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [showToolsMenu, setShowToolsMenu] = useState(false);
 
   // Bulk actions state
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -181,8 +184,6 @@ function ActivityCatalogsContent() {
       .then(years => {
         if (Array.isArray(years) && years.length > 0) {
           setAcademicYears(years);
-          const active = years.find((y: any) => y.status === 'ACTIVE' && !y.isOff) || years[0];
-          setSelectedYearId(active?.id || '');
         }
       })
       .catch(() => {});
@@ -508,79 +509,138 @@ function ActivityCatalogsContent() {
   const eventCount = sourceList.filter(c => getActivityCategory(c) === 'HOAT_DONG_SU_KIEN').length;
   const projectCount = sourceList.filter(c => getActivityCategory(c) === 'TRAI_NGHIEM_DU_AN').length;
   const allocatedCount = sourceList.filter(c => c.meta?.allocatedCampuses && c.meta.allocatedCampuses.length > 0).length;
+  const advancedFilterCount =
+    (programTypeFilter !== 'ALL' ? 1 : 0) +
+    (themeFilter !== 'ALL' ? 1 : 0) +
+    (monthFilter !== 'ALL' ? 1 : 0);
 
   return (
-    <div className="space-y-5 max-w-[1600px] mx-auto pb-12 font-sans px-4 sm:px-6">
+    <div className="space-y-5 max-w-[1600px] mx-auto pb-12 font-sans px-4 sm:px-6 pt-3">
       
-      {/* Page Title & Main Actions */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-3">
-        <div>
-          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-teal-50 text-[#00A19A] border border-teal-200">
-              Tổ CTHS Phụ trách
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
-              Ban ĐHCM & BP NK&HĐNGLL
-            </span>
-          </div>
-          <h1 className="text-2xl font-black text-slate-800 tracking-tight flex items-center gap-2.5">
-            <Layers className="w-6 h-6 text-[#003B3A]" />
-            Danh Mục Hoạt Động Trải Nghiệm & Ngoại Khóa
-          </h1>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Quản lý kế hoạch chuẩn toàn hệ thống, cấu hình ma trận đánh giá 3 chế độ và bàn giao cơ sở
-          </p>
+      {/* Sky-Line Campus Gradient Hero Banner (Unified with Sổ điểm & Nhận xét) */}
+      <div className="relative rounded-3xl bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] p-6 text-white shadow-xl">
+        <div className="absolute inset-0 rounded-3xl overflow-hidden pointer-events-none">
+          <SkylineBannerOverlay />
         </div>
 
-        {/* Global Action Toolbar */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <button
-            onClick={handleSyncMasterPlan}
-            disabled={isSyncingMaster}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-amber-900 bg-amber-50 border border-amber-300 hover:bg-amber-100 shadow-2xs transition-all cursor-pointer disabled:opacity-50"
-            title="Nạp chuẩn hóa danh mục 7 Phụ lục từ Kế hoạch tổng thể 2026-2027"
-          >
-            <BookOpen className={`w-3.5 h-3.5 text-amber-700 ${isSyncingMaster ? 'animate-spin' : ''}`} />
-            <span>{isSyncingMaster ? 'Đang đồng bộ...' : 'Đồng bộ 7 Phụ lục 2026-2027'}</span>
-          </button>
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-medium text-teal-200">
+              <Layers className="w-3.5 h-3.5 text-teal-300" />
+              <span>Tổ CTHS Phụ trách • Ban ĐHCM &amp; BP NK&amp;HĐNGLL</span>
+            </div>
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+              Danh mục Hoạt động Trải nghiệm &amp; Ngoại khóa
+            </h1>
+            <p className="text-xs md:text-sm text-teal-100 max-w-3xl">
+              Quản lý kế hoạch chuẩn toàn hệ thống, cấu hình ma trận đánh giá 3 chế độ và bàn giao cơ sở theo năm học.
+            </p>
+          </div>
 
-          <button
-            onClick={handleDownloadTemplate}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 shadow-2xs transition-all cursor-pointer"
-            title="Tải file mẫu Excel tổng hợp"
-          >
-            <Download className="w-3.5 h-3.5 text-slate-600" />
-            <span>Tải mẫu Excel</span>
-          </button>
+          {/* Streamlined Action Toolbar: Academic Year + Import + Utilities Menu + Primary CTA */}
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <select
+              value={selectedYearId}
+              onChange={e => setSelectedYearId(e.target.value)}
+              aria-label="Chọn năm học"
+              className="bg-white/15 border border-white/25 text-white rounded-xl px-3.5 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-300 backdrop-blur-md cursor-pointer"
+            >
+              {academicYears.map(y => (
+                <option key={y.id} value={y.id} className="text-slate-800">
+                  Năm học: {y.name}
+                </option>
+              ))}
+            </select>
 
-          <button
-            onClick={() => setIsImportOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 shadow-2xs transition-all cursor-pointer"
-            title="Import dữ liệu danh mục từ file Excel"
-          >
-            <UploadCloud className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Import Excel</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => setIsImportOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-white/15 hover:bg-white/25 border border-white/25 backdrop-blur-md transition-all cursor-pointer"
+              title="Import dữ liệu danh mục từ file Excel"
+            >
+              <UploadCloud className="w-3.5 h-3.5 text-teal-200" />
+              <span>Import Excel</span>
+            </button>
 
-          <button
-            onClick={() => handleNormalizeNames()}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 shadow-2xs transition-all cursor-pointer"
-            title="Chuẩn hóa tên toàn bộ hoạt động (Sentence case)"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-[#00A19A]" />
-            <span>Chuẩn hóa tên</span>
-          </button>
+            {/* Compact Utilities Dropdown (Tải mẫu, Đồng bộ 7 Phụ lục, Chuẩn hóa tên) */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowToolsMenu(prev => !prev)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-white/10 hover:bg-white/20 border border-white/20 backdrop-blur-md transition-all cursor-pointer"
+                title="Các tiện ích Excel & đồng bộ dữ liệu"
+              >
+                <MoreHorizontal className="w-4 h-4 text-teal-200" />
+                <span>Tiện ích</span>
+                <ChevronDown className={`w-3.5 h-3.5 text-teal-200 transition-transform ${showToolsMenu ? 'rotate-180' : ''}`} />
+              </button>
 
-          <button
-            onClick={() => {
-              setEditingItem(null);
-              setIsAddEditOpen(true);
-            }}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#003B3A] to-[#00A19A] hover:brightness-105 shadow-md shadow-[#00A19A]/20 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Thêm hoạt động mới</span>
-          </button>
+              {showToolsMenu && (
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setShowToolsMenu(false)} />
+                  <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-[#E2E8F0] py-1.5 z-40 text-slate-700 animate-in fade-in slide-in-from-top-1 duration-150">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowToolsMenu(false);
+                        handleDownloadTemplate();
+                      }}
+                      className="w-full px-3.5 py-2.5 text-left text-xs font-semibold hover:bg-[#F8FAFC] flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <Download className="w-4 h-4 text-[#00736E]" />
+                      <div>
+                        <div className="text-slate-800">Tải file mẫu Excel</div>
+                        <div className="text-[11px] font-normal text-slate-400">Mẫu nhập danh mục chuẩn</div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSyncingMaster}
+                      onClick={() => {
+                        setShowToolsMenu(false);
+                        handleSyncMasterPlan();
+                      }}
+                      className="w-full px-3.5 py-2.5 text-left text-xs font-semibold hover:bg-[#F8FAFC] flex items-center gap-2.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <BookOpen className={`w-4 h-4 text-amber-600 ${isSyncingMaster ? 'animate-spin' : ''}`} />
+                      <div>
+                        <div className="text-slate-800">
+                          {isSyncingMaster ? 'Đang đồng bộ...' : 'Đồng bộ 7 Phụ lục 2026-2027'}
+                        </div>
+                        <div className="text-[11px] font-normal text-slate-400">Nạp kế hoạch tổng thể chuẩn hóa</div>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowToolsMenu(false);
+                        handleNormalizeNames();
+                      }}
+                      className="w-full px-3.5 py-2.5 text-left text-xs font-semibold hover:bg-[#F8FAFC] flex items-center gap-2.5 cursor-pointer"
+                    >
+                      <Sparkles className="w-4 h-4 text-[#00A19A]" />
+                      <div>
+                        <div className="text-slate-800">Chuẩn hóa tên hoạt động</div>
+                        <div className="text-[11px] font-normal text-slate-400">Chuyển toàn bộ về Sentence case</div>
+                      </div>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setEditingItem(null);
+                setIsAddEditOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-[#003B3A] bg-white hover:bg-teal-50 shadow-md transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4 text-[#00A19A]" />
+              <span>Thêm hoạt động mới</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -597,565 +657,412 @@ function ActivityCatalogsContent() {
         />
       ) : (
         /* ======================================================== */
-        /* VIEW DANH MỤC HOẠT ĐỘNG CHÍNH (ĐÃ BỎ PHÂN HỆ, TÁCH CỘT) */
+        /* VIEW DANH MỤC HOẠT ĐỘNG CHÍNH — SKY-LINE ACADEMIC LEDGER */
         /* ======================================================== */
         <div className="space-y-4">
           
-          {/* KPI & Quick Category Filter Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {/* Card 1: Tất cả */}
+          {/* Unified Academic Ledger KPI Strip (Compact 4-column interactive ledger) */}
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E2E8F0] overflow-hidden tabular-nums">
+            {/* Cell 1: Tất cả */}
             <button
               type="button"
-              onClick={() => setCategoryFilter('ALL')}
-              className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative overflow-hidden group ${
-                categoryFilter === 'ALL'
-                  ? 'bg-white border-[#00A19A] shadow-md ring-2 ring-[#00A19A]/20'
-                  : 'bg-white border-slate-200/90 hover:border-slate-300 hover:shadow-2xs'
+              onClick={() => {
+                setCategoryFilter('ALL');
+                if (statusFilter === 'ALLOCATED') setStatusFilter('ALL');
+              }}
+              className={`px-4 py-3 text-left transition-colors cursor-pointer relative ${
+                categoryFilter === 'ALL' && statusFilter !== 'ALLOCATED'
+                  ? 'bg-[#F0FDFA]/80'
+                  : 'hover:bg-[#F8FAFC]'
               }`}
             >
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">Tất cả danh mục</span>
-                <div className={`w-7 h-7 rounded-xl flex items-center justify-center transition-colors ${categoryFilter === 'ALL' ? 'bg-[#00A19A]/10 text-[#00A19A]' : 'bg-slate-100 text-slate-500'}`}>
-                  <Layers className="w-3.5 h-3.5" />
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-600">Tất cả danh mục</span>
+                <Layers className={`w-4 h-4 ${categoryFilter === 'ALL' && statusFilter !== 'ALLOCATED' ? 'text-[#00A19A]' : 'text-slate-400'}`} />
               </div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-black text-slate-800">{totalActivities}</span>
-                <span className="text-xs font-bold text-slate-400">hoạt động</span>
+              <div className="flex items-baseline gap-1.5 mt-1">
+                <span className="text-xl font-extrabold text-[#003B3A]">{totalActivities}</span>
+                <span className="text-xs text-slate-500">hoạt động</span>
               </div>
-              <p className="text-[11px] text-slate-400 mt-1 line-clamp-1">
-                Toàn bộ danh mục hoạt động trong hệ thống
-              </p>
-              {categoryFilter === 'ALL' && (
-                <div className="absolute bottom-0 left-0 right-0 h-1 bg-[#00A19A]" />
+              {categoryFilter === 'ALL' && statusFilter !== 'ALLOCATED' && (
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#00A19A]" />
               )}
             </button>
 
-            {/* Card 2: Hoạt động sự kiện (Vai trò HS) */}
+            {/* Cell 2: Hoạt động sự kiện */}
             <button
               type="button"
               onClick={() => setCategoryFilter(categoryFilter === 'HOAT_DONG_SU_KIEN' ? 'ALL' : 'HOAT_DONG_SU_KIEN')}
-              className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative overflow-hidden group ${
+              className={`px-4 py-3 text-left transition-colors cursor-pointer relative ${
                 categoryFilter === 'HOAT_DONG_SU_KIEN'
-                  ? 'bg-teal-50/60 border-teal-400 shadow-md ring-2 ring-purple-400/25'
-                  : 'bg-white border-slate-200/90 hover:border-teal-200 hover:bg-teal-50/20'
+                  ? 'bg-[#F0FDFA]/80'
+                  : 'hover:bg-[#F8FAFC]'
               }`}
             >
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-black uppercase tracking-wider text-teal-800">1. Hoạt động sự kiện</span>
-                <div className={`w-7 h-7 rounded-xl flex items-center justify-center transition-colors ${categoryFilter === 'HOAT_DONG_SU_KIEN' ? 'bg-teal-50 text-teal-800' : 'bg-teal-100/60 text-teal-800'}`}>
-                  <Users className="w-3.5 h-3.5" />
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-600">Hoạt động sự kiện</span>
+                <Users className={`w-4 h-4 ${categoryFilter === 'HOAT_DONG_SU_KIEN' ? 'text-[#00A19A]' : 'text-slate-400'}`} />
               </div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-black text-teal-800">{eventCount}</span>
-                <span className="text-xs font-bold text-teal-800">hoạt động</span>
+              <div className="flex items-baseline gap-1.5 mt-1">
+                <span className="text-xl font-extrabold text-[#00736E]">{eventCount}</span>
+                <span className="text-xs text-slate-500">Vai trò &amp; Điểm danh</span>
               </div>
-              <p className="text-[11px] text-teal-800/80 mt-1 line-clamp-1">
-                Vai trò HS & Điểm danh • Không lập Rubric
-              </p>
               {categoryFilter === 'HOAT_DONG_SU_KIEN' && (
-                <div className="absolute bottom-0 left-0 right-0 h-1 bg-teal-500" />
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#00A19A]" />
               )}
             </button>
 
-            {/* Card 3: Trải nghiệm / Dự án (Rubric) */}
+            {/* Cell 3: Trải nghiệm / Dự án */}
             <button
               type="button"
               onClick={() => setCategoryFilter(categoryFilter === 'TRAI_NGHIEM_DU_AN' ? 'ALL' : 'TRAI_NGHIEM_DU_AN')}
-              className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative overflow-hidden group ${
+              className={`px-4 py-3 text-left transition-colors cursor-pointer relative ${
                 categoryFilter === 'TRAI_NGHIEM_DU_AN'
-                  ? 'bg-teal-50/60 border-teal-600 shadow-md ring-2 ring-teal-500/25'
-                  : 'bg-white border-slate-200/90 hover:border-teal-200 hover:bg-teal-50/20'
+                  ? 'bg-[#F0FDFA]/80'
+                  : 'hover:bg-[#F8FAFC]'
               }`}
             >
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-black uppercase tracking-wider text-teal-700">2. Trải nghiệm / Dự án</span>
-                <div className={`w-7 h-7 rounded-xl flex items-center justify-center transition-colors ${categoryFilter === 'TRAI_NGHIEM_DU_AN' ? 'bg-teal-200 text-teal-800' : 'bg-teal-100/60 text-[#00A19A]'}`}>
-                  <Award className="w-3.5 h-3.5" />
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-600">Trải nghiệm / Dự án</span>
+                <Award className={`w-4 h-4 ${categoryFilter === 'TRAI_NGHIEM_DU_AN' ? 'text-[#00A19A]' : 'text-slate-400'}`} />
               </div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-black text-teal-950">{projectCount}</span>
-                <span className="text-xs font-bold text-teal-600">hoạt động</span>
+              <div className="flex items-baseline gap-1.5 mt-1">
+                <span className="text-xl font-extrabold text-[#003B3A]">{projectCount}</span>
+                <span className="text-xs text-slate-500">Rubric &amp; Sản phẩm</span>
               </div>
-              <p className="text-[11px] text-teal-700/80 mt-1 line-clamp-1">
-                Thiết lập Rubric & Sản phẩm học tập
-              </p>
               {categoryFilter === 'TRAI_NGHIEM_DU_AN' && (
-                <div className="absolute bottom-0 left-0 right-0 h-1 bg-[#00A19A]" />
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#00A19A]" />
               )}
             </button>
 
-            {/* Card 4: Đã bàn giao cơ sở & Gán lớp */}
+            {/* Cell 4: Đã bàn giao cơ sở */}
             <button
               type="button"
               onClick={() => setStatusFilter(statusFilter === 'ALLOCATED' ? 'ALL' : 'ALLOCATED')}
-              className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative overflow-hidden group ${
+              className={`px-4 py-3 text-left transition-colors cursor-pointer relative ${
                 statusFilter === 'ALLOCATED'
-                  ? 'bg-blue-50/70 border-blue-500 shadow-md ring-2 ring-blue-400/25'
-                  : 'bg-white border-slate-200/90 hover:border-blue-200 hover:bg-blue-50/20'
+                  ? 'bg-emerald-50/70'
+                  : 'hover:bg-[#F8FAFC]'
               }`}
             >
-              <div className="flex items-center justify-between mb-1.5">
-                <span className={`text-[11px] font-black uppercase tracking-wider ${statusFilter === 'ALLOCATED' ? 'text-blue-800' : 'text-slate-500'}`}>
-                  Đã bàn giao cơ sở
-                </span>
-                <div className={`w-7 h-7 rounded-xl flex items-center justify-center transition-colors ${statusFilter === 'ALLOCATED' ? 'bg-blue-200 text-blue-800' : 'bg-blue-50 text-blue-600'}`}>
-                  <Building2 className="w-3.5 h-3.5" />
-                </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-slate-600">Đã bàn giao cơ sở</span>
+                <Building2 className={`w-4 h-4 ${statusFilter === 'ALLOCATED' ? 'text-[#059669]' : 'text-slate-400'}`} />
               </div>
-              <div className="flex items-baseline gap-2">
-                <span className={`text-2xl font-black ${statusFilter === 'ALLOCATED' ? 'text-blue-950' : 'text-slate-800'}`}>
-                  {allocatedCount}
-                </span>
-                <span className="text-xs font-bold text-slate-400">/ {totalActivities} hoạt động</span>
+              <div className="flex items-baseline gap-1.5 mt-1">
+                <span className="text-xl font-extrabold text-[#059669]">{allocatedCount}</span>
+                <span className="text-xs text-slate-500">/ {totalActivities} đã gán lớp</span>
               </div>
-              <p className={`text-[11px] mt-1 line-clamp-1 ${statusFilter === 'ALLOCATED' ? 'text-blue-700 font-bold' : 'text-slate-400'}`}>
-                {statusFilter === 'ALLOCATED' ? 'Đang lọc: Đã gán lớp' : 'Đã đẩy phân bổ cơ sở & lớp'}
-              </p>
               {statusFilter === 'ALLOCATED' && (
-                <div className="absolute bottom-0 left-0 right-0 h-1 bg-blue-500" />
+                <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#059669]" />
               )}
             </button>
           </div>
 
-          {/* Toolbar Lọc nâng cao: Bậc học, Hệ học, Chủ đề, Học kỳ, Trạng thái, Tìm kiếm */}
-          <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              
-              {/* Năm học */}
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-                <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                <span className="text-xs font-bold text-slate-500">Năm học:</span>
-                <select
-                  value={selectedYearId}
-                  onChange={e => setSelectedYearId(e.target.value)}
-                  className="text-xs font-bold text-slate-800 bg-transparent focus:outline-hidden cursor-pointer"
-                >
-                  {academicYears.map(y => (
-                    <option key={y.id} value={y.id}>{y.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* BỘ LỌC BẬC HỌC (Dropdown độc lập) */}
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-slate-400" />
-                <select
-                  value={levelFilter}
-                  onChange={e => setLevelFilter(e.target.value)}
-                  className="text-xs font-bold text-slate-800 bg-transparent focus:outline-hidden cursor-pointer"
-                >
-                  <option value="ALL">Tất cả bậc học</option>
-                  <option value="MN">Mầm non</option>
-                  <option value="TIEU_HOC">Tiểu học</option>
-                  <option value="THCS">THCS</option>
-                  <option value="THPT">THPT</option>
-                </select>
-              </div>
-
-              {/* BỘ LỌC HỆ HỌC (Dropdown độc lập) */}
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-                <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                <select
-                  value={programTypeFilter}
-                  onChange={e => setProgramTypeFilter(e.target.value)}
-                  className="text-xs font-bold text-slate-800 bg-transparent focus:outline-hidden cursor-pointer"
-                >
-                  <option value="ALL">Tất cả hệ học</option>
-                  <option value="HE_S">Hệ S (Chất lượng cao)</option>
-                  <option value="SONG_NGU">Hệ Song ngữ</option>
-                  <option value="QUOC_TE">Hệ Quốc tế</option>
-                </select>
-              </div>
-
-              {/* BỘ LỌC CHỦ ĐỀ GIÁO DỤC */}
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-                <Tag className="w-3.5 h-3.5 text-slate-400" />
-                <select
-                  value={themeFilter}
-                  onChange={e => setThemeFilter(e.target.value)}
-                  className="text-xs font-bold text-slate-800 bg-transparent focus:outline-hidden cursor-pointer max-w-[190px]"
-                >
-                  <option value="ALL">Tất cả chủ đề GD</option>
-                  {themes.map(t => (
-                    <option key={t.id} value={t.name}>{t.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* BỘ LỌC THEO THÁNG */}
-              <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5" title="Lọc các sự kiện theo tháng diễn ra để tiện gán và giám sát">
-                <Clock className="w-3.5 h-3.5 text-slate-400" />
-                <select
-                  value={monthFilter}
-                  onChange={e => setMonthFilter(e.target.value)}
-                  className="text-xs font-bold text-slate-800 bg-transparent focus:outline-hidden cursor-pointer"
-                >
-                  <option value="ALL">Tất cả các tháng ({monthDistribution.ALL?.total || 0})</option>
-                  <optgroup label="Học kỳ 1 (Tháng 8 – 1)">
-                    <option value="8">Tháng 8 ({monthDistribution['8']?.total || 0})</option>
-                    <option value="9">Tháng 9 ({monthDistribution['9']?.total || 0})</option>
-                    <option value="10">Tháng 10 ({monthDistribution['10']?.total || 0})</option>
-                    <option value="11">Tháng 11 ({monthDistribution['11']?.total || 0})</option>
-                    <option value="12">Tháng 12 ({monthDistribution['12']?.total || 0})</option>
-                    <option value="1">Tháng 1 ({monthDistribution['1']?.total || 0})</option>
-                  </optgroup>
-                  <optgroup label="Học kỳ 2 (Tháng 2 – 7)">
-                    <option value="2">Tháng 2 ({monthDistribution['2']?.total || 0})</option>
-                    <option value="3">Tháng 3 ({monthDistribution['3']?.total || 0})</option>
-                    <option value="4">Tháng 4 ({monthDistribution['4']?.total || 0})</option>
-                    <option value="5">Tháng 5 ({monthDistribution['5']?.total || 0})</option>
-                    <option value="6">Tháng 6 ({monthDistribution['6']?.total || 0})</option>
-                    <option value="7">Tháng 7 ({monthDistribution['7']?.total || 0})</option>
-                  </optgroup>
-                  {monthDistribution.OTHER?.total > 0 && (
-                    <option value="OTHER">Chưa rõ tháng cụ thể ({monthDistribution.OTHER?.total})</option>
-                  )}
-                </select>
-              </div>
-
-              {/* Học kỳ */}
-              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-                <button
-                  onClick={() => setSemesterFilter('ALL')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    semesterFilter === 'ALL' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Cả năm
-                </button>
-                <button
-                  onClick={() => setSemesterFilter('1')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    semesterFilter === '1' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  HK 1
-                </button>
-                <button
-                  onClick={() => setSemesterFilter('2')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    semesterFilter === '2' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  HK 2
-                </button>
-              </div>
-
-              {/* Trạng thái / Tình trạng */}
-              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-                <button
-                  onClick={() => setStatusFilter('ALL')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    statusFilter === 'ALL' ? 'bg-white text-slate-800 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Tất cả
-                </button>
-                <button
-                  onClick={() => setStatusFilter('ACTIVE')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    statusFilter === 'ACTIVE' ? 'bg-white text-emerald-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Áp dụng
-                </button>
-                <button
-                  onClick={() => setStatusFilter('ALLOCATED')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    statusFilter === 'ALLOCATED' ? 'bg-white text-blue-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                  title="Chỉ hiển thị các hoạt động đã được gán lớp & cơ sở"
-                >
-                  <span className="flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3 text-blue-600" />
-                    <span>Đã gán lớp</span>
-                    {allocatedCount > 0 && (
-                      <span className="text-[10px] font-black text-blue-800 bg-blue-100 px-1 rounded-sm">
-                        {allocatedCount}
-                      </span>
-                    )}
-                  </span>
-                </button>
-                <button
-                  onClick={() => setStatusFilter('UNALLOCATED')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    statusFilter === 'UNALLOCATED' ? 'bg-white text-amber-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                  title="Chỉ hiển thị các hoạt động chưa được gán lớp"
-                >
-                  Chưa gán lớp
-                </button>
-                <button
-                  onClick={() => setStatusFilter('CANCELLED')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    statusFilter === 'CANCELLED' ? 'bg-white text-rose-700 shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  Đã hủy
-                </button>
-              </div>
-
-              {/* Tìm kiếm */}
-              <div className="relative min-w-[220px]">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          {/* Unified Smart Filter Card (Single clean card replacing 3 stacked bars & horizontal scrollbar) */}
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-3.5 space-y-3">
+            {/* Row 1: Search + Core Filters + Advanced Toggle + Sort/Refresh */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Search input */}
+              <div className="relative flex-1 min-w-[220px]">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
-                  placeholder="Tìm theo tên HĐ, chủ đề, môn..."
+                  placeholder="Tìm nhanh theo tên hoạt động, mã, chủ đề hoặc môn học..."
                   value={search}
                   onChange={e => setSearch(e.target.value)}
-                  className="w-full text-xs pl-8.5 pr-3 py-1.5 rounded-xl border border-slate-200 focus:outline-hidden focus:border-[#00A19A] bg-slate-50/60"
+                  className="w-full text-xs pl-9 pr-8 py-2 rounded-xl border border-[#E2E8F0] focus:outline-none focus:border-[#00A19A] focus:ring-2 focus:ring-[#00A19A]/15 bg-[#F8FAFC] focus:bg-white transition-all"
                 />
-              </div>
-
-            </div>
-
-            {/* Nút làm mới & Đếm số */}
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500 font-medium">
-                Hiển thị <span className="font-bold text-slate-800">{catalogs.length}</span> hoạt động
-              </span>
-
-              {/* Nút chuyển đổi thứ tự sắp xếp Thời gian & HK */}
-              <button
-                type="button"
-                onClick={() => setTimeSortOrder(prev => (prev === 'desc' ? 'asc' : 'desc'))}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#003B3A] bg-teal-50 hover:bg-teal-100 border border-teal-200 shadow-2xs transition-all cursor-pointer"
-                title="Bấm để đổi chiều sắp xếp Thời gian & HK: Giảm dần ⇄ Tăng dần"
-              >
-                <ArrowUpDown className="w-3.5 h-3.5 text-[#00A19A]" />
-                <span>Thời gian: {timeSortOrder === 'desc' ? 'Giảm dần' : 'Tăng dần'}</span>
-              </button>
-
-              <button
-                onClick={loadCatalogs}
-                disabled={loading}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
-                title="Tải lại dữ liệu"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#00A19A]' : ''}`} />
-                <span>Làm mới</span>
-              </button>
-            </div>
-          </div>
-
-          {/* THANH LỌC NHANH THEO THÁNG & GIÁM SÁT TIẾN ĐỘ GÁN LỚP */}
-          <div className="bg-white rounded-2xl border border-slate-200/90 p-3 shadow-2xs space-y-2.5">
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-              
-              {/* Tiêu đề & Chọn Tháng dạng Pills */}
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0 scrollbar-thin">
-                <div className="flex items-center gap-1.5 shrink-0 pr-2 border-r border-slate-200 text-xs font-black text-slate-700">
-                  <Calendar className="w-4 h-4 text-[#00A19A]" />
-                  <span>Lọc theo Tháng:</span>
-                </div>
-
-                {/* Nút Tất cả */}
-                <button
-                  type="button"
-                  onClick={() => setMonthFilter('ALL')}
-                  className={`shrink-0 px-2.5 py-1 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
-                    monthFilter === 'ALL'
-                      ? 'bg-gradient-to-r from-[#003B3A] to-[#00A19A] text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-900'
-                  }`}
-                >
-                  <span>Tất cả</span>
-                  <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
-                    monthFilter === 'ALL' ? 'bg-white/20 text-white font-bold' : 'bg-slate-200 text-slate-600 font-bold'
-                  }`}>
-                    {monthDistribution.ALL?.total || 0}
-                  </span>
-                </button>
-
-                {/* Nhóm HK1: 8..1 */}
-                <div className="flex items-center gap-1 shrink-0 pl-1">
-                  <span className="text-[10px] font-black uppercase text-teal-800 bg-teal-50 border border-teal-200 px-1.5 py-0.5 rounded-md">
-                    HK1
-                  </span>
-                  {SCHOOL_YEAR_MONTHS.filter(m => m.semester === 1).map(m => {
-                    const st = monthDistribution[String(m.month)] || { total: 0, allocated: 0, unallocated: 0 };
-                    const isSelected = monthFilter === String(m.month);
-                    const hasItems = st.total > 0;
-                    const hasUnallocated = st.unallocated > 0;
-
-                    return (
-                      <button
-                        key={m.month}
-                        type="button"
-                        onClick={() => setMonthFilter(isSelected ? 'ALL' : String(m.month))}
-                        className={`shrink-0 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1 border ${
-                          isSelected
-                            ? 'bg-[#003B3A] border-[#003B3A] text-white shadow-xs font-black'
-                            : hasItems
-                            ? 'bg-white border-slate-200 hover:border-teal-300 hover:bg-teal-50/40 text-slate-700'
-                            : 'bg-slate-50/60 border-slate-100 text-slate-400 hover:bg-slate-100'
-                        }`}
-                        title={`${m.name}: ${st.total} sự kiện (${st.allocated} đã gán lớp, ${st.unallocated} chưa gán)`}
-                      >
-                        <span>{m.name}</span>
-                        {hasItems && (
-                          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                            isSelected
-                              ? 'bg-teal-400 text-teal-950'
-                              : hasUnallocated
-                              ? 'bg-amber-100 text-amber-900 border border-amber-200'
-                              : 'bg-teal-100 text-teal-800'
-                          }`}>
-                            {st.total}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Nhóm HK2: 2..7 */}
-                <div className="flex items-center gap-1 shrink-0 pl-1.5 border-l border-slate-200">
-                  <span className="text-[10px] font-black uppercase text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-md">
-                    HK2
-                  </span>
-                  {SCHOOL_YEAR_MONTHS.filter(m => m.semester === 2).map(m => {
-                    const st = monthDistribution[String(m.month)] || { total: 0, allocated: 0, unallocated: 0 };
-                    const isSelected = monthFilter === String(m.month);
-                    const hasItems = st.total > 0;
-                    const hasUnallocated = st.unallocated > 0;
-
-                    return (
-                      <button
-                        key={m.month}
-                        type="button"
-                        onClick={() => setMonthFilter(isSelected ? 'ALL' : String(m.month))}
-                        className={`shrink-0 px-2.5 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1 border ${
-                          isSelected
-                            ? 'bg-[#003B3A] border-[#003B3A] text-white shadow-xs font-black'
-                            : hasItems
-                            ? 'bg-white border-slate-200 hover:border-teal-300 hover:bg-teal-50/40 text-slate-700'
-                            : 'bg-slate-50/60 border-slate-100 text-slate-400 hover:bg-slate-100'
-                        }`}
-                        title={`${m.name}: ${st.total} sự kiện (${st.allocated} đã gán lớp, ${st.unallocated} chưa gán)`}
-                      >
-                        <span>{m.name}</span>
-                        {hasItems && (
-                          <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                            isSelected
-                              ? 'bg-teal-400 text-teal-950'
-                              : hasUnallocated
-                              ? 'bg-amber-100 text-amber-900 border border-amber-200'
-                              : 'bg-teal-100 text-teal-800'
-                          }`}>
-                            {st.total}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Tháng khác / Chưa rõ */}
-                {monthDistribution.OTHER?.total > 0 && (
+                {search && (
                   <button
                     type="button"
-                    onClick={() => setMonthFilter(monthFilter === 'OTHER' ? 'ALL' : 'OTHER')}
-                    className={`shrink-0 px-2 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1 border ${
-                      monthFilter === 'OTHER'
-                        ? 'bg-[#003B3A] border-[#003B3A] text-white shadow-xs'
-                        : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100'
-                    }`}
+                    onClick={() => setSearch('')}
+                    aria-label="Xóa từ khóa"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
                   >
-                    <span>Khác</span>
-                    <span className="text-[10px] bg-slate-200 text-slate-700 px-1 rounded-full font-bold">
-                      {monthDistribution.OTHER.total}
-                    </span>
+                    <X className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
 
-              {/* Nút Tháng Hiện Tại */}
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const currentMonth = new Date().getMonth() + 1;
-                    setMonthFilter(String(currentMonth));
-                  }}
-                  className="px-2.5 py-1 text-xs font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-xl transition-all cursor-pointer flex items-center gap-1"
-                  title="Nhấp để chuyển nhanh tới sự kiện của tháng hiện tại"
-                >
-                  <Clock className="w-3.5 h-3.5 text-[#00A19A]" />
-                  <span>Tháng hiện tại (T.{new Date().getMonth() + 1})</span>
-                </button>
+              {/* Bậc học */}
+              <select
+                value={levelFilter}
+                onChange={e => setLevelFilter(e.target.value)}
+                aria-label="Lọc theo bậc học"
+                className="text-xs font-semibold text-slate-700 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2 focus:outline-none focus:border-[#00A19A] cursor-pointer"
+              >
+                <option value="ALL">Tất cả bậc học</option>
+                <option value="MN">Mầm non</option>
+                <option value="TIEU_HOC">Tiểu học</option>
+                <option value="THCS">THCS</option>
+                <option value="THPT">THPT</option>
+              </select>
+
+              {/* Học kỳ */}
+              <div className="flex items-center gap-0.5 bg-[#F1F5F9] p-1 rounded-xl border border-[#E2E8F0]">
+                {[
+                  { key: 'ALL', label: 'Cả năm' },
+                  { key: '1', label: 'HK 1' },
+                  { key: '2', label: 'HK 2' },
+                ].map(sem => (
+                  <button
+                    key={sem.key}
+                    type="button"
+                    onClick={() => setSemesterFilter(sem.key as 'ALL' | '1' | '2')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      semesterFilter === sem.key
+                        ? 'bg-white text-[#003B3A] shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {sem.label}
+                  </button>
+                ))}
               </div>
+
+              {/* Bộ lọc nâng cao toggle */}
+              <button
+                type="button"
+                onClick={() => setShowAdvancedFilters(prev => !prev)}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                  showAdvancedFilters || advancedFilterCount > 0
+                    ? 'bg-[#F0FDFA] text-[#003B3A] border-[#99F6E4]'
+                    : 'bg-white text-slate-600 border-[#E2E8F0] hover:bg-[#F8FAFC]'
+                }`}
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#00A19A]" />
+                <span>Bộ lọc nâng cao</span>
+                {advancedFilterCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-[#003B3A] text-white text-[10px] font-bold tabular-nums">
+                    {advancedFilterCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Sort & Refresh */}
+              <button
+                type="button"
+                onClick={() => setTimeSortOrder(prev => (prev === 'desc' ? 'asc' : 'desc'))}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] transition-colors cursor-pointer"
+                title="Đổi chiều sắp xếp Thời gian & Học kỳ"
+              >
+                <ArrowUpDown className="w-3.5 h-3.5 text-[#00A19A]" />
+                <span>{timeSortOrder === 'desc' ? 'Mới nhất' : 'Cũ nhất'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={loadCatalogs}
+                disabled={loading}
+                className="p-2 rounded-xl text-slate-600 hover:text-[#003B3A] bg-white hover:bg-[#F8FAFC] border border-[#E2E8F0] transition-colors cursor-pointer"
+                title="Làm mới dữ liệu"
+                aria-label="Làm mới dữ liệu"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00A19A]' : ''}`} />
+              </button>
             </div>
 
-            {/* Banner Giám sát khi đang chọn 1 tháng cụ thể */}
-            {monthFilter !== 'ALL' && (
-              <div className="bg-teal-50/70 border border-teal-200/80 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs animate-in fade-in duration-150">
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-lg bg-[#00A19A] text-white flex items-center justify-center font-black text-xs shrink-0 shadow-2xs">
-                    {monthFilter === 'OTHER' ? '?' : `T${monthFilter}`}
-                  </div>
-                  <div>
-                    <span className="font-extrabold text-[#003B3A]">
-                      {monthFilter === 'OTHER' ? 'Các sự kiện chưa định rõ tháng' : `Giám sát sự kiện Tháng ${monthFilter}:`}
-                    </span>
-                    <span className="ml-1.5 text-slate-700">
-                      Tổng số: <strong>{monthDistribution[monthFilter]?.total || 0}</strong> sự kiện •{' '}
-                      <span className="text-emerald-800 font-bold">
-                        Đã gán lớp: {monthDistribution[monthFilter]?.allocated || 0}
-                      </span> •{' '}
-                      <span className="text-amber-800 font-bold">
-                        Chưa gán lớp: {monthDistribution[monthFilter]?.unallocated || 0}
-                      </span>
-                    </span>
-                  </div>
-                </div>
+            {/* Row 2: Quick Status Pills + Live Count & Clear Filters */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F1F5F9]">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { key: 'ALL', label: 'Tất cả', activeCls: 'bg-[#003B3A] text-white border-[#003B3A]' },
+                  { key: 'ACTIVE', label: 'Đang áp dụng', activeCls: 'bg-[#059669] text-white border-[#059669]' },
+                  { key: 'ALLOCATED', label: `Đã gán lớp (${allocatedCount})`, activeCls: 'bg-[#00736E] text-white border-[#00736E]' },
+                  { key: 'UNALLOCATED', label: 'Chưa gán lớp', activeCls: 'bg-[#D97706] text-white border-[#D97706]' },
+                  { key: 'CANCELLED', label: 'Đã hủy', activeCls: 'bg-[#E11D48] text-white border-[#E11D48]' },
+                ].map(st => (
+                  <button
+                    key={st.key}
+                    type="button"
+                    onClick={() => setStatusFilter(st.key as any)}
+                    className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer tabular-nums ${
+                      statusFilter === st.key
+                        ? st.activeCls
+                        : 'bg-white text-slate-600 border-[#E2E8F0] hover:bg-[#F8FAFC] hover:text-slate-900'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
 
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setStatusFilter('UNALLOCATED')}
-                    className={`px-2 py-0.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                      statusFilter === 'UNALLOCATED'
-                        ? 'bg-amber-600 text-white font-black shadow-2xs'
-                        : 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300'
-                    }`}
-                  >
-                    Lọc chưa gán ({monthDistribution[monthFilter]?.unallocated || 0})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStatusFilter('ALLOCATED')}
-                    className={`px-2 py-0.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
-                      statusFilter === 'ALLOCATED'
-                        ? 'bg-blue-600 text-white font-black shadow-2xs'
-                        : 'bg-blue-100 hover:bg-blue-200 text-blue-900 border border-blue-300'
-                    }`}
-                  >
-                    Lọc đã gán ({monthDistribution[monthFilter]?.allocated || 0})
-                  </button>
+              <div className="flex items-center gap-2 text-xs text-slate-500 tabular-nums">
+                <span>
+                  Hiển thị <strong className="text-[#003B3A]">{catalogs.length}</strong> hoạt động
+                </span>
+                {(levelFilter !== 'ALL' || programTypeFilter !== 'ALL' || themeFilter !== 'ALL' || monthFilter !== 'ALL' || semesterFilter !== 'ALL' || statusFilter !== 'ALL' || categoryFilter !== 'ALL' || search.trim() !== '') && (
                   <button
                     type="button"
                     onClick={() => {
+                      setLevelFilter('ALL');
+                      setProgramTypeFilter('ALL');
+                      setThemeFilter('ALL');
                       setMonthFilter('ALL');
+                      setSemesterFilter('ALL');
                       setStatusFilter('ALL');
+                      setCategoryFilter('ALL');
+                      setSearch('');
                     }}
-                    className="px-2 py-0.5 rounded-lg text-[11px] font-bold text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 transition-colors cursor-pointer flex items-center gap-0.5"
-                    title="Bỏ lọc tháng"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-semibold text-[#00736E] hover:bg-[#F0FDFA] transition-colors cursor-pointer"
                   >
                     <X className="w-3 h-3" />
-                    <span>Bỏ lọc</span>
+                    <span>Xóa bộ lọc</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Collapsible Advanced Filters: Hệ học, Chủ đề GD & Lọc theo Tháng (wrap-friendly, zero horizontal scrollbar) */}
+            {(showAdvancedFilters || monthFilter !== 'ALL') && (
+              <div className="pt-3 border-t border-[#F1F5F9] space-y-3 animate-in fade-in duration-150">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-2.5 py-1.5">
+                    <Building2 className="w-3.5 h-3.5 text-slate-400" />
+                    <select
+                      value={programTypeFilter}
+                      onChange={e => setProgramTypeFilter(e.target.value)}
+                      aria-label="Lọc theo hệ học"
+                      className="text-xs font-semibold text-slate-700 bg-transparent focus:outline-none cursor-pointer"
+                    >
+                      <option value="ALL">Tất cả hệ học</option>
+                      <option value="HE_S">Hệ S (Chất lượng cao)</option>
+                      <option value="SONG_NGU">Hệ Song ngữ</option>
+                      <option value="QUOC_TE">Hệ Quốc tế</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-2.5 py-1.5">
+                    <Tag className="w-3.5 h-3.5 text-slate-400" />
+                    <select
+                      value={themeFilter}
+                      onChange={e => setThemeFilter(e.target.value)}
+                      aria-label="Lọc theo chủ đề giáo dục"
+                      className="text-xs font-semibold text-slate-700 bg-transparent focus:outline-none cursor-pointer max-w-[240px]"
+                    >
+                      <option value="ALL">Tất cả chủ đề giáo dục</option>
+                      {themes.map(t => (
+                        <option key={t.id} value={t.name}>{t.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const currentMonth = new Date().getMonth() + 1;
+                      setMonthFilter(String(currentMonth));
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#00736E] bg-[#F0FDFA] hover:bg-teal-100/70 border border-[#99F6E4] transition-colors cursor-pointer"
+                  >
+                    <Clock className="w-3.5 h-3.5 text-[#00A19A]" />
+                    <span>Tháng hiện tại (T.{new Date().getMonth() + 1})</span>
                   </button>
                 </div>
+
+                {/* Clean Wrap-friendly Month Selector Pills */}
+                <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+                  <span className="text-xs font-semibold text-slate-500 mr-1 flex items-center gap-1">
+                    <Calendar className="w-3.5 h-3.5 text-[#00A19A]" />
+                    <span>Tháng:</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setMonthFilter('ALL')}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      monthFilter === 'ALL'
+                        ? 'bg-[#003B3A] text-white'
+                        : 'bg-[#F1F5F9] text-slate-600 hover:bg-slate-200'
+                    }`}
+                  >
+                    Tất cả ({monthDistribution.ALL?.total || 0})
+                  </button>
+                  {SCHOOL_YEAR_MONTHS.map(m => {
+                    const st = monthDistribution[String(m.month)] || { total: 0, allocated: 0, unallocated: 0 };
+                    const isSelected = monthFilter === String(m.month);
+                    const hasItems = st.total > 0;
+                    return (
+                      <button
+                        key={m.month}
+                        type="button"
+                        onClick={() => setMonthFilter(isSelected ? 'ALL' : String(m.month))}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer flex items-center gap-1 ${
+                          isSelected
+                            ? 'bg-[#003B3A] border-[#003B3A] text-white'
+                            : hasItems
+                            ? 'bg-white border-[#E2E8F0] hover:border-[#00A19A] text-slate-700'
+                            : 'bg-[#F8FAFC] border-transparent text-slate-400 hover:bg-slate-100'
+                        }`}
+                        title={`${m.name} (HK${m.semester}): ${st.total} sự kiện (${st.allocated} đã gán lớp)`}
+                      >
+                        <span>T.{m.month}</span>
+                        {hasItems && (
+                          <span className={`text-[10px] px-1.5 rounded-full font-bold ${
+                            isSelected
+                              ? 'bg-[#5EEAD4] text-[#003B3A]'
+                              : st.unallocated > 0
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-teal-100 text-[#00736E]'
+                          }`}>
+                            {st.total}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                  {monthDistribution.OTHER?.total > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setMonthFilter(monthFilter === 'OTHER' ? 'ALL' : 'OTHER')}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                        monthFilter === 'OTHER'
+                          ? 'bg-[#003B3A] border-[#003B3A] text-white'
+                          : 'bg-[#F8FAFC] border-[#E2E8F0] text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      Khác ({monthDistribution.OTHER.total})
+                    </button>
+                  )}
+                </div>
+
+                {/* Banner Giám sát khi đang chọn 1 tháng cụ thể */}
+                {monthFilter !== 'ALL' && (
+                  <div className="bg-[#F0FDFA] border border-[#99F6E4] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+                    <div className="flex items-center gap-2">
+                      <span className="px-2 py-0.5 rounded-md bg-[#003B3A] text-white font-bold">
+                        {monthFilter === 'OTHER' ? 'Khác' : `Tháng ${monthFilter}`}
+                      </span>
+                      <span className="text-slate-700">
+                        Tổng: <strong>{monthDistribution[monthFilter]?.total || 0}</strong> •{' '}
+                        <span className="text-[#059669] font-semibold">
+                          Đã gán lớp: {monthDistribution[monthFilter]?.allocated || 0}
+                        </span> •{' '}
+                        <span className="text-[#D97706] font-semibold">
+                          Chưa gán lớp: {monthDistribution[monthFilter]?.unallocated || 0}
+                        </span>
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMonthFilter('ALL');
+                        setStatusFilter('ALL');
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-[#003B3A] hover:bg-white transition-colors cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                      <span>Bỏ lọc tháng</span>
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
 
           {/* Bulk Action Bar */}
           {selectedIds.length > 0 && (
-            <div className="bg-gradient-to-r from-teal-950 via-[#003B3A] to-slate-900 text-white px-4 py-3 rounded-2xl shadow-lg border border-teal-500/30 flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#00736E] text-white px-4 py-3 rounded-2xl shadow-lg border border-white/15 flex flex-wrap items-center justify-between gap-3 animate-in fade-in slide-in-from-top-2 duration-200">
               <div className="flex items-center gap-2.5">
                 <div className="w-7 h-7 rounded-xl bg-teal-400/20 border border-teal-300/30 flex items-center justify-center font-bold text-teal-300">
                   <CheckSquare className="w-4 h-4" />
@@ -1166,14 +1073,6 @@ function ActivityCatalogsContent() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={() => setIsAssignCTHSOpen(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-teal-950 bg-gradient-to-r from-teal-300 to-emerald-300 hover:brightness-105 shadow-2xs transition-all cursor-pointer"
-                >
-                  <UserCheck className="w-3.5 h-3.5" />
-                  <span>Gán GVBM (TCM) ({selectedIds.length})</span>
-                </button>
-
                 <button
                   onClick={() => handleBulkUpdateStatus('CANCELLED')}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-amber-950 bg-gradient-to-r from-amber-300 to-amber-400 hover:brightness-105 shadow-2xs transition-all cursor-pointer"
@@ -1217,9 +1116,9 @@ function ActivityCatalogsContent() {
           )}
 
           {/* Bảng Dữ liệu Danh mục: 8 CỘT TINH GỌN, HIỆN ĐẠI, KHÔNG TRÀN MÀN HÌNH */}
-          <div className="bg-white border border-slate-200 rounded-3xl shadow-2xs overflow-hidden">
+          <div className="bg-white border border-[#E2E8F0] rounded-2xl shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left border-collapse">
+              <table className="w-full text-xs text-left border-collapse tabular-nums">
                 <thead className="bg-[#003B3A] border-b text-white border-[#003B3A]">
                   <tr className="text-[11px] font-semibold whitespace-nowrap">
                     {/* Cột 1: STT & Checkbox */}
@@ -1232,23 +1131,23 @@ function ActivityCatalogsContent() {
                           title="Chọn tất cả hoạt động"
                           className="w-4 h-4 rounded text-[#00A19A] border-slate-300 focus:ring-[#00A19A] cursor-pointer"
                         />
-                        <span className="text-slate-500 font-bold text-[11px]">STT</span>
+                        <span className="text-white font-semibold text-[11px]">STT</span>
                       </div>
                     </th>
 
                     {/* Cột 2: Hoạt động & Khối lớp / Bậc / Hệ */}
-                    <th className="py-3 px-3 min-w-[260px] font-semibold">Hoạt động & Đối tượng</th>
+                    <th className="py-3 px-3 min-w-[260px] font-semibold text-white">Hoạt động &amp; Đối tượng</th>
 
                     {/* Cột 3: Chủ đề giáo dục */}
-                    <th className="py-3 px-3 min-w-[130px] font-semibold">Chủ đề giáo dục</th>
+                    <th className="py-3 px-3 min-w-[130px] font-semibold text-teal-100">Chủ đề giáo dục</th>
 
-                    {/* Cột 4: Môn học & Phụ trách */}
-                    <th className="py-3 px-3 min-w-[170px] font-semibold">Môn học & Phụ trách</th>
+                    {/* Cột 4: Môn học */}
+                    <th className="py-3 px-3 min-w-[160px] font-semibold text-teal-100">Môn học</th>
 
                     {/* Cột 5: Thời gian & Địa điểm (Sortable) */}
                     <th 
                       onClick={() => setTimeSortOrder(prev => (prev === 'desc' ? 'asc' : 'desc'))}
-                      className="py-3 px-3 min-w-[145px] whitespace-nowrap cursor-pointer select-none hover:bg-teal-50/70 transition-colors group"
+                      className="py-3 px-3 min-w-[145px] whitespace-nowrap cursor-pointer select-none hover:bg-white/10 transition-colors group text-teal-100"
                       title="Bấm để đổi chiều sắp xếp theo Thời gian & HK: Giảm dần ⇄ Tăng dần"
                     >
                       <div className="flex items-center gap-1.5">
@@ -1455,97 +1354,25 @@ function ActivityCatalogsContent() {
                             )}
                           </td>
 
-                          {/* Cột 4: Môn học & Phụ trách (Môn chủ trì, tích hợp, GVBM TCM) */}
+                          {/* Cột 4: Môn học (Môn chủ trì & Môn phối hợp) */}
                           <td className="py-2.5 px-3 align-top">
-                            <div className="space-y-1.5">
-                              {/* Môn chủ trì & Môn phối hợp */}
-                              <div>
-                                {meta.primarySubjectName && (
-                                  <div className="mb-0.5">
-                                    <span className="font-bold text-teal-800 bg-teal-50/90 border border-teal-200 px-1.5 py-0.2 rounded text-[10px] inline-block">
-                                      Chủ trì: {meta.primarySubjectName}
-                                    </span>
-                                  </div>
-                                )}
-                                {(meta.coopSubjectNames || meta.integratedSubjects) && (
-                                  <div className="text-slate-600 text-[10px] line-clamp-1" title={meta.coopSubjectNames || meta.integratedSubjects}>
-                                    <span className="text-slate-500">Phối hợp: </span>
-                                    <span className="font-medium text-slate-700">{meta.coopSubjectNames || meta.integratedSubjects}</span>
-                                  </div>
-                                )}
-                              </div>
-
-                              {/* GVBM Phụ trách / TCM */}
-                              <div>
-                                {meta.subjectTeacherName || meta.cthsTeacherName || (Array.isArray(meta.assignedTeachers) && meta.assignedTeachers.length > 0) || (Array.isArray(meta.cthsTeachers) && meta.cthsTeachers.length > 0) ? (
-                                  (() => {
-                                    const teacherList = (Array.isArray(meta.assignedTeachers) && meta.assignedTeachers.length > 0)
-                                      ? meta.assignedTeachers
-                                      : (Array.isArray(meta.cthsTeachers) && meta.cthsTeachers.length > 0)
-                                        ? meta.cthsTeachers
-                                        : [{
-                                            id: meta.subjectTeacherId || meta.cthsTeacherId || '',
-                                            teacherCode: meta.subjectTeacherCode || meta.cthsTeacherCode || '',
-                                            teacherName: meta.subjectTeacherName || meta.cthsTeacherName || '',
-                                            departmentName: meta.departmentName || '',
-                                            campusCode: meta.cthsTeacherCampus || '',
-                                            phone: meta.cthsTeacherPhone || '',
-                                            email: meta.subjectTeacherEmail || meta.cthsTeacherEmail || ''
-                                          }];
-                                    const firstTeacher = teacherList[0];
-                                    const extraCount = teacherList.length - 1;
-                                    const deptLabel = firstTeacher?.departmentName || meta.departmentName || '';
-                                    const fullTooltip = teacherList.map((t: any) => 
-                                      `• ${t.teacherName} (Mã: ${t.teacherCode || '—'})${t.departmentName ? ` - TCM: ${t.departmentName}` : ''}${t.campusCode ? ` - CS: ${t.campusCode}` : ''}${t.phone ? ` - SĐT: ${t.phone}` : ''}${t.email ? ` - Email: ${t.email}` : ''}`
-                                    ).join('\n');
-
-                                    return (
-                                      <button 
-                                        type="button"
-                                        onClick={() => {
-                                          setSelectedIds([act.id]);
-                                          setIsAssignCTHSOpen(true);
-                                        }}
-                                        className="group cursor-pointer inline-flex items-center gap-1.5 px-2 py-1 rounded-xl bg-teal-50 border border-teal-200 hover:bg-teal-100 hover:border-teal-300 transition-all text-left shadow-2xs w-full max-w-[180px]"
-                                        title={`GVBM Phụ trách theo Tổ chuyên môn:\n${fullTooltip}\n(Bấm để xem chi tiết / thay đổi)`}
-                                      >
-                                        <div className="w-5 h-5 rounded-full bg-[#00A19A] text-white flex items-center justify-center text-[9px] font-black shrink-0">
-                                          {firstTeacher?.teacherName?.split(' ').slice(-1)[0]?.charAt(0) || 'G'}
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                          <div className="text-[11px] font-bold text-teal-950 truncate flex items-center gap-1 leading-tight">
-                                            <span>{firstTeacher?.teacherName}</span>
-                                            {extraCount > 0 && (
-                                              <span className="text-[8px] font-bold px-1 rounded-full bg-teal-200 text-[#003B3A]">
-                                                +{extraCount}
-                                              </span>
-                                            )}
-                                          </div>
-                                          {deptLabel ? (
-                                            <div className="text-[9px] text-[#003B3A] font-medium truncate">
-                                              TCM: {deptLabel}
-                                            </div>
-                                          ) : null}
-                                        </div>
-                                        <Edit3 className="w-3 h-3 text-teal-600 opacity-60 group-hover:opacity-100 shrink-0" />
-                                      </button>
-                                    );
-                                  })()
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedIds([act.id]);
-                                      setIsAssignCTHSOpen(true);
-                                    }}
-                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-medium text-slate-500 hover:text-[#00A19A] hover:bg-teal-50 border border-dashed border-slate-300 hover:border-teal-400 transition-all cursor-pointer shadow-2xs"
-                                    title="Bấm để phân công GVBM theo Tổ chuyên môn phụ trách"
-                                  >
-                                    <UserCheck className="w-3 h-3 text-slate-400" />
-                                    <span>+ Gán GVBM</span>
-                                  </button>
-                                )}
-                              </div>
+                            <div className="space-y-1">
+                              {meta.primarySubjectName ? (
+                                <div>
+                                  <span className="font-semibold text-[#00736E] bg-[#F0FDFA] border border-[#99F6E4] px-2 py-0.5 rounded-md text-[11px] inline-block">
+                                    Chủ trì: {meta.primarySubjectName}
+                                  </span>
+                                </div>
+                              ) : null}
+                              {(meta.coopSubjectNames || meta.integratedSubjects) ? (
+                                <div className="text-slate-600 text-[11px] line-clamp-2" title={meta.coopSubjectNames || meta.integratedSubjects}>
+                                  <span className="text-slate-500">Phối hợp: </span>
+                                  <span className="font-medium text-slate-700">{meta.coopSubjectNames || meta.integratedSubjects}</span>
+                                </div>
+                              ) : null}
+                              {!meta.primarySubjectName && !(meta.coopSubjectNames || meta.integratedSubjects) && (
+                                <span className="text-slate-400 italic">—</span>
+                              )}
                             </div>
                           </td>
 

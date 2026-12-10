@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/db"
 import { ensureTimetableSchema } from "@/lib/timetable/schemaInit"
+import { assertActiveTeachers } from "@/lib/active-teacher-guard"
 import {
   assertCampusAllowed,
   requireTimetablePermission,
@@ -45,7 +46,7 @@ import {
   serializeTeacherSplitJson,
   type TeacherGroupCode,
 } from "@/lib/timetable/teacherGroupHelper"
-import { validateTimetable } from "@/lib/timetable/validator"
+import { resolvePeriodWindow, validateTimetable, type ExternalActiveSlot } from "@/lib/timetable/validator"
 import { runAutoScheduler } from "@/lib/timetable/autoScheduler"
 import {
   buildTimetableImportTemplateBase64,
@@ -1330,6 +1331,11 @@ export async function saveClassSubjectDualAssignmentAction(payload: {
       }
     }
 
+    const activeCheck = await assertActiveTeachers([gvvnId, gvnnId])
+    if (!activeCheck.ok) {
+      return { success: false as const, error: activeCheck.error }
+    }
+
     const normPeriods = (v: number | null | undefined): number | null => {
       if (v === null || v === undefined || Number.isNaN(Number(v))) return null
       const num = Math.max(0, Math.round(Number(v) * 100) / 100)
@@ -1481,6 +1487,13 @@ export async function assignTeacherToClassSubjectAction(payload: {
     })
 
     const semester = payload.semester === 2 ? 2 : 1
+
+    if (payload.teacherId) {
+      const activeCheck = await assertActiveTeachers([payload.teacherId])
+      if (!activeCheck.ok) {
+        return { success: false as const, error: activeCheck.error }
+      }
+    }
 
     await prisma.$transaction(async (tx) => {
       const existing = await tx.teachingAssignment.findMany({
@@ -2272,11 +2285,18 @@ export async function saveDraftSlotsBatchAction(payload: {
       new Set([version.campusId, ...verifiedClassesList.map((c) => c.campusId)].filter(Boolean))
     )
 
+    const activeSlotsTeacherCheck = await assertActiveTeachers(
+      (payload.slots || []).map((s) => s.teacherId)
+    )
+    if (!activeSlotsTeacherCheck.ok) {
+      return { success: false as const, error: activeSlotsTeacherCheck.error }
+    }
+
     // Prefetch subjects, teachers, rooms, and assignments once (0 N+1 queries)
     const [subjects, teachers, rooms, subjectQuotas, teachingAssignments, ctqtAssignments, specialAssignments] =
       await Promise.all([
         prisma.subject.findMany({ select: { id: true, subjectCode: true, subjectName: true } }),
-        prisma.teacher.findMany({ select: { id: true, teacherCode: true, teacherName: true } }),
+        prisma.teacher.findMany({ where: { status: "ACTIVE" }, select: { id: true, teacherCode: true, teacherName: true } }),
         prisma.timetableRoom.findMany({
           where: { campusId: { in: targetCampusIds }, status: "ACTIVE" },
           select: { id: true, roomCode: true, roomName: true },
@@ -2909,9 +2929,14 @@ export async function runAutoScheduleDraftAction(payload: {
     const rawExistingSlots = currentSlotsRaw.map((s) =>
       mapDbSlotToRecord(s, ws.teacherCodeById, ws.subjectCodeById)
     )
+    const inScopeClassSet = new Set(classIds)
+    const inScopeRawSlots = rawExistingSlots.filter((s) => inScopeClassSet.has(s.classId))
+    const outOfScopeSameVersionSlots = rawExistingSlots.filter(
+      (s) => !inScopeClassSet.has(s.classId)
+    )
 
     // Reconcile quotas without unlocked slots so auto-scheduler fills exact required quotas
-    const rawLockedOnly = rawExistingSlots.filter((s) => s.isLocked)
+    const rawLockedOnly = inScopeRawSlots.filter((s) => s.isLocked)
     const quotaItems = reconcileQuotasAndAssignments({
       classes: ws.inScopeClasses,
       subjects: ws.subjects,
@@ -2925,11 +2950,32 @@ export async function runAutoScheduleDraftAction(payload: {
     })
 
     const existingSlots = hydrateSlotsFromAssignments({
-      slots: rawExistingSlots,
+      slots: inScopeRawSlots,
       quotaItems,
       subjects: ws.subjects,
       mode: "FILL_MISSING",
     }).slots
+
+    const sameVersionOtherScopeExternalSlots: ExternalActiveSlot[] = outOfScopeSameVersionSlots.map(
+      (s) => {
+        const win = resolvePeriodWindow(ws.config.periodTimes, s.session, s.periodNumber)
+        return {
+          slot: s,
+          versionCode: `${version.code} (cùng phiên bản)`,
+          campusId: s.campusId || version.campusId,
+          campusName: s.campusId || version.campusId,
+          scopeGroup: version.scopeGroup,
+          effectiveFrom: version.effectiveFrom,
+          effectiveTo: version.effectiveTo,
+          startMinutes: win.startMinutes,
+          endMinutes: win.endMinutes,
+        }
+      }
+    )
+    const mergedExternalActiveSlots: ExternalActiveSlot[] = [
+      ...ws.externalActiveSlots,
+      ...sameVersionOtherScopeExternalSlots,
+    ]
 
     // Load baseline schedule memory + system-wide teacher multi-campus footprint
     let baselineId = version.baseVersionId || null
@@ -2997,8 +3043,8 @@ export async function runAutoScheduleDraftAction(payload: {
       rooms: ws.rooms,
       busySlots: ws.busySlots,
       travelRules: ws.travelRules,
-      externalActiveSlots: ws.externalActiveSlots,
-      timeLimitMs: payload.timeLimitMs ?? 6000,
+      externalActiveSlots: mergedExternalActiveSlots,
+      timeLimitMs: payload.timeLimitMs ?? 8000,
     })
 
     const saveRes = await saveDraftSlotsBatchAction({
@@ -3669,6 +3715,13 @@ export async function createTimetableSubstitutionAction(payload: {
         : Promise.resolve(null),
     ])
 
+    if (payload.substituteTeacherId) {
+      const activeSubCheck = await assertActiveTeachers([payload.substituteTeacherId])
+      if (!activeSubCheck.ok) {
+        return { success: false as const, error: activeSubCheck.error }
+      }
+    }
+
     // Check substitute teacher schedule & inter-campus travel on exact targetDate!
     if (subTeacher && (payload.actionType === "SUBSTITUTE" || payload.actionType === "MAKEUP")) {
       const subEffective = await getEffectiveTeacherWeekSchedule({
@@ -3822,60 +3875,102 @@ export async function getTimetablePublishPageAction(filters: TimetableFilterPara
       loadExternalActiveSlots: true,
     })
 
-    const classIds = ws.inScopeClasses.map((c) => c.id)
+    const allScopeClassIds = ws.fullScopeAllCampusesClasses.map((c) => c.id)
 
-    const [subjectQuotas, teachingAssignments, ctqtAssignments, versionSlotsRaw, auditLogs] =
-      await Promise.all([
-        prisma.subjectQuota.findMany({ where: { academicYearId: ws.selectedYearId } }),
-        classIds.length > 0
-          ? prisma.teachingAssignment.findMany({
+    const [
+      subjectQuotas,
+      teachingAssignments,
+      ctqtAssignments,
+      versionSlotsRaw,
+      specialAssignments,
+      auditLogs,
+    ] = await Promise.all([
+      prisma.subjectQuota.findMany({ where: { academicYearId: ws.selectedYearId } }),
+      allScopeClassIds.length > 0
+        ? prisma.teachingAssignment.findMany({
+            where: {
+              academicYearId: ws.selectedYearId,
+              semester: ws.semester,
+              classId: { in: allScopeClassIds },
+            },
+          })
+        : Promise.resolve([]),
+      allScopeClassIds.length > 0
+        ? prisma.ctqtTeachingAssignment
+            .findMany({
               where: {
                 academicYearId: ws.selectedYearId,
                 semester: ws.semester,
-                classId: { in: classIds },
+                classId: { in: allScopeClassIds },
+                status: "ACTIVE",
               },
             })
-          : Promise.resolve([]),
-        classIds.length > 0
-          ? prisma.ctqtTeachingAssignment
-              .findMany({
-                where: {
-                  academicYearId: ws.selectedYearId,
-                  semester: ws.semester,
-                  classId: { in: classIds },
-                  status: "ACTIVE",
-                },
-              })
-              .catch(() => [])
-          : Promise.resolve([]),
-        ws.selectedVersion
-          ? prisma.timetableSlot.findMany({
-              where: { versionId: ws.selectedVersion.id, status: "ACTIVE" },
-            })
-          : Promise.resolve([]),
-        ws.selectedCampusId
-          ? prisma.timetableAuditLog.findMany({
-              where: {
-                campusId: ws.selectedCampusId,
-                ...(ws.selectedVersion ? { versionId: ws.selectedVersion.id } : {}),
-              },
-              orderBy: { createdAt: "desc" },
-              take: 30,
-            })
-          : Promise.resolve([]),
-      ])
+            .catch(() => [])
+        : Promise.resolve([]),
+      ws.selectedVersion
+        ? prisma.timetableSlot.findMany({
+            where: { versionId: ws.selectedVersion.id, status: "ACTIVE" },
+          })
+        : Promise.resolve([]),
+      fetchSpecialAssignmentsForScope(ws.selectedYearId, ws.semester, allScopeClassIds),
+      ws.selectedVersion
+        ? prisma.timetableAuditLog.findMany({
+            where: { versionId: ws.selectedVersion.id },
+            orderBy: { createdAt: "desc" },
+            take: 30,
+          })
+        : ws.selectedCampusId
+        ? prisma.timetableAuditLog.findMany({
+            where: { campusId: ws.selectedCampusId },
+            orderBy: { createdAt: "desc" },
+            take: 30,
+          })
+        : Promise.resolve([]),
+    ])
 
-    const slots = versionSlotsRaw.map((s) =>
+    const rawSlots = versionSlotsRaw.map((s) =>
       mapDbSlotToRecord(s, ws.teacherCodeById, ws.subjectCodeById)
     )
 
-    const quotaItems = reconcileQuotasAndAssignments({
-      classes: ws.inScopeClasses,
+    // Validate only campuses actually covered by this version (fallback to version's anchor campus)
+    const coveredCampusIds = new Set<string>(
+      rawSlots.map((s) => s.campusId).filter(Boolean) as string[]
+    )
+    if (coveredCampusIds.size === 0 && ws.selectedVersion?.campusId) {
+      coveredCampusIds.add(ws.selectedVersion.campusId)
+    }
+    const versionClasses =
+      coveredCampusIds.size > 0
+        ? ws.fullScopeAllCampusesClasses.filter((c) => coveredCampusIds.has(c.campusId))
+        : ws.inScopeClasses
+
+    const baseQuotaItems = reconcileQuotasAndAssignments({
+      classes: versionClasses,
       subjects: ws.subjects,
       teachers: ws.teachers,
       subjectQuotas: ws.enrichQuotas(subjectQuotas),
       teachingAssignments: ws.enrichAssignments(teachingAssignments),
       ctqtAssignments,
+      specialAssignments,
+      scheduledSlots: rawSlots,
+      cycleWeeks: ws.config.cycleWeeks,
+    })
+
+    const slots = hydrateSlotsFromAssignments({
+      slots: rawSlots,
+      quotaItems: baseQuotaItems,
+      subjects: ws.subjects,
+      mode: "FILL_MISSING",
+    }).slots
+
+    const quotaItems = reconcileQuotasAndAssignments({
+      classes: versionClasses,
+      subjects: ws.subjects,
+      teachers: ws.teachers,
+      subjectQuotas: ws.enrichQuotas(subjectQuotas),
+      teachingAssignments: ws.enrichAssignments(teachingAssignments),
+      ctqtAssignments,
+      specialAssignments,
       scheduledSlots: slots,
       cycleWeeks: ws.config.cycleWeeks,
     })
@@ -3884,9 +3979,9 @@ export async function getTimetablePublishPageAction(filters: TimetableFilterPara
     const validationReport = validateTimetable({
       slots,
       config: ws.config,
-      campusId: ws.selectedCampusId,
+      campusId: ws.selectedVersion?.campusId || ws.selectedCampusId,
       campusName: formatCampusDisplayName(ws.selectedCampusObj),
-      classes: ws.inScopeClasses,
+      classes: versionClasses,
       teachersById,
       quotaItems,
       rooms: ws.rooms,
@@ -3962,6 +4057,7 @@ export async function transitionTimetableVersionStatusAction(payload: {
   effectiveFrom?: string | null
   effectiveTo?: string | null
   comment?: string | null
+  allowOverride?: boolean
 }) {
   try {
     const authCtx = await requireTimetablePermission("canUpdate", {
@@ -4014,49 +4110,90 @@ export async function transitionTimetableVersionStatusAction(payload: {
           academicYearId: version.academicYearId,
           semester: version.semester,
           scopeGroup: version.scopeGroup as ManageableScopeGroup,
-          campusId: version.campusId,
+          campusId: "ALL",
           versionId: version.id,
         },
         authCtx,
         { loadExternalActiveSlots: true }
       )
 
-      const classIds = ws.inScopeClasses.map((c) => c.id)
-      const [subjectQuotas, teachingAssignments, ctqtAssignments, slotsRaw] = await Promise.all([
-        prisma.subjectQuota.findMany({ where: { academicYearId: version.academicYearId } }),
-        prisma.teachingAssignment.findMany({
-          where: {
-            academicYearId: version.academicYearId,
-            semester: version.semester,
-            classId: { in: classIds },
-          },
-        }),
-        prisma.ctqtTeachingAssignment
-          .findMany({
-            where: {
-              academicYearId: version.academicYearId,
-              semester: version.semester,
-              classId: { in: classIds },
-              status: "ACTIVE",
-            },
-          })
-          .catch(() => []),
-        prisma.timetableSlot.findMany({
-          where: { versionId: version.id, status: "ACTIVE" },
-        }),
-      ])
+      const allScopeClassIds = ws.fullScopeAllCampusesClasses.map((c) => c.id)
+      const [subjectQuotas, teachingAssignments, ctqtAssignments, slotsRaw, specialAssignments] =
+        await Promise.all([
+          prisma.subjectQuota.findMany({ where: { academicYearId: version.academicYearId } }),
+          allScopeClassIds.length > 0
+            ? prisma.teachingAssignment.findMany({
+                where: {
+                  academicYearId: version.academicYearId,
+                  semester: version.semester,
+                  classId: { in: allScopeClassIds },
+                },
+              })
+            : Promise.resolve([]),
+          allScopeClassIds.length > 0
+            ? prisma.ctqtTeachingAssignment
+                .findMany({
+                  where: {
+                    academicYearId: version.academicYearId,
+                    semester: version.semester,
+                    classId: { in: allScopeClassIds },
+                    status: "ACTIVE",
+                  },
+                })
+                .catch(() => [])
+            : Promise.resolve([]),
+          prisma.timetableSlot.findMany({
+            where: { versionId: version.id, status: "ACTIVE" },
+          }),
+          fetchSpecialAssignmentsForScope(
+            version.academicYearId,
+            version.semester,
+            allScopeClassIds
+          ),
+        ])
 
-      const slots = slotsRaw.map((s) =>
+      const rawSlots = slotsRaw.map((s) =>
         mapDbSlotToRecord(s, ws.teacherCodeById, ws.subjectCodeById)
       )
 
-      const quotaItems = reconcileQuotasAndAssignments({
-        classes: ws.inScopeClasses,
+      const coveredCampusIds = new Set<string>(
+        rawSlots.map((s) => s.campusId).filter(Boolean) as string[]
+      )
+      if (coveredCampusIds.size === 0 && version.campusId) {
+        coveredCampusIds.add(version.campusId)
+      }
+      const versionClasses =
+        coveredCampusIds.size > 0
+          ? ws.fullScopeAllCampusesClasses.filter((c) => coveredCampusIds.has(c.campusId))
+          : ws.inScopeClasses
+
+      const baseQuotaItems = reconcileQuotasAndAssignments({
+        classes: versionClasses,
         subjects: ws.subjects,
         teachers: ws.teachers,
         subjectQuotas: ws.enrichQuotas(subjectQuotas),
         teachingAssignments: ws.enrichAssignments(teachingAssignments),
         ctqtAssignments,
+        specialAssignments,
+        scheduledSlots: rawSlots,
+        cycleWeeks: ws.config.cycleWeeks,
+      })
+
+      const slots = hydrateSlotsFromAssignments({
+        slots: rawSlots,
+        quotaItems: baseQuotaItems,
+        subjects: ws.subjects,
+        mode: "FILL_MISSING",
+      }).slots
+
+      const quotaItems = reconcileQuotasAndAssignments({
+        classes: versionClasses,
+        subjects: ws.subjects,
+        teachers: ws.teachers,
+        subjectQuotas: ws.enrichQuotas(subjectQuotas),
+        teachingAssignments: ws.enrichAssignments(teachingAssignments),
+        ctqtAssignments,
+        specialAssignments,
         scheduledSlots: slots,
         cycleWeeks: ws.config.cycleWeeks,
       })
@@ -4067,7 +4204,7 @@ export async function transitionTimetableVersionStatusAction(payload: {
         config: ws.config,
         campusId: version.campusId,
         campusName: formatCampusDisplayName(ws.selectedCampusObj),
-        classes: ws.inScopeClasses,
+        classes: versionClasses,
         teachersById,
         quotaItems,
         rooms: ws.rooms,
@@ -4077,11 +4214,18 @@ export async function transitionTimetableVersionStatusAction(payload: {
       })
 
       if (payload.transition === "APPROVE" || payload.transition === "PUBLISH") {
-        if (!liveReport.canPublish) {
+        if (slots.length === 0) {
+          return {
+            success: false as const,
+            error: "Phiên bản này đang trống (0 tiết học) nên không thể phê duyệt hoặc ban hành.",
+            validationReport: liveReport,
+          }
+        }
+        if (!liveReport.canPublish && !payload.allowOverride) {
           return {
             success: false as const,
             error:
-              "Không thể duyệt / ban hành khi phiên bản còn thiếu tiết định mức, thiếu phân công giáo viên hoặc còn vi phạm quy tắc bắt buộc.",
+              "Không thể duyệt / ban hành tự động khi phiên bản còn thiếu tiết định mức, thiếu phân công giáo viên hoặc còn vi phạm quy tắc bắt buộc. Hãy sửa lỗi hoặc bật xác nhận duyệt ngoại lệ.",
             validationReport: liveReport,
           }
         }
@@ -4205,7 +4349,7 @@ export async function transitionTimetableVersionStatusAction(payload: {
       actorName: authCtx.actorName,
       actorRole: authCtx.actorRole,
       action: `WORKFLOW_${payload.transition}`,
-      summary: `Chuyển trạng thái phiên bản ${version.code} sang ${updatedVersion?.status}${payload.comment ? ` — Ý kiến: ${payload.comment}` : ""}`,
+      summary: `Chuyển trạng thái phiên bản ${version.code} sang ${updatedVersion?.status}${payload.allowOverride ? " [Xác nhận duyệt ngoại lệ]" : ""}${payload.comment ? ` — Ý kiến: ${payload.comment}` : ""}`,
     })
 
     revalidateTimetablePaths()

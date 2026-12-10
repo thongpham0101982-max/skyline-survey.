@@ -26,7 +26,7 @@ import {
   GraduationCap,
 } from "lucide-react"
 import { formatDecimalVi, formatPercentVi } from "@/lib/department-quality/calculations"
-import { formatNpsSigned } from "@/lib/teacher-portfolio/calculations"
+import { extractTeacherAiTierBadge, formatNpsSigned } from "@/lib/teacher-portfolio/calculations"
 import type {
   PortfolioSemesterFilter,
   TeacherPortfolioTab,
@@ -35,6 +35,7 @@ import type {
 import { PortfolioTabsSecondary } from "./PortfolioTabsSecondary"
 import { PortfolioChartsSection } from "./PortfolioChartsSection"
 import { ProfileEditModal } from "./ProfileEditModal"
+import { TeacherAiTierAvatar } from "./TeacherAiTierAvatar"
 
 interface TeacherPortfolioViewProps {
   teacherId: string
@@ -184,7 +185,8 @@ export function TeacherPortfolioView({
 
   if (!data) return null
 
-  const { profile, tasks, kpis, competency, quality, nps, summary, permissions } = data
+  const { profile, tasks, kpis, competency, quality, advisoryProgress, nps, achievements, summary, permissions } = data
+  const aiTierBadge = extractTeacherAiTierBadge(achievements.teacherAwards)
 
   return (
     <div className="max-w-[1440px] mx-auto space-y-5">
@@ -237,30 +239,17 @@ export function TeacherPortfolioView({
         {/* Identity & Controls */}
         <div className="px-4 sm:px-6 pb-5 pt-0 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
           <div className="flex items-start gap-4 min-w-0 -mt-8 sm:-mt-10">
-            {/* Portrait Photo with Camera Overlay */}
-            <div className="relative shrink-0 group">
-              {profile.avatarUrl ? (
-                <img
-                  src={profile.avatarUrl}
-                  alt={profile.teacherName}
-                  className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-4 border-white shadow-md bg-white"
-                />
-              ) : (
-                <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-[#003B3A] text-white font-bold text-2xl sm:text-3xl flex items-center justify-center border-4 border-white shadow-md">
-                  {profile.initials}
-                </div>
-              )}
-              {permissions.canEditProfile && (
-                <button
-                  type="button"
-                  onClick={() => setIsEditProfileOpen(true)}
-                  title="Cập nhật ảnh chân dung"
-                  className="absolute -bottom-1.5 -right-1.5 w-8 h-8 rounded-xl bg-[#00A19A] hover:bg-[#00736E] text-white border-2 border-white shadow-sm flex items-center justify-center transition-colors"
-                >
-                  <Camera className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+            {/* Portrait Photo with Stylized T2 Crest & Camera Overlay */}
+            <TeacherAiTierAvatar
+              avatarUrl={profile.avatarUrl}
+              teacherName={profile.teacherName}
+              initials={profile.initials}
+              badge={aiTierBadge}
+              size="hero"
+              canEditProfile={permissions.canEditProfile}
+              onEditAvatar={() => setIsEditProfileOpen(true)}
+              onBadgeClick={() => setActiveTab("achievements")}
+            />
 
             <div className="min-w-0 pt-9 sm:pt-11">
               <div className="flex items-center gap-2 flex-wrap">
@@ -332,6 +321,11 @@ export function TeacherPortfolioView({
                     Chủ nhiệm {h.className}
                   </span>
                 ))}
+                {advisoryProgress?.isAssigned && (
+                  <span className="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#003B3A] text-teal-100 border border-[#003B3A]">
+                    Cố vấn học tập
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -671,7 +665,11 @@ export function TeacherPortfolioView({
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 tabular-nums">
+              <div
+                className={`grid grid-cols-2 ${
+                  advisoryProgress?.isAssigned ? "sm:grid-cols-4" : "sm:grid-cols-3"
+                } gap-2.5 tabular-nums`}
+              >
                 <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                   <div className="text-[11px] text-slate-500">HS tiến bộ ({quality.selectedPeriod})</div>
                   <div className="text-base font-bold text-emerald-700 mt-1">
@@ -681,6 +679,26 @@ export function TeacherPortfolioView({
                     {quality.totalImproved}/{quality.totalPaired} {quality.unitLabel}
                   </div>
                 </div>
+
+                {advisoryProgress?.isAssigned && (
+                  <div className="p-3 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1]">
+                    <div className="text-[11px] text-[#00736E] font-medium">Tiến bộ sau cố vấn</div>
+                    <div className="text-base font-bold text-[#003B3A] mt-1">
+                      {advisoryProgress.progressRateAfterConsultation !== null
+                        ? formatPercentVi(advisoryProgress.progressRateAfterConsultation)
+                        : advisoryProgress.overallProgressRate !== null
+                          ? formatPercentVi(advisoryProgress.overallProgressRate)
+                          : "—"}
+                    </div>
+                    <div className="text-[10.5px] text-[#00736E]">
+                      {advisoryProgress.consultedEvaluatedCount > 0
+                        ? `${advisoryProgress.consultedProgressedCount}/${advisoryProgress.consultedEvaluatedCount} HS đã cố vấn`
+                        : advisoryProgress.evaluatedCount > 0
+                          ? `${advisoryProgress.progressedCount}/${advisoryProgress.evaluatedCount} HS đã ĐG`
+                          : `${advisoryProgress.consultedStudentsCount}/${advisoryProgress.totalStudents} HS đã 1:1`}
+                    </div>
+                  </div>
+                )}
 
                 <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                   <div className="text-[11px] text-slate-500">Độ lệch chuẩn (STDEV.P)</div>

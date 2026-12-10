@@ -56,6 +56,7 @@ import {
   parseTeacherSummary,
   validatePvdhRecordData,
 } from "@/lib/pvdh/validation";
+import { DateInput } from "@/components/ui/date-input"
 
 export interface PvdhOrientationModalProps {
   isOpen: boolean;
@@ -1685,8 +1686,7 @@ export function PvdhOrientationModal({
                           <label className="block text-xs font-semibold text-slate-700 mb-1">
                             Ngày phỏng vấn <span className="text-[#E11D48]">*</span>
                           </label>
-                          <input
-                            type="date"
+                          <DateInput
                             value={interviewDate}
                             disabled={!canEditStu && !canEditPar}
                             onChange={(e) => {
@@ -2298,8 +2298,7 @@ export function PvdhOrientationModal({
                           <label className="block text-xs font-bold text-[#003B3A] mb-1">
                             Mốc trao đổi lại {requiresReviewDate ? "*" : ""}
                           </label>
-                          <input
-                            type="date"
+                          <DateInput
                             value={planReviewDate}
                             disabled={!canEditOri}
                             onChange={(e) => {

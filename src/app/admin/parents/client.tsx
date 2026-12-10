@@ -18,8 +18,8 @@ import {
 } from "lucide-react"
 
 export function ParentAccountsClient({ classes, years, campuses, defaultYearId }: any) {
-  const [filterYearId, setFilterYearId] = useState(defaultYearId || "ALL")
-  const [selectedCampusId, setSelectedCampusId] = useState("ALL")
+  const [filterYearId, setFilterYearId] = useState("")
+  const [selectedCampusId, setSelectedCampusId] = useState("")
   const [selectedClassId, setSelectedClassId] = useState("")
   const [students, setStudents] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
@@ -48,9 +48,10 @@ export function ParentAccountsClient({ classes, years, campuses, defaultYearId }
   }
 
   const filteredClasses = useMemo(() => {
+    if (!filterYearId && !selectedCampusId) return []
     return classes.filter((c: any) => {
-      const yearMatch = filterYearId === "ALL" || c.academicYear?.id === filterYearId
-      const campusMatch = selectedCampusId === "ALL" || c.campusId === selectedCampusId
+      const yearMatch = !filterYearId || filterYearId === "ALL" || c.academicYear?.id === filterYearId
+      const campusMatch = !selectedCampusId || selectedCampusId === "ALL" || c.campusId === selectedCampusId
       return yearMatch && campusMatch
     })
   }, [classes, filterYearId, selectedCampusId])
@@ -327,7 +328,7 @@ export function ParentAccountsClient({ classes, years, campuses, defaultYearId }
         <div className="bg-gradient-to-r from-[#003B3A] via-[#005A5B] to-[#48BFE3] p-6 sm:p-8 text-white flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <span className="px-3 py-1 rounded-full bg-white/15 text-emerald-300 text-[10px] font-black uppercase tracking-widest backdrop-blur-md">Sky-Line Identity</span>
+              <span className="px-3 py-1 rounded-full bg-white/15 text-emerald-300 text-[10px] font-black backdrop-blur-md">Sky-Line Identity</span>
               <span className="text-white/60 text-xs font-semibold">• Quản trị dữ liệu PHHS</span>
             </div>
             <h2 className="text-2xl font-black tracking-tight text-white">Danh Mục & Khởi Tạo Tài Khoản PHHS</h2>
@@ -467,7 +468,7 @@ export function ParentAccountsClient({ classes, years, campuses, defaultYearId }
             <Users className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Tổng học sinh</p>
+            <p className="text-[10px] font-black text-slate-400">Tổng học sinh</p>
             <p className="text-2xl font-black text-slate-800">{stats.total}</p>
           </div>
         </div>
@@ -477,7 +478,7 @@ export function ParentAccountsClient({ classes, years, campuses, defaultYearId }
             <UserCheck className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Đã có tài khoản</p>
+            <p className="text-[10px] font-black text-slate-400">Đã có tài khoản</p>
             <p className="text-2xl font-black text-emerald-600">{stats.created}</p>
           </div>
         </div>
@@ -487,7 +488,7 @@ export function ParentAccountsClient({ classes, years, campuses, defaultYearId }
             <KeyRound className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Chưa khởi tạo</p>
+            <p className="text-[10px] font-black text-slate-400">Chưa khởi tạo</p>
             <p className="text-2xl font-black text-amber-600">{stats.pending}</p>
           </div>
         </div>
@@ -497,7 +498,7 @@ export function ParentAccountsClient({ classes, years, campuses, defaultYearId }
             <Link className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">PHHS Nhiều con</p>
+            <p className="text-[10px] font-black text-slate-400">PHHS Nhiều con</p>
             <p className="text-2xl font-black text-teal-800">{stats.multiChild}</p>
           </div>
         </div>
@@ -803,7 +804,7 @@ export function ParentAccountsClient({ classes, years, campuses, defaultYearId }
               Mật khẩu đăng nhập mặc định: <strong className="text-slate-800">Mã Học Sinh (8-10 chữ số)</strong>. Phụ huynh có thể tự đổi mật khẩu sau lần đăng nhập đầu tiên.
             </p>
           </div>
-          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest shrink-0">Hệ thống Quản trị Sky-Line</span>
+          <span className="text-[11px] font-bold text-slate-400 shrink-0">Hệ thống Quản trị Sky-Line</span>
         </div>
 
       </div>

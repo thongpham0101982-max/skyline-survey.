@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
+import { staffAuth as auth } from "@/lib/security-guard"
 import { getAdminMetrics } from "@/services/dashboard"
 
 export async function GET(req: NextRequest) {

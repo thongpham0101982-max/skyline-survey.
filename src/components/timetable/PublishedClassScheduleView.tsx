@@ -4,6 +4,7 @@ import React, { useMemo } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Printer } from "lucide-react"
 import type { DayOfWeekCode, EffectivePeriodItem, PeriodTimeDef } from "@/lib/timetable/types"
+import { DateInput } from "@/components/ui/date-input"
 
 const WORKING_DAYS: Array<{ code: DayOfWeekCode; label: string }> = [
   { code: "MONDAY", label: "Thứ Hai" },
@@ -194,8 +195,7 @@ export function PublishedClassScheduleView({
 
           <div className="flex items-center gap-2">
             <label className="text-xs font-semibold text-slate-600">Tuần xem:</label>
-            <input
-              type="date"
+            <DateInput
               value={weekDate}
               onChange={(e) => {
                 if (e.target.value) navigateParams(e.target.value)

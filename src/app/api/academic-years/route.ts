@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { requireApiAccess } from "@/lib/rbac-utils";
 
 export async function GET(req: Request) {
+  const access = await requireApiAccess();
+  if (!access.ok) return access.response;
+
   try {
     const { searchParams } = new URL(req.url);
     const getAll = searchParams.get("all") === "true";

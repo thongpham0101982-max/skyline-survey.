@@ -115,7 +115,7 @@ function CauHinhFileDiemKsdvClientInner({
   )
 
   // Scope & Multi-Grade Assignment States
-  const [selectedYearId, setSelectedYearId] = useState(activeYearId || academicYears[0]?.id || "")
+  const [selectedYearId, setSelectedYearId] = useState("")
   const [selectedPeriodId, setSelectedPeriodId] = useState("DAU_NAM")
   const [selectedSystemCode, setSelectedSystemCode] = useState("ALL")
   const [targetSystemCodes, setTargetSystemCodes] = useState<string[]>(["ALL"])
@@ -976,6 +976,7 @@ function CauHinhFileDiemKsdvClientInner({
                 onChange={e => setSelectedYearId(e.target.value)}
                 className="bg-transparent text-white font-bold text-sm outline-none cursor-pointer mt-0.5"
               >
+                <option value="" className="text-slate-800 font-semibold">-- Chọn năm học --</option>
                 {academicYears.map(y => (
                   <option key={y.id} value={y.id} className="text-slate-800 font-semibold">
                     {y.name}

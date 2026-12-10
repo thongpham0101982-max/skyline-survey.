@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth"
 import { logActivity } from "@/lib/audit"
 import { revalidatePath } from "next/cache"
 import { normalizePersonName } from "@/lib/nameNormalizer"
+import { normalizeGenderValue } from "@/lib/genderNormalizer"
 
 export async function importStudentsAction(classId: string, data: any[]) {
   const cls = await prisma.class.findUnique({ where: { id: classId } })
@@ -87,7 +88,7 @@ export async function importStudentsAction(classId: string, data: any[]) {
             data: {
               studentCode: sCode,
               studentName: normalizedName,
-              gender: item.gender,
+              gender: normalizeGenderValue(item.gender),
               dateOfBirth: item.dateOfBirth ? new Date(item.dateOfBirth) : null,
               classId: cls.id,
               campusId: cls.campusId,
@@ -409,7 +410,7 @@ export async function addStudentAction(classId: string, data: any) {
       data: {
         studentCode: studentCode,
         studentName: normalizedStudentName,
-        gender: data.gender,
+        gender: normalizeGenderValue(data.gender),
         dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
         classId: cls.id,
         campusId: cls.campusId,
@@ -490,7 +491,7 @@ export async function updateStudentAction(classId: string, studentId: string, da
         studentCode: studentCode,
         ...(resolvedVnEduCode !== undefined ? { vnEduCode: resolvedVnEduCode } : {}),
         studentName: normalizedStudentName,
-        gender: data.gender,
+        gender: normalizeGenderValue(data.gender),
         dateOfBirth: data.dateOfBirth ? new Date(data.dateOfBirth) : null,
       }
     })

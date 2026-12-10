@@ -2,8 +2,16 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { CTQT_LEVEL_CONFIGS, detectCtqtLevel, isCtqtClass, compareCtqtClasses } from "@/lib/ctqt/config";
+import {
+  computeCtqtSyncState,
+  resolveCtqtCodeFromSubject,
+  syncCtqtToTeachingAssignment,
+  syncTeachingAssignmentsToCtqt,
+} from "@/lib/ctqt/subjectMapping";
+import { resolveTeacherGroup, type TeacherGroupCode } from "@/lib/timetable/teacherGroupHelper";
 import { sendEmail } from "@/lib/mail";
 import { renderSkylineEmail, formatMarkdownToHtml } from "@/lib/email-templates";
+import { assertActiveTeachers, getActiveTeacherIdSet } from "@/lib/active-teacher-guard";
 
 function resolveTeacherEmail(teacher: any): string | null {
   if (!teacher) return null;
@@ -371,18 +379,113 @@ export async function GET(req: Request) {
 
     const classIds = ctqtClasses.map(c => c.id);
 
-    // Fetch existing assignments
-    const assignments = await prisma.ctqtTeachingAssignment.findMany({
-      where: {
-        academicYearId,
-        semester,
-        classId: { in: classIds },
-      },
-      include: {
-        primaryTeacher: { select: { id: true, teacherName: true, teacherCode: true } },
-        delegatedTeacher: { select: { id: true, teacherName: true, teacherCode: true } },
-      },
-    });
+    // Fetch existing CTQT assignments + canonical TeachingAssignment in parallel
+    const [assignments, allSubjects, taRows, teacherGroupRows, taMetaRows] = await Promise.all([
+      prisma.ctqtTeachingAssignment.findMany({
+        where: {
+          academicYearId,
+          semester,
+          classId: { in: classIds },
+        },
+        include: {
+          primaryTeacher: { select: { id: true, teacherName: true, teacherCode: true } },
+          delegatedTeacher: { select: { id: true, teacherName: true, teacherCode: true } },
+        },
+      }),
+      prisma.subject.findMany({
+        select: { id: true, subjectCode: true, subjectName: true, category: true },
+      }),
+      classIds.length > 0
+        ? prisma.teachingAssignment.findMany({
+            where: {
+              academicYearId,
+              semester,
+              classId: { in: classIds },
+            },
+            include: {
+              teacher: { select: { id: true, teacherName: true, teacherCode: true } },
+            },
+          })
+        : Promise.resolve([]),
+      typeof (prisma as any).$queryRawUnsafe === "function"
+        ? ((prisma as any)
+            .$queryRawUnsafe(`SELECT "id", "teacherGroup" FROM "Teacher"`)
+            .catch(() => []) as Promise<Array<{ id: string; teacherGroup?: string | null }>>)
+        : Promise.resolve([] as Array<{ id: string; teacherGroup?: string | null }>),
+      typeof (prisma as any).$queryRawUnsafe === "function"
+        ? ((prisma as any)
+            .$queryRawUnsafe(
+              `SELECT "id", "weeklyPeriods", "teacherRole" FROM "TeachingAssignment" WHERE "academicYearId" = ? AND "semester" = ?`,
+              academicYearId,
+              semester
+            )
+            .catch(() => []) as Promise<
+            Array<{ id: string; weeklyPeriods?: number | null; teacherRole?: string | null }>
+          >)
+        : Promise.resolve(
+            [] as Array<{ id: string; weeklyPeriods?: number | null; teacherRole?: string | null }>
+          ),
+    ]);
+
+    const subjectIdToCtqtCode = new Map<string, string>();
+    for (const s of allSubjects) {
+      const code = resolveCtqtCodeFromSubject(s);
+      if (code) subjectIdToCtqtCode.set(s.id, code);
+    }
+
+    const teacherGroupMap = new Map(teacherGroupRows.map((r) => [r.id, r.teacherGroup || null]));
+    const taMetaMap = new Map(taMetaRows.map((r) => [r.id, r]));
+
+    // Map `${classId}__${ctqtCode}` -> list of TeachingAssignment teachers (with GVVN/GVNN role)
+    const taByClassSubject = new Map<
+      string,
+      Array<{
+        teacherId: string;
+        teacherName: string;
+        teacherCode: string | null;
+        teacherRole: TeacherGroupCode;
+        weeklyPeriods: number | null;
+      }>
+    >();
+
+    for (const row of taRows) {
+      const ctqtCode = subjectIdToCtqtCode.get(row.subjectId);
+      if (!ctqtCode || !row.teacher) continue;
+      const key = `${row.classId}__${ctqtCode}`;
+      const meta = taMetaMap.get(row.id);
+      const roleUpper = String(meta?.teacherRole || "").trim().toUpperCase();
+      const role: TeacherGroupCode =
+        roleUpper === "GVNN"
+          ? "GVNN"
+          : roleUpper === "GVVN"
+            ? "GVVN"
+            : resolveTeacherGroup({
+                teacherGroup: teacherGroupMap.get(row.teacherId),
+                teacherName: row.teacher.teacherName,
+              });
+      if (!taByClassSubject.has(key)) taByClassSubject.set(key, []);
+      const list = taByClassSubject.get(key)!;
+      if (!list.some((x) => x.teacherId === row.teacherId)) {
+        list.push({
+          teacherId: row.teacherId,
+          teacherName: row.teacher.teacherName,
+          teacherCode: row.teacher.teacherCode || null,
+          teacherRole: role,
+          weeklyPeriods:
+            meta?.weeklyPeriods !== null && meta?.weeklyPeriods !== undefined
+              ? Number(meta.weeklyPeriods)
+              : null,
+        });
+      }
+    }
+
+    const syncSummary = {
+      synced: 0,
+      conflict: 0,
+      onlyTa: 0,
+      onlyCtqt: 0,
+      unassigned: 0,
+    };
 
     // Build assignment matrix per class
     const result = ctqtClasses.map(c => {
@@ -392,6 +495,15 @@ export async function GET(req: Request) {
 
       const subjects = config.subjects.map(s => {
         const found = classAssignments.find(a => a.subjectCode === s.code);
+        const teachingTeachers = taByClassSubject.get(`${c.id}__${s.code}`) || [];
+        const syncState = computeCtqtSyncState(found?.primaryTeacherId, teachingTeachers);
+
+        if (syncState === "SYNCED") syncSummary.synced++;
+        else if (syncState === "CONFLICT") syncSummary.conflict++;
+        else if (syncState === "ONLY_TA") syncSummary.onlyTa++;
+        else if (syncState === "ONLY_CTQT") syncSummary.onlyCtqt++;
+        else syncSummary.unassigned++;
+
         return {
           code: s.code,
           nameVi: s.nameVi,
@@ -404,6 +516,8 @@ export async function GET(req: Request) {
           delegatedTeacherCode: found?.delegatedTeacher?.teacherCode || null,
           status: found?.status || "DRAFT",
           assignmentId: found?.id || null,
+          teachingTeachers,
+          syncState,
         };
       });
 
@@ -420,7 +534,7 @@ export async function GET(req: Request) {
       };
     });
 
-    return NextResponse.json({ success: true, data: result });
+    return NextResponse.json({ success: true, data: result, syncSummary });
   } catch (error: any) {
     console.error("Error in CTQT assignments GET:", error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
@@ -485,6 +599,68 @@ export async function POST(req: Request) {
       });
     }
 
+    // Action: Sync assignments between TeachingAssignment (Phân công giảng dạy) and CTQT Gradebook
+    if (action === "sync_from_teaching_assignments") {
+      if (!academicYearId || !semester) {
+        return NextResponse.json(
+          { success: false, error: "Thiếu thông tin Năm học hoặc Học kỳ" },
+          { status: 400 }
+        );
+      }
+
+      const semInt = parseInt(String(semester), 10);
+      const overwriteConflicts = Boolean(body.overwriteConflicts);
+      const backfillOnlyCtqt = Boolean(body.backfillOnlyCtqt);
+
+      const syncRes = await syncTeachingAssignmentsToCtqt({
+        academicYearId,
+        semester: semInt,
+        overwriteConflicts,
+      });
+
+      let backfilledToTa = 0;
+      if (backfillOnlyCtqt) {
+        const currentCtqts = await prisma.ctqtTeachingAssignment.findMany({
+          where: { academicYearId, semester: semInt },
+          select: { classId: true, subjectCode: true, primaryTeacherId: true },
+        });
+        for (const rec of currentCtqts) {
+          const r = await syncCtqtToTeachingAssignment({
+            academicYearId,
+            semester: semInt,
+            classId: rec.classId,
+            subjectCode: rec.subjectCode,
+            teacherId: rec.primaryTeacherId,
+          }).catch(() => ({ synced: false }));
+          if (r.synced) backfilledToTa++;
+        }
+      }
+
+      const msgParts: string[] = [];
+      if (syncRes.createdCount > 0) {
+        msgParts.push(`bổ sung ${syncRes.createdCount} lượt phân công mới từ Phân công giảng dạy`);
+      }
+      if (syncRes.updatedCount > 0) {
+        msgParts.push(`cập nhật ${syncRes.updatedCount} lượt lệch GV (giữ nguyên GVTA & trạng thái duyệt)`);
+      }
+      if (syncRes.skippedConflictCount > 0 && !overwriteConflicts) {
+        msgParts.push(`giữ nguyên ${syncRes.skippedConflictCount} lượt đang lệch GV để rà soát thủ công`);
+      }
+      if (backfilledToTa > 0) {
+        msgParts.push(`đối khớp ${backfilledToTa} lượt ngược về Phân công giảng dạy`);
+      }
+
+      return NextResponse.json({
+        success: true,
+        ...syncRes,
+        backfilledToTa,
+        message:
+          msgParts.length > 0
+            ? `Đồng bộ hoàn tất: ${msgParts.join("; ")}.`
+            : "Dữ liệu phân công giữa Phân công giảng dạy và Sổ điểm CTQT đã khớp hoàn toàn.",
+      });
+    }
+
     // Action: Clone from source semester to target semester
     if (action === "clone") {
       if (!academicYearId || !sourceSemester || !targetSemester) {
@@ -495,7 +671,16 @@ export async function POST(req: Request) {
         where: { academicYearId, semester: parseInt(sourceSemester, 10) },
       });
 
+      const activeTeacherSet = await getActiveTeacherIdSet(
+        sourceAssignments.flatMap((sa) => [sa.primaryTeacherId, sa.delegatedTeacherId])
+      );
+
+      let clonedCount = 0;
       for (const sa of sourceAssignments) {
+        if (!activeTeacherSet.has(sa.primaryTeacherId)) continue;
+        const activeDelegated = sa.delegatedTeacherId && activeTeacherSet.has(sa.delegatedTeacherId)
+          ? sa.delegatedTeacherId
+          : null;
         await prisma.ctqtTeachingAssignment.upsert({
           where: {
             academicYearId_semester_classId_subjectCode: {
@@ -507,7 +692,7 @@ export async function POST(req: Request) {
           },
           update: {
             primaryTeacherId: sa.primaryTeacherId,
-            delegatedTeacherId: sa.delegatedTeacherId,
+            delegatedTeacherId: activeDelegated,
             status: sa.status,
           },
           create: {
@@ -516,13 +701,21 @@ export async function POST(req: Request) {
             classId: sa.classId,
             subjectCode: sa.subjectCode,
             primaryTeacherId: sa.primaryTeacherId,
-            delegatedTeacherId: sa.delegatedTeacherId,
+            delegatedTeacherId: activeDelegated,
             status: sa.status,
           },
         });
+        await syncCtqtToTeachingAssignment({
+          academicYearId,
+          semester: parseInt(targetSemester, 10),
+          classId: sa.classId,
+          subjectCode: sa.subjectCode,
+          teacherId: sa.primaryTeacherId,
+        }).catch(() => {});
+        clonedCount++;
       }
 
-      return NextResponse.json({ success: true, message: `Đã sao chép thành công ${sourceAssignments.length} phân công sang Học kỳ ${targetSemester}` });
+      return NextResponse.json({ success: true, message: `Đã sao chép thành công ${clonedCount} phân công sang Học kỳ ${targetSemester}` });
     }
 
     // Action: Bulk assign 1 or multiple classes & subjects to GVBM and/or GVTA
@@ -542,6 +735,16 @@ export async function POST(req: Request) {
           { success: false, error: "Vui lòng chọn ít nhất 1 lớp học để phân công" },
           { status: 400 }
         );
+      }
+
+      if (!clearAssignments) {
+        const activeCheck = await assertActiveTeachers([
+          updatePrimary ? primaryTeacherId : null,
+          updateDelegated ? delegatedTeacherId : null,
+        ]);
+        if (!activeCheck.ok) {
+          return NextResponse.json({ success: false, error: activeCheck.error }, { status: 400 });
+        }
       }
 
       const semInt = parseInt(String(semester), 10);
@@ -643,6 +846,15 @@ export async function POST(req: Request) {
               status: "DRAFT",
             },
           });
+          if (updatePrimary && nextPrimary) {
+            await syncCtqtToTeachingAssignment({
+              academicYearId,
+              semester: semInt,
+              classId: cls.id,
+              subjectCode: subCode,
+              teacherId: effectivePrimary,
+            }).catch(() => {});
+          }
           updatedCount++;
           if (updatePrimary && nextPrimary) notifiedTeacherIds.add(nextPrimary);
           if (updateDelegated && nextDelegated) notifiedTeacherIds.add(nextDelegated);
@@ -682,6 +894,13 @@ export async function POST(req: Request) {
     // Standard save / update assignments
     if (!Array.isArray(assignments) || !academicYearId || !semester) {
       return NextResponse.json({ success: false, error: "Dữ liệu không hợp lệ" }, { status: 400 });
+    }
+
+    const activeCheck = await assertActiveTeachers(
+      assignments.flatMap((item: any) => [item?.primaryTeacherId, item?.delegatedTeacherId])
+    );
+    if (!activeCheck.ok) {
+      return NextResponse.json({ success: false, error: activeCheck.error }, { status: 400 });
     }
 
     const semInt = parseInt(String(semester), 10);
@@ -747,6 +966,15 @@ export async function POST(req: Request) {
             status: item.status || "DRAFT",
           },
         });
+        if (primaryTeacherId) {
+          await syncCtqtToTeachingAssignment({
+            academicYearId,
+            semester: semInt,
+            classId,
+            subjectCode,
+            teacherId: effectivePrimaryId,
+          }).catch(() => {});
+        }
         savedClassIds.add(classId);
         if (primaryTeacherId) savedTeacherIds.add(primaryTeacherId);
         if (delegatedTeacherId) savedTeacherIds.add(delegatedTeacherId);

@@ -46,6 +46,7 @@ import {
   type PvdhFieldConfig,
 } from "@/lib/pvdh/constants"
 import { parseTeacherSummary } from "@/lib/pvdh/validation"
+import { resolveReportSigners } from "@/lib/orientation/report-signers"
 import { PvdhOrientationModal } from "./PvdhOrientationModal"
 
 interface StudentOrientationReportModalProps {
@@ -78,6 +79,14 @@ export function StudentOrientationReportModal({
   const [studentInfo, setStudentInfo] = useState<any>(student)
   const [pvdhState, setPvdhState] = useState<any>(null)
   const [isPvdhFormOpen, setIsPvdhFormOpen] = useState(false)
+  const [reportRoleMeta, setReportRoleMeta] = useState<{
+    assignedOrientationTeacher?: any
+    assignedOrientationTeachers?: any[]
+    assignedSurveyTeachers?: any[]
+    assignedPsychologyTeachers?: any[]
+    campusDirector?: any
+    signatureUserRole?: string | null
+  }>({})
 
   const refreshPvdhState = React.useCallback(() => {
     const sId = student?.id || ""
@@ -137,6 +146,14 @@ export function StudentOrientationReportModal({
           } else if (!orientationData && (student?.orientationRecord || initialData)) {
             setOrientationData(student.orientationRecord || initialData)
           }
+          setReportRoleMeta({
+            assignedOrientationTeacher: data.assignedOrientationTeacher || null,
+            assignedOrientationTeachers: Array.isArray(data.assignedOrientationTeachers) ? data.assignedOrientationTeachers : [],
+            assignedSurveyTeachers: Array.isArray(data.assignedSurveyTeachers) ? data.assignedSurveyTeachers : [],
+            assignedPsychologyTeachers: Array.isArray(data.assignedPsychologyTeachers) ? data.assignedPsychologyTeachers : [],
+            campusDirector: data.campusDirector || null,
+            signatureUserRole: data.signatureUserRole || null,
+          })
         }
       })
       .catch(err => {
@@ -524,33 +541,42 @@ export function StudentOrientationReportModal({
       parsedPsych = typeof rawPsych === "string" ? JSON.parse(rawPsych) : rawPsych
     } catch (e) {}
   }
+  const hasRealPsychData = Boolean(parsedPsych)
 
-  // Fallback: Nếu chưa có psychologyData trên StudentOrientationRecord nhưng học sinh đã có điểm tâm lý (scoreVals >= 7)
+  // Fallback: Nếu chưa có psychologyData trên StudentOrientationRecord nhưng học sinh đã có điểm môn Tâm lý (scoreVals >= 7)
   if (!parsedPsych) {
     const candidateStudent = studentInfo || student;
+    const candidateScores = Array.isArray(candidateStudent?.scores) ? candidateStudent.scores : [];
+    const tlyScoreObj = candidateScores.find((sc: any) => {
+      const code = String(sc?.subject?.code || "").toLowerCase();
+      const name = String(sc?.subject?.name || sc?.subjectName || "").toLowerCase().normalize("NFC");
+      return code.includes("tly") || name.includes("tâm lý");
+    }) || null;
+
     const sVals = candidateStudent?.scoreVals || [];
     const cVals = candidateStudent?.commentVals || [];
-    if (sVals.length >= 7 || candidateStudent?.scores?.[0]?.scores) {
+    if (sVals.length >= 7 || tlyScoreObj?.scores) {
       let rawScoresJson = sVals;
-      if (rawScoresJson.length === 0 && candidateStudent?.scores?.[0]?.scores) {
+      if (rawScoresJson.length === 0 && tlyScoreObj?.scores) {
         try {
-          rawScoresJson = JSON.parse(candidateStudent.scores[0].scores);
+          rawScoresJson = typeof tlyScoreObj.scores === "string" ? JSON.parse(tlyScoreObj.scores) : tlyScoreObj.scores;
         } catch (e) {}
       }
       let rawCommentsJson = cVals;
-      if (rawCommentsJson.length === 0 && candidateStudent?.scores?.[0]?.comments) {
+      if (rawCommentsJson.length === 0 && tlyScoreObj?.comments) {
         try {
-          rawCommentsJson = JSON.parse(candidateStudent.scores[0].comments);
+          rawCommentsJson = typeof tlyScoreObj.comments === "string" ? JSON.parse(tlyScoreObj.comments) : tlyScoreObj.comments;
         } catch (e) {}
       }
       if (rawScoresJson && rawScoresJson.length >= 7) {
         const secScores = rawScoresJson.slice(0, 6).map((v: any) => Number(v) || 0);
         const totScore = Number(rawScoresJson[6]) || secScores.reduce((a: number, b: number) => a + b, 0);
         const qScores = rawScoresJson.slice(7, 27).map((v: any) => Number(v) || 0);
-        const concl = rawCommentsJson?.[0] || candidateStudent?.scores?.[0]?.comment || "Tất cả tiêu chí đều đạt. Các chỉ số tâm lý phát triển bình thường.";
+        const concl = rawCommentsJson?.[0] || tlyScoreObj?.comment || "Tất cả tiêu chí đều đạt. Các chỉ số tâm lý phát triển bình thường.";
         const recom = rawCommentsJson?.[1] || "";
         const qNotes = rawCommentsJson?.slice(2, 22) || [];
-        
+        const tlyTeacher = tlyScoreObj?.teacherName || orientationData?.psychologyTeacherName || "";
+
         parsedPsych = {
           sectionScores: secScores,
           totalScore: totScore,
@@ -563,9 +589,10 @@ export function StudentOrientationReportModal({
             suggestion: totScore <= 15 ? "Ổn định, thích nghi tốt" : "Hỗ trợ học đường"
           },
           digitalSignature: {
-            isSigned: Boolean(candidateStudent?.signatureName || candidateStudent?.scores?.[0]?.id),
-            signedBy: candidateStudent?.signatureName || "Giáo viên Tâm lý học đường",
-            signedAt: candidateStudent?.updatedAt || new Date().toISOString()
+            isSigned: Boolean(tlyTeacher),
+            signedBy: tlyTeacher,
+            signedAt: tlyScoreObj?.updatedAt || undefined,
+            signedAtFormatted: tlyScoreObj?.updatedAt ? new Date(tlyScoreObj.updatedAt).toLocaleString("vi-VN") : undefined
           }
         };
       }
@@ -577,31 +604,6 @@ export function StudentOrientationReportModal({
     (orientationData?.psychologyReferralStatus && orientationData.psychologyReferralStatus !== "NONE") ||
     orientationData?.psychologyTeacherName
   )
-
-  const hasDigitalSign = Boolean(
-    parsedPsych?.digitalSignature?.isSigned ||
-    sData?.signatureName ||
-    orientationData?.signatureName ||
-    parsedPsych?.reportedToGdcs ||
-    orientationData?.psychologyTeacherName
-  )
-
-  const signerName =
-    parsedPsych?.digitalSignature?.signedBy ||
-    sData?.signatureName ||
-    orientationData?.signatureName ||
-    orientationData?.psychologyTeacherName ||
-    parsedPsych?.reportedToGdcs?.reporterName ||
-    "Giáo viên Tâm lý học đường"
-
-  const signTime =
-    parsedPsych?.digitalSignature?.signedAtFormatted ||
-    parsedPsych?.reportedToGdcs?.reportedAtFormatted ||
-    (sData?.updatedAt ? new Date(sData.updatedAt).toLocaleString("vi-VN") : "Đã xác thực")
-
-  const signHash =
-    parsedPsych?.digitalSignature?.signatureHash ||
-    `SQMS-SIGN-TLY-${sData?.studentCode || String(sData?.id || '').slice(0, 8)}`
 
   const secLabels = [
     { label: "Mục I: Cảm xúc", max: 16 },
@@ -898,6 +900,21 @@ export function StudentOrientationReportModal({
   }
 
   const campusName = resolveCampusDisplay()
+  const resolvedSigners = resolveReportSigners({
+    student: sData,
+    orientationData,
+    parsedPsych,
+    hasRealPsychData,
+    pvdhRecord: pvdhRec,
+    verificationInfo,
+    campusName,
+    campusDirector: reportRoleMeta.campusDirector,
+    signatureUserRole: reportRoleMeta.signatureUserRole,
+    assignedOrientationTeacher: reportRoleMeta.assignedOrientationTeacher,
+    assignedOrientationTeachers: reportRoleMeta.assignedOrientationTeachers,
+    assignedSurveyTeachers: reportRoleMeta.assignedSurveyTeachers,
+    assignedPsychologyTeachers: reportRoleMeta.assignedPsychologyTeachers,
+  })
   const displayHocTap =
     cleanTranscriptRating(parsedKqHocTap?.overallRating) ||
     cleanTranscriptRating(parsedKqHocTap?.moet?.overallRating) ||
@@ -1307,7 +1324,7 @@ export function StudentOrientationReportModal({
                           Khảo sát tuyển sinh năm học 2026 - 2027
                         </div>
                         <div style={{ fontSize: "9.5px", color: "#64748b" }}>
-                          Thời gian lập: {signTime}
+                          Thời gian lập: {resolvedSigners.psychology.signedAtFormatted || currentDateStr}
                         </div>
                       </td>
                     </tr>
@@ -1621,16 +1638,16 @@ export function StudentOrientationReportModal({
                               <span>CHỨNG NHẬN KÝ ĐIỆN TỬ SQMS</span>
                             </div>
                             <div style={{ fontSize: "10px", fontWeight: "900", color: "#003B3A", margin: "2px 0" }} className="truncate">
-                              {signerName}
+                              {resolvedSigners.psychology.teacherName}
                             </div>
                             <div style={{ fontSize: "7.5px", color: "#64748b", fontFamily: "monospace" }}>
-                              Thời gian: {signTime}
+                              Thời gian: {resolvedSigners.psychology.signedAtFormatted || "Đã xác thực"}
                             </div>
                             <div style={{ fontSize: "7px", color: "#047857", fontFamily: "monospace" }} className="truncate">
-                              Mã: {signHash}
+                              Mã: {resolvedSigners.psychology.signatureHash}
                             </div>
                             <div style={{ fontSize: "6.5px", color: "#065f46", fontWeight: "bold", marginTop: "1px" }}>
-                              ✓ ĐÃ KÝ ĐIỆN TỬ &amp; ĐỒNG BỘ CSDL
+                              {resolvedSigners.psychology.isSigned ? "✓ ĐÃ KÝ ĐIỆN TỬ & ĐỒNG BỘ CSDL" : "CHỜ KÝ XÁC NHẬN"}
                             </div>
                           </div>
                         </td>
@@ -1641,10 +1658,10 @@ export function StudentOrientationReportModal({
                           </span>
                           <div>
                             <strong style={{ color: "#0f172a", fontSize: "10px", display: "block", fontWeight: "bold" }}>
-                              {verificationInfo?.verifiedBy || verificationInfo?.verifierName || "Ban Chuyên môn Cơ sở"}
+                              {resolvedSigners.qlcm.displayName}
                             </strong>
                             <span style={{ fontSize: "8.5px", color: "#94a3b8", fontStyle: "italic", display: "block" }}>
-                              Ký xác nhận lưu hồ sơ
+                              {resolvedSigners.qlcm.isVerified ? "Đã thẩm định lưu hồ sơ" : "Ký xác nhận lưu hồ sơ"}
                             </span>
                           </div>
                         </td>
@@ -1655,10 +1672,10 @@ export function StudentOrientationReportModal({
                           </span>
                           <div>
                             <strong style={{ color: "#0f172a", fontSize: "10px", display: "block", fontWeight: "bold" }}>
-                              {sData?.signatureName || (campusName && campusName !== "Sky-Line" ? `GĐCS ${campusName}` : "Hội đồng Tuyển sinh")}
+                              {resolvedSigners.councilDirector.displayName}
                             </strong>
                             <span style={{ fontSize: "8.5px", color: "#94a3b8", fontStyle: "italic", display: "block" }}>
-                              Phê duyệt kết quả
+                              {resolvedSigners.councilDirector.subtitle}
                             </span>
                           </div>
                         </td>
@@ -1679,7 +1696,7 @@ export function StudentOrientationReportModal({
               {/* REPORT HEADER */}
               <div className="print-section border-b-2 border-teal-900 pb-2.5 flex items-start justify-between gap-4">
                 <div className="space-y-0.5">
-                  <div className="text-[11px] font-black uppercase tracking-widest text-teal-900 flex items-center gap-1.5">
+                  <div className="text-[11px] font-black text-teal-900 flex items-center gap-1.5">
                     <span className="w-2.5 h-2.5 rounded-full bg-teal-700 inline-block"></span>
                     <span>HỆ THỐNG GIÁO DỤC SKY-LINE</span>
                   </div>
@@ -2178,12 +2195,12 @@ export function StudentOrientationReportModal({
                       </div>
                       <div className="flex flex-wrap items-center gap-2 text-[9.5px]">
                         <span className="font-bold text-teal-900">
-                          GV Tâm lý phụ trách: {parsedPsych?.digitalSignature?.signedBy || orientationData?.psychologyTeacherName || parsedPsych?.assessedBy || "Tổ Tâm lý Học đường"}
+                          GV Tâm lý phụ trách: {resolvedSigners.psychology.teacherName}
                         </span>
-                        {parsedPsych?.digitalSignature?.isSigned && (
+                        {resolvedSigners.psychology.isSigned && (
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300 font-extrabold text-[9px]">
                             <ShieldCheck size={11} className="text-emerald-700" />
-                            <span>Đã ký điện tử ({parsedPsych.digitalSignature.signedAtFormatted || "Xác thực"})</span>
+                            <span>Đã ký điện tử ({resolvedSigners.psychology.signedAtFormatted || "Xác thực"})</span>
                           </span>
                         )}
                         {parsedPsych?.totalScore !== undefined && (
@@ -2472,7 +2489,7 @@ export function StudentOrientationReportModal({
                       {sData?.admissionResult || "Chờ phê duyệt"}
                     </p>
                     <span className="text-[9.5px] text-slate-600 block mt-0.5">
-                      Người duyệt: <strong>{sData?.signatureName || (campusName && campusName !== "Sky-Line" ? `GĐCS ${campusName}` : "Hội đồng Tuyển sinh")}</strong>
+                      Người duyệt: <strong>{resolvedSigners.councilDirector.approverLabel}</strong>
                     </span>
                   </div>
 
@@ -2499,29 +2516,36 @@ export function StudentOrientationReportModal({
                     <span className="text-[9.5px] font-black uppercase text-slate-600 block">
                       GIÁO VIÊN KHẢO SÁT / ĐỊNH HƯỚNG
                     </span>
-                    {hasDigitalSign ? (
-                      <div className="p-1.5 rounded-lg border-2 border-emerald-600 bg-emerald-50/60 text-center w-full max-w-[190px] shadow-2xs my-1">
+                    {resolvedSigners.examinerOrientation.hasDigitalSign ? (
+                      <div className="p-1.5 rounded-lg border-2 border-emerald-600 bg-emerald-50/60 text-center w-full max-w-[205px] shadow-2xs my-1">
                         <div className="text-[8px] font-black uppercase tracking-wider text-emerald-800 flex items-center justify-center gap-1">
                           <ShieldCheck size={11} className="text-emerald-700" />
                           <span>KÝ ĐIỆN TỬ SQMS</span>
                         </div>
                         <div className="text-[10.5px] font-black text-[#003B3A] my-0.5 truncate">
-                          {signerName}
+                          {resolvedSigners.examinerOrientation.digitalSignName}
                         </div>
                         <div className="text-[7.5px] text-slate-500 font-mono">
-                          {signTime}
+                          {resolvedSigners.examinerOrientation.digitalSignTime}
                         </div>
                         <div className="text-[7px] text-emerald-700 font-mono truncate mt-0.5">
-                          {signHash}
+                          {resolvedSigners.examinerOrientation.digitalSignHash}
                         </div>
                       </div>
                     ) : (
                       <div className="pt-6">
                         <strong className="text-slate-900 text-[11px] block font-bold">
-                          {orientationData?.interviewerName || orientationData?.psychologyTeacherName || sData?.signatureName || verificationInfo?.verifiedBy || "Giáo viên thực hiện"}
+                          {resolvedSigners.examinerOrientation.primaryName}
                         </strong>
-                        <span className="text-[9px] text-slate-400 italic block">Ký và ghi rõ họ tên</span>
+                        <span className="text-[9px] text-slate-400 italic block">
+                          {resolvedSigners.examinerOrientation.roleSubtitle}
+                        </span>
                       </div>
+                    )}
+                    {resolvedSigners.examinerOrientation.additionalExaminers.length > 0 && (
+                      <span className="text-[8px] text-slate-500 block mt-0.5 leading-tight">
+                        Phối hợp KS: {resolvedSigners.examinerOrientation.additionalExaminers.join(", ")}
+                      </span>
                     )}
                   </div>
 
@@ -2531,10 +2555,10 @@ export function StudentOrientationReportModal({
                     </span>
                     <div>
                       <strong className="text-slate-900 text-[11px] block font-bold">
-                        {verificationInfo?.verifiedBy || verificationInfo?.verifierName || "Ban Chuyên môn Cơ sở"}
+                        {resolvedSigners.qlcm.displayName}
                       </strong>
                       <span className="text-[9px] text-slate-400 italic block">
-                        {verificationInfo?.status === "VERIFIED" ? "Đã thẩm định chuyên môn" : "Ký xác nhận hồ sơ"}
+                        {resolvedSigners.qlcm.subtitle}
                       </span>
                     </div>
                   </div>
@@ -2545,9 +2569,11 @@ export function StudentOrientationReportModal({
                     </span>
                     <div>
                       <strong className="text-slate-900 text-[11px] block font-bold">
-                        {sData?.signatureName || (campusName && campusName !== "Sky-Line" ? `GĐCS ${campusName}` : "Ban Giám Đốc Cơ Sở")}
+                        {resolvedSigners.councilDirector.displayName}
                       </strong>
-                      <span className="text-[9px] text-slate-400 italic block">Phê duyệt kết quả xét tuyển</span>
+                      <span className="text-[9px] text-slate-400 italic block">
+                        {resolvedSigners.councilDirector.subtitle}
+                      </span>
                     </div>
                   </div>
                 </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { sortVietnameseStudents } from "@/lib/vietnameseSort";
+import { extractGenderFromRow } from "@/lib/genderNormalizer";
 import { getCurrentMonthYearKey, getBatchMonthYearKey, getStudentSurveyMonthKey, sortMonthYearKeysDesc } from "@/lib/surveyMonth";
 import TciResultReviewPanel from "@/components/tci/TciResultReviewPanel";
 import { PreschoolDossierDrawer } from "@/app/admin/khao-sat-mam-non/PreschoolDossierDrawer";
@@ -63,6 +64,10 @@ import { EntranceAcademicRecordInput } from "@/components/assessments/EntranceAc
 import { StudentOrientationModal } from "@/components/orientation/StudentOrientationModal";
 import { StudentOrientationReportModal } from "@/components/orientation/StudentOrientationReportModal";
 import { PvdhOrientationModal } from "@/components/orientation/PvdhOrientationModal";
+import { DateInput } from "@/components/ui/date-input"
+import Link from "next/link"
+import { EntranceLevelSwitcher } from "@/components/entrance/EntranceLevelSwitcher"
+import { resolveEntrancePermissions } from "@/lib/entrance-progress/permissions"
 
 interface StudentInfoClientProps {
   pageMode?: "danh-sach" | "ket-qua";
@@ -84,6 +89,7 @@ interface StudentInfoClientProps {
   academicYears: any[];
   examBoardUsers: any[];
   giaoVuCSUsers: any[];
+  nhomTruongUsers?: any[];
   gdcsUsers: any[];
   subjects: any[];
   allSubjects?: any[];
@@ -240,6 +246,7 @@ export function StudentInfoClient({
   academicYears = [],
   examBoardUsers = [],
   giaoVuCSUsers = [],
+  nhomTruongUsers = [],
   gdcsUsers = [],
   subjects = [],
   allSubjects,
@@ -359,13 +366,39 @@ export function StudentInfoClient({
     }));
   }, [rawPreschoolPeriods]);
 
-  const [activeTab, setActiveTab] = useState<"general" | "preschool" | "transfer">(initialTab);
+  const entrancePerms = useMemo(
+    () => resolveEntrancePermissions(currentUser?.role, rolePermissions),
+    [currentUser?.role, rolePermissions]
+  );
+  const canAccessK12 = entrancePerms.canAccessK12;
+  const canAccessPreschool = entrancePerms.canAccessPreschool;
+
+  const resolvedDefaultTab: "general" | "preschool" | "transfer" =
+    initialTab === "preschool" && canAccessPreschool
+      ? "preschool"
+      : initialTab === "transfer" && canAccessK12
+        ? "transfer"
+        : canAccessK12
+          ? "general"
+          : canAccessPreschool
+            ? "preschool"
+            : "general";
+
+  const [activeTab, setActiveTab] = useState<"general" | "preschool" | "transfer">(resolvedDefaultTab);
 
   useEffect(() => {
-    if (initialTab && initialTab !== activeTab) {
-      setActiveTab(initialTab);
+    if (initialTab === "preschool" && canAccessPreschool && activeTab !== "preschool") {
+      setActiveTab("preschool");
+    } else if (initialTab === "transfer" && canAccessK12 && activeTab !== "transfer") {
+      setActiveTab("transfer");
+    } else if (initialTab === "general" && canAccessK12 && activeTab !== "general") {
+      setActiveTab("general");
+    } else if (!canAccessK12 && canAccessPreschool && activeTab !== "preschool") {
+      setActiveTab("preschool");
+    } else if (canAccessK12 && !canAccessPreschool && activeTab === "preschool") {
+      setActiveTab("general");
     }
-  }, [initialTab]);
+  }, [initialTab, canAccessK12, canAccessPreschool]);
 
   const isTransferStudent = useCallback((s: any) => {
     if (!s) return false;
@@ -413,7 +446,7 @@ export function StudentInfoClient({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPeriod, setSelectedPeriod] = useState("");
   const [selectedBatch, setSelectedBatch] = useState("");
-  const [selectedMonthFilter, setSelectedMonthFilter] = useState(() => getCurrentMonthYearKey());
+  const [selectedMonthFilter, setSelectedMonthFilter] = useState("all");
   const [selectedResult, setSelectedResult] = useState("");
   const [selectedGrade, setSelectedGrade] = useState("");
   const [selectedCampusFilter, setSelectedCampusFilter] = useState("all");
@@ -906,7 +939,7 @@ export function StudentInfoClient({
       <div className="space-y-3 max-h-60 overflow-y-auto custom-scrollbar pr-1 mt-1 text-xs">
         {Object.entries(scoresByArea).map(([areaId, areaData]) => (
           <div key={areaId} className="p-2.5 space-y-1.5 text-xs font-semibold">
-            <div className="font-bold text-[#00A19A] text-[10px] uppercase tracking-wider">{areaData.areaName}</div>
+            <div className="font-bold text-[#00A19A] text-[11px]">{areaData.areaName}</div>
             <div className="space-y-1">
               {areaData.scores.map((sc) => {
                 const resText = sc.result === "DAT" ? "Đạt" : 
@@ -980,7 +1013,7 @@ export function StudentInfoClient({
 
           return (
             <div key={area.id} className="p-2.5 space-y-1.5 text-xs font-semibold">
-              <div className="font-bold text-teal-800 text-[10px] uppercase tracking-wider">{area.name}</div>
+              <div className="font-bold text-teal-800 text-[11px]">{area.name}</div>
               <div className="space-y-1">
                 {areaCriteria.map((crit) => {
                   const score = scores[crit.id];
@@ -1223,6 +1256,23 @@ export function StudentInfoClient({
     return "—";
   }, [campuses, resolveStudentCampusId]);
 
+  const classifyAdmissionOutcome = useCallback((student: any) => {
+    const res = String(student?.admissionResult || "").trim();
+    const resLower = res.toLowerCase();
+    const isAbsent = Boolean(student?.isAbsent);
+    const isPending = !isAbsent && (!res || resLower === "chưa duyệt" || resLower === "chờ duyệt");
+    const isFailed = !isAbsent && (resLower.includes("không đạt") || resLower === "chưa đạt");
+    const isCommitted = !isAbsent && !isFailed && resLower.includes("cam kết");
+    const isProbation =
+      !isAbsent &&
+      !isFailed &&
+      !isCommitted &&
+      (resLower === "học thử" || (resLower.includes("học thử") && !resLower.includes("miễn học thử")));
+    const isPassedStandard =
+      !isAbsent && !isPending && !isFailed && !isCommitted && !isProbation && (res === "Đạt" || resLower.includes("đạt"));
+    return { res, isAbsent, isPending, isFailed, isCommitted, isProbation, isPassedStandard };
+  }, []);
+
   const getStudentSurveyPills = useCallback((student: any) => {
     const pills: { key: string; label: string; value: string; tone: "emerald" | "teal" | "amber" | "rose" | "slate" }[] = [];
 
@@ -1236,19 +1286,37 @@ export function StudentInfoClient({
           tone: "teal",
         });
       }
+      if (summary?.heightCm && summary?.weightKg) {
+        pills.push({
+          key: "ps-health",
+          label: "Thể chất",
+          value: `${summary.heightCm} cm · ${summary.weightKg} kg${summary.bmi ? ` (BMI ${summary.bmi})` : ""}`,
+          tone: "teal",
+        });
+      } else if (summary?.hasHealthCheck) {
+        pills.push({
+          key: "ps-health",
+          label: "Y tế (B4A)",
+          value: "Đã kiểm tra",
+          tone: "teal",
+        });
+      }
       if (summary && summary.totalScored > 0) {
+        const pct = summary.pctDat ?? Math.round((summary.datCount / summary.totalScored) * 100);
         pills.push({
           key: "ps-dat",
-          label: "Đạt",
-          value: `${summary.datCount}/${summary.totalScored}`,
+          label: "B5 Đạt",
+          value: `${summary.datCount}/${summary.totalScored} (${pct}%)`,
           tone: "emerald",
         });
-        pills.push({
-          key: "ps-cth",
-          label: "Chưa thể hiện",
-          value: `${summary.chuaTheHienCount}`,
-          tone: summary.chuaTheHienCount > 0 ? "amber" : "slate",
-        });
+        if (summary.chuaTheHienCount > 0) {
+          pills.push({
+            key: "ps-cth",
+            label: "Chưa thể hiện",
+            value: `${summary.chuaTheHienCount}`,
+            tone: "amber",
+          });
+        }
         if (summary.khongDatCount > 0) {
           pills.push({
             key: "ps-kdat",
@@ -1257,23 +1325,102 @@ export function StudentInfoClient({
             tone: "rose",
           });
         }
-      } else if (student?.devAssessmentResult) {
-        const res = String(student.devAssessmentResult).trim();
-        const isPass = res.toLowerCase().includes("đạt") && !res.toLowerCase().includes("không");
-        const isFail = res.toLowerCase().includes("không đạt") || res.toLowerCase().includes("chưa đạt");
+      } else if (student?.devAssessmentResult || summary?.experienceObservation) {
+        const rawRes = String(student?.devAssessmentResult || "").trim();
+        const labelVal =
+          rawRes === "DAT"
+            ? "Đạt"
+            : rawRes === "KHONG_DAT"
+              ? "Không đạt"
+              : rawRes === "HOC_THU"
+                ? "Học thử"
+                : rawRes || "Đã quan sát";
+        const isPass = labelVal.toLowerCase().includes("đạt") && !labelVal.toLowerCase().includes("không");
+        const isFail = labelVal.toLowerCase().includes("không đạt") || labelVal.toLowerCase().includes("chưa đạt");
         pills.push({
           key: "dev-res",
           label: "Đánh giá KS",
-          value: res,
+          value: labelVal,
           tone: isPass ? "emerald" : isFail ? "rose" : "teal",
         });
+      } else {
+        pills.push({
+          key: "ps-pending-eval",
+          label: "B5",
+          value: "Chưa đánh giá",
+          tone: "slate",
+        });
       }
-      if (student?.probationaryResult) {
+      const bghRaw = String(summary?.reviewDecision || student?.bghApprovalStatus || "").toUpperCase();
+      if (bghRaw) {
+        const bghLabel =
+          bghRaw === "DE_XUAT_DAT" || bghRaw === "DAT" || bghRaw === "DAT_MIEN_HOC_THU"
+            ? "Đề xuất Đạt"
+            : bghRaw === "HEN_TRAI_NGHIEM_BO_SUNG" || bghRaw === "HEN_TRAI_NGHIEM" || bghRaw === "DAT_HOC_THU"
+              ? "Hẹn trải nghiệm"
+              : bghRaw === "DE_XUAT_CHUA_DAT" || bghRaw === "KHONG_DAT" || bghRaw === "CHUA_DAT"
+                ? "Đề xuất Chưa đạt"
+                : bghRaw;
+        const bghTone: "emerald" | "teal" | "rose" | "amber" =
+          bghLabel.includes("Chưa đạt")
+            ? "rose"
+            : bghLabel.includes("trải nghiệm")
+              ? "teal"
+              : "emerald";
+        pills.push({
+          key: "ps-bgh",
+          label: "BGH",
+          value: bghLabel,
+          tone: bghTone,
+        });
+      }
+      if (student?.probationaryBghStatus || student?.probationaryResult || student?.probationaryClass) {
+        const probRaw = String(student.probationaryBghStatus || student.probationaryResult || "").toUpperCase();
+        const probVal =
+          probRaw === "DAT"
+            ? "Đạt"
+            : probRaw === "CHUA_DAT" || probRaw === "KHONG_DAT"
+              ? "Chưa đạt"
+              : student.probationaryClass
+                ? `Lớp ${student.probationaryClass}`
+                : probRaw;
         pills.push({
           key: "prob-res",
-          label: "Học thử",
-          value: String(student.probationaryResult),
-          tone: "teal",
+          label: "Trải nghiệm",
+          value: probVal,
+          tone: probVal === "Đạt" ? "emerald" : probVal === "Chưa đạt" ? "rose" : "teal",
+        });
+      }
+      const hasPsy = Boolean(
+        Number(student?.trialPsychologyScreening || 0) === 1 ||
+          student?.trialPsychologyStatus ||
+          student?.trialPsychologyConclusion ||
+          summary?.psychologistSubmittedAt
+      );
+      if (hasPsy) {
+        const conc = String(student?.trialPsychologyConclusion || "").toUpperCase();
+        const psyStatus = String(student?.trialPsychologyStatus || "").toUpperCase();
+        const psyLabel =
+          conc === "BINH_THUONG"
+            ? "Bình thường"
+            : conc === "CAN_THEO_DOI"
+              ? "Cần theo dõi"
+              : conc === "CAN_CAN_THIEP"
+                ? "Cần can thiệp"
+                : summary?.psychologistSubmittedAt || psyStatus === "COMPLETED" || psyStatus === "EVALUATED"
+                  ? "Đã đánh giá"
+                  : "Chờ đánh giá";
+        const psyTone: "emerald" | "amber" | "rose" | "teal" =
+          conc === "CAN_CAN_THIEP"
+            ? "rose"
+            : conc === "CAN_THEO_DOI" || psyLabel === "Chờ đánh giá"
+              ? "amber"
+              : "emerald";
+        pills.push({
+          key: "ps-psy",
+          label: "Tâm lý",
+          value: psyLabel,
+          tone: psyTone,
         });
       }
       return pills;
@@ -1477,17 +1624,13 @@ export function StudentInfoClient({
 
       // Filter by batch approval status (for subTab === "batch")
       if (subTab === "batch" && selectedBatchStatusFilter !== "all") {
-        const res = String(student.admissionResult || "");
-        const isPending = !res && !student.isAbsent;
-        const isPassedStandard = res === "Đạt" || (res.includes("Đạt") && !res.includes("Không") && !res.includes("cam kết"));
-        const isCommitted = res.includes("cam kết") || res === "Học thử";
-        const isFailed = res.includes("Không đạt");
+        const { isPending, isPassedStandard, isCommitted, isProbation, isFailed, isAbsent } = classifyAdmissionOutcome(student);
 
         if (selectedBatchStatusFilter === "pending" && !isPending) return false;
         if (selectedBatchStatusFilter === "passed" && !isPassedStandard) return false;
-        if (selectedBatchStatusFilter === "committed" && !isCommitted) return false;
+        if (selectedBatchStatusFilter === "committed" && !isCommitted && !isProbation) return false;
         if (selectedBatchStatusFilter === "failed" && !isFailed) return false;
-        if (selectedBatchStatusFilter === "absent" && !student.isAbsent) return false;
+        if (selectedBatchStatusFilter === "absent" && !isAbsent) return false;
       }
 
       // Filter by retest registration status (for subTab === "info")
@@ -1522,18 +1665,22 @@ export function StudentInfoClient({
 
     baseFilteredStudents.forEach(s => {
       total++;
-      const pills = getStudentSurveyPills(s);
-      if (pills.length > 0) hasScores++;
-      const res = String(s.admissionResult || "");
-      if (s.isAbsent) {
+      if (activeTab === "preschool") {
+        if (s.devScoreSummary?.hasAnyResult) hasScores++;
+      } else {
+        const pills = getStudentSurveyPills(s);
+        if (pills.length > 0) hasScores++;
+      }
+      const { isAbsent, isPending, isPassedStandard, isCommitted, isProbation, isFailed } = classifyAdmissionOutcome(s);
+      if (isAbsent) {
         absent++;
-      } else if (!res) {
+      } else if (isPending) {
         pending++;
-      } else if (res === "Đạt" || (res.includes("Đạt") && !res.includes("Không") && !res.includes("cam kết"))) {
+      } else if (isPassedStandard) {
         passedStandard++;
-      } else if (res.includes("cam kết") || res === "Học thử") {
+      } else if (isCommitted || isProbation) {
         committedOrProbation++;
-      } else if (res.includes("Không đạt")) {
+      } else if (isFailed) {
         failed++;
       } else {
         pending++;
@@ -1541,7 +1688,7 @@ export function StudentInfoClient({
     });
 
     return { total, hasScores, passedStandard, committedOrProbation, failed, pending, absent };
-  }, [baseFilteredStudents, getStudentSurveyPills]);
+  }, [baseFilteredStudents, getStudentSurveyPills, activeTab, classifyAdmissionOutcome]);
 
   // Statistics for Retest tab (subTab === "info")
   const retestStats = useMemo(() => {
@@ -1571,10 +1718,10 @@ export function StudentInfoClient({
     let requestedEnrollment = 0;
 
     baseFilteredStudents.forEach((s) => {
-      const res = s.admissionResult || "";
-      if (res === "Đạt" || res === "Đạt cam kết" || res === "Học thử") {
+      const { isPassedStandard, isCommitted, isProbation, isFailed } = classifyAdmissionOutcome(s);
+      if (isPassedStandard || isCommitted || isProbation) {
         passed++;
-      } else if (res.includes("Không đạt")) {
+      } else if (isFailed) {
         failed++;
       } else {
         pending++;
@@ -2360,9 +2507,10 @@ export function StudentInfoClient({
       const pills = getStudentSurveyPills(s);
       const surveySummary = pills.length > 0 ? pills.map(p => `${p.label}: ${p.value}`).join(" | ") : "Chưa ghi nhận điểm";
       const commSummary = extractCommittedSubjectsSummary(s.directorNote);
+      const { isPending: isExpPending } = classifyAdmissionOutcome(s);
       const approvedLabel = s.isAbsent
         ? "Vắng khảo sát"
-        : !s.admissionResult
+        : isExpPending
         ? "Chờ duyệt"
         : s.admissionResult === "Đạt"
         ? "Đạt chuẩn"
@@ -2496,13 +2644,7 @@ export function StudentInfoClient({
           }
         }
 
-        const genderVal = String(row["Giới tính"] || findVal(row, ["giới tính", "gender"]) || "").trim().toLowerCase();
-        let gender = "Nam";
-        if (genderVal.includes("nữ") || genderVal === "female" || genderVal === "f") {
-          gender = "Nữ";
-        } else if (genderVal.includes("nam") || genderVal === "male" || genderVal === "m") {
-          gender = "Nam";
-        }
+        const gender = extractGenderFromRow(row);
 
         if (activeTab !== "preschool") {
           const studentCode = String(row["Mã học sinh"] || row["Mã HS KS"] || findVal(row, ["mã hs", "ma hs", "mã"]) || "").trim();
@@ -2684,184 +2826,182 @@ export function StudentInfoClient({
         </div>
       )}
 
-      {/* Sky-Line Official Brand Header Banner */}
-      <div className="bg-gradient-to-r from-[#003B3A] via-[#005854] to-[#00736E] rounded-3xl p-5 sm:p-6 text-white shadow-lg relative overflow-hidden">
-        {/* Subtle decorative background watermark */}
-        <div className="absolute right-0 top-0 bottom-0 w-80 opacity-10 pointer-events-none flex items-center justify-end pr-8">
-          <GraduationCap className="w-64 h-64 text-white -mr-10 -mt-10" />
-        </div>
-        
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 mb-1.5">
-              <span className="text-[10px] font-black uppercase tracking-widest bg-white/15 text-teal-200 px-2.5 py-0.5 rounded-full border border-white/20 backdrop-blur-md">
-                Sky-Line Education System • Khảo sát đầu vào
+      {/* Sky-Line Academic Ledger Masthead */}
+      <header className="bg-white border border-[#E2E8F0] border-l-4 border-l-[#003B3A] rounded-2xl px-4 py-3.5 sm:px-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1] text-[11px] font-semibold whitespace-nowrap">
+                Năm học {activeYearName || "Hiện tại"}
               </span>
-              <span className="text-xs font-semibold text-teal-100/90">
-                Năm học: <strong className="text-white">{activeYearName || "Hiện tại"}</strong>
-              </span>
+              <h1 className="text-base sm:text-lg font-bold text-[#003B3A] tracking-tight">
+                {pageMode === "ket-qua"
+                  ? activeTab === "preschool"
+                    ? "Tra cứu kết quả, khảo sát lại & nhập học (Mầm non)"
+                    : "Tra cứu kết quả, khảo sát lại & nhập học (K-12)"
+                  : activeTab === "preschool"
+                    ? "Đợt & Danh sách khảo sát Mầm non"
+                    : "Đợt & Danh sách khảo sát Phổ thông K-12"}
+              </h1>
             </div>
-            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              {pageMode === "ket-qua" ? "Kết quả khảo sát" : "Danh sách Khảo sát"}
-            </h1>
-            <p className="text-white/80 text-xs font-medium mt-1 max-w-2xl leading-relaxed">
+            <p className="text-xs text-slate-500 font-medium mt-0.5 line-clamp-2 sm:truncate">
               {pageMode === "ket-qua"
-                ? "Quản lý kết quả khảo sát, danh sách khảo sát lại và xét duyệt nhập học cho học sinh Phổ thông & Mầm non chuẩn quy trình chất lượng Sky-Line."
-                : "Quản lý tạo đợt khảo sát, tiếp nhận hồ sơ học sinh đăng ký dự tuyển, nguyện vọng và thành tích học sinh Phổ thông & Mầm non chuẩn quy trình chất lượng Sky-Line."}
+                ? activeTab === "preschool"
+                  ? "Theo dõi kết quả khảo sát theo đợt, quản lý đăng ký khảo sát lại và trạng thái nhập học bậc Mầm non"
+                  : "Theo dõi kết quả khảo sát theo đợt, quản lý đăng ký khảo sát lại và trạng thái nhập học / chuyển lớp bậc Phổ thông"
+                : activeTab === "preschool"
+                  ? "Tạo đợt khảo sát, tiếp nhận hồ sơ trẻ (quy trình B1–B13) và bàn giao danh sách tới Nhóm trưởng cơ sở"
+                  : "Tạo đợt khảo sát, quản lý danh sách Hệ S · Hệ I · Chuyển hệ và bàn giao danh sách tới Giáo vụ"}
             </p>
           </div>
 
-          {/* Mode Switcher Segmented Control */}
-          <div className="bg-black/25 backdrop-blur-md p-1.5 rounded-2xl border border-white/15 flex flex-wrap items-center gap-1.5 self-start lg:self-auto shrink-0 shadow-inner">
-            <button
-              onClick={() => handleTabChange("general")}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                activeTab === "general"
-                  ? "bg-white text-[#003B3A] shadow-lg shadow-black/20"
-                  : "text-white/80 hover:text-white hover:bg-white/10"
-              }`}
-            >
-              <GraduationCap className={`w-4 h-4 ${activeTab === "general" ? "text-[#00A19A]" : "text-white/70"}`} />
-              <span>Phổ thông K-12</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                activeTab === "general" ? "bg-[#00A19A]/15 text-[#00736E]" : "bg-white/20 text-white"
-              }`}>
-                {generalEntranceCount}
-              </span>
-            </button>
-
-            <button
-              onClick={() => handleTabChange("preschool")}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                activeTab === "preschool"
-                  ? "bg-[#00A19A] text-white shadow-lg shadow-[#00A19A]/30"
-                  : "text-white/80 hover:text-white hover:bg-white/10"
-              }`}
-            >
-              <Baby className="w-4 h-4 text-white" />
-              <span>Mầm non</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                activeTab === "preschool" ? "bg-white/25 text-white" : "bg-white/20 text-white"
-              }`}>
-                {initialPreschoolStudents.length}
-              </span>
-            </button>
-
-            <button
-              onClick={() => handleTabChange("transfer")}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                activeTab === "transfer"
-                  ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-lg shadow-amber-500/30"
-                  : "text-white/80 hover:text-white hover:bg-white/10"
-              }`}
-            >
-              <ArrowRightLeft className={`w-4 h-4 ${activeTab === "transfer" ? "text-white" : "text-amber-300"}`} />
-              <span>Học sinh Chuyển hệ</span>
-              <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                activeTab === "transfer" ? "bg-white text-amber-800" : "bg-white/20 text-white"
-              }`}>
-                {transferStudentsCount}
-              </span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {pageMode === "ket-qua" && (
+              <Link
+                href={activeTab === "preschool" ? "/admin/xet-duyet-ket-qua?tab=preschool" : "/admin/xet-duyet-ket-qua?tab=k12"}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#003B3A] bg-[#F0FDFA] border border-[#99F6E4] hover:bg-[#CCFBF1] transition-colors whitespace-nowrap"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#008B85]" />
+                <span>{activeTab === "preschool" ? "Về Xét duyệt Mầm non" : "Về Xét duyệt K-12"}</span>
+              </Link>
+            )}
+            <EntranceLevelSwitcher
+              activeLevel={activeTab === "preschool" ? "preschool" : "k12"}
+              onChange={(lvl) => handleTabChange(lvl === "preschool" ? "preschool" : "general")}
+              canAccessK12={canAccessK12}
+              canAccessPreschool={canAccessPreschool}
+              k12Label="Phổ thông K-12"
+              preschoolLabel="Mầm non"
+              k12Badge={generalEntranceCount + transferStudentsCount}
+              preschoolBadge={initialPreschoolStudents.length}
+            />
           </div>
         </div>
 
-        {/* Integrated Workflow Sub-tabs inside Banner for danh-sach mode */}
+        {/* Integrated Workflow Sub-tabs inside Masthead for danh-sach mode */}
         {pageMode !== "ket-qua" && (
-          <div className="relative z-10 mt-4 pt-3.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5 bg-black/20 p-1 rounded-xl border border-white/10">
+          <div className="pt-2.5 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-1 bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0] tabular-nums">
               <button
+                type="button"
                 onClick={() => handleSubTabChange("periods")}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   subTab === "periods"
-                    ? "bg-[#00A19A] text-white shadow-sm"
-                    : "text-white/80 hover:text-white hover:bg-white/10"
+                    ? "bg-[#003B3A] text-white shadow-2xs"
+                    : "text-slate-600 hover:text-[#003B3A] hover:bg-white"
                 }`}
               >
-                <Clock className="w-3.5 h-3.5" />
+                <Clock className={`w-3.5 h-3.5 ${subTab === "periods" ? "text-[#5EEAD4]" : "text-slate-400"}`} />
                 <span>1. Tạo đợt khảo sát</span>
               </button>
-              {activeTab === "general" ? (
+
+              {activeTab !== "preschool" ? (
                 <>
                   <button
-                    onClick={() => handleSubTabChange("students_s")}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer tabular-nums ${
-                      subTab === "students_s" || subTab === "students"
-                        ? "bg-[#00A19A] text-white shadow-sm"
-                        : "text-white/80 hover:text-white hover:bg-white/10"
+                    type="button"
+                    onClick={() => {
+                      if (activeTab !== "general") handleTabChange("general");
+                      handleSubTabChange("students_s");
+                    }}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      activeTab === "general" && (subTab === "students_s" || subTab === "students")
+                        ? "bg-[#003B3A] text-white shadow-2xs"
+                        : "text-slate-600 hover:text-[#003B3A] hover:bg-white"
                     }`}
                   >
-                    <Users className="w-3.5 h-3.5" />
-                    <span>2. Danh sách Khảo sát Hệ S</span>
-                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                      subTab === "students_s" || subTab === "students"
-                        ? "bg-white text-[#003B3A]"
-                        : "bg-white/15 text-teal-100"
+                    <Users className={`w-3.5 h-3.5 ${activeTab === "general" && (subTab === "students_s" || subTab === "students") ? "text-[#5EEAD4]" : "text-slate-400"}`} />
+                    <span>2. Danh sách Hệ S</span>
+                    <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+                      activeTab === "general" && (subTab === "students_s" || subTab === "students")
+                        ? "bg-white/15 text-white"
+                        : "bg-slate-200/70 text-slate-600"
                     }`}>
                       {generalHeSCount}
                     </span>
                   </button>
+
                   <button
-                    onClick={() => handleSubTabChange("students_i")}
-                    className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer tabular-nums ${
-                      subTab === "students_i"
-                        ? "bg-[#00A19A] text-white shadow-sm"
-                        : "text-white/80 hover:text-white hover:bg-white/10"
+                    type="button"
+                    onClick={() => {
+                      if (activeTab !== "general") handleTabChange("general");
+                      handleSubTabChange("students_i");
+                    }}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      activeTab === "general" && subTab === "students_i"
+                        ? "bg-[#003B3A] text-white shadow-2xs"
+                        : "text-slate-600 hover:text-[#003B3A] hover:bg-white"
                     }`}
                   >
-                    <GraduationCap className="w-3.5 h-3.5" />
-                    <span>3. Danh sách Khảo sát Hệ I</span>
-                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                      subTab === "students_i"
-                        ? "bg-white text-[#003B3A]"
-                        : "bg-white/15 text-teal-100"
+                    <GraduationCap className={`w-3.5 h-3.5 ${activeTab === "general" && subTab === "students_i" ? "text-[#5EEAD4]" : "text-slate-400"}`} />
+                    <span>3. Danh sách Hệ I</span>
+                    <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+                      activeTab === "general" && subTab === "students_i"
+                        ? "bg-white/15 text-white"
+                        : "bg-slate-200/70 text-slate-600"
                     }`}>
                       {generalHeICount}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleTabChange("transfer");
+                      handleSubTabChange("students");
+                    }}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                      activeTab === "transfer" && subTab !== "periods" && subTab !== "handover"
+                        ? "bg-amber-600 text-white shadow-2xs"
+                        : "text-slate-600 hover:text-amber-700 hover:bg-white"
+                    }`}
+                  >
+                    <ArrowRightLeft className={`w-3.5 h-3.5 ${activeTab === "transfer" && subTab !== "periods" && subTab !== "handover" ? "text-white" : "text-amber-500"}`} />
+                    <span>4. Chuyển hệ</span>
+                    <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+                      activeTab === "transfer" && subTab !== "periods" && subTab !== "handover"
+                        ? "bg-white/20 text-white"
+                        : "bg-amber-100 text-amber-800"
+                    }`}>
+                      {transferStudentsCount}
                     </span>
                   </button>
                 </>
               ) : (
                 <button
+                  type="button"
                   onClick={() => handleSubTabChange("students")}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                     subTab === "students"
-                      ? "bg-[#00A19A] text-white shadow-sm"
-                      : "text-white/80 hover:text-white hover:bg-white/10"
+                      ? "bg-[#003B3A] text-white shadow-2xs"
+                      : "text-slate-600 hover:text-[#003B3A] hover:bg-white"
                   }`}
                 >
-                  <Users className="w-3.5 h-3.5" />
-                  <span>2. Danh sách &amp; Điều phối (B1–B13)</span>
+                  <Users className={`w-3.5 h-3.5 ${subTab === "students" ? "text-[#5EEAD4]" : "text-slate-400"}`} />
+                  <span>2. Danh sách &amp; Điều phối trẻ (B1–B13)</span>
+                  <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+                    subTab === "students" ? "bg-white/15 text-white" : "bg-slate-200/70 text-slate-600"
+                  }`}>
+                    {initialPreschoolStudents.length}
+                  </span>
                 </button>
               )}
+
               <button
+                type="button"
                 onClick={() => handleSubTabChange("handover")}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                   subTab === "handover"
-                    ? "bg-[#00A19A] text-white shadow-sm"
-                    : "text-white/80 hover:text-white hover:bg-white/10"
+                    ? "bg-[#003B3A] text-white shadow-2xs"
+                    : "text-slate-600 hover:text-[#003B3A] hover:bg-white"
                 }`}
               >
-                <Mail className="w-3.5 h-3.5" />
-                <span>{activeTab === "general" ? "4. Bàn giao danh sách tới Giáo vụ" : "3. Bàn giao danh sách tới Giáo vụ"}</span>
+                <Mail className={`w-3.5 h-3.5 ${subTab === "handover" ? "text-[#5EEAD4]" : "text-slate-400"}`} />
+                <span>{activeTab === "preschool" ? "3. Bàn giao tới Nhóm trưởng CS" : "5. Bàn giao tới Giáo vụ"}</span>
               </button>
-            </div>
-            <div className="hidden md:flex items-center gap-2 text-[11px] text-teal-100/80 font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-teal-300"></span>
-              <span>
-                {subTab === "periods"
-                  ? "Bước 1: Thiết lập kỳ/đợt khảo sát hoặc xếp ca khảo sát nhanh"
-                  : subTab === "handover"
-                  ? `${activeTab === "general" ? "Bước 4" : "Bước 3"}: Bàn giao danh sách học sinh theo đợt khảo sát tới Giáo vụ để Phân công Giáo viên`
-                  : subTab === "students_i"
-                  ? "Danh sách độc lập Hệ I (HNG, SB, Compass): Bám sát Cấu hình file điểm KSĐV & Quy chế theo 1. Mốc thời gian / Kỳ khảo sát"
-                  : subTab === "students_s"
-                  ? "Danh sách độc lập Hệ S (HNS): Bám sát Cấu hình file điểm KSĐV & Quy chế theo 1. Mốc thời gian / Kỳ khảo sát"
-                  : "Bước 2: Tiếp nhận, rà soát hồ sơ đăng ký & kết quả học bạ đầu vào"}
-              </span>
             </div>
           </div>
         )}
-      </div>
+      </header>
 
       {/* Workflow Navigation Sub-tabs & Action Toolbar (Only shown separately in ket-qua mode) */}
       {pageMode === "ket-qua" && (
@@ -2912,6 +3052,32 @@ export function StudentInfoClient({
             <CheckCircle2 className="w-4 h-4" />
             <span>{activeTab === "transfer" ? "3. Kết quả & Chuyển lớp" : "3. Kết quả & Nhập học"}</span>
           </button>
+
+          {/* Compact K-12 Scope Toggle: Tuyển mới vs Chuyển hệ */}
+          <div className="ml-2 flex items-center gap-1 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-0.5 tabular-nums">
+            <button
+              type="button"
+              onClick={() => handleTabChange("general")}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                activeTab !== "transfer"
+                  ? "bg-[#003B3A] text-white"
+                  : "text-slate-600 hover:text-[#003B3A]"
+              }`}
+            >
+              Tuyển mới ({generalEntranceCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => handleTabChange("transfer")}
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                activeTab === "transfer"
+                  ? "bg-amber-600 text-white"
+                  : "text-slate-600 hover:text-amber-700"
+              }`}
+            >
+              Chuyển hệ ({transferStudentsCount})
+            </button>
+          </div>
         </div>
 
         {/* Action Buttons for batch, info and result tabs */}
@@ -2939,7 +3105,7 @@ export function StudentInfoClient({
                       setBatchRetestBatchId("");
                       setIsBatchRetestOpen(true);
                     }}
-                    className="flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-teal-600 to-[#00A19A] hover:from-teal-600 hover:to-[#008B85] text-white rounded-xl text-xs font-bold shadow-sm shadow-indigo-500/20 transition-all active:scale-95 cursor-pointer"
+                    className="flex items-center gap-1.5 px-3.5 py-2 bg-gradient-to-r from-teal-600 to-[#00A19A] hover:from-teal-600 hover:to-[#008B85] text-white rounded-xl text-xs font-bold shadow-sm shadow-teal-500/20 transition-all active:scale-95 cursor-pointer"
                   >
                     <RefreshCw className="w-4 h-4" />
                     Đăng ký KS lại ({selectedIds.length})
@@ -3193,6 +3359,7 @@ export function StudentInfoClient({
             <InputAssessmentsClient
               key="general-input"
               academicYears={academicYears}
+              activeYearId={activeYearId}
               campuses={campuses}
               examBoardUsers={examBoardUsers}
               giaoVuCSUsers={giaoVuCSUsers}
@@ -3216,6 +3383,7 @@ export function StudentInfoClient({
             <InputAssessmentsClient
               key="transfer-input"
               academicYears={academicYears}
+              activeYearId={activeYearId}
               campuses={campuses}
               examBoardUsers={examBoardUsers}
               giaoVuCSUsers={giaoVuCSUsers}
@@ -3238,6 +3406,7 @@ export function StudentInfoClient({
               academicYears={academicYears}
               campuses={campuses}
               giaoVuCSUsers={giaoVuCSUsers}
+              nhomTruongUsers={nhomTruongUsers}
               grades={gradesPreschool}
               teachers={teachers}
               departments={departments}
@@ -3644,14 +3813,7 @@ export function StudentInfoClient({
                 ) : (
                   paginatedStudents.map((s) => {
                     const isChecked = selectedIds.includes(s.id);
-                    const isPending = !s.admissionResult && !s.isAbsent;
-                    const isPassedStandard =
-                      s.admissionResult === "Đạt" ||
-                      (s.admissionResult?.includes("Đạt") &&
-                        !s.admissionResult?.includes("Không") &&
-                        !s.admissionResult?.includes("cam kết"));
-                    const isCommitted = s.admissionResult?.includes("cam kết");
-                    const isProbation = s.admissionResult === "Học thử";
+                    const { isPending, isPassedStandard, isCommitted, isProbation } = classifyAdmissionOutcome(s);
 
                     const dobStr = formatDate(s.dateOfBirth);
                     const genderStr =
@@ -3768,7 +3930,7 @@ export function StudentInfoClient({
                         <td className="py-3 px-3.5">
                           {surveyPills.length > 0 ? (
                             <div className="flex flex-wrap items-center gap-1.5 text-left tabular-nums">
-                              {surveyPills.slice(0, 4).map((p) => {
+                              {(activeTab === "preschool" ? surveyPills : surveyPills.slice(0, 4)).map((p) => {
                                 const toneClass =
                                   p.tone === "emerald"
                                     ? "bg-emerald-50 text-emerald-800 border-emerald-200/80"
@@ -3789,7 +3951,7 @@ export function StudentInfoClient({
                                   </span>
                                 );
                               })}
-                              {surveyPills.length > 4 && (
+                              {activeTab !== "preschool" && surveyPills.length > 4 && (
                                 <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1]">
                                   +{surveyPills.length - 4}
                                 </span>
@@ -4287,14 +4449,7 @@ export function StudentInfoClient({
                       !!s.enrollmentClass ||
                       !!s.enrollmentClassId;
 
-                    const isPending = !s.admissionResult && !s.isAbsent;
-                    const isPassedStandard =
-                      s.admissionResult === "Đạt" ||
-                      (s.admissionResult?.includes("Đạt") &&
-                        !s.admissionResult?.includes("Không") &&
-                        !s.admissionResult?.includes("cam kết"));
-                    const isCommitted = s.admissionResult?.includes("cam kết");
-                    const isProbation = s.admissionResult === "Học thử";
+                    const { isPending, isPassedStandard, isCommitted, isProbation } = classifyAdmissionOutcome(s);
 
                     const dobStr = formatDate(s.dateOfBirth);
                     const genderStr =
@@ -4415,7 +4570,7 @@ export function StudentInfoClient({
                         <td className="py-3 px-3.5">
                           {surveyPills.length > 0 ? (
                             <div className="flex flex-wrap items-center gap-1.5 text-left tabular-nums">
-                              {surveyPills.slice(0, 4).map((p) => {
+                              {(isPreschool ? surveyPills : surveyPills.slice(0, 4)).map((p) => {
                                 const toneClass =
                                   p.tone === "emerald"
                                     ? "bg-emerald-50 text-emerald-800 border-emerald-200/80"
@@ -4436,7 +4591,7 @@ export function StudentInfoClient({
                                   </span>
                                 );
                               })}
-                              {surveyPills.length > 4 && (
+                              {!isPreschool && surveyPills.length > 4 && (
                                 <span className="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1]">
                                   +{surveyPills.length - 4}
                                 </span>
@@ -4787,7 +4942,7 @@ export function StudentInfoClient({
                 <p className="text-xs text-[#64748B] font-semibold mt-1">
                   Mã học sinh: <span className="text-[#004C97] font-bold">{formState.studentCode || "(Sẽ tự động sinh nếu trống)"}</span>
                   {formState.admissionResult && (
-                    <span className="ml-3 px-2 py-0.5 bg-[#E6F8FD] text-[#004C97] text-[10px] rounded-full border border-[#00B5E2]/30 font-black uppercase">
+                    <span className="ml-3 px-2 py-0.5 bg-[#E6F8FD] text-[#004C97] text-[11px] rounded-full border border-[#00B5E2]/30 font-black">
                       {formState.admissionResult}
                     </span>
                   )}
@@ -4886,13 +5041,13 @@ export function StudentInfoClient({
                     <div className="bg-white border border-[#D9E2EC] p-5 rounded-2xl space-y-4 shadow-sm">
                       <div className="flex items-center gap-2 pb-2 border-b border-[#D9E2EC]/60">
                         <span className="w-1.5 h-4 bg-[#004C97] inline-block rounded"></span>
-                        <h4 className="text-xs font-black text-[#1E293B] uppercase tracking-wider">Thông tin học sinh chuyển hệ</h4>
+                        <h4 className="text-xs font-black text-[#1E293B]">Thông tin học sinh chuyển hệ</h4>
                       </div>
 
                       {/* Always show Period and Batch selectors so user can edit them if needed */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div>
-                          <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Kỳ khảo sát *</label>
+                          <label className="block text-xs font-bold text-[#64748B] mb-1.5">Kỳ khảo sát *</label>
                           <select
                             required
                             value={formState.periodId}
@@ -4914,7 +5069,7 @@ export function StudentInfoClient({
                           </select>
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Đợt khảo sát</label>
+                          <label className="block text-xs font-bold text-[#64748B] mb-1.5">Đợt khảo sát</label>
                           <select
                             value={formState.batchId}
                             onChange={(e) => setFormState({ ...formState, batchId: e.target.value })}
@@ -4933,7 +5088,7 @@ export function StudentInfoClient({
                         <>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-5">
                             <div>
-                              <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Năm học *</label>
+                              <label className="block text-xs font-bold text-[#64748B] mb-1.5">Năm học *</label>
                               <select
                                 required
                                 value={transferYearId}
@@ -4954,7 +5109,7 @@ export function StudentInfoClient({
                               </select>
                             </div>
                             <div>
-                              <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Cơ sở *</label>
+                              <label className="block text-xs font-bold text-[#64748B] mb-1.5">Cơ sở *</label>
                               <select
                                 required
                                 value={transferCampusId}
@@ -4977,7 +5132,7 @@ export function StudentInfoClient({
                           
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                             <div>
-                              <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Khối</label>
+                              <label className="block text-xs font-bold text-[#64748B] mb-1.5">Khối</label>
                               <select
                                 value={transferGradeId}
                                 onChange={(e) => {
@@ -4995,7 +5150,7 @@ export function StudentInfoClient({
                               </select>
                             </div>
                             <div>
-                              <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Lớp học *</label>
+                              <label className="block text-xs font-bold text-[#64748B] mb-1.5">Lớp học *</label>
                               <select
                                 required
                                 disabled={!transferCampusId || !transferYearId}
@@ -5017,7 +5172,7 @@ export function StudentInfoClient({
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                             <div>
-                              <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Hệ đang học</label>
+                              <label className="block text-xs font-bold text-[#64748B] mb-1.5">Hệ đang học</label>
                               <input
                                 type="text"
                                 readOnly
@@ -5026,7 +5181,7 @@ export function StudentInfoClient({
                               />
                             </div>
                             <div>
-                              <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Hệ chuyển *</label>
+                              <label className="block text-xs font-bold text-[#64748B] mb-1.5">Hệ chuyển *</label>
                               <select
                                 required
                                 value={targetSystem}
@@ -5043,7 +5198,7 @@ export function StudentInfoClient({
 
                           {/* Student Checklist Selection */}
                           <div className="space-y-3 pt-2">
-                            <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider">Danh sách Học sinh *</label>
+                            <label className="block text-xs font-bold text-[#64748B]">Danh sách Học sinh *</label>
                             <div className="border border-[#D9E2EC] rounded-2xl bg-white overflow-hidden shadow-sm">
                               <div className="p-3 bg-slate-50 border-b border-[#D9E2EC] flex justify-between items-center gap-4">
                                 <input
@@ -5107,7 +5262,7 @@ export function StudentInfoClient({
                                           />
                                           <div className="text-left">
                                             <div className={`text-xs font-bold ${isChecked ? 'text-[#004C97]' : 'text-slate-700'}`}>{s.studentName}</div>
-                                            <div className="text-[10px] text-slate-400 font-semibold uppercase mt-0.5">{s.studentCode}</div>
+                                            <div className="text-[11px] text-slate-400 font-semibold mt-0.5">{s.studentCode}</div>
                                           </div>
                                         </label>
                                       );
@@ -5128,7 +5283,7 @@ export function StudentInfoClient({
                         <>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                             <div>
-                              <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Học sinh</label>
+                              <label className="block text-xs font-bold text-[#64748B] mb-1.5">Học sinh</label>
                               <input
                                 type="text"
                                 readOnly
@@ -5137,7 +5292,7 @@ export function StudentInfoClient({
                               />
                             </div>
                             <div>
-                              <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Lớp / Cơ sở</label>
+                              <label className="block text-xs font-bold text-[#64748B] mb-1.5">Lớp / Cơ sở</label>
                               <input
                                 type="text"
                                 readOnly
@@ -5149,7 +5304,7 @@ export function StudentInfoClient({
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                             <div>
-                              <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Hệ đang học *</label>
+                              <label className="block text-xs font-bold text-[#64748B] mb-1.5">Hệ đang học *</label>
                               <select
                                 required
                                 value={formState.surveySystem}
@@ -5163,7 +5318,7 @@ export function StudentInfoClient({
                               </select>
                             </div>
                             <div>
-                              <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Hệ chuyển *</label>
+                              <label className="block text-xs font-bold text-[#64748B] mb-1.5">Hệ chuyển *</label>
                               <select
                                 required
                                 value={formState.surveyFormType}
@@ -5189,12 +5344,12 @@ export function StudentInfoClient({
                     <div className="bg-white border border-[#D9E2EC] p-5 rounded-2xl space-y-4 shadow-sm">
                       <div className="flex items-center gap-2 pb-2 border-b border-[#D9E2EC]/60">
                         <span className="w-1.5 h-4 bg-[#004C97] inline-block rounded"></span>
-                        <h4 className="text-xs font-black text-[#1E293B] uppercase tracking-wider">Thông tin cá nhân học sinh</h4>
+                        <h4 className="text-xs font-black text-[#1E293B]">Thông tin cá nhân học sinh</h4>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div>
-                          <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Mã học sinh *</label>
+                          <label className="block text-xs font-bold text-[#64748B] mb-1.5">Mã học sinh *</label>
                           <div className="flex gap-2">
                             <input
                               required
@@ -5230,7 +5385,7 @@ export function StudentInfoClient({
                         </div>
 
                         <div>
-                          <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Họ và Tên *</label>
+                          <label className="block text-xs font-bold text-[#64748B] mb-1.5">Họ và Tên *</label>
                           <input
                             required
                             type="text"
@@ -5254,10 +5409,9 @@ export function StudentInfoClient({
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div>
-                          <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Ngày sinh *</label>
-                          <input
+                          <label className="block text-xs font-bold text-[#64748B] mb-1.5">Ngày sinh *</label>
+                          <DateInput
                             required
-                            type="date"
                             value={formState.dateOfBirth}
                             onChange={(e) => {
                               setFormState({ ...formState, dateOfBirth: e.target.value });
@@ -5276,7 +5430,7 @@ export function StudentInfoClient({
 
                         <div className="grid grid-cols-2 gap-4">
                           <div>
-                            <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Giới tính *</label>
+                            <label className="block text-xs font-bold text-[#64748B] mb-1.5">Giới tính *</label>
                             <select
                               value={formState.gender}
                               onChange={(e) => setFormState({ ...formState, gender: e.target.value })}
@@ -5288,7 +5442,7 @@ export function StudentInfoClient({
                           </div>
 
                           <div>
-                            <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Khối *</label>
+                            <label className="block text-xs font-bold text-[#64748B] mb-1.5">Khối *</label>
                             <select
                               required
                               value={formState.grade}
@@ -5325,12 +5479,12 @@ export function StudentInfoClient({
                     <div className="bg-white border border-[#D9E2EC] p-5 rounded-2xl space-y-4 shadow-sm">
                       <div className="flex items-center gap-2 pb-2 border-b border-[#D9E2EC]/60">
                         <span className="w-1.5 h-4 bg-[#004C97] inline-block rounded"></span>
-                        <h4 className="text-xs font-black text-[#1E293B] uppercase tracking-wider">Thông tin hành chính tuyển sinh</h4>
+                        <h4 className="text-xs font-black text-[#1E293B]">Thông tin hành chính tuyển sinh</h4>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div>
-                          <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Năm tuyển sinh</label>
+                          <label className="block text-xs font-bold text-[#64748B] mb-1.5">Năm tuyển sinh</label>
                           <select
                             disabled
                             value={activeYearId}
@@ -5341,7 +5495,7 @@ export function StudentInfoClient({
                         </div>
 
                         <div>
-                          <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Học kỳ / Năm học</label>
+                          <label className="block text-xs font-bold text-[#64748B] mb-1.5">Học kỳ / Năm học</label>
                           <select
                             value={formState.hocKy}
                             onChange={(e) => setFormState({ ...formState, hocKy: e.target.value })}
@@ -5357,7 +5511,7 @@ export function StudentInfoClient({
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div>
-                          <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Kỳ khảo sát *</label>
+                          <label className="block text-xs font-bold text-[#64748B] mb-1.5">Kỳ khảo sát *</label>
                           <select
                             required
                             value={formState.periodId}
@@ -5388,7 +5542,7 @@ export function StudentInfoClient({
                         </div>
 
                         <div>
-                          <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Đợt khảo sát *</label>
+                          <label className="block text-xs font-bold text-[#64748B] mb-1.5">Đợt khảo sát *</label>
                           <select
                             value={formState.batchId}
                             onChange={(e) => setFormState({ ...formState, batchId: e.target.value })}
@@ -5404,7 +5558,7 @@ export function StudentInfoClient({
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div>
-                          <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Hệ khảo sát</label>
+                          <label className="block text-xs font-bold text-[#64748B] mb-1.5">Hệ khảo sát</label>
                           <select
                             value={formState.surveyFormType}
                             onChange={(e) => setFormState({ ...formState, surveyFormType: e.target.value })}
@@ -5426,7 +5580,7 @@ export function StudentInfoClient({
                         {activeTab !== "preschool" && (
                           <div className="grid grid-cols-2 gap-4">
                             <div>
-                              <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Diện Khảo sát</label>
+                              <label className="block text-xs font-bold text-[#64748B] mb-1.5">Diện Khảo sát</label>
                               <select
                                 value={formState.admissionCriteria}
                                 onChange={(e) => setFormState({ ...formState, admissionCriteria: e.target.value })}
@@ -5439,7 +5593,7 @@ export function StudentInfoClient({
                               </select>
                             </div>
                             <div>
-                              <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Hình thức KS</label>
+                              <label className="block text-xs font-bold text-[#64748B] mb-1.5">Hình thức KS</label>
                               <select
                                 value={formState.surveySystem}
                                 onChange={(e) => setFormState({ ...formState, surveySystem: e.target.value })}
@@ -5464,12 +5618,12 @@ export function StudentInfoClient({
                     <div className="bg-white border border-[#D9E2EC] p-5 rounded-2xl space-y-4 shadow-sm">
                       <div className="flex items-center gap-2 pb-2 border-b border-[#D9E2EC]/60">
                         <span className="w-1.5 h-4 bg-[#004C97] inline-block rounded"></span>
-                        <h4 className="text-xs font-black text-[#1E293B] uppercase tracking-wider">Hồ sơ & Học bạ học tập</h4>
+                        <h4 className="text-xs font-black text-[#1E293B]">Hồ sơ & Học bạ học tập</h4>
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div>
-                          <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Hồ sơ/Bảng điểm</label>
+                          <label className="block text-xs font-bold text-[#64748B] mb-1.5">Hồ sơ/Bảng điểm</label>
                           <select
                             value={formState.hoSoCtQuocTe}
                             onChange={(e) => setFormState({ ...formState, hoSoCtQuocTe: e.target.value })}
@@ -5485,7 +5639,7 @@ export function StudentInfoClient({
                         {activeTab !== "preschool" && (
                           <div className="space-y-4">
                             <div>
-                              <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Kết quả Rèn luyện</label>
+                              <label className="block text-xs font-bold text-[#64748B] mb-1.5">Kết quả Rèn luyện</label>
                               <select
                                 value={formState.kqRenLuyen}
                                 onChange={(e) => setFormState({ ...formState, kqRenLuyen: e.target.value })}
@@ -5526,7 +5680,7 @@ export function StudentInfoClient({
 
                       {activeTab !== "preschool" && (
                         <div>
-                          <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Học bạ tiểu học / THCS</label>
+                          <label className="block text-xs font-bold text-[#64748B] mb-1.5">Học bạ tiểu học / THCS</label>
                           <textarea
                             value={formState.kqgdTieuHoc}
                             onChange={(e) => setFormState({ ...formState, kqgdTieuHoc: e.target.value })}
@@ -5538,7 +5692,7 @@ export function StudentInfoClient({
                       )}
 
                       <div className="space-y-3">
-                        <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider">Đối tượng tuyển sinh</label>
+                        <label className="block text-xs font-bold text-[#64748B]">Đối tượng tuyển sinh</label>
                         <span className="text-[11px] font-semibold text-[#64748B] block mt-0.5">Chọn 1 đối tượng tuyển sinh:</span>
                         <div className="flex flex-wrap gap-2">
                           {configs.filter(c => c.categoryType === "DOI_TUONG_TS" && !c.name.toLowerCase().includes("home")).map(c => {
@@ -5579,13 +5733,13 @@ export function StudentInfoClient({
                         <div className="mt-4 p-5 bg-[#F8FAFC] border border-[#D9E2EC] rounded-2xl space-y-4 animate-in slide-in-from-top-2 duration-200">
                           <div className="flex items-center gap-2 pb-2 border-b border-[#D9E2EC]/60">
                             <span className="w-1.5 h-4 bg-[#00B5E2] inline-block rounded"></span>
-                            <h4 className="text-xs font-black text-[#004C97] uppercase tracking-wider">Thông tin trường học cũ ({selectedLocationType})</h4>
+                            <h4 className="text-xs font-black text-[#004C97]">Thông tin trường học cũ ({selectedLocationType})</h4>
                           </div>
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                             {selectedLocationType === "Nội tỉnh" && (
                               <div className="col-span-2 md:col-span-1">
-                                <label className="block text-[10px] font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Tỉnh / Thành phố *</label>
+                                <label className="block text-[11px] font-bold text-[#64748B] mb-1.5">Tỉnh / Thành phố *</label>
                                 <input
                                   readOnly
                                   type="text"
@@ -5597,7 +5751,7 @@ export function StudentInfoClient({
 
                             {selectedLocationType === "Ngoại tỉnh" && (
                               <div className="col-span-2 md:col-span-1">
-                                <label className="block text-[10px] font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Tỉnh / Thành phố *</label>
+                                <label className="block text-[11px] font-bold text-[#64748B] mb-1.5">Tỉnh / Thành phố *</label>
                                 <select value={selectedProvince}
                                   onChange={(e) => setSelectedProvince(e.target.value)}
                                   className="h-10 w-full px-3 py-2 bg-white border border-[#D9E2EC] text-[#1E293B] text-xs sm:text-sm font-semibold rounded-xl outline-none focus:border-[#00B5E2] focus:ring-4 focus:ring-[#00B5E2]/10 cursor-pointer leading-normal"
@@ -5612,7 +5766,7 @@ export function StudentInfoClient({
 
                             {selectedLocationType === "Nước ngoài" && (
                               <div className="col-span-2 md:col-span-1">
-                                <label className="block text-[10px] font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Quốc gia *</label>
+                                <label className="block text-[11px] font-bold text-[#64748B] mb-1.5">Quốc gia *</label>
                                 <select value={selectedCountry}
                                   onChange={(e) => setSelectedCountry(e.target.value)}
                                   className="h-10 w-full px-3 py-2 bg-white border border-[#D9E2EC] text-[#1E293B] text-xs sm:text-sm font-semibold rounded-xl outline-none focus:border-[#00B5E2] focus:ring-4 focus:ring-[#00B5E2]/10 cursor-pointer leading-normal"
@@ -5628,7 +5782,7 @@ export function StudentInfoClient({
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                             <div>
-                              <label className="block text-[10px] font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Tên trường học cũ *</label>
+                              <label className="block text-[11px] font-bold text-[#64748B] mb-1.5">Tên trường học cũ *</label>
                               {(selectedLocationType === "Nội tỉnh" || selectedProvince === "Thành phố Đà Nẵng" || selectedProvince.includes("Đà Nẵng")) ? (
                                 <div className="space-y-2">
                                   <select
@@ -5680,7 +5834,7 @@ export function StudentInfoClient({
                             </div>
 
                             <div>
-                              <label className="block text-[10px] font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Loại hình trường *</label>
+                              <label className="block text-[11px] font-bold text-[#64748B] mb-1.5">Loại hình trường *</label>
                               <select value={schoolTypeInput}
                                 onChange={(e) => setSchoolTypeInput(e.target.value)}
                                 className="h-10 w-full px-3 py-2 bg-white border border-[#D9E2EC] text-[#1E293B] text-xs sm:text-sm font-semibold rounded-xl outline-none focus:border-[#00B5E2] focus:ring-4 focus:ring-[#00B5E2]/10 cursor-pointer leading-normal"
@@ -5704,11 +5858,11 @@ export function StudentInfoClient({
                       <div className="bg-white border border-[#D9E2EC] p-5 rounded-2xl space-y-4 shadow-sm">
                         <div className="flex items-center gap-2 pb-2 border-b border-[#D9E2EC]/60">
                           <span className="w-1.5 h-4 bg-[#004C97] inline-block rounded"></span>
-                          <h4 className="text-xs font-black text-[#1E293B] uppercase tracking-wider">Đánh giá phát triển mầm non</h4>
+                          <h4 className="text-xs font-black text-[#1E293B]">Đánh giá phát triển mầm non</h4>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                           <div>
-                            <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Nhận xét chuyên môn</label>
+                            <label className="block text-xs font-bold text-[#64748B] mb-1.5">Nhận xét chuyên môn</label>
                             <textarea
                               value={formState.devProfessionalComment}
                               onChange={(e) => setFormState({ ...formState, devProfessionalComment: e.target.value })}
@@ -5717,7 +5871,7 @@ export function StudentInfoClient({
                             />
                           </div>
                           <div>
-                            <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Nhận xét tâm lý</label>
+                            <label className="block text-xs font-bold text-[#64748B] mb-1.5">Nhận xét tâm lý</label>
                             <textarea
                               value={formState.devPsychologyComment}
                               onChange={(e) => setFormState({ ...formState, devPsychologyComment: e.target.value })}
@@ -5728,7 +5882,7 @@ export function StudentInfoClient({
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                           <div>
-                            <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Ghi chú quan trọng</label>
+                            <label className="block text-xs font-bold text-[#64748B] mb-1.5">Ghi chú quan trọng</label>
                             <input
                               type="text"
                               value={formState.devImportantNote}
@@ -5738,7 +5892,7 @@ export function StudentInfoClient({
                             />
                           </div>
                           <div>
-                            <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Đánh giá chung</label>
+                            <label className="block text-xs font-bold text-[#64748B] mb-1.5">Đánh giá chung</label>
                             <input
                               type="text"
                               value={formState.devAssessmentResult}
@@ -5759,11 +5913,11 @@ export function StudentInfoClient({
                     <div className="bg-[#E6F8FD]/45 border border-[#00B5E2]/30 p-5 rounded-2xl space-y-4 shadow-sm">
                       <div className="flex items-center gap-2 pb-2 border-b border-[#00B5E2]/20">
                         <span className="w-1.5 h-4 bg-[#004C97] inline-block rounded"></span>
-                        <h4 className="text-xs font-black text-[#004C97] uppercase tracking-wider">Xét duyệt & Ý kiến chỉ đạo của Giám đốc</h4>
+                        <h4 className="text-xs font-black text-[#004C97]">Xét duyệt & Ý kiến chỉ đạo của Giám đốc</h4>
                       </div>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <div>
-                          <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Kết quả xét duyệt tuyển sinh</label>
+                          <label className="block text-xs font-bold text-[#64748B] mb-1.5">Kết quả xét duyệt tuyển sinh</label>
                           <select
                             value={formState.admissionResult}
                             onChange={(e) => setFormState({ ...formState, admissionResult: e.target.value })}
@@ -5792,7 +5946,7 @@ export function StudentInfoClient({
                           </select>
                         </div>
                         <div>
-                          <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Giám đốc tuyển sinh ký duyệt</label>
+                          <label className="block text-xs font-bold text-[#64748B] mb-1.5">Giám đốc tuyển sinh ký duyệt</label>
                           <input
                             type="text"
                             value={formState.signatureName}
@@ -5804,7 +5958,7 @@ export function StudentInfoClient({
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-[#64748B] uppercase tracking-wider mb-1.5">Ý kiến chỉ đạo / Ghi chú của Giám đốc</label>
+                        <label className="block text-xs font-bold text-[#64748B] mb-1.5">Ý kiến chỉ đạo / Ghi chú của Giám đốc</label>
                         <textarea
                           value={formState.directorNote}
                           onChange={(e) => setFormState({ ...formState, directorNote: e.target.value })}
@@ -5847,7 +6001,7 @@ export function StudentInfoClient({
             <div className="p-6 flex justify-between items-center text-xs font-semibold">
               <div>
                 <h3 className="text-lg font-black text-slate-800">Nhập học sinh từ Excel</h3>
-                <p className="text-xs text-slate-400 font-bold uppercase mt-0.5 tracking-wider">
+                <p className="text-xs text-slate-400 font-bold mt-0.5">
                   Phân hệ {activeTab === "preschool" ? "Mầm non" : activeTab === "transfer" ? "Chuyển hệ K-12" : "Phổ thông K-12"}
                 </p>
               </div>
@@ -5862,7 +6016,7 @@ export function StudentInfoClient({
             <div className="p-6 space-y-4">
               {/* Target Period selection */}
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Kỳ khảo sát nhập vào *</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Kỳ khảo sát nhập vào *</label>
                 <select
                   value={importPeriodId}
                   onChange={(e) => setImportPeriodId(e.target.value)}
@@ -5876,7 +6030,7 @@ export function StudentInfoClient({
 
               {/* Target Batch selection */}
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Đợt khảo sát nhập vào</label>
+                <label className="block text-xs font-bold text-slate-500 mb-1">Đợt khảo sát nhập vào</label>
                 <select
                   value={importBatchId}
                   onChange={(e) => setImportBatchId(e.target.value)}
@@ -6698,7 +6852,7 @@ export function StudentInfoClient({
                                 <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-teal-100">
                                   <div className="flex items-center gap-2">
                                     <BookOpen className="w-4 h-4 text-[#00A19A]" />
-                                    <span className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                                    <span className="text-xs font-black text-slate-800">
                                       Điểm các môn trong kết quả học tập đầu vào (Học bạ)
                                     </span>
                                   </div>
@@ -6723,7 +6877,7 @@ export function StudentInfoClient({
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 mt-4">
                                   {/* Toán */}
                                   <div className="bg-white p-3.5 rounded-xl border border-teal-100/90 text-center shadow-2xs hover:shadow-xs transition-shadow">
-                                    <div className="text-[10px] font-bold text-teal-700 uppercase tracking-wider mb-1.5 flex items-center justify-center gap-1">
+                                    <div className="text-[11px] font-bold text-teal-700 mb-1.5 flex items-center justify-center gap-1">
                                       <Calculator className="w-3.5 h-3.5 text-[#00A19A]" />
                                       Toán
                                     </div>
@@ -6735,7 +6889,7 @@ export function StudentInfoClient({
 
                                   {/* Tiếng Việt / Ngữ Văn */}
                                   <div className="bg-white p-3.5 rounded-xl border border-teal-100/90 text-center shadow-2xs hover:shadow-xs transition-shadow">
-                                    <div className="text-[10px] font-bold text-teal-800 uppercase tracking-wider mb-1.5 flex items-center justify-center gap-1">
+                                    <div className="text-[11px] font-bold text-teal-800 mb-1.5 flex items-center justify-center gap-1">
                                       <BookOpen className="w-3.5 h-3.5 text-teal-800" />
                                       Tiếng Việt / Văn
                                     </div>
@@ -6747,7 +6901,7 @@ export function StudentInfoClient({
 
                                   {/* Tiếng Anh */}
                                   <div className="bg-white p-3.5 rounded-xl border border-sky-100/90 text-center shadow-2xs hover:shadow-xs transition-shadow">
-                                    <div className="text-[10px] font-bold text-sky-700 uppercase tracking-wider mb-1.5 flex items-center justify-center gap-1">
+                                    <div className="text-[11px] font-bold text-sky-700 mb-1.5 flex items-center justify-center gap-1">
                                       <PenTool className="w-3.5 h-3.5 text-sky-600" />
                                       Tiếng Anh
                                     </div>
@@ -6759,7 +6913,7 @@ export function StudentInfoClient({
 
                                   {/* Tổ hợp / Môn khác */}
                                   <div className="bg-white p-3.5 rounded-xl border border-teal-100/90 text-center shadow-2xs hover:shadow-xs transition-shadow flex flex-col justify-between">
-                                    <div className="text-[10px] font-bold text-teal-800 uppercase tracking-wider mb-1.5 flex items-center justify-center gap-1">
+                                    <div className="text-[11px] font-bold text-teal-800 mb-1.5 flex items-center justify-center gap-1">
                                       <Sparkles className="w-3.5 h-3.5 text-teal-800" />
                                       Tổ hợp / Môn khác
                                     </div>
@@ -6784,7 +6938,7 @@ export function StudentInfoClient({
                                 {/* File đính kèm học bạ nếu có */}
                                 {academicDetails.attachments && academicDetails.attachments.length > 0 && (
                                   <div className="mt-3.5 pt-3 border-t border-teal-100/80">
-                                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-2">
+                                    <span className="text-[11px] font-bold text-slate-500 block mb-2">
                                       Tập tin học bạ / Bảng điểm scan đính kèm ({academicDetails.attachments.length})
                                     </span>
                                     <div className="flex flex-wrap gap-2">
@@ -6808,41 +6962,41 @@ export function StudentInfoClient({
 
                               {/* 2. Additional Academic Records */}
                               <div>
-                                <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+                                <h4 className="text-xs font-bold text-slate-400 mb-3 flex items-center gap-1.5">
                                   <FileText className="w-4 h-4 text-[#00A19A]" />
                                   Chi tiết Hồ sơ học sinh
                                 </h4>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                                   <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl md:col-span-3">
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Học bạ tiểu học / THCS</label>
+                                    <label className="block text-[11px] font-bold text-slate-400">Học bạ tiểu học / THCS</label>
                                     <span className="text-xs font-semibold text-slate-700 mt-1 block leading-relaxed whitespace-pre-wrap">{selectedStudent.kqgdTieuHoc || "-"}</span>
                                   </div>
                                   <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tóm tắt KQ học tập</label>
+                                    <label className="block text-[11px] font-bold text-slate-400">Tóm tắt KQ học tập</label>
                                     <span className="text-xs font-semibold text-slate-700 mt-1 block" title={academicRec.summaryText || selectedStudent.kqHocTap || ""}>
                                       {academicRec.summaryText || selectedStudent.kqHocTap || "-"}
                                     </span>
                                   </div>
                                   <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Kết quả rèn luyện</label>
+                                    <label className="block text-[11px] font-bold text-slate-400">Kết quả rèn luyện</label>
                                     <span className="text-xs font-semibold text-slate-700 mt-1 block">{selectedStudent.kqRenLuyen || "-"}</span>
                                   </div>
                                   <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hồ sơ / Bảng điểm khác</label>
+                                    <label className="block text-[11px] font-bold text-slate-400">Hồ sơ / Bảng điểm khác</label>
                                     <span className="text-xs font-semibold text-slate-700 mt-1 block leading-relaxed">{selectedStudent.hoSoCtQuocTe || "-"}</span>
                                   </div>
                                   <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Học kỳ / Năm tuyển sinh</label>
+                                    <label className="block text-[11px] font-bold text-slate-400">Học kỳ / Năm tuyển sinh</label>
                                     <span className="text-xs font-semibold text-slate-700 mt-1 block">{selectedStudent.hocKy || "-"}</span>
                                   </div>
                                   <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Đối tượng tuyển sinh</label>
+                                    <label className="block text-[11px] font-bold text-slate-400">Đối tượng tuyển sinh</label>
                                     <span className="text-xs font-semibold text-slate-700 mt-1 block">{selectedStudent.targetType || "-"}</span>
                                   </div>
 
                                   {selectedStudent.oldSchoolName && (
                                     <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl md:col-span-3">
-                                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Trường học cũ & Địa chỉ</label>
+                                      <label className="block text-[11px] font-bold text-slate-400">Trường học cũ & Địa chỉ</label>
                                       <div className="text-xs font-semibold text-slate-700 mt-1.5 space-y-1.5">
                                         <div><span className="text-slate-400">Tên trường cũ:</span> {selectedStudent.oldSchoolName} ({selectedStudent.oldSchoolType})</div>
                                         {selectedStudent.targetType === "Nội tỉnh" && (
@@ -6870,18 +7024,18 @@ export function StudentInfoClient({
                     {detailsSubTab === "results" && (
                       <div className="space-y-6 animate-in fade-in duration-200">
                         <div>
-                          <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+                          <h4 className="text-xs font-bold text-slate-400 mb-3 flex items-center gap-1.5">
                             <Award className="w-4 h-4 text-[#00A19A]" />
                             Đánh giá năng lực phát triển mầm non
                           </h4>
                           
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Đánh giá chuyên môn</label>
+                              <label className="block text-[11px] font-bold text-slate-400 mb-1">Đánh giá chuyên môn</label>
                               <p className="text-xs text-slate-750 font-semibold leading-relaxed">{selectedStudent.devProfessionalComment || "Chưa có nhận xét chuyên môn."}</p>
                             </div>
                             <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Đánh giá tâm lý</label>
+                              <label className="block text-[11px] font-bold text-slate-400 mb-1">Đánh giá tâm lý</label>
                               <p className="text-xs text-slate-750 font-semibold leading-relaxed">{selectedStudent.devPsychologyComment || "Chưa có nhận xét tâm lý."}</p>
                             </div>
                           </div>
@@ -6889,7 +7043,7 @@ export function StudentInfoClient({
 
                         {/* Criteria score results */}
                         <div className="bg-slate-50 border border-slate-200 p-5 rounded-2xl">
-                          <label className="block text-[10.5px] font-black text-slate-650 uppercase tracking-wider mb-3">Kết quả chi tiết các tiêu chí mầm non</label>
+                          <label className="block text-[10.5px] font-black text-slate-650 mb-3">Kết quả chi tiết các tiêu chí mầm non</label>
                           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
                             {renderInputDevScores()}
                           </div>
@@ -6897,7 +7051,7 @@ export function StudentInfoClient({
 
                         {/* Nhật ký phê duyệt của BGH Mầm non và GĐCS */}
                         <div className="bg-slate-50 border border-slate-200 p-5 rounded-2xl space-y-4">
-                          <label className="block text-[10.5px] font-black text-slate-650 uppercase tracking-wider border-b border-slate-200 pb-2">Nhật ký phê duyệt kết quả khảo sát</label>
+                          <label className="block text-[10.5px] font-black text-slate-650 border-b border-slate-200 pb-2">Nhật ký phê duyệt kết quả khảo sát</label>
                           <div className="space-y-4 divide-y divide-slate-200">
                             {/* Row 1: BGH Mầm non */}
                             <div className="pt-0 text-xs text-slate-650 leading-relaxed font-semibold">
@@ -6944,41 +7098,41 @@ export function StudentInfoClient({
 
                     {detailsSubTab === "admin" && (
                       <div className="space-y-4 animate-in fade-in duration-200">
-                        <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+                        <h4 className="text-xs font-bold text-slate-400 mb-3 flex items-center gap-1.5">
                           <Info className="w-4 h-4 text-[#00A19A]" />
                           Thông tin hành chính tuyển sinh
                         </h4>
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                           <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                            <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Khối học</label>
+                            <label className="block text-[11px] font-bold text-slate-400">Khối học</label>
                             <span className="text-xs font-black text-slate-700 mt-1 block">{selectedStudent.grade || "-"}</span>
                           </div>
                           <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                            <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Kỳ khảo sát</label>
+                            <label className="block text-[11px] font-bold text-slate-400">Kỳ khảo sát</label>
                             <span className="text-xs font-black text-slate-700 mt-1 block">{selectedStudent.period?.name || "-"}</span>
                           </div>
                           <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                            <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Đợt khảo sát</label>
+                            <label className="block text-[11px] font-bold text-slate-400">Đợt khảo sát</label>
                             <span className="text-xs font-black text-slate-700 mt-1 block break-all">{cleanBatchName(selectedStudent.batch?.name)}</span>
                           </div>
                           <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                            <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hệ đào tạo</label>
+                            <label className="block text-[11px] font-bold text-slate-400">Hệ đào tạo</label>
                             <span className="text-xs font-black text-slate-700 mt-1 block">{selectedStudent.surveySystem || "-"}</span>
                           </div>
                           <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                            <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Cơ sở dự tuyển</label>
+                            <label className="block text-[11px] font-bold text-slate-400">Cơ sở dự tuyển</label>
                             <span className="text-xs font-black text-slate-700 mt-1 block">{selectedStudent.admissionCampus || "-"}</span>
                           </div>
                           <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                            <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">GV phụ trách khảo sát</label>
+                            <label className="block text-[11px] font-bold text-slate-400">GV phụ trách khảo sát</label>
                             <span className="text-xs font-semibold text-slate-700 mt-1 block leading-relaxed">{getAssignedTeachersText()}</span>
                           </div>
                           <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl md:col-span-2">
-                            <label className="block text-[10px] font-bold text-[#E11D48] uppercase tracking-wider">Ghi chú quan trọng</label>
+                            <label className="block text-[11px] font-bold text-[#E11D48]">Ghi chú quan trọng</label>
                             <p className="text-xs font-bold text-rose-600 mt-1.5 leading-relaxed bg-rose-50/50 p-2.5 rounded-lg border border-rose-100">{selectedStudent.devImportantNote || "-"}</p>
                           </div>
                           <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl">
-                            <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Kết quả đánh giá chung</label>
+                            <label className="block text-[11px] font-bold text-slate-400">Kết quả đánh giá chung</label>
                             <span className="text-xs font-bold text-slate-800 mt-1 block">{selectedStudent.devAssessmentResult || "-"}</span>
                           </div>
                         </div>
@@ -6990,25 +7144,25 @@ export function StudentInfoClient({
                         {/* Section: Học thử */}
                         {(selectedStudent.probationaryPeriod || selectedStudent.probationaryClass || selectedStudent.probationaryTeacher || selectedStudent.probationaryResult) && (
                           <div>
-                            <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+                            <h4 className="text-xs font-bold text-slate-400 mb-3 flex items-center gap-1.5">
                               <FileText className="w-4 h-4 text-[#00A19A]" />
                               Thông tin đánh giá học thử
                             </h4>
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-slate-50 border border-slate-200 p-4 rounded-2xl">
                               <div>
-                                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Thời gian học thử</label>
+                                <label className="block text-[11px] font-bold text-slate-400">Thời gian học thử</label>
                                 <span className="text-xs font-semibold text-slate-700 mt-1 block">{selectedStudent.probationaryPeriod || "-"}</span>
                               </div>
                               <div>
-                                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Lớp học thử</label>
+                                <label className="block text-[11px] font-bold text-slate-400">Lớp học thử</label>
                                 <span className="text-xs font-semibold text-slate-700 mt-1 block">{selectedStudent.probationaryClass || "-"}</span>
                               </div>
                               <div>
-                                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Giáo viên phụ trách</label>
+                                <label className="block text-[11px] font-bold text-slate-400">Giáo viên phụ trách</label>
                                 <span className="text-xs font-semibold text-slate-700 mt-1 block">{selectedStudent.probationaryTeacher || "-"}</span>
                               </div>
                               <div>
-                                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Kết quả học thử</label>
+                                <label className="block text-[11px] font-bold text-slate-400">Kết quả học thử</label>
                                 <span className="text-xs font-black text-teal-800 mt-1 block">
                                   {selectedStudent.probationaryResult === "DAT" ? "ĐẠT" : selectedStudent.probationaryResult === "CHUA_DAT" ? "CHƯA ĐẠT" : selectedStudent.probationaryResult || "-"}
                                 </span>
@@ -7017,7 +7171,7 @@ export function StudentInfoClient({
                             
                             {selectedStudent.probationaryScoreText && (
                               <div className="bg-slate-50 border border-slate-200 p-5 rounded-2xl mt-4">
-                                <label className="block text-[10.5px] font-black text-slate-650 uppercase tracking-wider mb-3">Chi tiết điểm đánh giá học thử</label>
+                                <label className="block text-[10.5px] font-black text-slate-650 mb-3">Chi tiết điểm đánh giá học thử</label>
                                 <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-sm">
                                   {renderProbationaryScores()}
                                 </div>
@@ -7025,13 +7179,13 @@ export function StudentInfoClient({
                             )}
 
                             <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl mt-4">
-                              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Nhận xét chi tiết học thử</label>
+                              <label className="block text-[11px] font-bold text-slate-400">Nhận xét chi tiết học thử</label>
                               <p className="text-xs text-slate-750 mt-1.5 font-medium leading-relaxed">{selectedStudent.probationaryComment || "Chưa có nhận xét."}</p>
                             </div>
 
                             {/* Approval log of Preschool BGH */}
                             <div className="bg-slate-50 border border-slate-200 p-4 rounded-xl mt-4">
-                              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2.5">Nhật ký Ban Giám hiệu Mầm non Phê duyệt học thử</label>
+                              <label className="block text-[11px] font-bold text-slate-400 mb-2.5">Nhật ký Ban Giám hiệu Mầm non Phê duyệt học thử</label>
                               {(() => {
                                 let logs = [];
                                 if (selectedStudent.probationaryBghLog) {
@@ -7067,27 +7221,27 @@ export function StudentInfoClient({
 
                         {/* Section: Final Approval Result */}
                         <div className="border-t border-slate-200 pt-6">
-                          <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+                          <h4 className="text-xs font-bold text-slate-400 mb-3 flex items-center gap-1.5">
                             <Award className="w-4 h-4 text-[#00A19A]" />
                             Quyết định tuyển sinh chung cuộc của Ban Giám Hiệu
                           </h4>
                           <div className="bg-slate-50 border border-slate-200 p-5 rounded-2xl space-y-4">
                             <div className="flex flex-wrap items-center gap-6">
                               <div>
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Kết quả chung cuộc</span>
+                                <span className="text-[11px] font-bold text-slate-400 block">Kết quả chung cuộc</span>
                                 <span className={`px-3 py-1 rounded-full text-xs font-extrabold inline-block border mt-1.5 ${getResultBadgeClass(selectedStudent.admissionResult)}`}>
                                   {selectedStudent.admissionResult || "Chưa duyệt kết quả tuyển sinh"}
                                 </span>
                               </div>
                               {selectedStudent.signatureName && (
                                 <div>
-                                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Người ký duyệt</span>
+                                  <span className="text-[11px] font-bold text-slate-400 block">Người ký duyệt</span>
                                   <span className="text-sm font-bold text-slate-700 block mt-1.5">{selectedStudent.signatureName}</span>
                                 </div>
                               )}
                             </div>
                             <div>
-                              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Ý kiến chỉ đạo / Ghi chú của Giám đốc</span>
+                              <span className="text-[11px] font-bold text-slate-400 block">Ý kiến chỉ đạo / Ghi chú của Giám đốc</span>
                               <p className="text-xs font-semibold text-slate-800 bg-white p-3.5 rounded-xl border border-slate-200 mt-2 min-h-[4rem] leading-relaxed">
                                 {selectedStudent.directorNote || "Chưa có ghi chú chỉ đạo."}
                               </p>
@@ -7137,7 +7291,7 @@ export function StudentInfoClient({
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-800">Đăng ký Khảo sát lại</h3>
-                  <p className="text-[11px] text-slate-400 font-bold uppercase mt-0.5 tracking-wider">
+                  <p className="text-[11px] text-slate-400 font-bold mt-0.5">
                     Học sinh: <span className="text-[#00A19A]">{retestStudent.fullName}</span>
                   </p>
                 </div>
@@ -7159,7 +7313,7 @@ export function StudentInfoClient({
 
               {/* Target Period selection */}
               <div>
-                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-slate-600 mb-1.5">
                   Kỳ khảo sát mới <span className="text-rose-500">*</span>
                 </label>
                 <select
@@ -7180,7 +7334,7 @@ export function StudentInfoClient({
               {/* Target Batch selection */}
               {retestPeriodId && (
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">Đợt khảo sát mới</label>
+                  <label className="block text-xs font-bold text-slate-600 mb-1.5">Đợt khảo sát mới</label>
                   <select
                     value={retestBatchId}
                     onChange={(e) => setRetestBatchId(e.target.value)}
@@ -7231,7 +7385,7 @@ export function StudentInfoClient({
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-800">Đăng ký Khảo sát lại hàng loạt</h3>
-                  <p className="text-[11px] text-slate-400 font-bold uppercase mt-0.5 tracking-wider">
+                  <p className="text-[11px] text-slate-400 font-bold mt-0.5">
                     Đang chọn: <span className="text-[#00A19A]">{selectedIds.length} học sinh</span>
                   </p>
                 </div>
@@ -7251,7 +7405,7 @@ export function StudentInfoClient({
 
               {/* Target Period selection */}
               <div>
-                <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+                <label className="block text-xs font-bold text-slate-600 mb-1.5">
                   Kỳ khảo sát mới <span className="text-rose-500">*</span>
                 </label>
                 <select
@@ -7272,7 +7426,7 @@ export function StudentInfoClient({
               {/* Target Batch selection */}
               {batchRetestPeriodId && (
                 <div>
-                  <label className="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-1.5">
+                  <label className="block text-xs font-bold text-slate-600 mb-1.5">
                     Đợt khảo sát mới (Tùy chọn)
                   </label>
                   <select
@@ -7414,14 +7568,14 @@ function MoveToBatchModal({
         <div className="p-6 space-y-5 bg-white">
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">Kỳ Khảo sát đích <span className="text-red-500">*</span></label>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Kỳ Khảo sát đích <span className="text-red-500">*</span></label>
               <select
                 value={selectedPeriodId}
                 onChange={(e) => {
                   setSelectedPeriodId(e.target.value);
                   setSelectedBatchId("");
                 }}
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-teal-200 transition-all cursor-pointer"
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-200 transition-all cursor-pointer"
               >
                 <option value="">-- Chọn Kỳ KS --</option>
                 {periods.map(p => (
@@ -7431,12 +7585,12 @@ function MoveToBatchModal({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">Đợt Khảo sát đích</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Đợt Khảo sát đích</label>
               <select
                 value={selectedBatchId}
                 onChange={(e) => setSelectedBatchId(e.target.value)}
                 disabled={!selectedPeriodId || availableBatches.length === 0}
-                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-teal-200 transition-all cursor-pointer disabled:opacity-50"
+                className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-200 transition-all cursor-pointer disabled:opacity-50"
               >
                 <option value="">-- Có thể chọn sau --</option>
                 {availableBatches.map(b => (
@@ -7521,7 +7675,7 @@ function PreschoolMoveToBatchModal({
         <div className="p-6 space-y-5 bg-white">
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">Kỳ Khảo sát đích <span className="text-red-500">*</span></label>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Kỳ Khảo sát đích <span className="text-red-500">*</span></label>
               <select
                 value={selectedPeriodId}
                 onChange={(e) => {
@@ -7538,7 +7692,7 @@ function PreschoolMoveToBatchModal({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1.5 uppercase tracking-wider">Đợt Khảo sát đích</label>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">Đợt Khảo sát đích</label>
               <select
                 value={selectedBatchId}
                 onChange={(e) => setSelectedBatchId(e.target.value)}

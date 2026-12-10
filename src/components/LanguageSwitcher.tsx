@@ -12,7 +12,7 @@ export function VietnamFlag({ className = "w-[18px] h-[12px]" }: { className?: s
       viewBox="0 0 900 600" 
       className={className} 
       xmlns="http://www.w3.org/2000/svg" 
-      aria-label="Cờ Việt Nam"
+      aria-hidden="true"
       style={{ display: "block" }}
     >
       <rect width="900" height="600" fill="#DA251D" />
@@ -30,7 +30,7 @@ export function UKFlag({ className = "w-[18px] h-[12px]" }: { className?: string
       viewBox="0 0 60 30" 
       className={className} 
       xmlns="http://www.w3.org/2000/svg" 
-      aria-label="Cờ Nước Anh (UK)"
+      aria-hidden="true"
       style={{ display: "block" }}
     >
       {/* Blue background */}
@@ -114,13 +114,15 @@ export function LanguageSwitcher({
             : "bg-slate-100/95 border border-slate-200/90 shadow-2xs"
         } ${className}`}
         role="group"
-        aria-label="Language Switcher"
+        aria-label={lang === "en" ? "Language switcher" : "Chọn ngôn ngữ"}
       >
         {/* Nút Tiếng Việt với Biểu tượng Lá cờ Việt Nam */}
         <button
           type="button"
+          aria-pressed={lang === "vi"}
+          aria-label="Tiếng Việt"
           onClick={() => changeLanguage("vi")}
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all duration-200 cursor-pointer ${
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A19A] cursor-pointer ${
             lang === "vi"
               ? isDark 
                 ? "bg-white text-[#003B3A] shadow-xs" 
@@ -140,8 +142,10 @@ export function LanguageSwitcher({
         {/* Nút Tiếng Anh với Biểu tượng Lá cờ Nước Anh */}
         <button
           type="button"
+          aria-pressed={lang === "en"}
+          aria-label="English"
           onClick={() => changeLanguage("en")}
-          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all duration-200 cursor-pointer ${
+          className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A19A] cursor-pointer ${
             lang === "en"
               ? isDark 
                 ? "bg-white text-[#003B3A] shadow-xs" 

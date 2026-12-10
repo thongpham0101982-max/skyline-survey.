@@ -176,11 +176,17 @@ export function renderEntranceLetterA4Html(input: EntranceLetterRenderInput): st
   const isCommitment = input.docType === "cam_ket_hoc_tap";
   const isPreschool = input.level === "preschool";
 
+  const displaySchoolName = isPreschool
+    ? actualCampusName === "Sky-Line Hill"
+      ? "Trường Mầm non Sky-Line Hill"
+      : "Trường Mầm non Sky-Line"
+    : schoolNameFull;
+
   const mainTitle = isCommitment ? "BẢN CAM KẾT HỌC TẬP" : "THƯ CHÚC MỪNG";
   const subTitle = isCommitment
     ? "Về việc tăng cường kiến thức trong quá trình học tập"
     : isPreschool
-    ? "Về kết quả khảo sát đầu vào Bậc Mầm non"
+    ? "Về kết quả khảo sát đầu vào Bậc Mầm non (BM.KTĐBCL.17)"
     : "Về kết quả phỏng vấn định hướng và khảo sát đầu vào";
 
   let bodyHtml = "";
@@ -485,7 +491,7 @@ export function renderEntranceLetterA4Html(input: EntranceLetterRenderInput): st
           ${logoUri ? `<img src="${logoUri}" alt="Sky-Line" class="brand-logo" />` : ""}
           <div>
             <div class="brand-org">HỆ THỐNG GIÁO DỤC SKY-LINE</div>
-            <div class="brand-campus">${escapeHtml(schoolNameFull)} &bull; ${escapeHtml(actualCampusName)}</div>
+            <div class="brand-campus">${escapeHtml(displaySchoolName)} &bull; ${escapeHtml(actualCampusName)}</div>
           </div>
         </div>
         <div class="brand-right">

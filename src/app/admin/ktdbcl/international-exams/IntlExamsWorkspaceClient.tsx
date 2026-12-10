@@ -24,8 +24,15 @@ import {
   FileText,
   Bell,
   RotateCcw,
+  AlertTriangle,
+  Target,
 } from 'lucide-react';
-import { EXAM_FAMILY_META, EXAM_TYPE_META, ExamFamilyCode } from '@/lib/intl-exams/ruleEngine';
+import {
+  EXAM_FAMILY_META,
+  EXAM_TYPE_META,
+  ExamFamilyCode,
+  ExamTypeCode,
+} from '@/lib/intl-exams/ruleEngine';
 import {
   IntlExamFilterInput,
   deleteIntlExamResultAction,
@@ -37,28 +44,40 @@ import ImportAndReconcileView from './components/ImportAndReconcileView';
 import IntlExamPdfReportModal from './components/IntlExamPdfReportModal';
 import IntlExamNotificationModal from './components/IntlExamNotificationModal';
 import SsmStudentRosterManager from './components/SsmStudentRosterManager';
+import ResultDetailModal from './components/ResultDetailModal';
 
 interface Props {
   initialData: Awaited<ReturnType<typeof getIntlExamsWorkspaceData>>;
 }
 
-const DEFAULT_FILTERS: IntlExamFilterInput = {
-  academicYear: '2026-2027',
-  semester: 'ALL',
-  examMonth: 'ALL',
-  campusCode: 'ALL',
-  grade: 'ALL',
-  className: 'ALL',
-  eduSystem: 'ALL',
-  examFamily: 'ALL',
-  examType: 'ALL',
-  search: '',
-};
+function buildDefaultFilters(currentAcademicYear: string): IntlExamFilterInput {
+  return {
+    academicYear: currentAcademicYear || 'ALL',
+    semester: 'ALL',
+    examMonth: 'ALL',
+    campusCode: 'ALL',
+    grade: 'ALL',
+    className: 'ALL',
+    eduSystem: 'ALL',
+    examFamily: 'ALL',
+    examType: 'ALL',
+    search: '',
+    needsReviewOnly: false,
+  };
+}
 
 export default function IntlExamsWorkspaceClient({ initialData }: Props) {
   const searchParams = useSearchParams();
   const [data, setData] = useState(initialData);
   const [isPending, startTransition] = useTransition();
+
+  const currentAcademicYear =
+    data.filterOptions?.currentAcademicYear ||
+    initialData.filterOptions?.currentAcademicYear ||
+    data.filterOptions?.academicYears?.[0] ||
+    '';
+
+  const defaultFilters = buildDefaultFilters(currentAcademicYear);
 
   const [mainTab, setMainTab] = useState<
     'DASHBOARDS' | 'RESULTS_LEDGER' | 'CERTIFICATES_VAULT' | 'IMPORT_RECONCILE'
@@ -76,7 +95,13 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
     }
   }, [searchParams]);
 
-  const [filters, setFilters] = useState<IntlExamFilterInput>(DEFAULT_FILTERS);
+  const [filters, setFilters] = useState<IntlExamFilterInput>(() =>
+    buildDefaultFilters(
+      initialData.filterOptions?.currentAcademicYear ||
+        initialData.filterOptions?.academicYears?.[0] ||
+        ''
+    )
+  );
 
   // Entry modal, PDF Report modal & Notification Hub modal state
   const [entryModalOpen, setEntryModalOpen] = useState(false);
@@ -84,8 +109,16 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
   const [notifyModalOpen, setNotifyModalOpen] = useState(false);
   const [notifyTargetIds, setNotifyTargetIds] = useState<string[] | undefined>(undefined);
   const [editingRecord, setEditingRecord] = useState<any | null>(null);
+  const [viewingRecord, setViewingRecord] = useState<any | null>(null);
   const [preselectedStudent, setPreselectedStudent] = useState<any | null>(null);
   const [defaultModalFamily, setDefaultModalFamily] = useState<ExamFamilyCode>('CAMBRIDGE_YLE');
+  const [defaultModalExamType, setDefaultModalExamType] = useState<ExamTypeCode | undefined>(undefined);
+  const [saveNotice, setSaveNotice] = useState<{
+    message: string;
+    hiddenByFilter: boolean;
+    academicYearText?: string;
+    examFamily?: ExamFamilyCode;
+  } | null>(null);
 
   const refreshWorkspace = (nextFilters: IntlExamFilterInput = filters) => {
     startTransition(async () => {
@@ -96,8 +129,14 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
 
   const handleFilterChange = (patch: Partial<IntlExamFilterInput>) => {
     const next = { ...filters, ...patch };
-    if (patch.examFamily && patch.examFamily !== filters.examFamily) {
+    if (patch.examFamily && patch.examFamily !== filters.examFamily && patch.examType === undefined) {
       next.examType = 'ALL';
+    }
+    if (patch.examType && patch.examType !== 'ALL' && patch.examFamily === undefined) {
+      const meta = EXAM_TYPE_META[patch.examType as ExamTypeCode];
+      if (meta && next.examFamily !== meta.family) {
+        next.examFamily = meta.family;
+      }
     }
     if (
       patch.academicYear !== undefined ||
@@ -133,7 +172,7 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
   };
 
   const hasActiveFilter =
-    filters.academicYear !== '2026-2027' ||
+    filters.academicYear !== defaultFilters.academicYear ||
     filters.semester !== 'ALL' ||
     filters.examMonth !== 'ALL' ||
     filters.campusCode !== 'ALL' ||
@@ -142,11 +181,12 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
     filters.eduSystem !== 'ALL' ||
     filters.examFamily !== 'ALL' ||
     filters.examType !== 'ALL' ||
+    Boolean(filters.needsReviewOnly) ||
     Boolean(filters.search);
 
   const handleResetFilters = () => {
-    setFilters(DEFAULT_FILTERS);
-    refreshWorkspace(DEFAULT_FILTERS);
+    setFilters(defaultFilters);
+    refreshWorkspace(defaultFilters);
   };
 
   const handleDeleteResult = async (id: string, name: string) => {
@@ -160,7 +200,8 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
       STT: idx + 1,
       'Năm học': r.academicYearText,
       'Nhóm kỳ thi': EXAM_FAMILY_META[r.examFamily]?.shortLabel || r.examFamily,
-      'Bài thi': EXAM_TYPE_META[r.examType]?.label || r.examType,
+      'Bài thi': EXAM_TYPE_META[r.examType]?.shortLabel || r.examType,
+      'Ngày thi': r.examDate ? new Date(r.examDate).toLocaleDateString('vi-VN') : '',
       'Mã HS SSM': r.studentCodeSnapshot || 'Chờ đối soát',
       'Họ và tên học sinh': r.studentNameSnapshot,
       'Cơ sở': r.campusCodeSnapshot || '',
@@ -168,7 +209,9 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
       Lớp: r.classNameSnapshot || '',
       'Hệ đào tạo': r.eduSystemSnapshot || '',
       'Trạng thái dự thi': r.sittingStatus,
-      'Tóm tắt kết quả': r.summaryScoreLabel,
+      'Tóm tắt kết quả': `${EXAM_TYPE_META[r.examType]?.shortLabel || r.examType} · ${r.summaryScoreLabel}`,
+      'Trạng thái đối chiếu': r.needsReview ? 'Cần đối chiếu' : 'Hợp lệ',
+      'Lý do cần đối chiếu': Array.isArray(r.reviewReasons) ? r.reviewReasons.join(' | ') : '',
       'Chi tiết kỹ năng / môn học': (r.skillResults || [])
         .map(
           (s: any) =>
@@ -177,15 +220,27 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
             }`
         )
         .join(' | '),
+      'Phiếu điểm (Statement)': r.hasSavedStatement ? 'Đã lưu' : 'Chưa lưu',
+      'Chứng chỉ (Certificate)': r.hasSavedCertificate ? 'Đã lưu' : 'Chưa lưu',
       'Trạng thái chứng chỉ': r.certificate?.certificateStatus || '',
       'Số hiệu chứng chỉ': r.certificate?.certificateNumber || '',
       'Đã xác minh Mã HS': r.isStudentVerified ? 'Đã khớp SSM' : 'Lịch sử chờ đối soát',
     }));
 
+    const examScopeTag =
+      filters.examType && filters.examType !== 'ALL'
+        ? filters.examType
+        : filters.examFamily && filters.examFamily !== 'ALL'
+        ? filters.examFamily
+        : 'TatCa';
+
     const ws = XLSX.utils.json_to_sheet(exportRows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'KetQuaKhaoThiQuocTe');
-    XLSX.writeFile(wb, `SSM_KetQua_KhaoThiQuocTe_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.writeFile(
+      wb,
+      `SSM_KetQua_${examScopeTag}_${new Date().toISOString().slice(0, 10)}.xlsx`
+    );
   };
 
   const studentsWithResultsCount =
@@ -257,6 +312,11 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
                       ? (filters.examFamily as ExamFamilyCode)
                       : 'CAMBRIDGE_YLE'
                   );
+                  setDefaultModalExamType(
+                    filters.examType && filters.examType !== 'ALL'
+                      ? (filters.examType as ExamTypeCode)
+                      : undefined
+                  );
                   setEntryModalOpen(true);
                 }}
                 className="px-3.5 py-2 rounded-xl bg-[#008B85] hover:bg-[#00736E] text-white text-xs font-black shadow-2xs flex items-center gap-1.5 transition"
@@ -272,7 +332,7 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
             <div className="p-3 flex items-center justify-between gap-2">
               <div>
                 <div className="text-[11px] font-semibold text-slate-500">
-                  1. Học sinh đã nhập kết quả
+                  1. Số học sinh có kết quả
                 </div>
                 <div className="text-xl font-black text-[#003B3A] mt-0.5">
                   {studentsWithResultsCount}{' '}
@@ -287,7 +347,7 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
             <div className="p-3 flex items-center justify-between gap-2">
               <div>
                 <div className="text-[11px] font-semibold text-slate-500">
-                  2. Số lượt thi hoàn thành
+                  2. Số lượt thi
                 </div>
                 <div className="text-xl font-black text-[#008B85] mt-0.5">
                   {data.denominators.completedSittingsCount}{' '}
@@ -298,6 +358,11 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
                     </span>
                   )}
                 </div>
+                {data.denominators.needsReviewInViewCount > 0 && (
+                  <div className="text-[10px] font-semibold text-[#D97706] mt-0.5">
+                    {data.denominators.needsReviewInViewCount} lượt cần đối chiếu
+                  </div>
+                )}
               </div>
               <div className="p-2 rounded-lg bg-[#F0FDFA] text-[#008B85]">
                 <BarChart3 className="w-4 h-4" />
@@ -307,26 +372,45 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
             <div className="p-3 flex items-center justify-between gap-2">
               <div>
                 <div className="text-[11px] font-semibold text-slate-500">
-                  3. Điểm thành phần kỹ năng / môn
+                  3. Tỷ lệ đạt chuẩn mục tiêu
                 </div>
                 <div className="text-xl font-black text-slate-900 mt-0.5">
-                  {data.denominators.totalComponentEntriesCount}{' '}
-                  <span className="text-xs font-bold text-slate-500">thành phần</span>
+                  {data.denominators.validSittingsForTargetCount > 0
+                    ? `${data.denominators.targetMetRate}%`
+                    : '—'}
+                  <span className="text-xs font-bold text-slate-500 ml-1.5">
+                    ({data.denominators.targetMetCount}/{data.denominators.validSittingsForTargetCount} hợp lệ)
+                  </span>
+                </div>
+                <div className="text-[10px] text-slate-500 mt-0.5">
+                  {filters.examType === 'KET'
+                    ? 'Chuẩn KET ≥ 120'
+                    : filters.examType === 'PET'
+                    ? 'Chuẩn PET ≥ 140'
+                    : filters.examFamily === 'CAMBRIDGE_MAIN'
+                    ? 'KET ≥ 120 · PET ≥ 140'
+                    : 'Tính trên lượt kết quả hợp lệ'}
+                  {data.denominators.needsReviewInViewCount > 0
+                    ? ` · loại trừ ${data.denominators.needsReviewInViewCount} cần đối chiếu`
+                    : ''}
                 </div>
               </div>
-              <div className="p-2 rounded-lg bg-slate-100 text-slate-700">
-                <Layers className="w-4 h-4" />
+              <div className="p-2 rounded-lg bg-slate-100 text-[#003B3A]">
+                <Target className="w-4 h-4" />
               </div>
             </div>
 
             <div className="p-3 flex items-center justify-between gap-2">
               <div>
                 <div className="text-[11px] font-semibold text-slate-500">
-                  4. Chứng chỉ & Liên thông 360°
+                  4. Số chứng chỉ đã lưu
                 </div>
                 <div className="text-xl font-black text-[#059669] mt-0.5">
-                  {data.denominators.awardedCertificatesCount}{' '}
+                  {data.denominators.savedCertificatesCount}{' '}
                   <span className="text-xs font-bold text-slate-500">chứng chỉ</span>
+                </div>
+                <div className="text-[10px] text-slate-500 mt-0.5">
+                  {data.denominators.savedStatementsCount} phiếu điểm đã lưu
                 </div>
               </div>
               <div className="p-2 rounded-lg bg-emerald-50 text-[#059669]">
@@ -336,88 +420,228 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
           </div>
 
           {/* Bottom Row: Workspace Sub-Tabs & Quick Exam Family Selector */}
-          <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5 pt-1">
-            {/* 4 Workspace Sub-Tabs */}
-            <div className="flex flex-wrap gap-1.5 bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0]">
-              {[
-                {
-                  id: 'DASHBOARDS',
-                  label: `1. Danh sách HS & Phân tích (${studentsWithResultsCount} HS)`,
-                  icon: BarChart3,
-                },
-                {
-                  id: 'RESULTS_LEDGER',
-                  label: `2. Sổ chi tiết lượt thi (${data.results.length})`,
-                  icon: BookOpen,
-                },
-                {
-                  id: 'CERTIFICATES_VAULT',
-                  label: `3. Kho lưu trữ chứng chỉ (${data.denominators.awardedCertificatesCount})`,
-                  icon: Award,
-                },
-                {
-                  id: 'IMPORT_RECONCILE',
-                  label: '4. Import Excel & Quy chuẩn điểm',
-                  icon: FileSpreadsheet,
-                },
-              ].map((tab) => {
-                const isActive = mainTab === tab.id;
-                const Icon = tab.icon;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setMainTab(tab.id as any)}
-                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all tabular-nums ${
-                      isActive
-                        ? 'bg-[#003B3A] text-white shadow-2xs'
-                        : 'text-slate-600 hover:bg-white hover:text-slate-900'
-                    }`}
-                  >
-                    <Icon
-                      className={`w-3.5 h-3.5 ${isActive ? 'text-[#5EEAD4]' : 'text-slate-400'}`}
-                    />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
+          <div className="space-y-2 pt-1">
+            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+              {/* 4 Workspace Sub-Tabs */}
+              <div className="flex flex-wrap gap-1.5 bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0]">
+                {[
+                  {
+                    id: 'DASHBOARDS',
+                    label: `1. Danh sách HS & Phân tích (${studentsWithResultsCount} HS)`,
+                    icon: BarChart3,
+                  },
+                  {
+                    id: 'RESULTS_LEDGER',
+                    label: `2. Sổ chi tiết lượt thi (${data.results.length})`,
+                    icon: BookOpen,
+                  },
+                  {
+                    id: 'CERTIFICATES_VAULT',
+                    label: `3. Kho lưu trữ chứng chỉ (${data.denominators.savedCertificatesCount})`,
+                    icon: Award,
+                  },
+                  {
+                    id: 'IMPORT_RECONCILE',
+                    label: '4. Import Excel & Quy chuẩn điểm',
+                    icon: FileSpreadsheet,
+                  },
+                ].map((tab) => {
+                  const isActive = mainTab === tab.id;
+                  const Icon = tab.icon;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setMainTab(tab.id as any)}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all tabular-nums ${
+                        isActive
+                          ? 'bg-[#003B3A] text-white shadow-2xs'
+                          : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                      }`}
+                    >
+                      <Icon
+                        className={`w-3.5 h-3.5 ${isActive ? 'text-[#5EEAD4]' : 'text-slate-400'}`}
+                      />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Quick Exam Family Pills */}
+              <div className="flex flex-wrap items-center gap-1">
+                {(
+                  [
+                    { code: 'ALL', label: 'Tất cả chuẩn' },
+                    { code: 'CAMBRIDGE_YLE', label: 'Cambridge YLE' },
+                    { code: 'CAMBRIDGE_MAIN', label: 'KET / PET' },
+                    { code: 'IELTS', label: 'IELTS' },
+                    { code: 'PEARSON_EDEXCEL', label: 'Pearson Edexcel' },
+                    { code: 'CAMBRIDGE_CHECKPOINT', label: 'Checkpoint' },
+                  ] as const
+                ).map((fam) => {
+                  const isSelected = (filters.examFamily || 'ALL') === fam.code;
+                  return (
+                    <button
+                      key={fam.code}
+                      type="button"
+                      onClick={() => handleFilterChange({ examFamily: fam.code })}
+                      className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all border ${
+                        isSelected
+                          ? 'bg-[#008B85] text-white border-[#008B85] shadow-2xs'
+                          : 'bg-white text-slate-600 border-[#E2E8F0] hover:bg-slate-50 hover:text-slate-900'
+                      }`}
+                    >
+                      {fam.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
-            {/* Quick Exam Family Pills */}
-            <div className="flex flex-wrap items-center gap-1">
-              {(
-                [
-                  { code: 'ALL', label: 'Tất cả chuẩn' },
-                  { code: 'CAMBRIDGE_YLE', label: 'Cambridge YLE' },
-                  { code: 'CAMBRIDGE_MAIN', label: 'KET / PET' },
-                  { code: 'IELTS', label: 'IELTS' },
-                  { code: 'PEARSON_EDEXCEL', label: 'Pearson Edexcel' },
-                  { code: 'CAMBRIDGE_CHECKPOINT', label: 'Checkpoint' },
-                ] as const
-              ).map((fam) => {
-                const isSelected = (filters.examFamily || 'ALL') === fam.code;
-                return (
-                  <button
-                    key={fam.code}
-                    type="button"
-                    onClick={() => handleFilterChange({ examFamily: fam.code })}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all border ${
-                      isSelected
-                        ? 'bg-[#008B85] text-white border-[#008B85] shadow-2xs'
-                        : 'bg-white text-slate-600 border-[#E2E8F0] hover:bg-slate-50 hover:text-slate-900'
-                    }`}
-                  >
-                    {fam.label}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Sub-pills ngay bên dưới khi chọn KET / PET hoặc Cambridge YLE + Bộ lọc Cần đối chiếu */}
+            {(filters.examFamily === 'CAMBRIDGE_MAIN' ||
+              filters.examFamily === 'CAMBRIDGE_YLE' ||
+              data.denominators.needsReviewCount > 0 ||
+              filters.needsReviewOnly) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#F1F5F9]">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {filters.examFamily === 'CAMBRIDGE_MAIN' && (
+                    <>
+                      <span className="text-[11px] font-semibold text-slate-500 mr-1">
+                        Chọn bài thi KET/PET:
+                      </span>
+                      {(
+                        [
+                          { code: 'ALL', label: 'Tất cả KET/PET' },
+                          { code: 'KET', label: 'KET (A2 Key)' },
+                          { code: 'PET', label: 'PET (B1 Preliminary)' },
+                        ] as const
+                      ).map((opt) => {
+                        const active = (filters.examType || 'ALL') === opt.code;
+                        return (
+                          <button
+                            key={opt.code}
+                            type="button"
+                            onClick={() => handleFilterChange({ examType: opt.code })}
+                            className={`px-3 py-1 rounded-lg text-[11px] font-bold border transition ${
+                              active
+                                ? 'bg-[#003B3A] text-white border-[#003B3A] shadow-2xs'
+                                : 'bg-[#F8FAFC] text-slate-700 border-[#E2E8F0] hover:bg-white hover:border-[#008B85]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </>
+                  )}
+
+                  {filters.examFamily === 'CAMBRIDGE_YLE' && (
+                    <>
+                      <span className="text-[11px] font-semibold text-slate-500 mr-1">
+                        Chọn cấp độ YLE:
+                      </span>
+                      {(
+                        [
+                          { code: 'ALL', label: 'Tất cả YLE' },
+                          { code: 'STARTERS', label: 'Starters' },
+                          { code: 'MOVERS', label: 'Movers' },
+                          { code: 'FLYERS', label: 'Flyers' },
+                        ] as const
+                      ).map((opt) => {
+                        const active = (filters.examType || 'ALL') === opt.code;
+                        return (
+                          <button
+                            key={opt.code}
+                            type="button"
+                            onClick={() => handleFilterChange({ examType: opt.code })}
+                            className={`px-3 py-1 rounded-lg text-[11px] font-bold border transition ${
+                              active
+                                ? 'bg-[#003B3A] text-white border-[#003B3A] shadow-2xs'
+                                : 'bg-[#F8FAFC] text-slate-700 border-[#E2E8F0] hover:bg-white hover:border-[#008B85]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </>
+                  )}
+                </div>
+
+                {/* Bộ lọc Cần đối chiếu */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleFilterChange({ needsReviewOnly: !filters.needsReviewOnly })
+                  }
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-bold border transition tabular-nums ${
+                    filters.needsReviewOnly
+                      ? 'bg-[#D97706] text-white border-[#D97706] shadow-2xs'
+                      : data.denominators.needsReviewCount > 0
+                      ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                      : 'bg-white text-slate-600 border-[#E2E8F0] hover:bg-slate-50'
+                  }`}
+                  title="Lọc các bản ghi chưa rõ bài thi hoặc lệch thang điểm để đối chiếu phiếu gốc"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span>Cần đối chiếu ({data.denominators.needsReviewCount})</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
         {/* ===================================================================
             COMPACT MULTI-DIMENSIONAL FILTER BAR
            =================================================================== */}
+        {saveNotice && (
+          <div
+            className={`rounded-xl border px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-3 shadow-2xs no-print ${
+              saveNotice.hiddenByFilter
+                ? 'bg-amber-50 border-amber-200 text-amber-900'
+                : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+            }`}
+          >
+            <div className="flex items-center gap-2 font-bold">
+              <CheckCircle2
+                className={`w-4 h-4 shrink-0 ${
+                  saveNotice.hiddenByFilter ? 'text-[#D97706]' : 'text-[#059669]'
+                }`}
+              />
+              <span>{saveNotice.message}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              {saveNotice.hiddenByFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next: IntlExamFilterInput = {
+                      ...defaultFilters,
+                      academicYear: saveNotice.academicYearText || defaultFilters.academicYear,
+                      examFamily: 'ALL',
+                    };
+                    setFilters(next);
+                    refreshWorkspace(next);
+                    setSaveNotice(null);
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#003B3A] hover:bg-[#004f4d] text-white font-bold transition"
+                >
+                  Chuyển bộ lọc để xem ngay
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setSaveNotice(null)}
+                className="px-2 py-1 rounded-lg hover:bg-black/5 font-semibold"
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-3.5 sm:p-4 shadow-xs space-y-2.5 no-print">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-800">
@@ -430,6 +654,22 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
                   Đang đồng bộ dữ liệu...
                 </span>
               )}
+              <button
+                type="button"
+                onClick={() =>
+                  handleFilterChange({ needsReviewOnly: !filters.needsReviewOnly })
+                }
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold inline-flex items-center gap-1 border transition tabular-nums ${
+                  filters.needsReviewOnly
+                    ? 'bg-[#D97706] text-white border-[#D97706]'
+                    : data.denominators.needsReviewCount > 0
+                    ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                    : 'bg-white text-slate-600 border-[#E2E8F0] hover:bg-slate-50'
+                }`}
+              >
+                <AlertTriangle className="w-3 h-3" />
+                <span>Cần đối chiếu ({data.denominators.needsReviewCount})</span>
+              </button>
               {hasActiveFilter && (
                 <button
                   type="button"
@@ -451,9 +691,9 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
               <select
                 value={filters.academicYear}
                 onChange={(e) => handleFilterChange({ academicYear: e.target.value })}
-                className="w-full px-2 py-1.5 rounded-xl border border-[#E2E8F0] text-xs font-bold bg-[#F8FAFC] tabular-nums"
+                disabled={(data.filterOptions.academicYears || []).length <= 1}
+                className="w-full px-2 py-1.5 rounded-xl border border-[#E2E8F0] text-xs font-bold bg-[#F8FAFC] disabled:text-slate-700 tabular-nums"
               >
-                <option value="ALL">Tất cả năm học</option>
                 {data.filterOptions.academicYears.map((y) => (
                   <option key={y} value={y}>
                     {y}
@@ -645,7 +885,15 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
                     ? (filters.examFamily as ExamFamilyCode)
                     : 'CAMBRIDGE_YLE'
                 );
+                setDefaultModalExamType(
+                  filters.examType && filters.examType !== 'ALL'
+                    ? (filters.examType as ExamTypeCode)
+                    : undefined
+                );
                 setEntryModalOpen(true);
+              }}
+              onViewExamResult={(resultRecord) => {
+                setViewingRecord(resultRecord);
               }}
               onEditExamResult={(resultRecord) => {
                 setPreselectedStudent(null);
@@ -661,6 +909,7 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
 
             <SpecializedDashboardsView
               activeFamilyFilter={filters.examFamily || 'ALL'}
+              activeExamTypeFilter={filters.examType || 'ALL'}
               yleAnalytics={data.yleAnalytics}
               camMainAnalytics={data.camMainAnalytics}
               ieltsAnalytics={data.ieltsAnalytics}
@@ -763,14 +1012,26 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
                                 Vắng thi (ABSENT)
                               </span>
                             ) : (
-                              <div className="font-black text-[#003B3A]">
-                                {r.summaryScoreLabel}
-                              </div>
-                            )}
-                            {r.camOfficialStatement && (
-                              <div className="text-[11px] text-[#008B85] font-semibold">
-                                {r.camOfficialStatement}
-                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setViewingRecord(r)}
+                                className="text-left group cursor-pointer"
+                                title="Bấm để xem điểm thành phần, ngày thi và tệp đính kèm"
+                              >
+                                <div className="font-black text-[#003B3A] group-hover:text-[#008B85] group-hover:underline">
+                                  {typeMeta?.shortLabel || r.examType} · {r.summaryScoreLabel}
+                                </div>
+                                {r.needsReview && (
+                                  <div className="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold">
+                                    <AlertTriangle className="w-3 h-3 text-[#D97706]" />
+                                    <span>
+                                      {Array.isArray(r.reviewReasons) && r.reviewReasons[0]
+                                        ? r.reviewReasons[0]
+                                        : 'Cần đối chiếu phiếu gốc'}
+                                    </span>
+                                  </div>
+                                )}
+                              </button>
                             )}
                           </td>
                           <td className="py-3 px-3 align-middle">
@@ -868,12 +1129,12 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
                 <thead className="bg-[#003B3A] border-b border-[#003B3A] text-left">
                   <tr className="text-[11px] font-semibold whitespace-nowrap">
                     <th className="py-3 px-3 text-teal-100">Năm học</th>
-                    <th className="py-3 px-3 text-white">Kỳ thi</th>
+                    <th className="py-3 px-3 text-white">Bài thi</th>
                     <th className="py-3 px-3 text-white">Học sinh</th>
                     <th className="py-3 px-3 text-[#5EEAD4]">Kết quả đạt được</th>
                     <th className="py-3 px-3 text-teal-100">Số hiệu chứng chỉ / TRF</th>
-                    <th className="py-3 px-3 text-[#5EEAD4]">Trạng thái chứng chỉ</th>
-                    <th className="py-3 px-3 text-teal-100">Minh chứng scan</th>
+                    <th className="py-3 px-3 text-[#5EEAD4]">Phiếu điểm (Statement)</th>
+                    <th className="py-3 px-3 text-[#5EEAD4]">Chứng chỉ (Certificate)</th>
                     <th className="py-3 px-3 text-white text-right">Cập nhật</th>
                   </tr>
                 </thead>
@@ -885,71 +1146,102 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
                       </td>
                     </tr>
                   ) : (
-                    data.results.slice(0, 200).map((r) => (
-                      <tr
-                        key={r.id}
-                        className="transition-colors align-middle hover:bg-[#F8FAFC]"
-                      >
-                        <td className="py-3 px-3 align-middle font-bold text-slate-700">
-                          {r.academicYearText}
-                        </td>
-                        <td className="py-3 px-3 align-middle font-bold">{r.examType}</td>
-                        <td className="py-3 px-3 align-middle">
-                          <div className="font-extrabold text-slate-900">
-                            {r.studentNameSnapshot}
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            Lớp {r.classNameSnapshot || '-'} ({r.campusCodeSnapshot || '-'})
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 align-middle font-bold text-[#003B3A]">
-                          {r.summaryScoreLabel}
-                        </td>
-                        <td className="py-3 px-3 align-middle font-mono text-slate-700">
-                          {r.certificate?.certificateNumber || 'Chưa cập nhật số hiệu'}
-                        </td>
-                        <td className="py-3 px-3 align-middle">
-                          <span
-                            className={`px-2 py-0.5 rounded-md text-[11px] font-bold ${
-                              r.certificate?.certificateStatus === 'NOT_AWARDED'
-                                ? 'bg-rose-50 text-[#E11D48] border border-rose-200'
-                                : r.certificate?.certificateStatus === 'ISSUED_TO_STUDENT'
-                                ? 'bg-emerald-50 text-[#059669] border border-emerald-200'
-                                : 'bg-[#F0FDFA] text-[#00736E] border border-teal-200'
-                            }`}
-                          >
-                            {r.certificate?.certificateStatus || 'RECEIVED_AT_SCHOOL'}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 align-middle">
-                          {r.certificate?.fileUrl ? (
-                            <a
-                              href={r.certificate.fileUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 text-[#008B85] font-bold hover:underline"
+                    data.results.slice(0, 200).map((r) => {
+                      const typeMeta = EXAM_TYPE_META[r.examType];
+                      return (
+                        <tr
+                          key={r.id}
+                          className="transition-colors align-middle hover:bg-[#F8FAFC]"
+                        >
+                          <td className="py-3 px-3 align-middle font-bold text-slate-700">
+                            {r.academicYearText}
+                          </td>
+                          <td className="py-3 px-3 align-middle font-bold whitespace-nowrap">
+                            {typeMeta?.shortLabel || r.examType}
+                          </td>
+                          <td className="py-3 px-3 align-middle">
+                            <div className="font-extrabold text-slate-900">
+                              {r.studentNameSnapshot}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              Lớp {r.classNameSnapshot || '-'} ({r.campusCodeSnapshot || '-'})
+                            </div>
+                          </td>
+                          <td className="py-3 px-3 align-middle">
+                            <button
+                              type="button"
+                              onClick={() => setViewingRecord(r)}
+                              className="text-left font-bold text-[#003B3A] hover:text-[#008B85] hover:underline cursor-pointer"
+                              title="Xem chi tiết phiếu điểm và chứng chỉ"
                             >
-                              <span>Xem bản scan</span>
-                              <ExternalLink className="w-3 h-3" />
-                            </a>
-                          ) : (
-                            <span className="text-slate-400">Chưa đính kèm</span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 align-middle text-right">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingRecord(r);
-                              setEntryModalOpen(true);
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold"
-                          >
-                            Cập nhật CC
-                          </button>
-                        </td>
-                      </tr>
-                    ))
+                              {typeMeta?.shortLabel || r.examType} · {r.summaryScoreLabel}
+                            </button>
+                          </td>
+                          <td className="py-3 px-3 align-middle font-mono text-slate-700">
+                            {r.certificate?.certificateNumber || 'Chưa cập nhật'}
+                          </td>
+                          <td className="py-3 px-3 align-middle">
+                            {r.hasSavedStatement && r.certificate?.statementFileUrl ? (
+                              <a
+                                href={r.certificate.statementFileUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F0FDFA] text-[#00736E] border border-teal-200 text-[11px] font-bold hover:bg-teal-100"
+                              >
+                                <span>Đã lưu · Xem</span>
+                                <ExternalLink className="w-3 h-3" />
+                              </a>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-500 border border-slate-200 text-[11px] font-semibold">
+                                Chưa lưu
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 align-middle">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {r.hasSavedCertificate ? (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-[#059669] border border-emerald-200 text-[11px] font-bold">
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  <span>Đã lưu</span>
+                                </span>
+                              ) : r.certificate?.certificateStatus === 'NOT_AWARDED' ? (
+                                <span className="px-2 py-0.5 rounded-md bg-rose-50 text-[#E11D48] border border-rose-200 text-[11px] font-bold">
+                                  Không cấp
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-semibold">
+                                  Chưa lưu
+                                </span>
+                              )}
+                              {r.certificate?.fileUrl && (
+                                <a
+                                  href={r.certificate.fileUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-0.5 text-[#008B85] text-[11px] font-bold hover:underline"
+                                >
+                                  <span>Xem scan</span>
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 px-3 align-middle text-right">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPreselectedStudent(null);
+                                setEditingRecord(r);
+                                setEntryModalOpen(true);
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold"
+                            >
+                              Cập nhật
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
@@ -980,14 +1272,48 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
         editingRecord={editingRecord}
         preselectedStudent={preselectedStudent}
         defaultExamFamily={defaultModalFamily}
-        defaultAcademicYear={
-          filters.academicYear && filters.academicYear !== 'ALL'
-            ? filters.academicYear
-            : '2026-2027'
-        }
+        defaultExamType={defaultModalExamType}
+        defaultAcademicYear={currentAcademicYear}
         ssmCampuses={data.filterOptions.ssmCampuses || []}
         ssmClasses={data.filterOptions.ssmClasses || []}
-        onSaved={() => refreshWorkspace()}
+        onSaved={(meta) => {
+          refreshWorkspace();
+          if (meta) {
+            const hiddenByYear =
+              Boolean(filters.academicYear) &&
+              filters.academicYear !== 'ALL' &&
+              filters.academicYear !== meta.academicYearText;
+            const hiddenByFamily =
+              Boolean(filters.examFamily) &&
+              filters.examFamily !== 'ALL' &&
+              filters.examFamily !== meta.examFamily;
+            const hiddenByType =
+              Boolean(filters.examType) &&
+              filters.examType !== 'ALL' &&
+              filters.examType !== meta.examType;
+            const hiddenByFilter = hiddenByYear || hiddenByFamily || hiddenByType;
+            const examLabel = EXAM_TYPE_META[meta.examType]?.shortLabel || meta.examType;
+            setSaveNotice({
+              message: hiddenByFilter
+                ? `Đã ${meta.isEdit ? 'cập nhật' : 'lưu'} kết quả ${examLabel} của ${meta.studentName} (${meta.academicYearText}). Lưu ý: bản ghi đang nằm ngoài bộ lọc hiện tại.`
+                : `Đã ${meta.isEdit ? 'cập nhật' : 'lưu'} thành công kết quả ${examLabel} cho học sinh ${meta.studentName} (${meta.academicYearText}).`,
+              hiddenByFilter,
+              academicYearText: meta.academicYearText,
+              examFamily: meta.examFamily,
+            });
+          }
+        }}
+      />
+
+      {/* Result Detail Modal (Score breakdown, exam date, separated Statement & Certificate) */}
+      <ResultDetailModal
+        record={viewingRecord}
+        onClose={() => setViewingRecord(null)}
+        onEdit={(rec) => {
+          setPreselectedStudent(null);
+          setEditingRecord(rec);
+          setEntryModalOpen(true);
+        }}
       />
 
       {/* PDF Report Export Modal (Month / Semester / Academic Year) */}
@@ -1000,7 +1326,11 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
         defaultSemester={filters.semester}
         defaultMonth={filters.examMonth}
         defaultCampus={filters.campusCode}
+        defaultGrade={filters.grade}
+        defaultClass={filters.className}
         defaultExamFamily={filters.examFamily}
+        defaultExamType={filters.examType}
+        defaultNeedsReviewOnly={filters.needsReviewOnly}
       />
 
       {/* 3-Channel Notification & Communication Hub Modal (GVCN • Parent • Student) */}

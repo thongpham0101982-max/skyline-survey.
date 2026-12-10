@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
-import { auth } from "@/lib/auth"
+import { staffAuth as auth } from "@/lib/security-guard"
 import { createClient } from "@libsql/client"
 
 export const dynamic = "force-dynamic"

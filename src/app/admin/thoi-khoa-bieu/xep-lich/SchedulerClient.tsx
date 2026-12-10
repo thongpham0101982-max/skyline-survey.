@@ -82,6 +82,7 @@ import {
   transitionTimetableVersionStatusAction,
   updateSubjectGradeQuotaAction,
 } from "../actions"
+import { DateInput } from "@/components/ui/date-input"
 
 type SchedulerPageData = Extract<
   Awaited<ReturnType<typeof getTimetableSchedulerPageAction>>,
@@ -1429,7 +1430,7 @@ export function SchedulerClient({ initialData }: { initialData: SchedulerPageDat
     const res = await syncDraftTeachersFromAssignmentsAction({
       versionId: data.selectedVersion.id,
       expectedRevision: revisionRef.current,
-      mode: "FILL_MISSING",
+      mode: "SYNC_ALL_ASSIGNED",
     })
     setSyncingTeachers(false)
 
@@ -1440,8 +1441,8 @@ export function SchedulerClient({ initialData }: { initialData: SchedulerPageDat
 
     toast.success(
       res.updatedCount > 0
-        ? `Đã đồng bộ GV từ Phân công: cập nhật ${res.filledPrimaryCount} tiết chính và ${res.filledAltCount} tiết luân phiên.`
-        : "Tất cả tiết chính và tiết luân phiên đều đã khớp với Phân công giảng dạy."
+        ? `Đã khớp chính xác GV theo Phân công: cập nhật ${res.filledPrimaryCount} tiết chính và ${res.filledAltCount} tiết luân phiên.`
+        : "100% tiết chính, GVVN/GVNN và tiết luân phiên đều đã khớp chuẩn với Phân công giảng dạy."
     )
     await reloadWithPatch({ versionId: data.selectedVersion.id })
   }
@@ -4121,8 +4122,7 @@ export function SchedulerClient({ initialData }: { initialData: SchedulerPageDat
                 <label className="block font-semibold text-slate-700 mb-1">
                   Ngày dự kiến áp dụng
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   value={draftEffectiveFrom}
                   onChange={(e) => setDraftEffectiveFrom(e.target.value)}
                   className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2 tabular-nums"

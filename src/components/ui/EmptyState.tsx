@@ -3,7 +3,7 @@ import { LucideIcon, Inbox, Search, ShieldAlert, SlidersHorizontal } from "lucid
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-export type EmptyStateVariant = "default" | "no-data" | "no-result" | "no-permission" | "not-configured"
+export type EmptyStateVariant = "default" | "no-data" | "no-result" | "no-permission" | "not-configured" | "filter-required"
 
 export interface EmptyStateProps {
   variant?: EmptyStateVariant
@@ -43,6 +43,11 @@ const variantDefaults: Record<EmptyStateVariant, { icon: LucideIcon; title: stri
     icon: SlidersHorizontal,
     title: "Chưa cấu hình đợt làm việc",
     description: "Vui lòng liên hệ Quản trị viên để thiết lập năm học và chỉ tiêu chuyên môn.",
+  },
+  "filter-required": {
+    icon: SlidersHorizontal,
+    title: "Chọn bộ lọc để xem dữ liệu",
+    description: "Vui lòng chọn ít nhất một tiêu chí trên thanh bộ lọc phía trên để hiển thị kết quả.",
   },
 }
 

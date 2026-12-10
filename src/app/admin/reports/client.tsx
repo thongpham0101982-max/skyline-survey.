@@ -120,7 +120,7 @@ export function TrackingClient({ periods, campuses: initialCampuses = [], defaul
             </div>
             <div>
               <h2 className="text-xl font-black text-slate-800 tracking-tight">Bộ Lọc Thống Kê</h2>
-              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-0.5">Chọn đợt khảo sát &amp; lọc theo cơ sở, cấp học</p>
+              <p className="text-xs font-bold text-slate-400 mt-0.5">Chọn đợt khảo sát &amp; lọc theo cơ sở, cấp học</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -205,7 +205,7 @@ export function TrackingClient({ periods, campuses: initialCampuses = [], defaul
           <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
             <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-md transition-shadow">
                <div>
-                 <p className="text-slate-400 text-[10px] font-black mb-1 uppercase tracking-widest">Tổng HS gán Survey</p>
+                 <p className="text-slate-400 text-[10px] font-black mb-1">Tổng HS gán Survey</p>
                  <h3 className="text-3xl font-black text-slate-800 font-mono tracking-tighter">{globalTotal}</h3>
                </div>
                <div className="w-12 h-12 rounded-xl bg-slate-50 text-slate-400 flex items-center justify-center"><Users className="w-6 h-6" /></div>
@@ -213,7 +213,7 @@ export function TrackingClient({ periods, campuses: initialCampuses = [], defaul
             
             <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-md transition-shadow border-b-4 border-b-emerald-500">
                <div>
-                 <p className="text-emerald-600 text-[10px] font-black mb-1 uppercase tracking-widest">Đã hoàn tất</p>
+                 <p className="text-emerald-600 text-[10px] font-black mb-1">Đã hoàn tất</p>
                  <h3 className="text-3xl font-black text-emerald-700 font-mono tracking-tighter">{globalCompleted}</h3>
                </div>
                <div className="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-500 flex items-center justify-center"><CheckCircle2 className="w-6 h-6" /></div>
@@ -221,7 +221,7 @@ export function TrackingClient({ periods, campuses: initialCampuses = [], defaul
 
             <div className="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between hover:shadow-md transition-shadow border-b-4 border-b-amber-500">
                <div>
-                 <p className="text-amber-600 text-[10px] font-black mb-1 uppercase tracking-widest">Còn lại (Pending)</p>
+                 <p className="text-amber-600 text-[10px] font-black mb-1">Còn lại (Pending)</p>
                  <h3 className="text-3xl font-black text-amber-700 font-mono tracking-tighter">{globalPending}</h3>
                </div>
                <div className="w-12 h-12 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center"><Clock className="w-6 h-6" /></div>
@@ -229,7 +229,7 @@ export function TrackingClient({ periods, campuses: initialCampuses = [], defaul
 
             <div className="bg-slate-900 p-6 rounded-2xl shadow-lg border border-slate-800 text-white flex items-center justify-between hover:shadow-xl transition-all">
                <div>
-                 <p className="text-slate-400 text-[10px] font-black mb-1 uppercase tracking-widest">Khảo sát / Tổng HS năm học</p>
+                 <p className="text-slate-400 text-[10px] font-black mb-1">Khảo sát / Tổng HS năm học</p>
                  <h3 className="text-3xl font-black text-[#48BFE3] font-mono tracking-tighter">
                    {globalCompleted} / {totalStudentsInYear}
                  </h3>

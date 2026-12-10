@@ -277,7 +277,7 @@ export default async function VerifyStudentProfilePage({
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#2E1065] via-[#1E1B4B] to-[#0F172A] flex items-center justify-center p-4 font-sans">
         <div className="bg-white rounded-3xl p-8 max-w-md w-full text-center shadow-2xl border border-slate-100">
-          <div className="w-16 h-16 bg-purple-50 text-purple-700 rounded-2xl flex items-center justify-center mx-auto mb-4 font-black text-2xl border border-purple-200">
+          <div className="w-16 h-16 bg-teal-50 text-teal-700 rounded-2xl flex items-center justify-center mx-auto mb-4 font-black text-2xl border border-teal-200">
             🔒
           </div>
           <h2 className="text-xl font-extrabold text-slate-900 mb-2">

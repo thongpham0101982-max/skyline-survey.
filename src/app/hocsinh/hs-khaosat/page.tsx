@@ -41,7 +41,7 @@ export default function HsLoginPage() {
 
         <div className="bg-white/80 backdrop-blur-2xl rounded-[3rem] p-10 shadow-2xl border border-white">
           <h2 className="text-2xl font-black text-[#451a03] text-center mb-2">Hoc Sinh</h2>
-          <p className="text-[#78350f]/60 text-center text-xs font-bold mb-8 uppercase tracking-widest">Khao sat chat luong giao duc</p>
+          <p className="text-[#78350f]/60 text-center text-xs font-bold mb-8">Khao sat chat luong giao duc</p>
 
           {err && (
             <div className="mb-6 p-4 flex items-center gap-3 text-red-700 text-xs font-semibold">
@@ -52,7 +52,7 @@ export default function HsLoginPage() {
 
           <form onSubmit={login} className="space-y-6">
             <div>
-              <label className="block text-[10px] font-black text-[#78350f]/40 uppercase tracking-widest mb-2 ml-1">Ma hoc sinh</label>
+              <label className="block text-[10px] font-black text-[#78350f]/40 mb-2 ml-1">Ma hoc sinh</label>
               <div className="relative">
                 <User className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#78350f]/30" />
                 <input type="text" value={code} onChange={e => setCode(e.target.value)} placeholder="HS000000"
@@ -61,7 +61,7 @@ export default function HsLoginPage() {
             </div>
 
             <div>
-              <label className="block text-[10px] font-black text-[#78350f]/40 uppercase tracking-widest mb-2 ml-1">Mat khau</label>
+              <label className="block text-[10px] font-black text-[#78350f]/40 mb-2 ml-1">Mat khau</label>
               <div className="relative">
                 <Lock className="absolute left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#78350f]/30" />
                 <input type={show ? 'text' : 'password'} value={pass} onChange={e => setPass(e.target.value)} placeholder="••••••••"

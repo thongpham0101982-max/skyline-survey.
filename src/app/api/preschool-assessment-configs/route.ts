@@ -19,7 +19,20 @@ export async function GET(req: any) {
       include: { academicYear: true },
       orderBy: [{ categoryType: 'asc' }, { sortOrder: 'asc' }]
     });
-    return NextResponse.json(configs);
+    // Chuẩn hóa hiển thị tên hệ (tránh lỗi gõ "GLOBA" -> "Hệ Global")
+    const normalized = (configs || []).map((c: any) => {
+      const cat = String(c.categoryType || "").toUpperCase();
+      const nameStr = String(c.name || "").trim();
+      if (
+        (cat.includes("SYSTEM") || cat.includes("HE")) &&
+        /globa/i.test(nameStr) &&
+        !/global/i.test(nameStr)
+      ) {
+        return { ...c, name: "Hệ Global", code: c.code === "GLOBA" ? "HE_GLOBAL" : c.code };
+      }
+      return c;
+    });
+    return NextResponse.json(normalized);
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }

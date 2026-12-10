@@ -78,7 +78,7 @@ export default function ParentDashboardClient({
   }, [activeChild])
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8 font-sans text-slate-800 pb-16 pt-1 animate-in fade-in duration-500">
+    <div className="max-w-6xl mx-auto space-y-8 font-sans text-slate-800 tabular-nums pb-16 pt-1 animate-in fade-in duration-500">
       
       {/* 1. THANH CHỌN CON (CHILD SWITCHER BAR) - NẾU CÓ TỪ 2 CON TRỞ LÊN HOẶC HIỂN THỊ CON HIỆN TẠI */}
       {childrenList.length > 1 ? (
@@ -193,7 +193,7 @@ export default function ParentDashboardClient({
               </div>
               <div>
                 <span 
-                  className="text-[10px] font-black uppercase tracking-widest block"
+                  className="text-[10px] font-black block"
                   style={{ color: campusTheme.primaryColor }}
                 >
                   TÍNH NĂNG TRỌNG TÂM
@@ -223,7 +223,7 @@ export default function ParentDashboardClient({
                 <ClipboardList className="w-7 h-7" />
               </div>
               <div>
-                <span className="text-[10px] font-black text-amber-700 uppercase tracking-widest block">
+                <span className="text-[10px] font-black text-amber-700 block">
                   ĐỒNG HÀNH & GÓP Ý
                 </span>
                 <h3 className="text-lg font-black text-slate-900 group-hover:text-amber-600 transition-colors mt-0.5">
@@ -258,7 +258,7 @@ export default function ParentDashboardClient({
               </div>
               <div>
                 <span 
-                  className="text-[10px] font-black uppercase tracking-widest block"
+                  className="text-[10px] font-black block"
                   style={{ color: campusTheme.primaryColor }}
                 >
                   ĐỒNG HÀNH 3 CHIỀU
@@ -289,7 +289,7 @@ export default function ParentDashboardClient({
                 <GraduationCap className="w-7 h-7" />
               </div>
               <div>
-                <span className="text-[10px] font-black text-sky-700 uppercase tracking-widest block">
+                <span className="text-[10px] font-black text-sky-700 block">
                   HỒ SƠ TOÀN DIỆN
                 </span>
                 <h3 className="text-lg font-black text-slate-900 group-hover:text-sky-600 transition-colors mt-0.5">
@@ -317,7 +317,7 @@ export default function ParentDashboardClient({
                 <MessageSquareText className="w-7 h-7" />
               </div>
               <div>
-                <span className="text-[10px] font-black text-[#00736E] uppercase tracking-widest block">
+                <span className="text-[10px] font-black text-[#00736E] block">
                   KẾT NỐI GVCN & GVBM
                 </span>
                 <h3 className="text-lg font-black text-slate-900 group-hover:text-[#003B3A] transition-colors mt-0.5">
@@ -345,7 +345,7 @@ export default function ParentDashboardClient({
                 <Calendar className="w-7 h-7" />
               </div>
               <div>
-                <span className="text-[10px] font-black text-[#00A19A] uppercase tracking-widest block">
+                <span className="text-[10px] font-black text-[#00A19A] block">
                   HỌP PHỤ HUYNH SỐ
                 </span>
                 <h3 className="text-lg font-black text-slate-900 group-hover:text-[#00A19A] transition-colors mt-0.5">
@@ -373,7 +373,7 @@ export default function ParentDashboardClient({
                 <Bell className="w-7 h-7" />
               </div>
               <div>
-                <span className="text-[10px] font-black text-[#00736E] uppercase tracking-widest block">
+                <span className="text-[10px] font-black text-[#00736E] block">
                   KHẢO THÍ • GIÁO VIÊN • HỌC TẬP
                 </span>
                 <h3 className="text-lg font-black text-slate-900 group-hover:text-[#003B3A] transition-colors mt-0.5">

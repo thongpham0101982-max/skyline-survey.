@@ -139,6 +139,48 @@ export async function ensurePreschoolWorkflowSchema(): Promise<void> {
     `CREATE INDEX IF NOT EXISTS "PreschoolWorkflowAuditLog_studentId_idx" ON "PreschoolWorkflowAuditLog"("studentId")`
   )
 
+  const extraAlterStatements = [
+    `ALTER TABLE "PreschoolDevCriteria" ADD COLUMN "surveySystem" TEXT NOT NULL DEFAULT 'ALL'`,
+    `ALTER TABLE "PreschoolDevCriteria" ADD COLUMN "formCode" TEXT`,
+    `ALTER TABLE "PreschoolInputAssessmentTeacherAssignment" ADD COLUMN "surveySystem" TEXT`,
+    `ALTER TABLE "PreschoolInputAssessmentTeacherAssignment" ADD COLUMN "formCode" TEXT`,
+  ]
+  for (const sql of extraAlterStatements) {
+    try {
+      await prisma.$executeRawUnsafe(sql)
+    } catch {
+      // Column already exists
+    }
+  }
+
+  await prisma.$executeRawUnsafe(`
+    CREATE TABLE IF NOT EXISTS "PreschoolFormTemplate" (
+      "id" TEXT NOT NULL PRIMARY KEY,
+      "code" TEXT NOT NULL,
+      "category" TEXT NOT NULL,
+      "surveySystem" TEXT NOT NULL DEFAULT 'ALL',
+      "ageGroup" TEXT,
+      "campusCode" TEXT NOT NULL DEFAULT 'ALL',
+      "title" TEXT NOT NULL,
+      "subtitle" TEXT,
+      "version" TEXT NOT NULL DEFAULT '2026.2',
+      "headerConfigJson" TEXT,
+      "bodyTemplate" TEXT,
+      "footerTemplate" TEXT,
+      "directorName" TEXT,
+      "isActive" BOOLEAN NOT NULL DEFAULT true,
+      "updatedBy" TEXT,
+      "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      "updatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+  `)
+  await prisma.$executeRawUnsafe(
+    `CREATE UNIQUE INDEX IF NOT EXISTS "PreschoolFormTemplate_code_surveySystem_campusCode_key" ON "PreschoolFormTemplate"("code", "surveySystem", "campusCode")`
+  )
+  await prisma.$executeRawUnsafe(
+    `CREATE INDEX IF NOT EXISTS "PreschoolFormTemplate_category_surveySystem_idx" ON "PreschoolFormTemplate"("category", "surveySystem")`
+  )
+
   schemaEnsured = true
 }
 

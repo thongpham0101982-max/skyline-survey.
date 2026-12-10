@@ -5,6 +5,7 @@ import {
   getStudentOrientationRecord,
   upsertStudentOrientationRecord,
   getAssignedOrientationTeacher,
+  getAssignedPsychologyTeachers,
   getStudentAssignedSurveyTeachers
 } from "@/lib/orientation/service";
 import { canUserConfirmStage } from "@/lib/entrance-progress/constants";
@@ -129,7 +130,16 @@ export async function GET(request: Request) {
                 select: {
                   id: true,
                   campusName: true,
-                  campusCode: true
+                  campusCode: true,
+                  managerId: true,
+                  manager: {
+                    select: {
+                      id: true,
+                      fullName: true,
+                      role: true,
+                      email: true
+                    }
+                  }
                 }
               }
             }
@@ -438,12 +448,35 @@ export async function GET(request: Request) {
       }
     }
 
+    let campusDirector: {
+      id?: string | null;
+      fullName?: string | null;
+      role?: string | null;
+      email?: string | null;
+      campusCode?: string | null;
+      campusName?: string | null;
+    } | null = null;
+
     if (studentInfo) {
       const isCuid = (v?: string | null) => Boolean(v && /^c[a-z0-9]{15,}$/i.test(String(v).trim()));
+      const batchCampus = studentInfo.batch?.campus || null;
       let resolvedCampusLabel =
-        studentInfo.batch?.campus?.campusCode ||
-        studentInfo.batch?.campus?.campusName ||
+        batchCampus?.campusCode ||
+        batchCampus?.campusName ||
         "";
+
+      let resolvedCampusId: string | null = batchCampus?.id || null;
+
+      if (batchCampus?.manager?.fullName) {
+        campusDirector = {
+          id: batchCampus.manager.id,
+          fullName: batchCampus.manager.fullName,
+          role: batchCampus.manager.role,
+          email: batchCampus.manager.email,
+          campusCode: batchCampus.campusCode,
+          campusName: batchCampus.campusName,
+        };
+      }
 
       const rawCampusId = isCuid(studentInfo.admissionCampus)
         ? studentInfo.admissionCampus
@@ -451,14 +484,71 @@ export async function GET(request: Request) {
         ? studentInfo.registeredCampus
         : null;
 
-      if (!resolvedCampusLabel && rawCampusId) {
+      if ((!resolvedCampusLabel || !campusDirector) && (rawCampusId || studentInfo.admissionCampus || studentInfo.registeredCampus)) {
         try {
-          const foundCampus = await (prisma as any).campus.findUnique({
-            where: { id: rawCampusId },
-            select: { campusCode: true, campusName: true }
+          const campusQueryVal = String(
+            rawCampusId || studentInfo.admissionCampus || studentInfo.registeredCampus || ""
+          ).trim();
+          const foundCampus = await (prisma as any).campus.findFirst({
+            where: rawCampusId
+              ? { id: rawCampusId }
+              : {
+                  OR: [
+                    { campusCode: campusQueryVal },
+                    { campusName: campusQueryVal },
+                  ],
+                },
+            select: {
+              id: true,
+              campusCode: true,
+              campusName: true,
+              managerId: true,
+              manager: {
+                select: { id: true, fullName: true, role: true, email: true },
+              },
+            },
           });
           if (foundCampus) {
-            resolvedCampusLabel = foundCampus.campusCode || foundCampus.campusName || "";
+            if (!resolvedCampusLabel) {
+              resolvedCampusLabel = foundCampus.campusCode || foundCampus.campusName || "";
+            }
+            if (!resolvedCampusId) resolvedCampusId = foundCampus.id;
+            if (!campusDirector && foundCampus.manager?.fullName) {
+              campusDirector = {
+                id: foundCampus.manager.id,
+                fullName: foundCampus.manager.fullName,
+                role: foundCampus.manager.role,
+                email: foundCampus.manager.email,
+                campusCode: foundCampus.campusCode,
+                campusName: foundCampus.campusName,
+              };
+            }
+          }
+        } catch (e) {}
+      }
+
+      // Fallback theo phân quyền GĐCS của cơ sở trong bảng User / UserCampusAssignment
+      if (!campusDirector && resolvedCampusId) {
+        try {
+          const gdcsUser = await (prisma as any).user.findFirst({
+            where: {
+              role: { in: ["GDCS", "GĐCS", "GD_CS", "GĐ_CS"] },
+              OR: [
+                { campusAssignments: { some: { campusId: resolvedCampusId } } },
+                { teacher: { campusId: resolvedCampusId } },
+              ],
+            },
+            select: { id: true, fullName: true, role: true, email: true },
+          });
+          if (gdcsUser?.fullName) {
+            campusDirector = {
+              id: gdcsUser.id,
+              fullName: gdcsUser.fullName,
+              role: gdcsUser.role,
+              email: gdcsUser.email,
+              campusCode: resolvedCampusLabel || null,
+              campusName: resolvedCampusLabel || null,
+            };
           }
         } catch (e) {}
       }
@@ -473,22 +563,49 @@ export async function GET(request: Request) {
       }
     }
 
+    // Xác minh vai trò (phân quyền) của tên trong studentInfo.signatureName để tránh nhầm chữ ký GV với Người duyệt GĐCS
+    let signatureUserRole: string | null = null;
+    if (studentInfo?.signatureName) {
+      const cleanSig = String(studentInfo.signatureName)
+        .replace(/\s*\((GĐCS|GDCS|BGH|Duyệt qua Email|Giám đốc Cơ sở)\)\s*/gi, "")
+        .trim();
+      if (cleanSig) {
+        try {
+          const matchedSigUser = await (prisma as any).user.findFirst({
+            where: { fullName: cleanSig },
+            select: { role: true },
+          });
+          if (matchedSigUser?.role) {
+            signatureUserRole = String(matchedSigUser.role);
+          }
+        } catch (e) {}
+      }
+    }
+
     const fallbackTeacherName =
       assignedOrientation.primary?.teacherName ||
       record?.interviewerName ||
-      currentUser?.fullName ||
-      currentUser?.name ||
       "";
 
-    const assignedSurveyTeachers = await getStudentAssignedSurveyTeachers(studentId);
+    const [assignedSurveyTeachers, assignedPsychologyTeachers] = await Promise.all([
+      getStudentAssignedSurveyTeachers(effectiveStudentId),
+      getAssignedPsychologyTeachers(effectiveStudentId).catch(() => []),
+    ]);
 
     return NextResponse.json({
       success: true,
       data: record,
       student: studentInfo,
-      assignedOrientationTeacher: assignedOrientation.primary || (fallbackTeacherName ? { teacherName: fallbackTeacherName, teacherId: currentUser?.id || "" } : null),
+      assignedOrientationTeacher:
+        assignedOrientation.primary ||
+        (fallbackTeacherName
+          ? { teacherName: fallbackTeacherName, teacherId: record?.interviewerId || "" }
+          : null),
       assignedOrientationTeachers: assignedOrientation.list || [],
       assignedSurveyTeachers,
+      assignedPsychologyTeachers,
+      campusDirector,
+      signatureUserRole,
       assignedSubjectEvaluations
     });
   } catch (error: any) {

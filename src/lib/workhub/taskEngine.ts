@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db"
+import { assertActiveUsers } from "@/lib/active-teacher-guard"
 import { ensureWorkHubSchema, makeWorkHubId, safeJsonParse } from "./schemaInit"
 import {
   canActorManageTaskLifecycle,
@@ -625,6 +626,10 @@ export async function createWorkHubTask(
   const collabIds = Array.from(
     new Set((input.collaboratorIds || []).filter((id) => id && id !== input.assignedToUserId))
   )
+  const activeUserCheck = await assertActiveUsers([input.assignedToUserId, ...collabIds])
+  if (!activeUserCheck.ok) {
+    throw new WorkHubValidationError(activeUserCheck.error)
+  }
   const reviewerUserId = input.reviewerUserId || actor.userId
   const planId = input.planId || null
   const isAdhoc = input.isAdhoc !== undefined ? input.isAdhoc : !planId
@@ -1116,6 +1121,13 @@ export async function executeWorkHubTaskTransition(
       }
       if (!params.newAssignedToUserId) {
         throw new WorkHubValidationError("Phải chọn đúng 1 người chịu trách nhiệm chính mới.")
+      }
+      const activeUserCheck = await assertActiveUsers([
+        params.newAssignedToUserId,
+        ...(Array.isArray(params.newCollaboratorIds) ? params.newCollaboratorIds : []),
+      ])
+      if (!activeUserCheck.ok) {
+        throw new WorkHubValidationError(activeUserCheck.error)
       }
       const reason = (params.reason || "").trim() || "Điều chuyển phân công thực hiện"
       const oldAssignee = rawTask.assignedToUserId || ""

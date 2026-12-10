@@ -39,10 +39,19 @@ export function Dialog({
     } else {
       document.body.style.overflow = ""
     }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && open && !disableBackdropClick) {
+        onOpenChange(false)
+      }
+    }
+    if (open) {
+      window.addEventListener("keydown", handleKeyDown)
+    }
     return () => {
       document.body.style.overflow = ""
+      window.removeEventListener("keydown", handleKeyDown)
     }
-  }, [open])
+  }, [open, disableBackdropClick, onOpenChange])
 
   if (!open) return null
 
@@ -67,6 +76,8 @@ export function Dialog({
             }}
           />
           <div
+            role="dialog"
+            aria-modal="true"
             className={cn(
               "relative z-50 w-full rounded-2xl bg-white border border-slate-200/90 shadow-xl duration-200 animate-in zoom-in-95 overflow-hidden flex flex-col max-h-[90vh]",
               maxWidthClass

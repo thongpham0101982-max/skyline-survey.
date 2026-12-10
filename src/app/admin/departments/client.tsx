@@ -229,7 +229,7 @@ export default function DepartmentsClient({ currentSession }: { currentSession?:
             {selectedIds.length > 0 && (
               <button
                 onClick={() => { setTargetDivisionCode(""); setBatchModalOpen(true); }}
-                className="px-4 py-2.5 bg-[#003B3A] hover:bg-[#003B3A] text-white rounded-2xl font-bold text-xs shadow-md shadow-indigo-100 flex items-center gap-2 transition-all active:scale-95 cursor-pointer"
+                className="px-4 py-2.5 bg-[#003B3A] hover:bg-[#003B3A] text-white rounded-2xl font-bold text-xs shadow-md shadow-teal-100 flex items-center gap-2 transition-all active:scale-95 cursor-pointer"
               >
                 <ArrowRight className="w-4 h-4" /> Gán {selectedIds.length} Tổ vào Bộ Phận...
               </button>
@@ -270,7 +270,7 @@ export default function DepartmentsClient({ currentSession }: { currentSession?:
               onClick={() => setActiveDivisionTab(isSelected ? "ALL" : div.code)}
               className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative overflow-hidden flex flex-col justify-between ${
                 isSelected
-                  ? `ring-2 ring-indigo-500 ${style.bg} ${style.border} shadow-md`
+                  ? `ring-2 ring-teal-500 ${style.bg} ${style.border} shadow-md`
                   : "bg-white border-slate-100 hover:border-slate-200 hover:shadow-xs"
               }`}
             >
@@ -350,7 +350,7 @@ export default function DepartmentsClient({ currentSession }: { currentSession?:
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="Tìm mã hoặc tên tổ..."
-              className="w-full pl-9 pr-4 py-2 rounded-xl text-xs border border-slate-200 focus:border-teal-200 focus:ring-2 focus:ring-indigo-500/10 outline-none bg-white font-medium"
+              className="w-full pl-9 pr-4 py-2 rounded-xl text-xs border border-slate-200 focus:border-teal-200 focus:ring-2 focus:ring-teal-500/10 outline-none bg-white font-medium"
             />
           </div>
         </div>
@@ -365,7 +365,7 @@ export default function DepartmentsClient({ currentSession }: { currentSession?:
                     type="checkbox"
                     checked={filtered.length > 0 && selectedIds.length === filtered.length}
                     onChange={() => setSelectedIds(selectedIds.length === filtered.length ? [] : filtered.map(d => d.id))}
-                    className="w-4 h-4 rounded text-teal-800 focus:ring-indigo-500 cursor-pointer"
+                    className="w-4 h-4 rounded text-teal-800 focus:ring-teal-500 cursor-pointer"
                   />
                 </th>
                 <th className="p-3.5 font-semibold">Mã Tổ</th>
@@ -402,7 +402,7 @@ export default function DepartmentsClient({ currentSession }: { currentSession?:
                           type="checkbox"
                           checked={isChecked}
                           onChange={() => setSelectedIds(p => p.includes(d.id) ? p.filter(x => x !== d.id) : [...p, d.id])}
-                          className="w-4 h-4 rounded text-teal-800 focus:ring-indigo-500 cursor-pointer"
+                          className="w-4 h-4 rounded text-teal-800 focus:ring-teal-500 cursor-pointer"
                         />
                       </td>
                       <td className="p-3.5 font-mono font-bold text-teal-800">{d.code}</td>
@@ -474,7 +474,7 @@ export default function DepartmentsClient({ currentSession }: { currentSession?:
                         name="targetDivision"
                         checked={targetDivisionCode === div.code}
                         onChange={() => setTargetDivisionCode(div.code)}
-                        className="text-teal-800 focus:ring-indigo-500"
+                        className="text-teal-800 focus:ring-teal-500"
                       />
                       <div>
                         <div className="font-bold text-xs text-slate-800">{div.name}</div>
@@ -500,7 +500,7 @@ export default function DepartmentsClient({ currentSession }: { currentSession?:
                   type="button"
                   disabled={batchLoading || !targetDivisionCode}
                   onClick={handleBatchAssignDivision}
-                  className="px-5 py-2 bg-[#003B3A] hover:bg-[#003B3A] text-white font-bold rounded-xl text-xs shadow-md shadow-indigo-100 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2 bg-[#003B3A] hover:bg-[#003B3A] text-white font-bold rounded-xl text-xs shadow-md shadow-teal-100 flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {batchLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   Xác Nhận Gán

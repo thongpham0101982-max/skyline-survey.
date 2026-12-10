@@ -139,21 +139,39 @@ export default async function XetDuyetKetQuaPage() {
       }
       if (pAny.user) {
         examBoardUsers = await pAny.user.findMany({ 
-          where: { role: { in: ["KT_DBCL", "KHAO_THI", "ĐBCL", "DBCL", "ADMIN"] } }, 
+          where: {
+            status: "ACTIVE",
+            role: { in: ["KT_DBCL", "KHAO_THI", "ĐBCL", "DBCL", "ADMIN"] },
+            OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }]
+          }, 
           select: { id: true, fullName: true } 
         }).catch(() => []);
 
         giaoVuCSUsers = await pAny.user.findMany({ 
-          where: { role: { in: ["GĐ_CS", "GIAO_VU", "GDCS", "GIAO_VU_CS"] } }, 
+          where: {
+            status: "ACTIVE",
+            role: { in: ["GĐ_CS", "GIAO_VU", "GDCS", "GIAO_VU_CS"] },
+            OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }]
+          }, 
           select: { id: true, fullName: true } 
         }).catch(() => []);
 
         const rawGdcsUsers = await pAny.user.findMany({ 
-          where: { OR: [{ role: { in: ["GDCS", "GĐCS", "GD_CS", "GĐ_CS", "gdcs", "gđcs", "gđ_cs", "gd_cs"] } }, { teacher: { position: { in: ["GĐCS", "GDCS", "GĐ_CS", "GD_CS"] } } }, { teacher: { positions: { contains: "GĐCS" } } }, { teacher: { positions: { contains: "GDCS" } } }] }, 
+          where: {
+            status: "ACTIVE",
+            AND: [
+              { OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }] },
+              { OR: [{ role: { in: ["GDCS", "GĐCS", "GD_CS", "GĐ_CS", "gdcs", "gđcs", "gđ_cs", "gd_cs"] } }, { teacher: { position: { in: ["GĐCS", "GDCS", "GĐ_CS", "GD_CS"] } } }, { teacher: { positions: { contains: "GĐCS" } } }, { teacher: { positions: { contains: "GDCS" } } }] }
+            ]
+          }, 
           select: { id: true, fullName: true, email: true, teacher: { select: { id: true, teacherCode: true, teacherName: true, email: true, campusId: true } } } 
         }).catch(async () => {
           return await pAny.user.findMany({
-            where: { role: { in: ["GDCS", "GĐCS", "GD_CS", "GĐ_CS", "gdcs", "gđcs", "gđ_cs", "gd_cs"] } },
+            where: {
+              status: "ACTIVE",
+              role: { in: ["GDCS", "GĐCS", "GD_CS", "GĐ_CS", "gdcs", "gđcs", "gđ_cs", "gd_cs"] },
+              OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }]
+            },
             select: { id: true, fullName: true, email: true }
           }).catch(() => []);
         });

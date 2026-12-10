@@ -418,7 +418,7 @@ function getMappingKeywordsForSubject(s: any): string[] {
 export function SubjectsClient({ initialSubjects, years, defaultYearId }: any) {
   const [subjects, setSubjects] = useState<any[]>(initialSubjects || [])
   const safeYears = years || []
-  const [selectedYearId, setSelectedYearId] = useState<string>(defaultYearId || safeYears[0]?.id || "")
+  const [selectedYearId, setSelectedYearId] = useState<string>("")
 
   // View mode & filters (cho bảng chương trình giảng dạy)
   const [viewMode, setViewMode] = useState<ViewMode>("K12_MATRIX")
@@ -2044,6 +2044,7 @@ export function SubjectsClient({ initialSubjects, years, defaultYearId }: any) {
               onChange={e => setSelectedYearId(e.target.value)}
               className="bg-transparent text-xs font-semibold text-[#003B3A] outline-none cursor-pointer tabular-nums"
             >
+              <option value="">-- Chọn năm học --</option>
               {safeYears.map((y: any) => (
                 <option key={y.id} value={y.id}>
                   {y.name} {y.status === "ACTIVE" ? "(Đang học)" : ""}

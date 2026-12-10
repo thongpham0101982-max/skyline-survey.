@@ -179,7 +179,7 @@ export default function StudentProfileCoverA4({
         >
           <div className="w-1.5 h-7 rounded-full bg-gradient-to-b from-amber-300 via-[#00A19A] to-teal-300 shrink-0" />
           <div className="flex flex-col overflow-hidden">
-            <span className="text-[8px] font-black uppercase tracking-widest text-teal-200 whitespace-nowrap">
+            <span className="text-[8px] font-black text-teal-200 whitespace-nowrap">
               ✦ CHỦ ĐỀ THEO NĂM HỌC {student.yearName ? `(${student.yearName})` : ''}
             </span>
             <span

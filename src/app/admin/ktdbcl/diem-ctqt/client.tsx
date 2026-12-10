@@ -29,7 +29,9 @@ import {
   Send,
   X,
   BarChart3,
+  RefreshCw,
 } from "lucide-react";
+import Link from "next/link";
 import { toast } from "react-hot-toast";
 import { CTQT_LEVEL_CONFIGS, detectCtqtLevel, CORE_COMPETENCIES_DEF, compareCtqtClasses } from "@/lib/ctqt/config";
 import { CtqtGradeProgressTab } from "./grade-progress-tab";
@@ -119,7 +121,7 @@ export function DiemCtqtAdminClient({
   isSubjectScoped = false,
   allowedCtqtSubjectCodes = [],
 }: Props) {
-  const [selectedYearId, setSelectedYearId] = useState(activeYearId || (academicYears[0]?.id || ""));
+  const [selectedYearId, setSelectedYearId] = useState("");
   const [selectedSemester, setSelectedSemester] = useState(2); // Default to HK2 as seen in screenshots
   const [selectedCampusId, setSelectedCampusId] = useState("");
   const [activeTab, setActiveTab] = useState<
@@ -171,6 +173,14 @@ export function DiemCtqtAdminClient({
   const [assignmentClasses, setAssignmentClasses] = useState<any[]>([]);
   const [loadingAssignments, setLoadingAssignments] = useState(false);
   const [savingAssignments, setSavingAssignments] = useState(false);
+  const [syncingFromTeaching, setSyncingFromTeaching] = useState(false);
+  const [assignmentSyncSummary, setAssignmentSyncSummary] = useState<{
+    synced: number;
+    conflict: number;
+    onlyTa: number;
+    onlyCtqt: number;
+    unassigned: number;
+  } | null>(null);
 
   // Multi-class & Bulk Assignment Builder state
   const [assignmentViewMode, setAssignmentViewMode] = useState<"by_subject" | "matrix" | "by_teacher">("by_subject");
@@ -322,6 +332,7 @@ export function DiemCtqtAdminClient({
       if (data.success) {
         const sortedData = [...(data.data || [])].sort(compareCtqtClasses);
         setAssignmentClasses(sortedData);
+        setAssignmentSyncSummary(data.syncSummary || null);
       } else {
         toast.error(data.error || "Không thể tải phân công");
       }
@@ -408,6 +419,47 @@ export function DiemCtqtAdminClient({
       toast.error("Lỗi kết nối máy chủ");
     } finally {
       setSavingAssignments(false);
+    }
+  };
+
+  // Sync assignments between Phân công giảng dạy (TeachingAssignment) and CTQT Gradebook
+  const handleSyncFromTeachingAssignments = async (overwriteConflicts = false) => {
+    if (!selectedYearId) {
+      toast.error("Vui lòng chọn Năm học trước khi đồng bộ.");
+      return;
+    }
+    if (
+      overwriteConflicts &&
+      !confirm(
+        `Cập nhật ${assignmentSyncSummary?.conflict || 0} lượt đang lệch giáo viên theo Phân công giảng dạy chung?\n(GVTA ủy quyền rà soát, trạng thái duyệt và toàn bộ điểm số đã nhập sẽ được giữ nguyên.)`
+      )
+    ) {
+      return;
+    }
+    setSyncingFromTeaching(true);
+    try {
+      const res = await fetch("/api/admin/ctqt/assignments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "sync_from_teaching_assignments",
+          academicYearId: selectedYearId,
+          semester: selectedSemester,
+          overwriteConflicts,
+          backfillOnlyCtqt: true,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(data.message || "Đã đồng bộ phân công thành công!");
+        fetchAssignments();
+      } else {
+        toast.error(data.error || "Lỗi khi đồng bộ từ Phân công giảng dạy");
+      }
+    } catch {
+      toast.error("Lỗi kết nối khi đồng bộ phân công");
+    } finally {
+      setSyncingFromTeaching(false);
     }
   };
 
@@ -1745,6 +1797,7 @@ export function DiemCtqtAdminClient({
               onChange={e => setSelectedYearId(e.target.value)}
               className="text-xs font-bold px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 focus:outline-[#008B85]"
             >
+              <option value="">-- Chọn năm học --</option>
               {academicYears.map(y => (
                 <option key={y.id} value={y.id}>
                   Năm học: {y.name}
@@ -1886,7 +1939,7 @@ export function DiemCtqtAdminClient({
                   }`}
                 >
                   <Users className="w-3.5 h-3.5" />
-                  Phân công giáo viên (GVBM)
+                  GV phụ trách (từ Phân công giảng dạy)
                 </button>
                 <button
                   type="button"
@@ -2296,57 +2349,37 @@ export function DiemCtqtAdminClient({
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    Phân công Giáo viên bộ môn (GVBM) dạy và nhập điểm cho một hoặc nhiều lớp.
+                    Nhập điểm, nhận xét song ngữ và duyệt trạng thái sổ điểm môn học.
                   </p>
                 </div>
               </div>
 
-              {/* Direct Assignment Controls */}
-              <div className="flex flex-wrap items-center gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-                <div>
-                  <label className="block text-xs font-semibold text-[#00736E] mb-1">
-                    Tổ chuyên môn (BP Tiếng Anh)
-                  </label>
-                  <select
-                    value={teacherDeptScope}
-                    onChange={e => setTeacherDeptScope(e.target.value)}
-                    className="text-xs font-bold px-2.5 py-1.5 bg-teal-50/70 border border-teal-300 rounded-lg text-[#003B3A] focus:outline-[#008B85] max-w-[215px] tabular-nums"
-                  >
-                    <option value="ALL_BP_TA">
-                      Tất cả Tổ thuộc BP Tiếng Anh ({deptTeacherCounts.totalEnglishDivCount})
-                    </option>
-                    {englishDepartments.length > 0 && (
-                      <optgroup label="Các Tổ chuyên môn thuộc BP Tiếng Anh">
-                        {englishDepartments.map(d => (
-                          <option key={d.id} value={d.id}>
-                            {d.name} ({deptTeacherCounts.byDeptId.get(d.id) || 0})
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                    <optgroup label="Mở rộng phạm vi">
-                      <option value="ALL_SCHOOL">Toàn trường ({enrichedTeachers.length} GV)</option>
-                      {otherDepartments.map(d => (
-                        <option key={d.id} value={d.id}>
-                          {d.name} ({deptTeacherCounts.byDeptId.get(d.id) || 0})
-                        </option>
-                      ))}
-                    </optgroup>
-                  </select>
-                </div>
-
+              {/* Subject Teacher (read-only from Teaching Assignment) & Gradebook Status */}
+              <div className="flex flex-wrap items-end gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
                     Giáo viên bộ môn (GVBM)
                   </label>
-                  <select
-                    value={subjectTeacherId}
-                    onChange={e => setSubjectTeacherId(e.target.value)}
-                    className="text-xs font-semibold px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-slate-800 focus:outline-[#008B85] min-w-[200px] tabular-nums"
-                  >
-                    <option value="">-- Chưa phân công --</option>
-                    {renderGroupedTeacherOptions(subjectTeacherId, false)}
-                  </select>
+                  <div className="text-xs font-bold px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-[#003B3A] min-w-[200px] flex items-center justify-between gap-2 tabular-nums">
+                    <span>
+                      {subjectTeacherId
+                        ? (() => {
+                            const t = enrichedTeachers.find(item => item.id === subjectTeacherId);
+                            return t
+                              ? `${t.teacherName}${t.teacherCode ? ` (${t.teacherCode})` : ""}`
+                              : "Đã phân công";
+                          })()
+                        : "Chưa phân công"}
+                    </span>
+                    <Link
+                      href="/admin/teaching-assignments"
+                      className="text-[11px] font-semibold text-[#00736E] hover:underline inline-flex items-center gap-0.5 shrink-0"
+                      title="Quản lý phân công tại Phân công giảng dạy"
+                    >
+                      Phân công
+                      <ArrowUpRight className="w-3 h-3" />
+                    </Link>
+                  </div>
                 </div>
 
                 <div>
@@ -2365,48 +2398,21 @@ export function DiemCtqtAdminClient({
                   </select>
                 </div>
 
-                <div className="flex flex-wrap items-end gap-2 pt-3 sm:pt-0">
+                <div className="flex flex-wrap items-end gap-2">
                   <button
                     type="button"
                     onClick={handleSaveSubjectAssignment}
-                    disabled={savingSubjectAssignment}
-                    className="text-xs font-bold px-3 py-2 bg-[#003B3A] hover:bg-[#005250] text-white rounded-lg flex items-center gap-1.5 shadow-xs transition-all disabled:opacity-50"
+                    disabled={savingSubjectAssignment || !subjectTeacherId}
+                    className="text-xs font-bold px-3 py-2 bg-[#003B3A] hover:bg-[#005250] text-white rounded-lg flex items-center gap-1.5 shadow-xs transition-all disabled:opacity-50 cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    {savingSubjectAssignment ? "Đang lưu..." : "Lưu phân công"}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleSendSingleSubjectEmail}
-                    disabled={sendingSubjectEmail || !subjectTeacherId}
-                    className="text-xs font-bold px-3 py-2 bg-white hover:bg-teal-50 text-[#003B3A] border border-teal-300 rounded-lg flex items-center gap-1.5 transition-all disabled:opacity-50"
-                    title="Lưu và gửi email thông báo phân công môn này cho GVBM"
-                  >
-                    <Mail className="w-3.5 h-3.5 text-[#008B85]" />
-                    {sendingSubjectEmail ? "Đang gửi mail..." : "Gửi mail GV"}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleQuickPrefillMultiClass({
-                        subjectCode: selectedSubjectCode,
-                        primaryTeacherId: subjectTeacherId || null,
-                        classIds: selectedClassId ? [selectedClassId] : [],
-                      })
-                    }
-                    className="text-xs font-bold px-3 py-2 bg-teal-50 hover:bg-teal-100 text-[#003B3A] border border-teal-300 rounded-lg flex items-center gap-1.5 transition-all"
-                    title="Mở công cụ chọn nhiều lớp để gán nhanh GVBM vừa chọn"
-                  >
-                    <CheckSquare className="w-3.5 h-3.5 text-[#008B85]" />
-                    Gán cho nhiều lớp...
+                    {savingSubjectAssignment ? "Đang lưu..." : "Lưu trạng thái"}
                   </button>
 
                   <button
                     type="button"
                     onClick={handleApproveSubjectGrades}
-                    className="text-xs font-bold px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center gap-1.5 shadow-xs transition-all"
+                    className="text-xs font-bold px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg flex items-center gap-1.5 shadow-xs transition-all cursor-pointer"
                   >
                     <Award className="w-3.5 h-3.5" />
                     Duyệt điểm môn
@@ -2516,7 +2522,7 @@ export function DiemCtqtAdminClient({
                                       value={g.ieltsScore ?? ""}
                                       onChange={e => updateStudentScore(st.id, "ieltsScore", e.target.value)}
                                       placeholder="0 - 9"
-                                      className="w-20 text-center font-black text-teal-800 px-2 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                                      className="w-20 text-center font-black text-teal-800 px-2 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-teal-500 focus:outline-none"
                                     />
                                   </td>
                                 </>
@@ -3172,34 +3178,82 @@ export function DiemCtqtAdminClient({
                 </button>
               </div>
 
+              <Link
+                href="/admin/teaching-assignments"
+                className="text-xs font-bold px-3.5 py-2 bg-[#003B3A] hover:bg-[#005250] text-white rounded-xl flex items-center gap-1.5 shadow-xs transition-all"
+                title="Quản lý phân công giảng dạy tập trung cho toàn trường (tự động đồng bộ sang Sổ điểm CTQT)"
+              >
+                Phân công tại Quản lý Đào tạo
+                <ArrowUpRight className="w-3.5 h-3.5 text-[#5EEAD4]" />
+              </Link>
+            </div>
+          </div>
+
+          {/* 1B. THANH LIÊN THÔNG 2 CHIỀU VỚI PHÂN CÔNG GIẢNG DẠY CHUNG */}
+          <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 tabular-nums">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-700">
+              <span className="font-bold text-[#003B3A]">
+                Liên thông Phân công giảng dạy:
+              </span>
+              {assignmentSyncSummary ? (
+                <>
+                  <span className="px-2 py-0.5 rounded-lg bg-emerald-50 text-[#059669] border border-emerald-200 font-semibold">
+                    Đã khớp: {assignmentSyncSummary.synced}
+                  </span>
+                  {assignmentSyncSummary.onlyTa > 0 && (
+                    <span className="px-2 py-0.5 rounded-lg bg-teal-50 text-[#00736E] border border-teal-200 font-semibold">
+                      Mới từ Phân công giảng dạy: {assignmentSyncSummary.onlyTa}
+                    </span>
+                  )}
+                  {assignmentSyncSummary.conflict > 0 && (
+                    <span className="px-2 py-0.5 rounded-lg bg-amber-50 text-[#D97706] border border-amber-200 font-semibold">
+                      Lệch giáo viên: {assignmentSyncSummary.conflict}
+                    </span>
+                  )}
+                  {assignmentSyncSummary.onlyCtqt > 0 && (
+                    <span className="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
+                      Chỉ có ở CTQT: {assignmentSyncSummary.onlyCtqt}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="text-slate-500">
+                  Mọi thay đổi GVBM sẽ tự động đồng bộ 2 chiều và bảo toàn GVTA rà soát, trạng thái duyệt &amp; điểm số.
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => handleOpenEmailModal()}
-                className="text-xs font-bold px-3 py-2 bg-teal-50 hover:bg-teal-100 text-[#003B3A] border border-teal-300 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
-                title="Gửi email thông báo phân công giảng dạy đến các giáo viên"
+                onClick={() => handleSyncFromTeachingAssignments(false)}
+                disabled={syncingFromTeaching || !selectedYearId}
+                className="text-xs font-semibold px-3 py-1.5 bg-white hover:bg-teal-50 text-[#003B3A] border border-teal-300 rounded-xl flex items-center gap-1.5 transition-all disabled:opacity-50 cursor-pointer"
+                title="Bổ sung các lượt chưa gán từ Phân công giảng dạy và đối khớp ngược các lượt chỉ có ở CTQT (không ghi đè lượt đang lệch)"
               >
-                <Mail className="w-3.5 h-3.5 text-[#008B85]" />
-                Gửi email phân công
+                <RefreshCw className={`w-3.5 h-3.5 text-[#008B85] ${syncingFromTeaching ? "animate-spin" : ""}`} />
+                {syncingFromTeaching ? "Đang đồng bộ..." : "Đồng bộ từ Phân công giảng dạy"}
               </button>
 
-              <button
-                type="button"
-                onClick={handleCloneAssignments}
-                className="text-xs font-bold px-3 py-2 bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                Sao chép HK1 sang HK2
-              </button>
+              {assignmentSyncSummary && assignmentSyncSummary.conflict > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleSyncFromTeachingAssignments(true)}
+                  disabled={syncingFromTeaching || !selectedYearId}
+                  className="text-xs font-semibold px-3 py-1.5 bg-amber-50 hover:bg-amber-100 text-[#D97706] border border-amber-300 rounded-xl flex items-center gap-1.5 transition-all disabled:opacity-50 cursor-pointer"
+                  title="Cập nhật các lượt đang lệch giáo viên theo Phân công giảng dạy chung"
+                >
+                  Cập nhật {assignmentSyncSummary.conflict} lượt lệch
+                </button>
+              )}
 
-              <button
-                type="button"
-                onClick={handleSaveAssignments}
-                disabled={savingAssignments}
-                className="text-xs font-bold px-3.5 py-2 bg-[#008B85] hover:bg-[#00736E] text-white rounded-xl flex items-center gap-1.5 shadow-xs transition-all disabled:opacity-50 cursor-pointer"
+              <Link
+                href="/admin/teaching-assignments"
+                className="text-xs font-semibold px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] rounded-xl flex items-center gap-1 transition-all"
               >
-                <Save className="w-4 h-4" />
-                {savingAssignments ? "Đang lưu..." : "Lưu toàn bộ"}
-              </button>
+                Mở Phân công giảng dạy
+                <ArrowUpRight className="w-3.5 h-3.5 text-slate-500" />
+              </Link>
             </div>
           </div>
 
@@ -3208,10 +3262,10 @@ export function DiemCtqtAdminClient({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs md:text-sm font-black text-[#003B3A] flex items-center gap-2">
                 <BookOpen className="w-4 h-4 text-[#008B85]" />
-                <span>Chọn môn học để xem danh sách giáo viên phụ trách và gán phân công:</span>
+                <span>Chọn môn học để xem danh sách giáo viên phụ trách:</span>
               </div>
               <span className="text-[11px] font-medium text-slate-500">
-                * Đổi giáo viên trực tiếp trên bảng sẽ tự động lưu ngay lập tức
+                * Dữ liệu phân công được quản lý tập trung tại Phân công giảng dạy (Quản lý Đào tạo)
               </span>
             </div>
 
@@ -3354,7 +3408,7 @@ export function DiemCtqtAdminClient({
                           }:`}
                     </div>
                     <span className="text-[11px] text-slate-500">
-                      Nhấp vào tên Giáo viên để chọn nhanh GV đó cho thao tác gán thêm lớp
+                      Nhấp vào tên Giáo viên để lọc nhanh danh sách lớp phụ trách
                     </span>
                   </div>
 
@@ -3414,7 +3468,7 @@ export function DiemCtqtAdminClient({
                                       `Đã chọn GV ${tGroup.teacher.teacherName} cho môn ${sub.nameVi}`
                                     );
                                   }}
-                                  title={`Nhấp để chọn ${tGroup.teacher.teacherName} gán thêm lớp cho môn ${sub.nameVi}`}
+                                  title={`Nhấp để lọc các lớp do ${tGroup.teacher.teacherName} phụ trách môn ${sub.nameVi}`}
                                   className={`inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg border text-left text-[11px] transition-all cursor-pointer ${
                                     isCurrentBulkTeacher
                                       ? "bg-[#003B3A] text-white border-[#003B3A] shadow-2xs"
@@ -3592,126 +3646,7 @@ export function DiemCtqtAdminClient({
               </div>
             </div>
 
-            {/* Row B: Streamlined Bulk Assignment Action Bar (Gán nhanh cho nhiều lớp) */}
-            <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-[#F8FAFC] p-3 rounded-xl border border-[#E2E8F0]">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="text-xs font-black text-[#003B3A] whitespace-nowrap">
-                  Gán hàng loạt ({selectedBulkClassIds.length} lớp đã chọn):
-                </span>
-
-                {/* 1. Tổ chuyên môn */}
-                <select
-                  value={teacherDeptScope}
-                  onChange={e => setTeacherDeptScope(e.target.value)}
-                  className="text-xs font-bold px-2.5 py-2 bg-white border border-slate-300 rounded-xl text-[#003B3A] focus:outline-[#008B85] max-w-[210px]"
-                  title="Lọc danh sách Giáo viên theo Tổ chuyên môn"
-                >
-                  <option value="ALL_BP_TA">
-                    Tất cả BP Tiếng Anh ({deptTeacherCounts.totalEnglishDivCount} GV)
-                  </option>
-                  {englishDepartments.length > 0 && (
-                    <optgroup label="Tổ thuộc BP Tiếng Anh">
-                      {englishDepartments.map(d => (
-                        <option key={d.id} value={d.id}>
-                          {d.name} ({deptTeacherCounts.byDeptId.get(d.id) || 0} GV)
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                  <optgroup label="Mở rộng">
-                    <option value="ALL_SCHOOL">Toàn trường ({enrichedTeachers.length} GV)</option>
-                    {otherDepartments.map(d => (
-                      <option key={d.id} value={d.id}>
-                        {d.name} ({deptTeacherCounts.byDeptId.get(d.id) || 0} GV)
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
-
-                {/* 2. Chọn Giáo viên (GVBM) */}
-                <select
-                  value={bulkPrimaryTeacherId}
-                  onChange={e => setBulkPrimaryTeacherId(e.target.value)}
-                  className="text-xs font-bold px-3 py-2 bg-white border border-teal-300 rounded-xl text-[#003B3A] focus:outline-[#008B85] min-w-[230px]"
-                >
-                  <option value="">-- Chọn Giáo viên (GVBM) cần gán --</option>
-                  <option value="__HOMEROOM__">★ Tự động lấy GVCN của từng lớp</option>
-                  {renderGroupedTeacherOptions(bulkPrimaryTeacherId, true)}
-                </select>
-
-                {/* 3. Môn áp dụng */}
-                <div className="flex flex-wrap items-center gap-1 bg-white px-2.5 py-1.5 rounded-xl border border-[#E2E8F0]">
-                  <span className="text-[11px] font-bold text-slate-500 mr-1">Môn gán:</span>
-                  <button
-                    type="button"
-                    onClick={() => setBulkSubjectCodes(["ALL"])}
-                    className={`text-[11px] font-bold px-2 py-0.5 rounded-md transition-all cursor-pointer ${
-                      bulkSubjectCodes.includes("ALL")
-                        ? "bg-[#003B3A] text-white"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                    }`}
-                  >
-                    Tất cả môn
-                  </button>
-                  {allCtqtSubjectOptions.map(sub => {
-                    const isAll = bulkSubjectCodes.includes("ALL");
-                    const isSelected = !isAll && bulkSubjectCodes.includes(sub.code);
-                    return (
-                      <button
-                        key={sub.code}
-                        type="button"
-                        onClick={() => toggleBulkSubjectCode(sub.code)}
-                        className={`text-[11px] font-bold px-2 py-0.5 rounded-md transition-all cursor-pointer ${
-                          isSelected
-                            ? "bg-[#008B85] text-white"
-                            : "bg-slate-100 text-slate-700 hover:bg-teal-50"
-                        }`}
-                        title={`${sub.nameVi} (${sub.nameEn})`}
-                      >
-                        {sub.code}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Action Buttons for Bulk Assign */}
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer select-none mr-1">
-                  <input
-                    type="checkbox"
-                    checked={sendEmailOnBulkAssign}
-                    onChange={e => setSendEmailOnBulkAssign(e.target.checked)}
-                    className="w-3.5 h-3.5 accent-[#003B3A] rounded"
-                  />
-                  <span>Gửi mail thông báo</span>
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() => handleExecuteBulkAssign(false)}
-                  disabled={applyingBulk || selectedBulkClassIds.length === 0}
-                  className="text-xs font-bold px-4 py-2 bg-[#003B3A] hover:bg-[#005250] text-white rounded-xl flex items-center gap-1.5 shadow-xs transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#5EEAD4]" />
-                  {applyingBulk
-                    ? "Đang gán..."
-                    : `Gán cho ${selectedBulkClassIds.length} lớp đã chọn`}
-                </button>
-
-                {selectedBulkClassIds.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => handleExecuteBulkAssign(true)}
-                    disabled={applyingBulk}
-                    className="text-xs font-bold px-3 py-2 bg-rose-50 hover:bg-rose-100 text-[#E11D48] border border-rose-200 rounded-xl flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    Gỡ phân công
-                  </button>
-                )}
-              </div>
-            </div>
+            {/* Chức năng gán phân công GVBM đã gộp về trang Phân công giảng dạy (/admin/teaching-assignments) */}
           </div>
 
           {/* 4. BẢNG PHÂN CÔNG CHÍNH (THEO MÔN HỌC / MA TRẬN LỚP - MÔN / THEO GIÁO VIÊN) */}
@@ -3809,30 +3744,13 @@ export function DiemCtqtAdminClient({
                             </td>
                             <td className="py-3 px-3 text-center">
                               <div className="flex items-center justify-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setBulkPrimaryTeacherId(t.id);
-                                    setSelectedBulkClassIds(row.primaryItems.map(x => x.classId));
-                                    setAssignmentViewMode("by_subject");
-                                    toast.success(
-                                      `Đã chọn ${t.teacherName}. Tích chọn các lớp trên bảng rồi nhấn Gán phân công!`
-                                    );
-                                  }}
-                                  className="px-2.5 py-1.5 rounded-lg bg-[#003B3A] hover:bg-[#005250] text-white font-bold text-[11px] cursor-pointer whitespace-nowrap"
+                                <Link
+                                  href="/admin/teaching-assignments"
+                                  className="px-2.5 py-1.5 rounded-lg bg-[#F8FAFC] hover:bg-teal-50 text-[#003B3A] border border-slate-200 font-semibold text-[11px] inline-flex items-center gap-1 whitespace-nowrap"
                                 >
-                                  Chọn GV để gán lớp
-                                </button>
-                                {row.totalPrimarySlots > 0 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenEmailModal([t.id])}
-                                    className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 font-bold text-[11px] cursor-pointer"
-                                    title="Gửi email thông báo phân công"
-                                  >
-                                    <Mail className="w-3.5 h-3.5 text-[#008B85]" />
-                                  </button>
-                                )}
+                                  Điều chỉnh phân công
+                                  <ArrowUpRight className="w-3 h-3 text-[#008B85]" />
+                                </Link>
                               </div>
                             </td>
                           </tr>
@@ -3897,7 +3815,7 @@ export function DiemCtqtAdminClient({
                         Môn học
                       </th>
                       <th className="py-3 px-3 border-r border-white/10 min-w-[300px] text-[#5EEAD4]">
-                        Giáo viên bộ môn (GVBM) phụ trách (Chọn là tự động lưu)
+                        Giáo viên bộ môn (GVBM) phụ trách
                       </th>
                       <th className="py-3 px-3 border-r border-white/10 text-center w-32 text-[#5EEAD4]">
                         Trạng thái
@@ -3952,27 +3870,75 @@ export function DiemCtqtAdminClient({
                             {sub.nameVi} ({sub.nameEn})
                           </td>
                           <td className="py-2.5 px-3">
-                            <div className="flex items-center gap-2">
-                              <select
-                                value={sub.primaryTeacherId || ""}
-                                disabled={isSavingThis}
-                                onChange={e =>
-                                  handleInlineAssignSingleSlot(
-                                    cls.classId,
-                                    sub.code,
-                                    e.target.value || null
-                                  )
-                                }
-                                className={`w-full text-xs font-bold px-3 py-1.5 rounded-xl border focus:outline-[#008B85] transition-colors ${
-                                  hasPrimary
-                                    ? "bg-emerald-50/40 border-emerald-300 text-[#003B3A]"
-                                    : "bg-white border-slate-300 text-slate-500"
-                                }`}
-                              >
-                                <option value="">-- Chưa phân công GVBM --</option>
-                                {renderGroupedTeacherOptions(sub.primaryTeacherId, false)}
-                              </select>
-                            </div>
+                            {hasPrimary ? (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-xs font-bold text-[#003B3A]">
+                                  {sub.primaryTeacherName}
+                                </span>
+                                {sub.primaryTeacherCode && (
+                                  <span className="text-[11px] font-medium text-slate-500">
+                                    ({sub.primaryTeacherCode})
+                                  </span>
+                                )}
+                                {sub.delegatedTeacherName && (
+                                  <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-teal-50 text-[#00736E] border border-teal-200">
+                                    GVTA: {sub.delegatedTeacherName}
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-medium text-slate-400 italic">
+                                  Chưa phân công
+                                </span>
+                                <Link
+                                  href="/admin/teaching-assignments"
+                                  className="text-[11px] font-semibold text-[#00736E] hover:underline inline-flex items-center gap-0.5"
+                                >
+                                  Phân công
+                                  <ArrowUpRight className="w-3 h-3" />
+                                </Link>
+                              </div>
+                            )}
+                            {Array.isArray(sub.teachingTeachers) &&
+                              (sub.teachingTeachers.length > 1 ||
+                                sub.syncState === "CONFLICT" ||
+                                sub.syncState === "ONLY_TA") && (
+                                <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                                  <span className="text-[10px] font-medium text-slate-500">
+                                    Chọn GV nhập điểm chính:
+                                  </span>
+                                  {sub.teachingTeachers.map((tt: any) => {
+                                    const isSelected = tt.teacherId === sub.primaryTeacherId;
+                                    return (
+                                      <button
+                                        key={tt.teacherId}
+                                        type="button"
+                                        disabled={isSavingThis || isSelected}
+                                        onClick={() =>
+                                          handleInlineAssignSingleSlot(
+                                            cls.classId,
+                                            sub.code,
+                                            tt.teacherId
+                                          )
+                                        }
+                                        title={
+                                          isSelected
+                                            ? "Đang là GVBM nhập điểm chính"
+                                            : "Nhấn để chọn giáo viên này làm GVBM nhập điểm chính"
+                                        }
+                                        className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md border transition-colors ${
+                                          isSelected
+                                            ? "bg-emerald-50 text-[#059669] border-emerald-200 cursor-default"
+                                            : "bg-amber-50/70 hover:bg-teal-50 text-[#003B3A] border-amber-300 hover:border-teal-400 cursor-pointer"
+                                        }`}
+                                      >
+                                        {tt.teacherRole}: {tt.teacherName}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
                           </td>
                           <td className="py-2.5 px-3 text-center">
                             {hasPrimary ? (
@@ -4014,7 +3980,7 @@ export function DiemCtqtAdminClient({
                   {visibleAssignmentClasses.length} lớp hiển thị)
                 </div>
                 <span className="text-[11px] text-slate-500">
-                  Chọn Giáo viên ở từng ô môn học để lưu tự động hoặc tích chọn nhiều lớp để gán hàng loạt
+                  Dữ liệu đồng bộ tự động từ Phân công giảng dạy (Quản lý Đào tạo)
                 </span>
               </div>
 
@@ -4126,25 +4092,46 @@ export function DiemCtqtAdminClient({
                                         }`}
                                       />
                                     </div>
-                                    <select
-                                      value={sub.primaryTeacherId || ""}
-                                      disabled={isSavingThis}
-                                      onChange={e =>
-                                        handleInlineAssignSingleSlot(
-                                          cls.classId,
-                                          sub.code,
-                                          e.target.value || null
-                                        )
-                                      }
-                                      className={`w-full text-[11px] font-semibold px-2 py-1.5 rounded-lg border focus:outline-[#008B85] ${
-                                        hasPrimary
-                                          ? "bg-white border-emerald-300 text-slate-900"
-                                          : "bg-white border-slate-300 text-slate-500"
-                                      }`}
-                                    >
-                                      <option value="">-- Chưa phân công --</option>
-                                      {renderGroupedTeacherOptions(sub.primaryTeacherId, false)}
-                                    </select>
+                                    {hasPrimary ? (
+                                      <div className="text-[11px] font-semibold text-[#003B3A] truncate" title={sub.primaryTeacherName || ""}>
+                                        {sub.primaryTeacherName}
+                                      </div>
+                                    ) : (
+                                      <div className="text-[11px] text-slate-400 italic">
+                                        Chưa phân công
+                                      </div>
+                                    )}
+                                    {Array.isArray(sub.teachingTeachers) &&
+                                      (sub.teachingTeachers.length > 1 ||
+                                        sub.syncState === "CONFLICT" ||
+                                        sub.syncState === "ONLY_TA") && (
+                                        <div className="mt-1 flex flex-wrap gap-1">
+                                          {sub.teachingTeachers.map((tt: any) => {
+                                            const isSelected = tt.teacherId === sub.primaryTeacherId;
+                                            return (
+                                              <button
+                                                key={tt.teacherId}
+                                                type="button"
+                                                disabled={isSavingThis || isSelected}
+                                                onClick={() =>
+                                                  handleInlineAssignSingleSlot(
+                                                    cls.classId,
+                                                    sub.code,
+                                                    tt.teacherId
+                                                  )
+                                                }
+                                                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border truncate max-w-full ${
+                                                  isSelected
+                                                    ? "bg-emerald-50 text-[#059669] border-emerald-200 cursor-default"
+                                                    : "bg-amber-50 hover:bg-teal-50 text-[#003B3A] border-amber-300 cursor-pointer"
+                                                }`}
+                                              >
+                                                {tt.teacherRole}: {tt.teacherName}
+                                              </button>
+                                            );
+                                          })}
+                                        </div>
+                                      )}
                                   </div>
                                 );
                               })}

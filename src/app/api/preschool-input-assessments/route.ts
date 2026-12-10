@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
+import { assertActiveUsers } from "@/lib/active-teacher-guard"
 import { auth } from "@/lib/auth"
 import { sendEmail } from "@/lib/mail"
 import { executeEntranceWorkflowAction } from "@/lib/entrance-progress/entranceProgressEngine"
@@ -93,6 +94,13 @@ export async function POST(req) {
     }
     const body = await req.json();
     const { action, data } = body;
+
+    if (data?.assignedUserId) {
+      const activeCheck = await assertActiveUsers([data.assignedUserId]);
+      if (!activeCheck.ok) {
+        return NextResponse.json({ error: activeCheck.error }, { status: 400 });
+      }
+    }
     
     if (action === "CREATE_PERIOD") {
       const result = await (prisma as any).preschoolInputAssessmentPeriod.create({
@@ -141,6 +149,13 @@ export async function PUT(req) {
     }
     const body = await req.json();
     const { action, id, data } = body;
+
+    if (data?.assignedUserId) {
+      const activeCheck = await assertActiveUsers([data.assignedUserId]);
+      if (!activeCheck.ok) {
+        return NextResponse.json({ error: activeCheck.error }, { status: 400 });
+      }
+    }
     
     if (action === "UPDATE_PERIOD") {
       const result = await (prisma as any).preschoolInputAssessmentPeriod.update({
@@ -221,12 +236,16 @@ export async function PUT(req) {
         totalChecked: (batchesToCheck || []).length
       });
     }
-    else if (action === "SEND_ASSIGNMENT_EMAIL" || action === "HANDOVER_TO_GIAO_VU") {
+    else if (action === "SEND_ASSIGNMENT_EMAIL" || action === "HANDOVER_TO_GIAO_VU" || action === "HANDOVER_TO_NHOM_TRUONG" || action === "PREVIEW_HANDOVER_EMAIL") {
+      const isPreviewOnly = action === "PREVIEW_HANDOVER_EMAIL" || Boolean(data?.previewOnly || body?.previewOnly);
       const targetBatchId = id || data?.batchId || body?.batchId || null;
       const targetPeriodId = data?.periodId || body?.periodId || null;
       const customAssignedUserId = data?.assignedUserId ?? body?.assignedUserId;
       const customRecipients = data?.recipientEmails ?? body?.recipientEmails ?? data?.to ?? body?.to;
-      const customSubject = data?.subject ?? body?.subject;
+      const customCcRecipients = data?.ccEmails !== undefined
+        ? data.ccEmails
+        : (body?.ccEmails !== undefined ? body.ccEmails : (data?.cc ?? body?.cc));
+      const customSubject = data?.customSubject ?? data?.subject ?? body?.customSubject ?? body?.subject;
       const customNote = data?.note ?? body?.note;
       const customStudentIds = Array.isArray(data?.studentIds || body?.studentIds) ? (data?.studentIds || body?.studentIds) : null;
 
@@ -234,7 +253,7 @@ export async function PUT(req) {
       let period: any = null;
 
       if (targetBatchId && targetBatchId !== "all" && targetBatchId !== "none") {
-        if (customAssignedUserId !== undefined) {
+        if (!isPreviewOnly && customAssignedUserId !== undefined) {
           await (prisma as any).preschoolInputAssessmentBatch.update({
             where: { id: targetBatchId },
             data: { assignedUserId: customAssignedUserId || null }
@@ -244,6 +263,9 @@ export async function PUT(req) {
           where: { id: targetBatchId },
           include: { period: true, campus: true, assignedUser: true }
         });
+        if (isPreviewOnly && batch && customAssignedUserId !== undefined) {
+          batch = { ...batch, assignedUserId: customAssignedUserId || null };
+        }
         period = batch?.period || null;
       }
 
@@ -266,10 +288,12 @@ export async function PUT(req) {
       const notifyRes = await notifyBatchAssignment(batch, appUrl, {
         period,
         recipientEmailsInput: customRecipients,
+        ccEmailsInput: customCcRecipients,
         customSubject,
         customNote,
         studentIds: customStudentIds,
-        actorUser
+        actorUser,
+        previewOnly: isPreviewOnly
       });
       return NextResponse.json({ success: true, ...notifyRes });
     }
@@ -308,10 +332,12 @@ export async function DELETE(req) {
 async function notifyBatchAssignment(batch: any, appUrl?: string, options?: {
   period?: any;
   recipientEmailsInput?: string | string[] | null;
+  ccEmailsInput?: string | string[] | null;
   customSubject?: string | null;
   customNote?: string | null;
   studentIds?: string[] | null;
   actorUser?: any;
+  previewOnly?: boolean;
 }) {
   try {
     const loginUrl = appUrl || process.env.NEXTAUTH_URL || "https://skyline-survey.vercel.app";
@@ -422,7 +448,8 @@ async function notifyBatchAssignment(batch: any, appUrl?: string, options?: {
       campusName = formatCampusLabel(campusCode, campusCode);
     }
 
-    // 3. Tìm danh sách tài khoản Giáo vụ Cơ sở
+    // 3. Tìm danh sách tài khoản Nhóm trưởng cơ sở (BGH MN / NTCM) và Giáo vụ Cơ sở
+    let nhomTruongUsers: any[] = [];
     let giaovuUsers: any[] = [];
     if (campusId) {
       const assignments = await (prisma as any).userCampusAssignment.findMany({
@@ -430,12 +457,26 @@ async function notifyBatchAssignment(batch: any, appUrl?: string, options?: {
         include: { user: true }
       }).catch(() => []);
 
+      nhomTruongUsers = assignments
+        .map((a: any) => a.user)
+        .filter((u: any) => {
+          const role = (u?.role || "").toUpperCase();
+          return ["BGH_MN", "BGH MN", "NHOM_TRUONG_MN", "NHOM_TRUONG", "NHOM_TRUONG_CM", "BGH_MAM_NON"].includes(role);
+        });
+
       giaovuUsers = assignments
         .map((a: any) => a.user)
         .filter((u: any) => {
           const role = (u?.role || "").toUpperCase();
           return ["GIAO_VU", "GIAO_VU_CS", "GVCS", "GDCS", "GĐ_CS", "GĐCS"].includes(role);
         });
+    }
+
+    if (nhomTruongUsers.length === 0) {
+      nhomTruongUsers = await (prisma as any).user.findMany({
+        where: { role: { in: ["BGH_MN", "BGH MN", "NHOM_TRUONG_MN", "NHOM_TRUONG", "NHOM_TRUONG_CM", "BGH_MAM_NON"] } },
+        select: { id: true, fullName: true, email: true, role: true }
+      }).catch(() => []);
     }
 
     if (giaovuUsers.length === 0) {
@@ -472,18 +513,38 @@ async function notifyBatchAssignment(batch: any, appUrl?: string, options?: {
     const senderName = options?.actorUser?.fullName || options?.actorUser?.name || "Bộ phận Tuyển sinh / KT&ĐBCL";
     const handoverNote = (options?.customNote || "").trim();
 
-    const title = `[Bàn giao Giáo vụ] Danh sách ${students.length} bé đợt ${batch?.name || batchCode} cần Phân công Khảo sát`;
+    const title = `[Bàn giao Nhóm trưởng cơ sở] Danh sách ${students.length} bé đợt ${batch?.name || batchCode} cần Phân công Khảo sát`;
     const studentPreviewNames = students.slice(0, 5).map((s: any) => `${s.fullName} (${s.grade || "?"})`).join(", ");
-    const message = `Bàn giao danh sách trẻ mầm non khảo sát:\n- Kỳ khảo sát: ${surveyContent}\n- Đợt khảo sát: ${batchDisplayName}\n- Cơ sở: ${campusName}\n- Thời gian: ${timeDisplay}\n- Sĩ số bàn giao: ${students.length} bé (${gradeSysSummary})\n${studentPreviewNames ? `- Danh sách: ${studentPreviewNames}${students.length > 5 ? ` (+${students.length - 5} bé khác)` : ""}\n` : ""}${handoverNote ? `- Ghi chú bàn giao: ${handoverNote}\n` : ""}\nKính nhờ Quý Thầy/Cô Giáo vụ Cơ sở thực hiện phân công giáo viên khảo sát.`;
+    const message = `Bàn giao danh sách trẻ mầm non khảo sát:\n- Kỳ khảo sát: ${surveyContent}\n- Đợt khảo sát: ${batchDisplayName}\n- Cơ sở: ${campusName}\n- Thời gian: ${timeDisplay}\n- Sĩ số bàn giao: ${students.length} bé (${gradeSysSummary})\n${studentPreviewNames ? `- Danh sách: ${studentPreviewNames}${students.length > 5 ? ` (+${students.length - 5} bé khác)` : ""}\n` : ""}${handoverNote ? `- Ghi chú bàn giao: ${handoverNote}\n` : ""}\nKính nhờ Quý Thầy/Cô Nhóm trưởng cơ sở thực hiện phân công giáo viên khảo sát theo quy chế (đồng kính gửi Giáo vụ cơ sở phối hợp theo dõi). Giáo viên được phân công vui lòng thực hiện đánh giá và hoàn tất nhập kết quả khảo sát đầy đủ, đúng hạn.`;
 
-    // 4. Email người nhận
+    // 4. Email người nhận chính (To: Nhóm trưởng cơ sở) & CC (Giáo vụ cơ sở)
+    const parseEmailList = (input?: string | string[] | null): string[] => {
+      if (!input) return [];
+      const rawList = Array.isArray(input) ? input : String(input).split(/[,;\s]+/);
+      return rawList
+        .flatMap(e => String(e || "").split(/[,;\s]+/))
+        .map(e => e.trim())
+        .filter(e => e.includes("@"));
+    };
+
+    const DEFAULT_NHOM_TRUONG_BY_CAMPUS: Record<string, string[]> = {
+      CS1: ["yenlth@skylineschool.edu.vn", "yendhb@skylineschool.edu.vn"],
+      CS2: ["yenlth@skylineschool.edu.vn", "thanhmaitt@skylineschool.edu.vn"],
+      CS3: ["yenlth@skylineschool.edu.vn", "yendhb@skylineschool.edu.vn"],
+      CS4: ["quyenlth@skylineschool.edu.vn", "chault@skylineschool.edu.vn"],
+      CS5: ["monghatn@skylineschool.edu.vn", "ngocltb@skylineschool.edu.vn"],
+    };
+
+    const DEFAULT_GIAOVU_BY_CAMPUS: Record<string, string[]> = {
+      CS1: ["phuongvt@skylineschool.edu.vn", "thuda@skylineschool.edu.vn"],
+      CS2: ["thuda@skylineschool.edu.vn", "dunglp@skylineschool.edu.vn"],
+      CS3: ["thuda@skylineschool.edu.vn"],
+      CS4: ["bichtramtt@skylineschool.edu.vn"],
+      CS5: ["dunglp@skylineschool.edu.vn"],
+    };
+
     const recipientEmailsSet = new Set<string>();
-    if (options?.recipientEmailsInput) {
-      const rawList = Array.isArray(options.recipientEmailsInput)
-        ? options.recipientEmailsInput
-        : String(options.recipientEmailsInput).split(",");
-      rawList.map(e => String(e || "").trim()).filter(e => e.includes("@")).forEach(e => recipientEmailsSet.add(e));
-    }
+    parseEmailList(options?.recipientEmailsInput).forEach(e => recipientEmailsSet.add(e));
 
     let assignedUserFullName = batch?.assignedUser?.fullName || "";
     if (batch?.assignedUserId) {
@@ -503,57 +564,73 @@ async function notifyBatchAssignment(batch: any, appUrl?: string, options?: {
     }
 
     if (recipientEmailsSet.size === 0) {
-      const staticGiaovu: Record<string, string> = {
-        CS1: "giaovu.cs1@skylineschool.edu.vn",
-        CS2: "giaovu.cs2@skylineschool.edu.vn",
-        CS3: "giaovu.cs3@skylineschool.edu.vn",
-        CS4: "giaovu.cs4@skylineschool.edu.vn",
-        CS5: "giaovu.cs5@skylineschool.edu.vn",
-      };
-      const fbEmail = staticGiaovu[campusCode.toUpperCase()] || "giaovu.cs1@skylineschool.edu.vn";
-      recipientEmailsSet.add(fbEmail);
+      const fbEmails = DEFAULT_NHOM_TRUONG_BY_CAMPUS[campusCode.toUpperCase()] || DEFAULT_NHOM_TRUONG_BY_CAMPUS.CS1;
+      fbEmails.forEach(e => recipientEmailsSet.add(e));
     }
 
     const recipientEmails = Array.from(recipientEmailsSet);
+    const recipientLowerSet = new Set(recipientEmails.map(e => e.toLowerCase()));
 
-    // 5. Tạo Notification trên hệ thống
-    const notifyUserIds = new Set<string>();
-    if (batch?.assignedUserId) notifyUserIds.add(batch.assignedUserId);
-    for (const u of giaovuUsers) {
-      if (u?.id) notifyUserIds.add(u.id);
-    }
-
-    for (const userId of Array.from(notifyUserIds)) {
-      await (prisma as any).notification.create({
-        data: {
-          userId,
-          title,
-          message,
-          link: assignUrlPath
+    const ccEmailsSet = new Set<string>();
+    if (options?.ccEmailsInput !== undefined) {
+      parseEmailList(options.ccEmailsInput).forEach(e => {
+        if (!recipientLowerSet.has(e.toLowerCase())) {
+          ccEmailsSet.add(e);
         }
-      }).catch(() => {});
+      });
+    } else {
+      const defaultGv = DEFAULT_GIAOVU_BY_CAMPUS[campusCode.toUpperCase()] || DEFAULT_GIAOVU_BY_CAMPUS.CS1;
+      defaultGv.forEach(e => {
+        if (!recipientLowerSet.has(e.toLowerCase())) {
+          ccEmailsSet.add(e);
+        }
+      });
     }
+    const ccEmails = Array.from(ccEmailsSet);
 
-    // 6. Ghi nhận hoàn thành Bước 2 trên Tiến độ Điều hành Khảo sát
-    if (resolvedPeriodId && students.length > 0) {
-      try {
-        await executeEntranceWorkflowAction({
-          action: "CONFIRM",
-          targetScope: resolvedBatchId ? "BATCH" : "PERIOD",
-          periodId: resolvedPeriodId,
-          batchId: resolvedBatchId || null,
-          stageNumber: 2,
-          status: "COMPLETED",
-          note: `Bàn giao danh sách ${students.length} bé mầm non theo đợt khảo sát tới Giáo vụ để phân công khảo sát.${handoverNote ? ` Ghi chú: ${handoverNote}` : ""}`,
-          actor: {
-            id: options?.actorUser?.id || "system_handover",
-            fullName: senderName,
-            role: options?.actorUser?.role || "GIAO_VU",
-            isSuperAdmin: ["ADMIN", "SUPER_ADMIN", "KT_DBCL"].includes(String(options?.actorUser?.role || "").toUpperCase()),
-          },
-        });
-      } catch (wfErr) {
-        console.warn("Preschool handover workflow stage 2 update warning:", wfErr);
+    // 5. Tạo Notification trên hệ thống (bỏ qua nếu chỉ Xem trước)
+    if (!options?.previewOnly) {
+      const notifyUserIds = new Set<string>();
+      if (batch?.assignedUserId) notifyUserIds.add(batch.assignedUserId);
+      for (const u of nhomTruongUsers) {
+        if (u?.id) notifyUserIds.add(u.id);
+      }
+      for (const u of giaovuUsers) {
+        if (u?.id) notifyUserIds.add(u.id);
+      }
+
+      for (const userId of Array.from(notifyUserIds)) {
+        await (prisma as any).notification.create({
+          data: {
+            userId,
+            title,
+            message,
+            link: assignUrlPath
+          }
+        }).catch(() => {});
+      }
+
+      // 6. Ghi nhận hoàn thành Bước 2 trên Tiến độ Điều hành Khảo sát
+      if (resolvedPeriodId && students.length > 0) {
+        try {
+          await executeEntranceWorkflowAction({
+            action: "CONFIRM",
+            targetScope: resolvedBatchId ? "BATCH" : "PERIOD",
+            periodId: resolvedPeriodId,
+            batchId: resolvedBatchId || null,
+            stageNumber: 2,
+            status: "COMPLETED",
+            note: `Bàn giao danh sách ${students.length} bé mầm non theo đợt khảo sát tới Nhóm trưởng cơ sở (CC Giáo vụ cơ sở) để phân công khảo sát.${handoverNote ? ` Ghi chú: ${handoverNote}` : ""}`,
+            actor: {
+              id: options?.actorUser?.id || "system_handover",
+              fullName: senderName,
+              role: options?.actorUser?.role || "GIAO_VU",
+              isSuperAdmin: ["ADMIN", "SUPER_ADMIN", "KT_DBCL"].includes(String(options?.actorUser?.role || "").toUpperCase()),
+            },
+          });
+        } catch (wfErr) {
+          console.warn("Preschool handover workflow stage 2 update warning:", wfErr);
+        }
       }
     }
 
@@ -632,10 +709,10 @@ async function notifyBatchAssignment(batch: any, appUrl?: string, options?: {
                 <tr>
                   <td style="padding: 24px 28px 12px 28px; color: #1E293B;">
                     <p style="margin: 0 0 8px 0; font-size: 15px; font-weight: 700; color: #003B3A;">
-                      Kính gửi Quý Thầy/Cô Giáo vụ Cơ sở${assignedUserFullName ? ` (${assignedUserFullName})` : ""},
+                      Kính gửi Quý Thầy/Cô Nhóm trưởng cơ sở${assignedUserFullName ? ` (${assignedUserFullName})` : ""},
                     </p>
                     <p style="margin: 0 0 14px 0; font-size: 13.5px; color: #475569; line-height: 1.6;">
-                      Bộ phận Tiếp nhận hồ sơ / Ban Khảo thí trân trọng bàn giao <strong>Danh sách Trẻ đăng ký theo đợt khảo sát Mầm non</strong> để Quý Thầy/Cô Giáo vụ thực hiện <strong>Phân công Giáo viên khảo sát</strong>. Thông tin chi tiết như sau:
+                      Bộ phận Tiếp nhận hồ sơ / Ban Khảo thí trân trọng bàn giao <strong>Danh sách Trẻ đăng ký theo đợt khảo sát Mầm non</strong> để Quý Thầy/Cô Nhóm trưởng cơ sở thực hiện <strong>Phân công Giáo viên khảo sát</strong> (đồng kính gửi Giáo vụ cơ sở phối hợp theo dõi). Thông tin chi tiết như sau:
                     </p>
                   </td>
                 </tr>
@@ -664,6 +741,12 @@ async function notifyBatchAssignment(batch: any, appUrl?: string, options?: {
                         <td style="padding: 5px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">NGƯỜI BÀN GIAO:</td>
                         <td style="padding: 5px 0; font-size: 13px; font-weight: 600; color: #334155;">${senderName}</td>
                       </tr>
+                      ${ccEmails.length > 0 ? `
+                      <tr>
+                        <td style="padding: 5px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">ĐỒNG KÍNH GỬI (CC):</td>
+                        <td style="padding: 5px 0; font-size: 12.5px; font-weight: 600; color: #334155;">Giáo vụ cơ sở (${ccEmails.join(", ")})</td>
+                      </tr>
+                      ` : ""}
                       ${handoverNote ? `
                       <tr>
                         <td style="padding: 5px 0; font-size: 11px; font-weight: 800; color: #92400E; text-transform: uppercase; letter-spacing: 0.5px;">GHI CHÚ BÀN GIAO:</td>
@@ -700,13 +783,51 @@ async function notifyBatchAssignment(batch: any, appUrl?: string, options?: {
                   </td>
                 </tr>
 
+                <!-- GUIDE CARD: HƯỚNG DẪN PHÂN CÔNG CHO NHÓM TRƯỞNG CƠ SỞ -->
+                <tr>
+                  <td style="padding: 0 28px 18px 28px;">
+                    <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" bgcolor="#F8FAFC" style="background-color: #F8FAFC; border: 1px solid #CBD5E1; border-left: 4px solid #003B3A; border-radius: 10px;">
+                      <tr>
+                        <td style="padding: 14px 18px;">
+                          <div style="font-size: 12px; font-weight: 800; color: #003B3A; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 8px;">
+                            🧭 HƯỚNG DẪN CÁC BƯỚC PHÂN CÔNG (QUY CHẾ KHẢO SÁT MẦM NON 2026)
+                          </div>
+                          <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="font-size: 12.5px; color: #334155; line-height: 1.55;">
+                            <tr>
+                              <td style="padding: 3px 0; vertical-align: top; width: 64px; font-weight: 800; color: #00736E;">Bước 1:</td>
+                              <td style="padding: 3px 0;">Bấm nút <strong>Thực hiện Phân công Khảo sát ngay</strong> bên dưới để mở đúng Kỳ &amp; Đợt khảo sát.</td>
+                            </tr>
+                            <tr>
+                              <td style="padding: 3px 0; vertical-align: top; width: 64px; font-weight: 800; color: #00736E;">Bước 2:</td>
+                              <td style="padding: 3px 0;">Chọn đầy đủ vai trò &amp; nhóm tuổi theo quy chế: <strong>Đánh giá MN chuẩn (B5/B4B)</strong> theo biểu mẫu nhóm tuổi (BM.KTĐBCL.01–11), <strong>Tổ Y tế (B4A)</strong>, và <strong>Học trải nghiệm (B6) / Tâm lý (B7)</strong> nếu phát sinh.</td>
+                            </tr>
+                            <tr>
+                              <td style="padding: 3px 0; vertical-align: top; width: 64px; font-weight: 800; color: #00736E;">Bước 3:</td>
+                              <td style="padding: 3px 0;">Chọn Giáo viên phụ trách &rarr; bấm <strong>Xác nhận &amp; Lưu phân công</strong> và bấm <strong>Gửi thông báo</strong> để Giáo viên nắm lịch khảo sát.</td>
+                            </tr>
+                            <tr>
+                              <td style="padding: 3px 0; vertical-align: top; width: 64px; font-weight: 800; color: #00736E;">Bước 4:</td>
+                              <td style="padding: 3px 0;">Bấm <strong>Xác nhận hoàn thành phân công (B3)</strong> để đồng bộ tiến độ Điều hành Khảo sát.</td>
+                            </tr>
+                          </table>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+
                 <!-- NOTICE CARD -->
                 <tr>
                   <td style="padding: 0 28px 22px 28px;">
                     <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" bgcolor="#FFFBEB" style="background-color: #FFFBEB; border-left: 4px solid #D97706; border-radius: 8px;">
                       <tr>
-                        <td style="padding: 12px 16px; font-size: 13px; color: #78350F; line-height: 1.55;">
-                          <strong style="color: #92400E;">📌 Đề nghị thực hiện:</strong> Kính nhờ Quý Thầy/Cô Giáo vụ Cơ sở truy cập hệ thống để phân công giáo viên khảo sát theo nhóm tuổi tương ứng.
+                        <td style="padding: 12px 16px; font-size: 13px; color: #78350F; line-height: 1.6;">
+                          <div style="margin-bottom: 6px;">
+                            <strong style="color: #92400E;">📌 Đề nghị thực hiện:</strong> Kính nhờ Quý Thầy/Cô Nhóm trưởng cơ sở truy cập hệ thống để phân công giáo viên khảo sát theo nhóm tuổi &amp; biểu mẫu quy chế tương ứng; đồng thời rà soát, xác nhận kết quả (B6/B9A) trước khi trình GĐCS phê duyệt.
+                          </div>
+                          <div>
+                            <strong style="color: #92400E;">📝 Lưu ý đối với Giáo viên được phân công:</strong> Giáo viên được phân công vui lòng thực hiện đánh giá và hoàn tất nhập kết quả khảo sát đầy đủ, đúng hạn trên hệ thống. Quý Thầy/Cô Giáo vụ cơ sở (CC) phối hợp theo dõi tiến độ.
+                          </div>
                         </td>
                       </tr>
                     </table>
@@ -754,26 +875,41 @@ async function notifyBatchAssignment(batch: any, appUrl?: string, options?: {
       </html>
     `;
 
+    if (options?.previewOnly) {
+      return {
+        preview: true,
+        sent: false,
+        sentCount: 0,
+        subject: `[Sky-line SMS] ${emailSubject}`,
+        recipientEmails,
+        ccEmails,
+        studentCount: students.length,
+        gradeSysSummary,
+        assignUrl: assignUrlPath,
+        html: emailHtml,
+      };
+    }
+
     let sentCount = 0;
     let lastError = "";
-    for (const email of recipientEmails) {
-      const res = await sendEmail({
-        to: email,
-        subject: emailSubject,
-        html: emailHtml,
-        replyTo: "ktdbcl@skylineschool.edu.vn"
-      });
-      if (res?.success) {
-        sentCount++;
-      } else if (res?.error) {
-        lastError = res.error;
-      }
+    const mailRes = await sendEmail({
+      to: recipientEmails,
+      cc: ccEmails.length > 0 ? ccEmails : undefined,
+      subject: emailSubject,
+      html: emailHtml,
+      replyTo: "ktdbcl@skylineschool.edu.vn"
+    });
+    if (mailRes?.success) {
+      sentCount = recipientEmails.length;
+    } else if (mailRes?.error) {
+      lastError = mailRes.error;
     }
 
     return {
       sent: sentCount > 0,
       sentCount,
       recipientEmails,
+      ccEmails,
       studentCount: students.length,
       gradeSysSummary,
       assignUrl: assignUrlPath,
@@ -785,7 +921,7 @@ async function notifyBatchAssignment(batch: any, appUrl?: string, options?: {
     return {
       sent: false,
       sentCount: 0,
-      error: err?.message || "Lỗi xử lý bàn giao Giáo vụ"
+      error: err?.message || "Lỗi xử lý bàn giao Nhóm trưởng cơ sở"
     };
   }
 }

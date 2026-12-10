@@ -32,16 +32,12 @@ import * as XLSX from "xlsx";
 
 interface NotificationManagementWorkspaceProps {
   workspaceRole: "KTDBCL" | "TEACHER";
-  embeddedInKhaoThiSo?: boolean;
-  defaultTestingPeriodId?: string;
 }
 
-type WorkspaceSubTab = "LIST" | "COMPOSER" | "AUTOMATION" | "DASHBOARD";
+type WorkspaceSubTab = "LIST" | "COMPOSER" | "DASHBOARD";
 
 export function NotificationManagementWorkspace({
   workspaceRole,
-  embeddedInKhaoThiSo = false,
-  defaultTestingPeriodId = "",
 }: NotificationManagementWorkspaceProps) {
   const [subTab, setSubTab] = useState<WorkspaceSubTab>("LIST");
   const [loading, setLoading] = useState<boolean>(true);
@@ -56,7 +52,6 @@ export function NotificationManagementWorkspace({
   // Filters
   const [filterCategory, setFilterCategory] = useState<string>("ALL");
   const [filterStatus, setFilterStatus] = useState<string>("ALL");
-  const [filterPeriodId, setFilterPeriodId] = useState<string>(defaultTestingPeriodId);
   const [filterCampusId, setFilterCampusId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
@@ -77,9 +72,6 @@ export function NotificationManagementWorkspace({
     contentHtml: "",
     priority: "IMPORTANT",
     senderUnit: workspaceRole === "KTDBCL" ? "Ban KT&ĐBCL" : "Giáo viên",
-    testingPeriodId: defaultTestingPeriodId || "",
-    testingSubjectExamId: "",
-    testingSessionId: "",
     campusId: "",
     gradeLevels: "",
     classIds: [] as string[],
@@ -95,19 +87,6 @@ export function NotificationManagementWorkspace({
     attachmentFileUrl: "",
   });
 
-  // Automated Exam Event Trigger State
-  const [eventForm, setEventForm] = useState({
-    eventType: "EVENT_EXAM_SCHEDULE_PUBLISHED",
-    testingPeriodId: defaultTestingPeriodId || "",
-    testingSubjectExamId: "",
-    testingSessionId: "",
-    reminderDaysBefore: "3",
-    beforeRoom: "Phòng A201",
-    beforeTime: "07:30 - 08:30",
-    afterRoom: "Phòng Lab LMS B102",
-    afterTime: "09:00 - 10:00",
-  });
-
   // Dashboard Metrics State
   const [dashboardData, setDashboardData] = useState<any | null>(null);
   const [dashboardLoading, setDashboardLoading] = useState<boolean>(false);
@@ -116,6 +95,12 @@ export function NotificationManagementWorkspace({
     setToast({ type, text });
     setTimeout(() => setToast(null), 4500);
   };
+
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(searchQuery);
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearchQuery(searchQuery), 300);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
 
   const fetchWorkspace = useCallback(async () => {
     setLoading(true);
@@ -126,9 +111,8 @@ export function NotificationManagementWorkspace({
       });
       if (filterCategory !== "ALL") qs.set("category", filterCategory);
       if (filterStatus !== "ALL") qs.set("status", filterStatus);
-      if (filterPeriodId) qs.set("testingPeriodId", filterPeriodId);
       if (filterCampusId) qs.set("campusId", filterCampusId);
-      if (searchQuery.trim()) qs.set("search", searchQuery.trim());
+      if (debouncedSearchQuery.trim()) qs.set("search", debouncedSearchQuery.trim());
 
       const res = await fetch(`/api/notification-center?${qs.toString()}`, {
         cache: "no-store",
@@ -144,15 +128,15 @@ export function NotificationManagementWorkspace({
       setNotifications(list);
       setTotalCount(Number(data.totalCount || list.length));
 
-      if (list.length > 0 && !selectedNotifId) {
-        setSelectedNotifId(list[0].id);
+      if (list.length > 0) {
+        setSelectedNotifId((prev) => prev || list[0].id);
       }
     } catch (err: any) {
       showToast("error", err?.message || "Lỗi kết nối máy chủ.");
     } finally {
       setLoading(false);
     }
-  }, [filterCategory, filterStatus, filterPeriodId, filterCampusId, searchQuery, selectedNotifId]);
+  }, [filterCategory, filterStatus, filterCampusId, debouncedSearchQuery]);
 
   useEffect(() => {
     fetchWorkspace();
@@ -185,7 +169,6 @@ export function NotificationManagementWorkspace({
     try {
       const qs = new URLSearchParams();
       if (filterCampusId) qs.set("campusId", filterCampusId);
-      if (filterPeriodId) qs.set("testingPeriodId", filterPeriodId);
       if (filterCategory !== "ALL") qs.set("category", filterCategory);
 
       const res = await fetch(`/api/notification-center/analytics?${qs.toString()}`, {
@@ -200,7 +183,7 @@ export function NotificationManagementWorkspace({
     } finally {
       setDashboardLoading(false);
     }
-  }, [filterCampusId, filterPeriodId, filterCategory]);
+  }, [filterCampusId, filterCategory]);
 
   useEffect(() => {
     if (subTab === "DASHBOARD") {
@@ -231,53 +214,6 @@ export function NotificationManagementWorkspace({
       title: tpl.titleTemplate,
       contentHtml: tpl.contentTemplate,
     }));
-  };
-
-  const handleAutoPullExamSchedule = async () => {
-    if (!composerForm.testingPeriodId && !composerForm.testingSubjectExamId) {
-      showToast("error", "Vui lòng chọn Kỳ kiểm tra hoặc Môn kiểm tra để lấy dữ liệu tự động.");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const res = await fetch("/api/notification-center/events", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "PULL_EXAM_META",
-          testingPeriodId: composerForm.testingPeriodId,
-          testingSubjectExamId: composerForm.testingSubjectExamId,
-          testingSessionId: composerForm.testingSessionId,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.examMeta) {
-        throw new Error(data.error || "Không tìm thấy thông tin lịch kiểm tra.");
-      }
-      const em = data.examMeta;
-      setComposerForm((prev) => ({
-        ...prev,
-        gradeLevels: em.gradeLevel || prev.gradeLevels,
-        subjectId: em.subjectId || prev.subjectId,
-        subjectName: em.subjectName || prev.subjectName,
-        classIds: em.classId ? [em.classId] : prev.classIds,
-        title: `[Thông báo Khảo thí] Lịch kiểm tra ${em.periodName} - Môn ${em.subjectName}`,
-        contentHtml: `<p>Kính gửi Quý Phụ huynh và các em Học sinh,</p>
-<p>Ban KT&amp;ĐBCL Trường Sky-Line thông báo lịch kiểm tra chính thức kỳ <strong>${em.periodName}</strong>:</p>
-<ul>
-  <li><strong>Môn kiểm tra:</strong> ${em.subjectName}</li>
-  <li><strong>Khung giờ:</strong> ${em.startTime} - ${em.endTime} (${em.durationMinutes} phút)</li>
-  <li><strong>Phòng kiểm tra:</strong> ${em.roomName}</li>
-  <li><strong>Hình thức làm bài:</strong> ${em.examFormatLabel}</li>
-</ul>
-<p>Quý Phụ huynh vui lòng nhắc nhở học sinh chuẩn bị đầy đủ dụng cụ và có mặt đúng giờ quy định.</p>`,
-      }));
-      showToast("success", "Đã tự động điền lịch, phòng thi, thời gian và hình thức kiểm tra từ SSM!");
-    } catch (err: any) {
-      showToast("error", err?.message || "Lỗi khi lấy lịch kiểm tra.");
-    } finally {
-      setSubmitting(false);
-    }
   };
 
   const handleSubmitComposer = async (
@@ -367,54 +303,6 @@ export function NotificationManagementWorkspace({
     }
   };
 
-  const handleTriggerAutomatedEvent = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!eventForm.testingPeriodId) {
-      showToast("error", "Vui lòng chọn Kỳ kiểm tra để kích hoạt sự kiện thông báo.");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      const res = await fetch("/api/notification-center/events", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          eventType: eventForm.eventType,
-          testingPeriodId: eventForm.testingPeriodId,
-          testingSubjectExamId: eventForm.testingSubjectExamId || undefined,
-          testingSessionId: eventForm.testingSessionId || undefined,
-          reminderDaysBefore: Number(eventForm.reminderDaysBefore || 3),
-          beforeChange:
-            eventForm.eventType === "EVENT_EXAM_SCHEDULE_CHANGED"
-              ? { roomName: eventForm.beforeRoom, startTime: eventForm.beforeTime }
-              : undefined,
-          afterChange:
-            eventForm.eventType === "EVENT_EXAM_SCHEDULE_CHANGED"
-              ? { roomName: eventForm.afterRoom, startTime: eventForm.afterTime }
-              : undefined,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Không thể kích hoạt sự kiện tự động.");
-
-      if (data.deduplicated) {
-        showToast(
-          "success",
-          "Sự kiện này đã được phát hành trước đó (Idempotency Key chặn gửi trùng thành công)."
-        );
-      } else {
-        showToast("success", "Đã kích hoạt và phát hành thông báo khảo thí tự động thành công!");
-      }
-      setSubTab("LIST");
-      if (data.notification?.id) setSelectedNotifId(data.notification.id);
-      await fetchWorkspace();
-    } catch (err: any) {
-      showToast("error", err?.message || "Lỗi khi phát hành sự kiện tự động.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const handleReplyToParentResponse = async (parentResponseId: string) => {
     if (!selectedNotifId || !teacherReplyText.trim()) return;
     setSubmitting(true);
@@ -494,39 +382,37 @@ export function NotificationManagementWorkspace({
   return (
     <div className="space-y-5 font-sans text-slate-800">
       {/* 1. TOP BANNER & NAVIGATION TABS */}
-      {!embeddedInKhaoThiSo && (
-        <div className="bg-gradient-to-r from-[#4C1D95] via-[#003B3A] to-[#003B3A] rounded-3xl p-6 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
-              <Bell className="w-6 h-6 text-teal-700" />
-            </div>
-            <div>
-              <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-white/15 text-teal-700 border border-white/20">
-                {workspaceRole === "KTDBCL"
-                  ? "BAN KHẢO THÍ & ĐẢM BẢO CHẤT LƯỢNG"
-                  : "CÔNG TÁC GIÁO VIÊN CHỦ NHIỆM & BỘ MÔN"}
-              </span>
-              <h1 className="text-lg sm:text-xl font-black mt-1">
-                Trung tâm Thông báo &amp; Liên lạc Sky-Line SSM
-              </h1>
-              <p className="text-xs text-teal-700/90 font-medium mt-0.5">
-                Phát hành thông báo khảo thí, lịch kiểm tra, hướng dẫn học tập và theo dõi tỷ lệ đọc / xác nhận theo thời gian thực
-              </p>
-            </div>
+      <div className="bg-gradient-to-r from-[#4C1D95] via-[#003B3A] to-[#003B3A] rounded-3xl p-6 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
+            <Bell className="w-6 h-6 text-teal-700" />
           </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              type="button"
-              onClick={() => setSubTab("COMPOSER")}
-              className="px-4 py-2.5 rounded-xl bg-white text-[#4C1D95] hover:bg-teal-50 text-xs font-extrabold shadow-sm flex items-center gap-1.5 cursor-pointer transition"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Tạo Thông báo mới</span>
-            </button>
+          <div>
+            <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-white/15 text-teal-700 border border-white/20">
+              {workspaceRole === "KTDBCL"
+                ? "BAN KHẢO THÍ & ĐẢM BẢO CHẤT LƯỢNG"
+                : "CÔNG TÁC GIÁO VIÊN CHỦ NHIỆM & BỘ MÔN"}
+            </span>
+            <h1 className="text-lg sm:text-xl font-black mt-1">
+              Trung tâm Thông báo &amp; Liên lạc Sky-Line SSM
+            </h1>
+            <p className="text-xs text-teal-700/90 font-medium mt-0.5">
+              Phát hành thông báo khảo thí, lịch kiểm tra, hướng dẫn học tập và theo dõi tỷ lệ đọc / xác nhận theo thời gian thực
+            </p>
           </div>
         </div>
-      )}
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setSubTab("COMPOSER")}
+            className="px-4 py-2.5 rounded-xl bg-white text-[#4C1D95] hover:bg-teal-50 text-xs font-extrabold shadow-sm flex items-center gap-1.5 cursor-pointer transition"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Tạo Thông báo mới</span>
+          </button>
+        </div>
+      </div>
 
       {/* Sub-navigation bar */}
       <div className="bg-white rounded-2xl border border-slate-200 p-2 flex items-center justify-between gap-2 flex-wrap shadow-xs">
@@ -556,21 +442,6 @@ export function NotificationManagementWorkspace({
             <Plus className="w-3.5 h-3.5" />
             <span>Soạn &amp; Phát hành Thông báo</span>
           </button>
-
-          {(workspaceRole === "KTDBCL" || actor?.isKTDBCL || actor?.isAdmin) && (
-            <button
-              type="button"
-              onClick={() => setSubTab("AUTOMATION")}
-              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition cursor-pointer ${
-                subTab === "AUTOMATION"
-                  ? "bg-[#003B3A] text-white shadow-xs"
-                  : "text-slate-600 hover:bg-teal-50 hover:text-[#003B3A]"
-              }`}
-            >
-              <Zap className="w-3.5 h-3.5" />
-              <span>Tự động hóa Sự kiện Khảo thí (6 Events)</span>
-            </button>
-          )}
 
           <button
             type="button"
@@ -654,19 +525,6 @@ export function NotificationManagementWorkspace({
               <option value="DRAFT">Bản nháp (Draft)</option>
               <option value="SCHEDULED">Hẹn giờ (Scheduled)</option>
               <option value="RECALLED">Đã thu hồi (Recalled)</option>
-            </select>
-
-            <select
-              value={filterPeriodId}
-              onChange={(e) => setFilterPeriodId(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-slate-50"
-            >
-              <option value="">Tất cả Kỳ kiểm tra</option>
-              {(meta?.testingPeriods || []).map((p: any) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.code})
-                </option>
-              ))}
             </select>
           </div>
 
@@ -1101,71 +959,12 @@ export function NotificationManagementWorkspace({
               </div>
             </div>
 
-            {/* 2. Liên kết nghiệp vụ Khảo thí & Lớp học */}
+            {/* 2. Phạm vi Lớp học */}
             <div className="p-4 rounded-2xl bg-teal-50/60 border border-teal-200/80 space-y-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-xs font-black text-[#003B3A] uppercase">
-                  Liên kết Kỳ kiểm tra &amp; Phạm vi Lớp / Môn học
+                <span className="text-xs font-black text-[#003B3A]">
+                  Phạm vi Lớp học nhận thông báo
                 </span>
-                <button
-                  type="button"
-                  onClick={handleAutoPullExamSchedule}
-                  className="px-3 py-1.5 rounded-xl bg-[#003B3A] text-white text-[11px] font-extrabold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Tự động lấy Lịch, Phòng, Giờ thi từ SSM</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    Kỳ kiểm tra (TestingPeriod)
-                  </label>
-                  <select
-                    value={composerForm.testingPeriodId}
-                    onChange={(e) =>
-                      setComposerForm((prev) => ({ ...prev, testingPeriodId: e.target.value }))
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
-                  >
-                    <option value="">-- Không gắn kỳ kiểm tra --</option>
-                    {(meta?.testingPeriods || []).map((p: any) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.semester})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    Môn kiểm tra / Môn học
-                  </label>
-                  <select
-                    value={composerForm.testingSubjectExamId}
-                    onChange={(e) =>
-                      setComposerForm((prev) => ({
-                        ...prev,
-                        testingSubjectExamId: e.target.value,
-                      }))
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
-                  >
-                    <option value="">-- Chọn bài kiểm tra trong kỳ --</option>
-                    {(meta?.testingExams || [])
-                      .filter(
-                        (ex: any) =>
-                          !composerForm.testingPeriodId ||
-                          ex.periodId === composerForm.testingPeriodId
-                      )
-                      .map((ex: any) => (
-                        <option key={ex.id} value={ex.id}>
-                          Khối {ex.gradeLevel} • Hình thức {ex.examFormat} ({ex.durationMinutes}p)
-                        </option>
-                      ))}
-                  </select>
-                </div>
               </div>
 
               {/* Multi-class selector */}
@@ -1414,168 +1213,7 @@ export function NotificationManagementWorkspace({
       )}
 
       {/* =====================================================================
-          TAB 3: AUTOMATED EXAM NOTIFICATION EVENTS (6 EVENTS + IDEMPOTENCY)
-      ===================================================================== */}
-      {subTab === "AUTOMATION" && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-5">
-          <div>
-            <h2 className="text-base font-black text-slate-900 flex items-center gap-2">
-              <Zap className="w-5 h-5 text-[#003B3A]" />
-              <span>Tự động hóa Thông báo Khảo thí (Event-Based Notification Engine)</span>
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Tích hợp trực tiếp với dữ liệu Kỳ kiểm tra, Ca thi và Kết quả điểm đã duyệt. Tích hợp cơ chế chống gửi trùng bằng Idempotency Key.
-            </p>
-          </div>
-
-          <form onSubmit={handleTriggerAutomatedEvent} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                Sự kiện Khảo thí Tự động *
-              </label>
-              <select
-                value={eventForm.eventType}
-                onChange={(e) =>
-                  setEventForm((prev) => ({ ...prev, eventType: e.target.value }))
-                }
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold"
-              >
-                <option value="EVENT_EXAM_SCHEDULE_PUBLISHED">
-                  1. EVENT_EXAM_SCHEDULE_PUBLISHED — Công bố lịch kiểm tra chính thức
-                </option>
-                <option value="EVENT_EXAM_REMINDER">
-                  2. EVENT_EXAM_REMINDER — Nhắc lịch kiểm tra tự động (Trước 3 ngày / 1 ngày)
-                </option>
-                <option value="EVENT_EXAM_SCHEDULE_CHANGED">
-                  3. EVENT_EXAM_SCHEDULE_CHANGED — Thông báo thay đổi lịch / phòng thi
-                </option>
-                <option value="EVENT_EXAM_STUDENT_ABSENT">
-                  4. EVENT_EXAM_STUDENT_ABSENT — Thông báo riêng khi học sinh vắng thi
-                </option>
-                <option value="EVENT_EXAM_RESULT_PUBLISHED">
-                  5. EVENT_EXAM_RESULT_PUBLISHED — Công bố kết quả khi điểm đã được duyệt
-                </option>
-                <option value="EVENT_EXAM_MAKEUP_SCHEDULED">
-                  6. EVENT_EXAM_MAKEUP_SCHEDULED — Thông báo lịch kiểm tra bổ sung / thi bù
-                </option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                Kỳ kiểm tra (TestingPeriod) *
-              </label>
-              <select
-                value={eventForm.testingPeriodId}
-                onChange={(e) =>
-                  setEventForm((prev) => ({ ...prev, testingPeriodId: e.target.value }))
-                }
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold"
-              >
-                <option value="">-- Chọn Kỳ kiểm tra --</option>
-                {(meta?.testingPeriods || []).map((p: any) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.code})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                Môn / Đề kiểm tra (TestingSubjectExam)
-              </label>
-              <select
-                value={eventForm.testingSubjectExamId}
-                onChange={(e) =>
-                  setEventForm((prev) => ({
-                    ...prev,
-                    testingSubjectExamId: e.target.value,
-                  }))
-                }
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold"
-              >
-                <option value="">-- Tất cả môn trong kỳ hoặc chọn môn cụ thể --</option>
-                {(meta?.testingExams || [])
-                  .filter(
-                    (ex: any) =>
-                      !eventForm.testingPeriodId || ex.periodId === eventForm.testingPeriodId
-                  )
-                  .map((ex: any) => (
-                    <option key={ex.id} value={ex.id}>
-                      Khối {ex.gradeLevel} • {ex.examFormat} ({ex.durationMinutes} phút)
-                    </option>
-                  ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                Ca / Phòng kiểm tra (TestingSession)
-              </label>
-              <select
-                value={eventForm.testingSessionId}
-                onChange={(e) =>
-                  setEventForm((prev) => ({ ...prev, testingSessionId: e.target.value }))
-                }
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold"
-              >
-                <option value="">-- Chọn ca kiểm tra (tùy chọn) --</option>
-                {(meta?.testingSessions || []).map((s: any) => (
-                  <option key={s.id} value={s.id}>
-                    Phòng {s.roomName} ({s.startTime} - {s.endTime})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {eventForm.eventType === "EVENT_EXAM_SCHEDULE_CHANGED" && (
-              <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200">
-                <div>
-                  <label className="block text-xs font-bold text-amber-900 mb-1">
-                    Thông tin TRƯỚC điều chỉnh (Phòng / Giờ)
-                  </label>
-                  <input
-                    type="text"
-                    value={eventForm.beforeRoom}
-                    onChange={(e) =>
-                      setEventForm((prev) => ({ ...prev, beforeRoom: e.target.value }))
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-amber-200 bg-white text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-emerald-900 mb-1">
-                    Thông tin SAU điều chỉnh (Phòng / Giờ mới)
-                  </label>
-                  <input
-                    type="text"
-                    value={eventForm.afterRoom}
-                    onChange={(e) =>
-                      setEventForm((prev) => ({ ...prev, afterRoom: e.target.value }))
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-white text-xs"
-                  />
-                </div>
-              </div>
-            )}
-
-            <div className="md:col-span-2 flex justify-end pt-2">
-              <button
-                type="submit"
-                disabled={submitting}
-                className="px-5 py-2.5 rounded-xl bg-[#003B3A] hover:bg-[#4C1D95] text-white text-xs font-extrabold shadow-sm flex items-center gap-2 cursor-pointer"
-              >
-                <Zap className="w-4 h-4" />
-                <span>Kích hoạt Sự kiện &amp; Phát hành Thông báo</span>
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* =====================================================================
-          TAB 4: NOTIFICATION ANALYTICS DASHBOARD (10 KPIS + CHARTS + EXCEL)
+          TAB 3: NOTIFICATION ANALYTICS DASHBOARD (10 KPIS + CHARTS + EXCEL)
       ===================================================================== */}
       {subTab === "DASHBOARD" && (
         <div className="space-y-5">

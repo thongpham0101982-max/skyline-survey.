@@ -1,9 +1,11 @@
 "use client"
 import { useState, useEffect, useMemo } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
-import { GraduationCap, Baby, ArrowRightLeft, AlertCircle } from "lucide-react"
+import { GraduationCap, ArrowRightLeft, AlertCircle } from "lucide-react"
 import { PhanCongK12Client } from "./k12-client"
 import { PhanCongMamNonClient } from "./mam-non-client"
+import { EntranceLevelSwitcher } from "@/components/entrance/EntranceLevelSwitcher"
+import { resolveEntrancePermissions } from "@/lib/entrance-progress/permissions"
 
 function isTransferPeriod(p: any): boolean {
   if (!p) return false
@@ -57,21 +59,12 @@ export function PhanCongKhaoSatClient({
   const router = useRouter()
   const tabParam = searchParams?.get("tab")
 
-  const userRole = (currentUser?.role || "").toUpperCase()
-  const isAdmin = userRole === "ADMIN" || ["KT_DBCL", "KHAO_THI", "ĐBCL", "DBCL", "KHAO_THI", "ĐBCL", "DBCL"].includes(userRole) || userRole === "KTDBCL"
-  
-  // Kiểm tra quyền truy cập chi tiết dựa vào phân quyền module con và module cha
-  const hasK12 = isAdmin || rolePermissions.some(p => p.canRead && (
-    p.module === "PHAN_CONG_K12" ||
-    p.module === "PHAN_CONG_KHAO_SAT" ||
-    p.module === "INPUT_ASSESSMENTS_ASSIGNMENTS" ||
-    p.module === "INPUT_ASSESSMENTS"
-  ))
-  const hasPreschool = isAdmin || rolePermissions.some(p => p.canRead && (
-    p.module === "PHAN_CONG_MAM_NON" ||
-    p.module === "PHAN_CONG_KHAO_SAT" ||
-    p.module === "PRESCHOOL_INPUT_ASSESSMENTS"
-  ))
+  const entrancePerms = useMemo(
+    () => resolveEntrancePermissions(currentUser?.role, rolePermissions),
+    [currentUser?.role, rolePermissions]
+  )
+  const hasK12 = entrancePerms.canAssign && entrancePerms.canAccessK12
+  const hasPreschool = entrancePerms.canAssign && entrancePerms.canAccessPreschool
 
   const generalK12Periods = useMemo(
     () => (k12Periods || []).filter((p: any) => !isTransferPeriod(p)),
@@ -135,94 +128,81 @@ export function PhanCongKhaoSatClient({
 
   return (
     <div className="space-y-4 max-w-[1440px] mx-auto">
-      {/* Sky-Line Official Brand Header Banner */}
-      <div className="bg-gradient-to-r from-[#003B3A] via-[#005854] to-[#00736E] rounded-3xl p-5 sm:p-6 text-white shadow-lg relative overflow-hidden">
-        {/* Subtle decorative background watermark */}
-        <div className="absolute right-0 top-0 bottom-0 w-80 opacity-10 pointer-events-none flex items-center justify-end pr-8">
-          <GraduationCap className="w-64 h-64 text-white -mr-10 -mt-10" />
-        </div>
-
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2 mb-1.5">
-              <span className="text-[10px] font-black uppercase tracking-widest bg-white/15 text-teal-200 px-2.5 py-0.5 rounded-full border border-white/20 backdrop-blur-md">
-                Sky-Line Education System • Khảo sát đầu vào
+      {/* Sky-Line Academic Ledger Masthead */}
+      <header className="bg-white border border-[#E2E8F0] border-l-4 border-l-[#003B3A] rounded-2xl px-4 py-3.5 sm:px-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] space-y-3">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1] text-[11px] font-semibold whitespace-nowrap">
+                Năm học {activeYearName}
               </span>
-              <span className="text-xs font-semibold text-teal-100/90">
-                Năm học: <strong className="text-white">{activeYearName}</strong>
-              </span>
+              <h1 className="text-base sm:text-lg font-bold text-[#003B3A] tracking-tight">
+                {activeTab === "preschool"
+                  ? "Phân công Giáo viên khảo sát Mầm non"
+                  : "Phân công Giáo viên khảo sát Phổ thông K-12"}
+              </h1>
             </div>
-            <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-              Phân công Khảo sát
-            </h1>
-            <p className="text-white/80 text-xs font-medium mt-1 max-w-2xl leading-relaxed">
-              Điều phối và giao nhiệm vụ phụ trách môn thi, nhóm tuổi và đối tượng khảo sát đầu vào cho giáo viên Phổ thông K-12 & Mầm non chuẩn quy trình chất lượng Sky-Line.
+            <p className="text-xs text-slate-500 font-medium mt-0.5 line-clamp-2 sm:truncate">
+              {activeTab === "preschool"
+                ? "Điều phối giáo viên đánh giá phát triển, học trải nghiệm, tâm lý & y tế bậc Mầm non theo đợt"
+                : "Điều phối giáo viên phụ trách môn thi, tư duy, tâm lý & phỏng vấn định hướng bậc Phổ thông"}
             </p>
           </div>
 
-          {/* Mode Switcher Segmented Control (Đồng bộ 3 tab như Danh sách Khảo sát) */}
-          {(hasK12 || hasPreschool) && (
-            <div className="bg-black/25 backdrop-blur-md p-1.5 rounded-2xl border border-white/15 flex flex-wrap items-center gap-1.5 self-start lg:self-auto shrink-0 shadow-inner tabular-nums">
-              {hasK12 && (
-                <button
-                  onClick={() => handleTabChange("k12")}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                    activeTab === "k12"
-                      ? "bg-white text-[#003B3A] shadow-lg shadow-black/20"
-                      : "text-white/80 hover:text-white hover:bg-white/10"
-                  }`}
-                >
-                  <GraduationCap className={`w-4 h-4 ${activeTab === "k12" ? "text-[#00A19A]" : "text-white/70"}`} />
-                  <span>Phân công K-12</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                    activeTab === "k12" ? "bg-[#00A19A]/15 text-[#00736E]" : "bg-white/20 text-white"
-                  }`}>
-                    {generalK12Periods.length} kỳ
-                  </span>
-                </button>
-              )}
-
-              {hasPreschool && (
-                <button
-                  onClick={() => handleTabChange("preschool")}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                    activeTab === "preschool"
-                      ? "bg-[#00A19A] text-white shadow-lg shadow-[#00A19A]/30"
-                      : "text-white/80 hover:text-white hover:bg-white/10"
-                  }`}
-                >
-                  <Baby className="w-4 h-4 text-white" />
-                  <span>Phân công Mầm non</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                    activeTab === "preschool" ? "bg-white/25 text-white" : "bg-white/20 text-white"
-                  }`}>
-                    {preschoolPeriods.length} kỳ
-                  </span>
-                </button>
-              )}
-
-              {hasK12 && (
-                <button
-                  onClick={() => handleTabChange("transfer")}
-                  className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                    activeTab === "transfer"
-                      ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-lg shadow-amber-500/30"
-                      : "text-white/80 hover:text-white hover:bg-white/10"
-                  }`}
-                >
-                  <ArrowRightLeft className={`w-4 h-4 ${activeTab === "transfer" ? "text-white" : "text-amber-300"}`} />
-                  <span>Phân công Chuyển hệ</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
-                    activeTab === "transfer" ? "bg-white text-amber-800" : "bg-white/20 text-white"
-                  }`}>
-                    {transferPeriods.length} kỳ
-                  </span>
-                </button>
-              )}
-            </div>
-          )}
+          <EntranceLevelSwitcher
+            activeLevel={activeTab === "preschool" ? "preschool" : "k12"}
+            onChange={(lvl) => handleTabChange(lvl === "preschool" ? "preschool" : "k12")}
+            canAccessK12={hasK12}
+            canAccessPreschool={hasPreschool}
+            k12Label="Phổ thông K-12"
+            preschoolLabel="Mầm non"
+            k12Badge={`${generalK12Periods.length + transferPeriods.length} kỳ`}
+            preschoolBadge={`${preschoolPeriods.length} kỳ`}
+          />
         </div>
-      </div>
+
+        {/* K-12 Sub-track toggle: Tuyển mới K-12 vs Chuyển hệ */}
+        {activeTab !== "preschool" && hasK12 && (
+          <div className="pt-2.5 border-t border-[#E2E8F0] flex flex-wrap items-center gap-1.5 tabular-nums">
+            <div className="inline-flex items-center gap-1 bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0]">
+              <button
+                type="button"
+                onClick={() => handleTabChange("k12")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  activeTab === "k12"
+                    ? "bg-[#003B3A] text-white shadow-2xs"
+                    : "text-slate-600 hover:text-[#003B3A] hover:bg-white"
+                }`}
+              >
+                <GraduationCap className={`w-3.5 h-3.5 ${activeTab === "k12" ? "text-[#5EEAD4]" : "text-slate-400"}`} />
+                <span>Tuyển mới K-12</span>
+                <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+                  activeTab === "k12" ? "bg-white/15 text-white" : "bg-slate-200/70 text-slate-600"
+                }`}>
+                  {generalK12Periods.length} kỳ
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTabChange("transfer")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                  activeTab === "transfer"
+                    ? "bg-amber-600 text-white shadow-2xs"
+                    : "text-slate-600 hover:text-amber-700 hover:bg-white"
+                }`}
+              >
+                <ArrowRightLeft className={`w-3.5 h-3.5 ${activeTab === "transfer" ? "text-white" : "text-amber-500"}`} />
+                <span>Học sinh Chuyển hệ</span>
+                <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
+                  activeTab === "transfer" ? "bg-white/20 text-white" : "bg-amber-100 text-amber-800"
+                }`}>
+                  {transferPeriods.length} kỳ
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+      </header>
 
       {/* Tab Contents */}
       <div className="transition-all duration-350 ease-in-out">

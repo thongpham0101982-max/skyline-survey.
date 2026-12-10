@@ -252,7 +252,7 @@ export function PsychologicalEvaluationLogTab({
               <select
                 value={selectedClassFilter}
                 onChange={e => setSelectedClassFilter(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-purple-500/20"
+                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-teal-500/20"
               >
                 <option value="ALL">Tất cả lớp ({availableClasses.length} lớp)</option>
                 {availableClasses.map(c => {
@@ -272,7 +272,7 @@ export function PsychologicalEvaluationLogTab({
               <select
                 value={selectedStatusFilter}
                 onChange={e => setSelectedStatusFilter(e.target.value)}
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-purple-500/20"
+                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-teal-500/20"
               >
                 <option value="ALL">Tất cả trạng thái</option>
                 <option value="WEEKLY">🟣 Tiếp tục theo tuần</option>
@@ -293,7 +293,7 @@ export function PsychologicalEvaluationLogTab({
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
                 placeholder="Tìm tên, mã HS, GV tham vấn, lý do..."
-                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:ring-2 focus:ring-purple-500/20"
+                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 outline-none focus:ring-2 focus:ring-teal-500/20"
               />
             </div>
 
@@ -451,8 +451,8 @@ export function PsychologicalEvaluationLogTab({
                       {/* 7. Trạng thái: Đồng bộ chính xác Screenshot 1 */}
                       <td className="py-3.5 px-4 text-center">
                         {isIntensive ? (
-                          <span className="px-2.5 py-1 rounded-full bg-fuchsia-100 text-fuchsia-800 font-black text-[10px] border border-fuchsia-200 inline-flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-fuchsia-500 animate-pulse" />
+                          <span className="px-2.5 py-1 rounded-full bg-teal-100 text-teal-800 font-black text-[10px] border border-teal-200 inline-flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-teal-500 animate-pulse" />
                             XÂY DỰNG KẾ HOẠCH HỖ TRỢ CHUYÊN SÂU
                           </span>
                         ) : isTerminated ? (

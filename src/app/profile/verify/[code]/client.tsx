@@ -44,7 +44,7 @@ export default function VerifyStudentClient({
             className="h-9 w-auto object-contain brightness-0 invert"
           />
           <div>
-            <span className="text-[10px] font-extrabold tracking-widest text-teal-300 uppercase block">
+            <span className="text-[10px] font-extrabold text-teal-300 block">
               HỆ THỐNG GIÁO DỤC
             </span>
             <span className="text-sm font-black text-white tracking-wider uppercase">
@@ -65,7 +65,7 @@ export default function VerifyStudentClient({
           {/* Header Strip */}
           <div className="bg-gradient-to-r from-[#35186B] via-[#5B21B6] to-[#00A19A] p-6 text-white text-center relative overflow-hidden">
             <div className="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-white/10 blur-xl pointer-events-none" />
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-[11px] font-bold text-purple-100 mb-3 backdrop-blur-xs">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/25 text-[11px] font-bold text-teal-100 mb-3 backdrop-blur-xs">
               <ShieldCheck className="w-3.5 h-3.5 text-amber-300" />
               <span>Hồ Sơ Học Tập Học Sinh 360°</span>
             </div>
@@ -92,7 +92,7 @@ export default function VerifyStudentClient({
               {student?.studentName || cleanCode}
             </h1>
 
-            <div className="flex items-center justify-center gap-2 mt-1.5 font-mono text-xs text-purple-100">
+            <div className="flex items-center justify-center gap-2 mt-1.5 font-mono text-xs text-teal-100">
               <span className="font-bold">
                 Mã HS: {student?.studentCode || cleanCode}
               </span>
@@ -108,7 +108,7 @@ export default function VerifyStudentClient({
           </div>
 
           {/* CTA Nút Mở Hồ Sơ Học Tập Chi Tiết ngay đầu trang cho Phụ Huynh */}
-          <div className="p-4 bg-purple-50/70 border-b border-purple-100">
+          <div className="p-4 bg-teal-50/70 border-b border-teal-100">
             <a
               href={fullProfileUrl}
               className="w-full py-3 px-4 bg-gradient-to-r from-[#35186B] via-[#5B21B6] to-[#00A19A] hover:opacity-95 text-white font-extrabold rounded-2xl shadow-md transition flex items-center justify-center gap-2 text-xs uppercase tracking-wide"
@@ -172,7 +172,7 @@ export default function VerifyStudentClient({
 
             {/* If Alumni -> Callout to Alumni Portal */}
             {isAlumni && (
-              <div className="bg-gradient-to-r from-amber-50 to-orange-50 p-4 rounded-2xl border border-amber-200 space-y-2.5">
+              <div className="bg-gradient-to-r from-amber-50 to-amber-50 p-4 rounded-2xl border border-amber-200 space-y-2.5">
                 <div className="flex items-center gap-2 text-amber-800 font-extrabold">
                   <Sparkles className="w-4 h-4 text-amber-600" />
                   <span>Cổng Kết Nối Cựu Học Sinh</span>
@@ -186,7 +186,7 @@ export default function VerifyStudentClient({
                       ? `/alumni/portal?token=${encodeURIComponent(alumniToken)}`
                       : '/alumni/portal'
                   }
-                  className="w-full py-2.5 px-4 bg-gradient-to-r from-amber-600 to-orange-600 text-white font-bold rounded-xl shadow-xs hover:shadow transition flex items-center justify-center gap-2 cursor-pointer text-xs"
+                  className="w-full py-2.5 px-4 bg-gradient-to-r from-amber-600 to-amber-600 text-white font-bold rounded-xl shadow-xs hover:shadow transition flex items-center justify-center gap-2 cursor-pointer text-xs"
                 >
                   <span>Mở Cổng Cựu Học Sinh</span>
                   <ChevronRight className="w-4 h-4" />

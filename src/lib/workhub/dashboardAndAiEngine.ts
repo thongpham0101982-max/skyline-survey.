@@ -15,7 +15,8 @@ import { recordWorkHubSystemAudit, WorkHubForbiddenError } from "./permissions"
 import { listScopedWorkHubTasks, selectCanonicalStatisticalTasks } from "./taskEngine"
 import { listScopedWorkHubPlans } from "./planEngine"
 import { listScopedWorkHubReports, resolveReportPeriodWindow } from "./reportEngine"
-import { evaluateTargetWorkHubKpis } from "./kpiEngine"
+import { evaluateTargetWorkHubKpis, listWorkHubKpiDefinitions } from "./kpiEngine"
+import { resolvePositionKeyForTaskGroup } from "./kpiAutoMatcher"
 import type {
   WorkHubActorScope,
   WorkHubReminderConfig,
@@ -443,6 +444,9 @@ export async function buildWorkHubDashboardData(
   // =========================================================================
   // MA TRẬN 1: THEO DÕI TIẾN ĐỘ CÔNG VIỆC & BÁO CÁO THEO NHÓM CHUYÊN MÔN BAN KT&ĐBCL
   // =========================================================================
+  const activeKpiDefinitions = await listWorkHubKpiDefinitions(actor, { activeOnly: true }).catch(
+    () => []
+  )
   const memberNameLookup = new Map(ktdbclMembers.map((m) => [m.id, m.fullName]))
   const normalizedGroupsMap = new Map<
     string,
@@ -538,6 +542,32 @@ export async function buildWorkHubDashboardData(
 
       const gSubmittedMembers = gMemberIds.filter((uid) => submittedOwnerIdsForPeriod.has(uid))
 
+      // Ánh xạ bộ tiêu chí KPI của vị trí tương ứng với Nhóm chuyên môn
+      const gPositionKey = resolvePositionKeyForTaskGroup(g.groupId, g.groupName)
+      const gKpiDefs = gPositionKey
+        ? activeKpiDefinitions.filter((d) => d.positionKey === gPositionKey)
+        : []
+      const gLinkedTasks = gTasks.filter((t) => Boolean(t.linkedKpiId))
+      const gKpiBreakdown = gKpiDefs.map((kDef) => {
+        const kTasks = gTasks.filter((t) => t.linkedKpiId === kDef.id)
+        const kDone = kTasks.filter((t) => t.workStatus === "COMPLETED")
+        const kOverdue = kTasks.filter((t) => t.isOverdue && t.workStatus !== "COMPLETED")
+        return {
+          kpiId: kDef.id,
+          kpiCode: kDef.kpiCode,
+          kpiName: kDef.name,
+          weight: kDef.weight,
+          targetValue: kDef.targetValue,
+          unit: kDef.unit,
+          raciNote: kDef.raciNote,
+          totalTasks: kTasks.length,
+          completedTasks: kDone.length,
+          overdueTasks: kOverdue.length,
+          taskIds: kTasks.map((t) => t.id),
+        }
+      })
+      const gCoveredKpisCount = gKpiBreakdown.filter((k) => k.totalTasks > 0).length
+
       return {
         groupId: g.groupId,
         groupName: g.groupName,
@@ -561,6 +591,12 @@ export async function buildWorkHubDashboardData(
         confirmedItemsCount: gConfirmedItems.length,
         explanationRequiredCount: gExplainItems.length,
         taskIds: gTasks.map((t) => t.id),
+        positionKey: gPositionKey,
+        positionLabel: gKpiDefs[0]?.positionLabel || null,
+        totalGroupKpis: gKpiDefs.length,
+        coveredKpisCount: gCoveredKpisCount,
+        linkedTasksCount: gLinkedTasks.length,
+        kpiBreakdown: gKpiBreakdown,
       }
     })
 

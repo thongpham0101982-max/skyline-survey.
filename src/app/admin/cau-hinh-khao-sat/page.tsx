@@ -27,6 +27,7 @@ export default async function SurveyConfigPage(props: {
   let academicYears: any[] = [];
   let campuses: any[] = [];
   let giaoVuCSUsers: any[] = [];
+  let nhomTruongUsers: any[] = [];
   let teachers: any[] = [];
   let departments: any[] = [];
 
@@ -54,6 +55,7 @@ export default async function SurveyConfigPage(props: {
         academicYearsResult,
         campusesResult,
         giaoVuCSUsersResult,
+        nhomTruongUsersResult,
         departmentsResult,
         teachersResult,
         examBoardUsersResult,
@@ -85,8 +87,37 @@ export default async function SurveyConfigPage(props: {
         }).catch(() => []) : Promise.resolve([]),
         // 4. giaoVuCSUsers
         pAny.user ? pAny.user.findMany({
-          where: { role: { in: ["GĐ_CS", "GIAO_VU", "GDCS", "GIAO_VU_CS"] } },
+          where: {
+            status: "ACTIVE",
+            role: { in: ["GĐ_CS", "GIAO_VU", "GDCS", "GIAO_VU_CS"] },
+            OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }]
+          },
           select: { id: true, fullName: true }
+        }).catch(() => []) : Promise.resolve([]),
+        // 4b. nhomTruongUsers
+        pAny.user ? pAny.user.findMany({
+          where: {
+            status: "ACTIVE",
+            AND: [
+              { OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }] },
+              {
+                OR: [
+                  { role: { in: ["BGH_MN", "BGH MN", "NHOM_TRUONG_MN", "NHOM_TRUONG", "NHOM_TRUONG_CM", "BGH_MAM_NON"] } },
+                  { email: { in: ["yenlth@skylineschool.edu.vn", "yendhb@skylineschool.edu.vn", "thanhmaitt@skylineschool.edu.vn", "quyenlth@skylineschool.edu.vn", "chault@skylineschool.edu.vn", "monghatn@skylineschool.edu.vn", "ngocltb@skylineschool.edu.vn"] } },
+                  { teacher: { email: { in: ["yenlth@skylineschool.edu.vn", "yendhb@skylineschool.edu.vn", "thanhmaitt@skylineschool.edu.vn", "quyenlth@skylineschool.edu.vn", "chault@skylineschool.edu.vn", "monghatn@skylineschool.edu.vn", "ngocltb@skylineschool.edu.vn"] } } }
+                ]
+              }
+            ]
+          },
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            role: true,
+            campusAssignments: { select: { campusId: true } },
+            teacher: { select: { email: true, campusId: true } }
+          },
+          orderBy: { fullName: "asc" }
         }).catch(() => []) : Promise.resolve([]),
         // 5. departments
         pAny.department ? pAny.department.findMany({
@@ -104,12 +135,22 @@ export default async function SurveyConfigPage(props: {
         }).catch(() => []) : Promise.resolve([]),
         // 7. examBoardUsers
         pAny.user ? pAny.user.findMany({
-          where: { role: { in: ["KT_DBCL", "KHAO_THI", "ĐBCL", "DBCL", "ADMIN"] } },
+          where: {
+            status: "ACTIVE",
+            role: { in: ["KT_DBCL", "KHAO_THI", "ĐBCL", "DBCL", "ADMIN"] },
+            OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }]
+          },
           select: { id: true, fullName: true }
         }).catch(() => []) : Promise.resolve([]),
         // 8. gdcsUsers
         pAny.user ? pAny.user.findMany({
-          where: { OR: [{ role: { in: ["GDCS", "GĐCS", "GD_CS", "GĐ_CS", "gdcs", "gđcs", "gđ_cs", "gd_cs"] } }, { teacher: { position: { in: ["GĐCS", "GDCS", "GĐ_CS", "GD_CS"] } } }, { teacher: { positions: { contains: "GĐCS" } } }, { teacher: { positions: { contains: "GDCS" } } }] },
+          where: {
+            status: "ACTIVE",
+            AND: [
+              { OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }] },
+              { OR: [{ role: { in: ["GDCS", "GĐCS", "GD_CS", "GĐ_CS", "gdcs", "gđcs", "gđ_cs", "gd_cs"] } }, { teacher: { position: { in: ["GĐCS", "GDCS", "GĐ_CS", "GD_CS"] } } }, { teacher: { positions: { contains: "GĐCS" } } }, { teacher: { positions: { contains: "GDCS" } } }] }
+            ]
+          },
           select: { id: true, fullName: true, email: true }
         }).catch(() => []) : Promise.resolve([]),
         // 9. subjects
@@ -144,6 +185,16 @@ export default async function SurveyConfigPage(props: {
       academicYears = academicYearsResult;
       campuses = campusesResult;
       giaoVuCSUsers = giaoVuCSUsersResult;
+      nhomTruongUsers = (nhomTruongUsersResult || []).map((u: any) => ({
+        id: u.id,
+        fullName: u.fullName,
+        email: (u.teacher?.email && u.teacher.email.includes("@")) ? u.teacher.email : (u.email || ""),
+        role: u.role,
+        campusIds: Array.from(new Set([
+          ...((u.campusAssignments || []).map((a: any) => a.campusId).filter(Boolean)),
+          ...(u.teacher?.campusId ? [u.teacher.campusId] : [])
+        ]))
+      }));
       departments = departmentsResult;
       teachers = teachersResult;
       examBoardUsers = examBoardUsersResult;
@@ -241,6 +292,7 @@ export default async function SurveyConfigPage(props: {
       academicYears={safeJson(academicYears)}
       campuses={safeJson(campuses)}
       giaoVuCSUsers={safeJson(giaoVuCSUsers)}
+      nhomTruongUsers={safeJson(nhomTruongUsers)}
       teachers={safeJson(teachers)}
       departments={safeJson(departments)}
       

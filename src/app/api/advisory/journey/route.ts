@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
+import { getDefaultAcademicYear } from "@/lib/academicYear"
 import {
   ensureTriPartyTables,
   appendAdvisoryAuditLog
@@ -7,8 +8,19 @@ import {
 import {
   resolveAdvisoryCaller,
   resolveTeacherAssignedClassIds,
-  verifyStudentRelationship
+  verifyStudentRelationship,
+  isManagementRole
 } from "@/lib/advisory/rbac-guard"
+import {
+  getAdvisoryDeploymentConfig,
+  normalizeDeployedGradesList,
+  normalizeGradeToken
+} from "@/lib/advisory/deployment-config"
+import {
+  aggregateProgressSummary,
+  evaluateStudentProgressOutcome,
+  type ProgressOutcomeCode
+} from "@/lib/advisory/progress-outcome"
 import {
   ADVISORY_JOURNEY_STAGES,
   computeStudentAdvisoryJourney,
@@ -62,10 +74,15 @@ export async function GET(req: Request) {
     const classId = searchParams.get("classId") || "ALL"
     const campusId = searchParams.get("campusId") || "ALL"
     const grade = searchParams.get("grade") || "ALL"
-    const academicYearId = searchParams.get("academicYearId") || ""
+    let academicYearId = searchParams.get("academicYearId") || ""
+    if (!academicYearId) {
+      const defaultYear = await getDefaultAcademicYear(prisma).catch(() => null)
+      if (defaultYear?.id) academicYearId = defaultYear.id
+    }
     const term = (searchParams.get("term") === "HK2" ? "HK2" : "HK1") as "HK1" | "HK2"
     const statusFilter = searchParams.get("statusFilter") || "ALL"
     const stageFilter = searchParams.get("stageFilter") || "ALL"
+    const rawGradesParam = searchParams.get("grades")
     const search = (searchParams.get("search") || "").trim().toLowerCase()
 
     const reminderConfig = await getReminderConfig()
@@ -82,28 +99,36 @@ export async function GET(req: Request) {
       }
     }
 
-    // 2. Xác định danh sách lớp trong phạm vi phân quyền
-    let classWhere: any = { status: "ACTIVE" }
-    if (academicYearId && (!classId || classId === "ALL")) {
-      classWhere.academicYearId = academicYearId
+    // 2. Xác định danh sách lớp trong phạm vi phân quyền (RBAC máy chủ)
+    const isManager = caller.actorRole === "ADMIN" || isManagementRole(caller.rawRole)
+    let rbacClassWhere: any = { status: "ACTIVE" }
+    if (academicYearId) {
+      rbacClassWhere.academicYearId = academicYearId
     }
-    if (campusId && campusId !== "ALL") classWhere.campusId = campusId
-    if (grade && grade !== "ALL") classWhere.grade = grade
 
     if (caller.actorRole === "TEACHER") {
-      const assignedClassIds = await resolveTeacherAssignedClassIds(caller)
-      if (classId && classId !== "ALL") {
-        classWhere.id = classId
-      } else if (assignedClassIds.length > 0) {
-        classWhere.id = { in: assignedClassIds }
+      const assignedClassIds = await resolveTeacherAssignedClassIds(caller, academicYearId || undefined)
+      const fallbackAssigned =
+        assignedClassIds.length > 0 ? assignedClassIds : await resolveTeacherAssignedClassIds(caller)
+      if (classId && classId !== "ALL" && !fallbackAssigned.includes(classId)) {
+        return jsonResponse({ error: "Bạn không có quyền xem dữ liệu lớp ngoài phạm vi phụ trách" }, 403)
       }
-    } else if (classId && classId !== "ALL") {
-      classWhere.id = classId
+      if (fallbackAssigned.length === 0) {
+        rbacClassWhere.id = { in: [] }
+      } else {
+        rbacClassWhere.id = { in: fallbackAssigned }
+      }
+    } else if (isManager && !caller.isFullAdmin && caller.campusIds.length > 0) {
+      // GĐCS / Quản lý theo cơ sở: khóa cứng theo danh sách campusIds được phân quyền
+      if (campusId && campusId !== "ALL" && !caller.campusIds.includes(campusId)) {
+        return jsonResponse({ error: "Bạn không có quyền xem dữ liệu cơ sở ngoài phạm vi quản lý" }, 403)
+      }
+      rbacClassWhere.campusId = { in: caller.campusIds }
     }
 
-    const classes = await prisma.class
+    const allRbacClasses = await prisma.class
       .findMany({
-        where: classWhere,
+        where: rbacClassWhere,
         include: {
           campus: { select: { id: true, campusName: true, campusCode: true } },
           teachers: {
@@ -118,6 +143,83 @@ export async function GET(req: Request) {
         console.error("[advisory/journey] prisma.class.findMany error:", err)
         return [] as any[]
       })
+
+    // Lọc theo cấu hình khối triển khai (AdvisoryDeploymentConfig) đối với Quản trị / GĐCS / KT&ĐBCL
+    let deployedGrades: string[] = []
+    if (isManager) {
+      const explicitList =
+        rawGradesParam && rawGradesParam.trim()
+          ? normalizeDeployedGradesList(
+              rawGradesParam.split(",").map(s => s.trim()).filter(Boolean)
+            )
+          : []
+      if (explicitList.length > 0) {
+        deployedGrades = explicitList
+      } else {
+        const deployCfg = await getAdvisoryDeploymentConfig(academicYearId || "DEFAULT").catch(() => null)
+        deployedGrades = deployCfg?.deployedGrades || []
+      }
+    }
+
+    const deployedScopedClasses =
+      isManager && deployedGrades.length > 0
+        ? allRbacClasses.filter((c: any) =>
+            deployedGrades.includes(normalizeGradeToken(c.grade, c.className))
+          )
+        : allRbacClasses
+
+    // Tùy chọn lọc liên động (Cơ sở -> Khối -> Lớp) trong đúng phạm vi quyền & khối triển khai
+    const availableCampusesMap = new Map<string, { id: string; campusName: string; campusCode: string }>()
+    for (const c of deployedScopedClasses) {
+      if (c.campus?.id && !availableCampusesMap.has(c.campus.id)) {
+        availableCampusesMap.set(c.campus.id, {
+          id: c.campus.id,
+          campusName: c.campus.campusName || "Sky-Line",
+          campusCode: c.campus.campusCode || ""
+        })
+      }
+    }
+    const availableCampuses = Array.from(availableCampusesMap.values()).sort((a, b) =>
+      a.campusName.localeCompare(b.campusName, "vi")
+    )
+
+    const campusScopedClasses =
+      campusId && campusId !== "ALL"
+        ? deployedScopedClasses.filter((c: any) => c.campusId === campusId)
+        : deployedScopedClasses
+
+    const availableGradesSet = new Set<string>()
+    for (const c of campusScopedClasses) {
+      const gTok = normalizeGradeToken(c.grade, c.className)
+      if (gTok) availableGradesSet.add(gTok)
+    }
+    const availableGrades = Array.from(availableGradesSet).sort((a, b) => {
+      const na = Number(a)
+      const nb = Number(b)
+      if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb
+      return a.localeCompare(b, "vi")
+    })
+
+    const gradeScopedClasses =
+      grade && grade !== "ALL"
+        ? campusScopedClasses.filter(
+            (c: any) => normalizeGradeToken(c.grade, c.className) === normalizeGradeToken(grade)
+          )
+        : campusScopedClasses
+
+    const availableClasses = gradeScopedClasses.map((c: any) => ({
+      id: c.id,
+      className: c.className,
+      gradeLevel: normalizeGradeToken(c.grade, c.className) || String(c.grade || ""),
+      campusId: c.campusId,
+      campusName: c.campus?.campusName || "Sky-Line",
+      campusCode: c.campus?.campusCode || ""
+    }))
+
+    const classes =
+      classId && classId !== "ALL"
+        ? gradeScopedClasses.filter((c: any) => c.id === classId)
+        : gradeScopedClasses
 
     // Resolve homeroom teachers by homeroomTeacherId or TeacherClassAssignment
     const hrRawIds = Array.from(
@@ -176,15 +278,38 @@ export async function GET(req: Request) {
       return jsonResponse({
         stagesCatalog: ADVISORY_JOURNEY_STAGES,
         reminderConfig,
+        lastUpdatedAt: null,
+        scopeMeta: {
+          role: caller.actorRole,
+          isFullAdmin: Boolean(caller.isFullAdmin),
+          academicYearId,
+          term,
+          deployedGrades,
+          dataQuality: { rawRecordCount: 0, uniqueStudentCount: 0, duplicateStudentCodes: [] }
+        },
+        filterOptions: {
+          campuses: availableCampuses,
+          grades: availableGrades,
+          classes: availableClasses
+        },
         dashboardSummary: {
           totalStudents: 0,
           stageDistribution: ADVISORY_JOURNEY_STAGES.map(s => ({
             stepNumber: s.stepNumber,
             code: s.code,
+            name: s.name,
             shortName: s.shortName,
             count: 0,
+            completedCount: 0,
             percent: 0
           })),
+          groupSummary: [
+            { key: "B1_B2", label: "Khởi tạo và định hướng", stageRangeLabel: "B1–B2", steps: [1, 2], count: 0 },
+            { key: "B3_B4", label: "Mục tiêu và kế hoạch", stageRangeLabel: "B3–B4", steps: [3, 4], count: 0 },
+            { key: "B5_B6", label: "Theo dõi và điều chỉnh", stageRangeLabel: "B5–B6", steps: [5, 6], count: 0 },
+            { key: "B7_B8", label: "Đánh giá và công bố", stageRangeLabel: "B7–B8", steps: [7, 8], count: 0 }
+          ],
+          b8StatusBreakdown: { waitingApproval: 0, approvedPendingPublish: 0, published: 0 },
           needConsultationCount: 0,
           dueSoonCount: 0,
           overdueCount: 0,
@@ -193,6 +318,7 @@ export async function GET(req: Request) {
           planCompletionRate: 0,
           termEvalCompletionCount: 0,
           termEvalCompletionRate: 0,
+          campusBreakdown: [],
           classBreakdown: []
         },
         studentJourneys: [],
@@ -202,7 +328,7 @@ export async function GET(req: Request) {
       })
     }
 
-    const students = await prisma.student
+    const rawStudents = await prisma.student
       .findMany({
         where: studentWhere,
         include: {
@@ -217,26 +343,75 @@ export async function GET(req: Request) {
           }
         },
         orderBy: { studentName: "asc" },
-        take: 600
+        take: 4000
       })
       .catch(err => {
         console.error("[advisory/journey] prisma.student.findMany error:", err)
         return [] as any[]
       })
 
+    // Khử trùng bản ghi theo studentCode (chọn 1 hồ sơ hiện hành ưu tiên trạng thái ACTIVE & mới nhất)
+    const uniqueStudentMap = new Map<string, any>()
+    const duplicateStudentCodes: string[] = []
+    for (const st of rawStudents) {
+      const dedupKey = String(st.studentCode || st.id).trim().toUpperCase()
+      const existing = uniqueStudentMap.get(dedupKey)
+      if (!existing) {
+        uniqueStudentMap.set(dedupKey, st)
+      } else {
+        if (!duplicateStudentCodes.includes(dedupKey)) {
+          duplicateStudentCodes.push(dedupKey)
+        }
+        const existingActive = existing.status === "ACTIVE" ? 1 : 0
+        const candidateActive = st.status === "ACTIVE" ? 1 : 0
+        if (candidateActive > existingActive) {
+          uniqueStudentMap.set(dedupKey, st)
+        }
+      }
+    }
+    const students = Array.from(uniqueStudentMap.values())
+    const dataQuality = {
+      rawRecordCount: rawStudents.length,
+      uniqueStudentCount: students.length,
+      duplicateStudentCodes
+    }
+
     if (students.length === 0) {
       return jsonResponse({
         stagesCatalog: ADVISORY_JOURNEY_STAGES,
         reminderConfig,
+        lastUpdatedAt: null,
+        scopeMeta: {
+          role: caller.actorRole,
+          isFullAdmin: Boolean(caller.isFullAdmin),
+          academicYearId,
+          term,
+          deployedGrades,
+          dataQuality
+        },
+        filterOptions: {
+          campuses: availableCampuses,
+          grades: availableGrades,
+          classes: availableClasses
+        },
         dashboardSummary: {
           totalStudents: 0,
           stageDistribution: ADVISORY_JOURNEY_STAGES.map(s => ({
             stepNumber: s.stepNumber,
             code: s.code,
+            name: s.name,
             shortName: s.shortName,
             count: 0,
+            completedCount: 0,
             percent: 0
           })),
+          groupSummary: [
+            { key: "B1_B2", label: "Khởi tạo và định hướng", stageRangeLabel: "B1–B2", steps: [1, 2], count: 0 },
+            { key: "B3_B4", label: "Mục tiêu và kế hoạch", stageRangeLabel: "B3–B4", steps: [3, 4], count: 0 },
+            { key: "B5_B6", label: "Theo dõi và điều chỉnh", stageRangeLabel: "B5–B6", steps: [5, 6], count: 0 },
+            { key: "B7_B8", label: "Đánh giá và công bố", stageRangeLabel: "B7–B8", steps: [7, 8], count: 0 }
+          ],
+          b8StatusBreakdown: { waitingApproval: 0, approvedPendingPublish: 0, published: 0 },
           needConsultationCount: 0,
           dueSoonCount: 0,
           overdueCount: 0,
@@ -245,6 +420,7 @@ export async function GET(req: Request) {
           planCompletionRate: 0,
           termEvalCompletionCount: 0,
           termEvalCompletionRate: 0,
+          campusBreakdown: [],
           classBreakdown: []
         },
         studentJourneys: [],
@@ -274,7 +450,8 @@ export async function GET(req: Request) {
       studentFeedbackRows,
       gvbmTaskRows,
       parentExchangeRows,
-      journeyStateRows
+      journeyStateRows,
+      goalMetaRows
     ] = await Promise.all([
       prisma.studentAdvisoryStatus
         .findMany({
@@ -394,6 +571,13 @@ export async function GET(req: Request) {
           ...studentIds,
           term
         )
+        .catch(() => []),
+      prisma
+        .$queryRawUnsafe<any[]>(
+          `SELECT "goalId", "studentId", "progressOutcome", "updatedAt" FROM "StudentGoalMeta"
+           WHERE "studentId" IN (${placeholders})`,
+          ...studentIds
+        )
         .catch(() => [])
     ])
 
@@ -489,6 +673,37 @@ export async function GET(req: Request) {
     }
 
     // 5. Compute Dashboard Summary across all students in scope
+    const goalMetaByGoalId = new Map<string, any>()
+    for (const m of goalMetaRows || []) {
+      if (m?.goalId) goalMetaByGoalId.set(m.goalId, m)
+    }
+
+    const progressOutcomeByStudent = new Map<string, ProgressOutcomeCode>()
+    const hasGoalsByStudent = new Map<string, boolean>()
+    for (const j of allStudentJourneys) {
+      const stGoals = (goalsByStudent.get(j.studentId) || []).map((g: any) => ({
+        achievementLevel: g.achievementLevel,
+        progressOutcome: goalMetaByGoalId.get(g.id)?.progressOutcome || null
+      }))
+      hasGoalsByStudent.set(j.studentId, stGoals.length > 0)
+      progressOutcomeByStudent.set(
+        j.studentId,
+        evaluateStudentProgressOutcome({
+          goals: stGoals,
+          trackingLogs: trackingByStudent.get(j.studentId) || [],
+          termEvaluations: evalsByStudent.get(j.studentId) || [],
+          term
+        })
+      )
+    }
+
+    const progressSummary = aggregateProgressSummary(
+      allStudentJourneys.map(j => ({
+        hasGoals: Boolean(hasGoalsByStudent.get(j.studentId)),
+        progressOutcome: progressOutcomeByStudent.get(j.studentId) || "INSUFFICIENT_DATA"
+      }))
+    )
+
     const totalStudents = allStudentJourneys.length
     const stageDistribution = ADVISORY_JOURNEY_STAGES.map(stageDef => {
       const count = allStudentJourneys.filter(
@@ -594,7 +809,7 @@ export async function GET(req: Request) {
     const hollandCompletedRate =
       totalStudents > 0 ? Math.round((hollandCompletedCount / totalStudents) * 100) : 0
 
-    // Class Breakdown for Admin & Multi-class Teachers
+    // Class Breakdown for Admin & Multi-class Teachers (kèm phân bổ B1-B8)
     const classBreakdown = classes.map(cls => {
       const clsJourneys = allStudentJourneys.filter(j => j.classId === cls.id)
       const cTotal = clsJourneys.length
@@ -609,14 +824,34 @@ export async function GET(req: Request) {
       const cNeedConsult = clsJourneys.filter(
         j => j.statusColor === "RED" || j.statusColor === "YELLOW" || j.stages[4]?.status === "NOT_STARTED"
       ).length
+      const stageCounts = ADVISORY_JOURNEY_STAGES.map(
+        s => clsJourneys.filter(j => j.currentStageNumber === s.stepNumber).length
+      )
+      const stageCompletedCounts = ADVISORY_JOURNEY_STAGES.map(
+        s => clsJourneys.filter(j => j.stages[s.stepNumber - 1]?.status === "COMPLETED").length
+      )
+      const clsProgSummary = aggregateProgressSummary(
+        clsJourneys.map(j => ({
+          hasGoals: Boolean(hasGoalsByStudent.get(j.studentId)),
+          progressOutcome: progressOutcomeByStudent.get(j.studentId) || "INSUFFICIENT_DATA"
+        }))
+      )
 
       return {
         classId: cls.id,
         className: cls.className,
-        gradeLevel: cls.grade,
+        gradeLevel: normalizeGradeToken(cls.grade, cls.className) || String(cls.grade || ""),
+        campusId: cls.campusId,
         campusName: cls.campus?.campusName || "Sky-Line",
+        campusCode: cls.campus?.campusCode || "",
         homeroomTeacherName: classMap.get(cls.id)?.homeroomTeacherName || "GVCN phụ trách",
         totalStudents: cTotal,
+        stageCounts,
+        stageCompletedCounts,
+        progressedCount: clsProgSummary.progressedCount,
+        evaluatedCount: clsProgSummary.evaluatedCount,
+        noProgressCount: clsProgSummary.noProgressCount,
+        progressRateOnEvaluated: clsProgSummary.progressRateOnEvaluated,
         planCompletionCount: cPlanDone,
         planCompletionRate: cTotal > 0 ? Math.round((cPlanDone / cTotal) * 100) : 0,
         termEvalCompletionCount: cEvalDone,
@@ -626,6 +861,119 @@ export async function GET(req: Request) {
         needConsultationCount: cNeedConsult
       }
     })
+
+    // Campus Breakdown (đối chiếu B1-B8 theo cơ sở)
+    const campusMapAgg = new Map<
+      string,
+      {
+        campusId: string
+        campusName: string
+        campusCode: string
+        classCount: number
+        totalStudents: number
+        progressedCount: number
+        evaluatedCount: number
+        noProgressCount: number
+        progressRateOnEvaluated: number | null
+        stageCounts: number[]
+        stageCompletedCounts: number[]
+      }
+    >()
+    for (const cb of classBreakdown) {
+      const cKey = cb.campusId || cb.campusName
+      if (!campusMapAgg.has(cKey)) {
+        campusMapAgg.set(cKey, {
+          campusId: cb.campusId,
+          campusName: cb.campusName,
+          campusCode: cb.campusCode,
+          classCount: 0,
+          totalStudents: 0,
+          progressedCount: 0,
+          evaluatedCount: 0,
+          noProgressCount: 0,
+          progressRateOnEvaluated: null,
+          stageCounts: [0, 0, 0, 0, 0, 0, 0, 0],
+          stageCompletedCounts: [0, 0, 0, 0, 0, 0, 0, 0]
+        })
+      }
+      const entry = campusMapAgg.get(cKey)!
+      entry.classCount += 1
+      entry.totalStudents += cb.totalStudents
+      entry.progressedCount += cb.progressedCount || 0
+      entry.evaluatedCount += cb.evaluatedCount || 0
+      entry.noProgressCount += cb.noProgressCount || 0
+      entry.progressRateOnEvaluated =
+        entry.evaluatedCount > 0
+          ? Math.round((entry.progressedCount / entry.evaluatedCount) * 100)
+          : null
+      for (let i = 0; i < 8; i++) {
+        entry.stageCounts[i] += cb.stageCounts[i] || 0
+        entry.stageCompletedCounts[i] += cb.stageCompletedCounts[i] || 0
+      }
+    }
+    const campusBreakdown = Array.from(campusMapAgg.values()).sort((a, b) =>
+      a.campusName.localeCompare(b.campusName, "vi")
+    )
+
+    // 4 nhóm tổng quan theo bước hiện hành (Tổng 4 nhóm === totalStudents)
+    const groupSummary = [
+      {
+        key: "B1_B2",
+        label: "Khởi tạo và định hướng",
+        stageRangeLabel: "B1–B2",
+        steps: [1, 2],
+        count: (stageDistribution[0]?.count || 0) + (stageDistribution[1]?.count || 0)
+      },
+      {
+        key: "B3_B4",
+        label: "Mục tiêu và kế hoạch",
+        stageRangeLabel: "B3–B4",
+        steps: [3, 4],
+        count: (stageDistribution[2]?.count || 0) + (stageDistribution[3]?.count || 0)
+      },
+      {
+        key: "B5_B6",
+        label: "Theo dõi và điều chỉnh",
+        stageRangeLabel: "B5–B6",
+        steps: [5, 6],
+        count: (stageDistribution[4]?.count || 0) + (stageDistribution[5]?.count || 0)
+      },
+      {
+        key: "B7_B8",
+        label: "Đánh giá và công bố",
+        stageRangeLabel: "B7–B8",
+        steps: [7, 8],
+        count: (stageDistribution[6]?.count || 0) + (stageDistribution[7]?.count || 0)
+      }
+    ]
+
+    // Chi tiết trạng thái B8 (chờ duyệt / đã duyệt chờ công bố / đã công bố)
+    const stage8Journeys = allStudentJourneys.filter(j => j.currentStageNumber === 8)
+    const b8StatusBreakdown = {
+      waitingApproval: stage8Journeys.filter(
+        j => j.journeyState.rubricApprovalStatus !== "APPROVED"
+      ).length,
+      approvedPendingPublish: stage8Journeys.filter(
+        j => j.journeyState.rubricApprovalStatus === "APPROVED" && !j.journeyState.isPublishedToParent
+      ).length,
+      published: stage8Journeys.filter(
+        j => j.journeyState.rubricApprovalStatus === "APPROVED" && j.journeyState.isPublishedToParent
+      ).length
+    }
+
+    // Mốc thời gian cập nhật thực tế từ các bảng dữ liệu nguồn (null nếu chưa có dữ liệu)
+    let maxTimestampMs = 0
+    const inspectTimestamp = (val: any) => {
+      if (!val) return
+      const ms = new Date(val).getTime()
+      if (!Number.isNaN(ms) && ms > maxTimestampMs) maxTimestampMs = ms
+    }
+    for (const r of goals || []) inspectTimestamp((r as any).updatedAt || (r as any).createdAt)
+    for (const r of consultationLogs || []) inspectTimestamp((r as any).updatedAt || (r as any).createdAt || (r as any).meetingDate)
+    for (const r of termEvaluations || []) inspectTimestamp((r as any).updatedAt || (r as any).createdAt)
+    for (const r of journeyStateRows || []) inspectTimestamp((r as any).updatedAt || (r as any).publishedAt || (r as any).approvedAt)
+    for (const r of trackingLogs || []) inspectTimestamp((r as any).updatedAt || (r as any).createdAt)
+    const lastUpdatedAt = maxTimestampMs > 0 ? new Date(maxTimestampMs).toISOString() : null
 
     // Filter workQueue according to query filters
     let filteredWorkQueue = [...allWorkQueue]
@@ -667,9 +1015,26 @@ export async function GET(req: Request) {
     return jsonResponse({
       stagesCatalog: ADVISORY_JOURNEY_STAGES,
       reminderConfig,
+      lastUpdatedAt,
+      scopeMeta: {
+        role: caller.actorRole,
+        isFullAdmin: Boolean(caller.isFullAdmin),
+        academicYearId,
+        term,
+        deployedGrades,
+        dataQuality
+      },
+      filterOptions: {
+        campuses: availableCampuses,
+        grades: availableGrades,
+        classes: availableClasses
+      },
       dashboardSummary: {
         totalStudents,
         stageDistribution,
+        groupSummary,
+        progressSummary,
+        b8StatusBreakdown,
         needConsultationCount,
         dueSoonCount,
         overdueCount,
@@ -685,25 +1050,47 @@ export async function GET(req: Request) {
         consultFeedbackRespondedRate,
         hollandCompletedCount,
         hollandCompletedRate,
+        campusBreakdown,
         classBreakdown
       },
-      studentJourneys: allStudentJourneys.map(j => ({
-        studentId: j.studentId,
-        studentCode: j.studentCode,
-        studentName: j.studentName,
-        classId: j.classId,
-        className: j.className,
-        gradeLevel: j.gradeLevel,
-        statusColor: j.statusColor,
-        currentStageNumber: j.currentStageNumber,
-        currentStageCode: j.currentStageCode,
-        currentStageName: j.currentStageName,
-        completedStagesCount: j.completedStagesCount,
-        overallProgressPercent: j.overallProgressPercent,
-        loopCount: j.loopCount,
-        nextBestAction: j.nextBestAction,
-        journeyState: j.journeyState
-      })),
+      studentJourneys: allStudentJourneys.map(j => {
+        const clsObj = classMap.get(j.classId)
+        const activeStage = j.stages[j.currentStageNumber - 1]
+        const b8StatusLabel =
+          j.currentStageNumber === 8
+            ? j.journeyState.rubricApprovalStatus === "APPROVED"
+              ? j.journeyState.isPublishedToParent
+                ? "Đã công bố"
+                : "Đã duyệt (Chờ công bố)"
+              : "Chờ duyệt"
+            : null
+        return {
+          studentId: j.studentId,
+          studentCode: j.studentCode,
+          studentName: j.studentName,
+          classId: j.classId,
+          className: j.className,
+          gradeLevel: normalizeGradeToken(j.gradeLevel, j.className) || j.gradeLevel,
+          campusId: clsObj?.campusId || "",
+          campusName: clsObj?.campus?.campusName || "Sky-Line",
+          campusCode: clsObj?.campus?.campusCode || "",
+          homeroomTeacherName: clsObj?.homeroomTeacherName || "GVCN phụ trách",
+          statusColor: j.statusColor,
+          currentStageNumber: j.currentStageNumber,
+          currentStageCode: j.currentStageCode,
+          currentStageName: j.currentStageName,
+          currentStageStatus: activeStage?.status || "NOT_STARTED",
+          currentStageDeepLink: activeStage?.deepLink || `/teacher/co-van-hoc-tap?classId=${j.classId}&studentId=${j.studentId}`,
+          b8StatusLabel,
+          hasGoals: Boolean(hasGoalsByStudent.get(j.studentId)),
+          progressOutcome: progressOutcomeByStudent.get(j.studentId) || "INSUFFICIENT_DATA",
+          completedStagesCount: j.completedStagesCount,
+          overallProgressPercent: j.overallProgressPercent,
+          loopCount: j.loopCount,
+          nextBestAction: j.nextBestAction,
+          journeyState: j.journeyState
+        }
+      }),
       selectedStudentJourney,
       workQueue: filteredWorkQueue,
       smartReminders: allSmartReminders.slice(0, 50)

@@ -9,6 +9,10 @@ export async function GET(req: Request) {
     if (!session?.user) {
       return NextResponse.json({ success: false, error: "Chưa đăng nhập" }, { status: 401 });
     }
+    const role = String((session.user as any)?.role || "").toUpperCase().trim();
+    if (["PARENT", "STUDENT"].includes(role)) {
+      return NextResponse.json({ success: false, error: "Không có quyền truy cập" }, { status: 403 });
+    }
 
     const { searchParams } = new URL(req.url);
     const classId = searchParams.get("classId");
@@ -121,6 +125,10 @@ export async function POST(req: Request) {
     const session = await auth();
     if (!session?.user) {
       return NextResponse.json({ success: false, error: "Chưa đăng nhập" }, { status: 401 });
+    }
+    const role = String((session.user as any)?.role || "").toUpperCase().trim();
+    if (["PARENT", "STUDENT"].includes(role)) {
+      return NextResponse.json({ success: false, error: "Không có quyền truy cập" }, { status: 403 });
     }
 
     const body = await req.json();

@@ -1,4 +1,5 @@
 "use client"
+import { SkylineBannerOverlay } from "@/components/ui/SkylineBannerOverlay"
 import { useState, useMemo } from "react"
 import Link from "next/link"
 import {
@@ -6,11 +7,14 @@ import {
   Users, TrendingUp, User, 
   ArrowLeftRight, LogOut, CheckCircle2,
   UserCheck, Search, Filter, Sparkles, UserPlus, UserMinus,
-  ChevronRight, Calendar, MapPin
+  ChevronRight, Calendar, MapPin, Pencil, X, Save, Loader2, AlertCircle
 } from "lucide-react"
+import { normalizePersonName } from "@/lib/nameNormalizer"
+import { updateHomeroomStudentBasicInfoAction } from "./actions"
 import { 
   ResponsiveContainer, LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, Legend 
 } from "recharts"
+import { DateInput } from "@/components/ui/date-input"
 
 export function ClassDetailClient({
   classId,
@@ -35,10 +39,20 @@ export function ClassDetailClient({
   monthlyHeadcount: any[]
   studentMovements: any[]
 }) {
+  // Local student list state so GVCN edits reflect immediately
+  const [studentsList, setStudentsList] = useState<any[]>(() => classInfo.students || [])
+
   // Search and Filter states
   const [searchTerm, setSearchTerm] = useState("")
   const [genderFilter, setGenderFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("active")
+
+  // GVCN Edit Student Modal states
+  const [editingStudent, setEditingStudent] = useState<any | null>(null)
+  const [editForm, setEditForm] = useState({ studentName: "", gender: "", dateOfBirth: "" })
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
+  const [toastMessage, setToastMessage] = useState<string | null>(null)
 
   // Vietnamese alphabetical sorting & search filtering
   const getVietnameseSortKey = (fullName: string) => {
@@ -50,10 +64,10 @@ export function ClassDetailClient({
   }
 
   const processedStudents = useMemo(() => {
-    if (!classInfo.students) return []
+    if (!studentsList) return []
     
     // Sort students by Vietnamese alphabet
-    let result = [...classInfo.students].sort((a, b) => {
+    let result = [...studentsList].sort((a, b) => {
       const keyA = getVietnameseSortKey(a.studentName || "")
       const keyB = getVietnameseSortKey(b.studentName || "")
       return keyA.localeCompare(keyB, "vi-VN")
@@ -90,7 +104,7 @@ export function ClassDetailClient({
     }
 
     return result
-  }, [classInfo.students, searchTerm, genderFilter, statusFilter])
+  }, [studentsList, searchTerm, genderFilter, statusFilter])
 
   // Count movements for the quick dashboard
   const movementCounts = useMemo(() => {
@@ -101,15 +115,90 @@ export function ClassDetailClient({
     }
   }, [studentMovements])
 
-  // Format date helper
+  // Format date to YYYY-MM-DD (timezone-safe for UTC midnight dates)
+  const formatDobYmd = (raw: string | Date | null) => {
+    if (!raw) return ""
+    const d = new Date(raw)
+    if (isNaN(d.getTime())) return ""
+    if (
+      d.getUTCHours() === 0 &&
+      d.getUTCMinutes() === 0 &&
+      d.getUTCSeconds() === 0 &&
+      d.getUTCMilliseconds() === 0
+    ) {
+      return d.toISOString().split("T")[0]
+    }
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(d)
+  }
+
+  // Format date helper (DD/MM/YYYY)
   const formatDate = (dateStr: string | null) => {
-    if (!dateStr) return "---"
-    const d = new Date(dateStr)
-    if (isNaN(d.getTime())) return "---"
-    const day = String(d.getDate()).padStart(2, '0')
-    const month = String(d.getMonth() + 1).padStart(2, '0')
-    const year = d.getFullYear()
+    const ymd = formatDobYmd(dateStr)
+    if (!ymd) return "---"
+    const [year, month, day] = ymd.split("-")
     return `${day}/${month}/${year}`
+  }
+
+  const openEditModal = (student: any) => {
+    setEditingStudent(student)
+    setEditError(null)
+    const normalizedGender =
+      translateGender(student.gender) === "Nam"
+        ? "Nam"
+        : translateGender(student.gender) === "Nữ"
+          ? "Nữ"
+          : student.gender === "Khác"
+            ? "Khác"
+            : ""
+    setEditForm({
+      studentName: student.studentName || "",
+      gender: normalizedGender,
+      dateOfBirth: formatDobYmd(student.dateOfBirth),
+    })
+  }
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!editingStudent) return
+    setSavingEdit(true)
+    setEditError(null)
+    try {
+      const res = await updateHomeroomStudentBasicInfoAction({
+        classId,
+        studentId: editingStudent.id,
+        studentName: editForm.studentName,
+        gender: editForm.gender || null,
+        dateOfBirth: editForm.dateOfBirth || null,
+      })
+      if (!res.success || !res.student) {
+        setEditError(res.error || "Không thể cập nhật thông tin học sinh.")
+        return
+      }
+      setStudentsList((prev) =>
+        prev.map((s) =>
+          s.id === editingStudent.id
+            ? {
+                ...s,
+                studentName: res.student!.studentName,
+                gender: res.student!.gender,
+                dateOfBirth: res.student!.dateOfBirth,
+              }
+            : s
+        )
+      )
+      setToastMessage(`Đã cập nhật thông tin học sinh ${res.student.studentName}.`)
+      setEditingStudent(null)
+      setTimeout(() => setToastMessage(null), 4000)
+    } catch (err: any) {
+      setEditError(err?.message || "Lỗi hệ thống khi lưu thông tin.")
+    } finally {
+      setSavingEdit(false)
+    }
   }
 
   // Gender translate helper
@@ -132,15 +221,13 @@ export function ClassDetailClient({
         </div>
 
         {/* Premium Dashboard Header Banner */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#48BFE3] via-[#008b81] to-[#046e66] text-white p-6 sm:p-8 shadow-lg shadow-teal-900/10">
-          {/* Decorative absolute glow or circles */}
-          <div className="absolute right-0 top-0 -mt-12 -mr-12 w-64 h-64 bg-white/5 rounded-full blur-2xl pointer-events-none" />
-          <div className="absolute left-1/3 bottom-0 -mb-16 w-48 h-48 bg-teal-400/10 rounded-full blur-xl pointer-events-none" />
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] text-white p-6 sm:p-8 shadow-xl">
+          <SkylineBannerOverlay />
           
           <div className="relative z-10 flex flex-col md:flex-row md:items-center md:justify-between gap-6">
             <div className="space-y-3">
               {isGVCNOfThisClass && (
-                <span className="inline-flex items-center gap-1 bg-white/15 backdrop-blur-md border border-white/10 px-3 py-1 rounded-full text-[10px] font-black tracking-widest uppercase text-teal-100">
+                <span className="inline-flex items-center gap-1 bg-white/15 backdrop-blur-md border border-white/10 px-3 py-1 rounded-full text-[10px] font-black text-teal-100">
                   <Sparkles className="w-3 h-3 text-teal-200" />
                   Không gian Giáo viên Chủ nhiệm
                 </span>
@@ -215,19 +302,19 @@ export function ClassDetailClient({
       {!isGVCNOfThisClass && (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow flex flex-col justify-between min-h-[120px]">
-             <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Tổng số Học sinh</h3>
+             <h3 className="text-[10px] font-black text-slate-400 mb-2">Tổng số Học sinh</h3>
              <div className="text-3xl font-black text-slate-800">{totalStudents}</div>
           </div>
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow flex flex-col justify-between min-h-[120px]">
-             <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Tỷ lệ Hoàn thành Khảo sát</h3>
+             <h3 className="text-[10px] font-black text-slate-400 mb-2">Tỷ lệ Hoàn thành Khảo sát</h3>
              <div className="text-3xl font-black text-slate-800">{completionRate > 100 ? 100 : completionRate.toFixed(1)}%</div>
           </div>
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow flex flex-col justify-between min-h-[120px]">
-             <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Hài lòng Trung bình</h3>
+             <h3 className="text-[10px] font-black text-slate-400 mb-2">Hài lòng Trung bình</h3>
              <div className="text-3xl font-black text-slate-800">{averageSatisfaction.toFixed(1)} <span className="text-sm font-bold text-slate-400">/ 5.0</span></div>
           </div>
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 hover:shadow-md transition-shadow flex flex-col justify-between min-h-[120px]">
-             <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Chỉ số NPS</h3>
+             <h3 className="text-[10px] font-black text-slate-400 mb-2">Chỉ số NPS</h3>
              <div className="text-3xl font-black text-slate-800">{nps}</div>
           </div>
         </div>
@@ -328,7 +415,7 @@ export function ClassDetailClient({
                   </div>
                   <div>
                     <h3 className="font-extrabold text-slate-800 text-base">Theo dõi Sỹ số theo Tháng</h3>
-                    <p className="text-[10px] text-slate-450 font-bold uppercase tracking-widest mt-0.5">Biến động tổng số học sinh trong năm học</p>
+                    <p className="text-[10px] text-slate-450 font-bold mt-0.5">Biến động tổng số học sinh trong năm học</p>
                   </div>
                 </div>
                 
@@ -365,7 +452,7 @@ export function ClassDetailClient({
                   </div>
                   <div>
                     <h3 className="font-extrabold text-slate-800 text-base">Hệ thống Luân chuyển</h3>
-                    <p className="text-[10px] text-slate-450 font-bold uppercase tracking-widest mt-0.5">Nhật ký chuyển lớp, chuyển trường, nhập học</p>
+                    <p className="text-[10px] text-slate-450 font-bold mt-0.5">Nhật ký chuyển lớp, chuyển trường, nhập học</p>
                   </div>
                 </div>
 
@@ -445,7 +532,7 @@ export function ClassDetailClient({
                   </div>
                   <h3 className="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Hồ sơ Học sinh Lớp chủ nhiệm</h3>
                 </div>
-                <span className="text-[9px] text-[#48BFE3] font-extrabold uppercase tracking-widest bg-teal-50 border border-teal-100/60 px-3 py-1 rounded-full">
+                <span className="text-[9px] text-[#48BFE3] font-extrabold bg-teal-50 border border-teal-100/60 px-3 py-1 rounded-full">
                   Sắp xếp Alpha Tiếng Việt
                 </span>
               </div>
@@ -494,23 +581,40 @@ export function ClassDetailClient({
               </div>
             </div>
 
+            {toastMessage && (
+              <div className="mx-6 mt-4 flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  {toastMessage}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setToastMessage(null)}
+                  className="text-emerald-600 hover:text-emerald-800 p-0.5"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
             {/* Student Data Table */}
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left border-collapse">
                 <thead className="bg-[#003B3A] text-xs border-b text-white border-[#003B3A]">
                   <tr className="text-[11px] font-semibold whitespace-nowrap">
-                    <th className="p-4 border-r border-white/15 font-semibold">Mã Học sinh</th>
-                    <th className="p-4 border-r border-white/15 font-semibold">Họ và Tên</th>
-                    <th className="p-4 border-r border-white/15 font-semibold">Ngày sinh</th>
-                    <th className="p-4 border-r border-white/15 font-semibold">Giới tính</th>
-                    <th className="p-4 border-r border-white/15 text-center font-bold">Diện Học sinh</th>
-                    <th className="p-4 font-semibold">Biến động / Trạng thái</th>
+                    <th className="p-4 border-r border-white/15 font-semibold text-white">Mã học sinh</th>
+                    <th className="p-4 border-r border-white/15 font-semibold text-white">Họ và tên</th>
+                    <th className="p-4 border-r border-white/15 font-semibold text-teal-100">Ngày sinh</th>
+                    <th className="p-4 border-r border-white/15 font-semibold text-teal-100">Giới tính</th>
+                    <th className="p-4 border-r border-white/15 text-center font-semibold text-teal-100">Diện học sinh</th>
+                    <th className="p-4 border-r border-white/15 font-semibold text-[#5EEAD4]">Biến động / Trạng thái</th>
+                    <th className="p-4 text-right font-semibold text-white">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white">
+                <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
                   {processedStudents.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="text-center p-12 text-slate-400 text-xs font-semibold">
+                      <td colSpan={7} className="text-center p-12 text-slate-400 text-xs font-semibold">
                         Không tìm thấy học sinh nào phù hợp bộ lọc.
                       </td>
                     </tr>
@@ -567,10 +671,21 @@ export function ClassDetailClient({
                               </span>
                             )}
                           </td>
-                          <td className="p-4">
+                          <td className="p-4 border-r border-slate-100">
                             <span className={`px-2.5 py-1 rounded-lg border font-black text-[10px] ${statusColor}`}>
                               {statusText}
                             </span>
+                          </td>
+                          <td className="p-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(student)}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F0FDFA] hover:border-[#00A19A] text-[#003B3A] font-semibold text-[11px] transition-colors cursor-pointer"
+                              title="Chỉnh sửa Họ tên, Giới tính, Ngày sinh"
+                            >
+                              <Pencil className="w-3.5 h-3.5 text-[#008B85]" />
+                              Sửa
+                            </button>
                           </td>
                         </tr>
                       )
@@ -579,6 +694,115 @@ export function ClassDetailClient({
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal chỉnh sửa thông tin học sinh dành cho GVCN */}
+      {editingStudent && (
+        <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[70] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl w-full max-w-md overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 bg-[#F8FAFC] border-b border-[#E2E8F0] border-l-4 border-l-[#003B3A]">
+              <div>
+                <h3 className="text-sm font-bold text-[#003B3A]">Chỉnh sửa thông tin học sinh</h3>
+                <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                  Mã HS: <span className="font-semibold text-slate-700">{editingStudent.studentCode}</span>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingStudent(null)}
+                disabled={savingEdit}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition-colors"
+                title="Đóng"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="p-5 space-y-4">
+              {editError && (
+                <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-xs text-[#E11D48]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{editError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Họ và tên <span className="text-[#E11D48]">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editForm.studentName}
+                  onChange={(e) => setEditForm((prev) => ({ ...prev, studentName: e.target.value }))}
+                  onBlur={(e) =>
+                    setEditForm((prev) => ({
+                      ...prev,
+                      studentName: normalizePersonName(e.target.value),
+                    }))
+                  }
+                  placeholder="Nhập họ và tên học sinh"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00A19A] focus:border-[#00A19A]"
+                />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Hệ thống tự động chuẩn hóa viết hoa chữ cái đầu mỗi từ.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Giới tính
+                  </label>
+                  <select
+                    value={editForm.gender}
+                    onChange={(e) => setEditForm((prev) => ({ ...prev, gender: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#00A19A] focus:border-[#00A19A]"
+                  >
+                    <option value="">-- Chưa cập nhật --</option>
+                    <option value="Nam">Nam</option>
+                    <option value="Nữ">Nữ</option>
+                    <option value="Khác">Khác</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Ngày sinh
+                  </label>
+                  <DateInput
+                    value={editForm.dateOfBirth}
+                    onChange={(e) => setEditForm((prev) => ({ ...prev, dateOfBirth: e.target.value }))}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] rounded-lg tabular-nums focus:outline-none focus:ring-2 focus:ring-[#00A19A] focus:border-[#00A19A]"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-2 border-t border-[#F1F5F9]">
+                <button
+                  type="button"
+                  onClick={() => setEditingStudent(null)}
+                  disabled={savingEdit}
+                  className="px-4 py-2 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#003B3A] hover:bg-[#002B2A] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                >
+                  {savingEdit ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  {savingEdit ? "Đang lưu..." : "Lưu thay đổi"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { ensureDigitalTestingTables } from "@/lib/testing/digitalTestingService";
 import {
   createOrPublishNotification,
   listNotificationsForViewer,
@@ -8,7 +7,6 @@ import {
   resolveNotificationActorContext,
 } from "@/lib/notification-center/notificationCenterService";
 import {
-  AUTOMATED_EXAM_EVENTS,
   BUILTIN_NOTIFICATION_TEMPLATES,
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_PRIORITIES,
@@ -26,7 +24,6 @@ export async function GET(req: Request) {
     const tab = (searchParams.get("tab") as any) || undefined;
     const category = searchParams.get("category") || undefined;
     const studentId = searchParams.get("studentId") || undefined;
-    const testingPeriodId = searchParams.get("testingPeriodId") || undefined;
     const campusId = searchParams.get("campusId") || undefined;
     const classId = searchParams.get("classId") || undefined;
     const status = searchParams.get("status") || undefined;
@@ -40,7 +37,6 @@ export async function GET(req: Request) {
       tab,
       category,
       studentId,
-      testingPeriodId,
       campusId,
       classId,
       status,
@@ -69,16 +65,11 @@ export async function GET(req: Request) {
       });
     }
 
-    await ensureDigitalTestingTables().catch(() => {});
-
     const [
       academicYears,
       campuses,
       classes,
       subjects,
-      testingPeriods,
-      testingExams,
-      testingSessions,
     ] = await Promise.all([
       prisma.academicYear
         .findMany({ orderBy: { startDate: "desc" }, take: 5 })
@@ -121,24 +112,6 @@ export async function GET(req: Request) {
           orderBy: { subjectName: "asc" },
         })
         .catch(() => []),
-      prisma.testingPeriod
-        .findMany({
-          orderBy: { startDate: "desc" },
-          take: 25,
-        })
-        .catch(() => []),
-      prisma.testingSubjectExam
-        .findMany({
-          orderBy: { createdAt: "desc" },
-          take: 60,
-        })
-        .catch(() => []),
-      prisma.testingSession
-        .findMany({
-          orderBy: { examDate: "desc" },
-          take: 60,
-        })
-        .catch(() => []),
     ]);
 
     return NextResponse.json({
@@ -162,13 +135,9 @@ export async function GET(req: Request) {
         campuses,
         classes,
         subjects,
-        testingPeriods,
-        testingExams,
-        testingSessions,
         categories: NOTIFICATION_CATEGORIES,
         priorities: NOTIFICATION_PRIORITIES,
         workflowStatuses: NOTIFICATION_WORKFLOW_STATUSES,
-        automatedEvents: AUTOMATED_EXAM_EVENTS,
         templates: BUILTIN_NOTIFICATION_TEMPLATES,
       },
     });

@@ -49,10 +49,13 @@ describe('Backend Architecture & Security Audit (Giai đoạn 3)', () => {
     expect(content).toContain('parentStudentLink.findFirst')
   })
 
-  it('Student login supports studentCode as password when configured for convenience', () => {
+  it('Student login enforces password verification with rate-limiting and blocks universal backdoors', () => {
     const loginPath = path.join(process.cwd(), 'src/app/api/hocsinh/login/route.ts')
     const content = fs.readFileSync(loginPath, 'utf-8')
-    expect(content).toContain('rawPassword === code')
+    expect(content).toContain('bcrypt.compare')
+    expect(content).toContain('checkRateLimit')
+    expect(content).not.toContain('rawPassword === "123456"')
+    expect(content).not.toContain('rawPassword === code')
   })
 
   it('Class deletion must verify no active students exist before deleting', () => {

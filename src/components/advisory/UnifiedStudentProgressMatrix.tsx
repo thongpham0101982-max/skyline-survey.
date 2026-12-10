@@ -34,6 +34,7 @@ interface UnifiedStudentProgressMatrixProps {
   defaultCampusId?: string
   defaultClassId?: string
   campusesList?: Array<{ id: string; campusName: string; campusCode?: string }>
+  deployedGrades?: string[]
   classesList?: Array<{
     id: string
     className: string
@@ -86,6 +87,7 @@ export default function UnifiedStudentProgressMatrix({
   defaultCampusId = "ALL",
   defaultClassId = "ALL",
   campusesList = [],
+  deployedGrades,
   classesList = [],
   onNavigateToStudentTab,
   onNavigateStudentAction
@@ -111,6 +113,8 @@ export default function UnifiedStudentProgressMatrix({
   const [dispatchingDigest, setDispatchingDigest] = useState<boolean>(false)
   const [digestToast, setDigestToast] = useState<string>("")
   const [showDigestPanel, setShowDigestPanel] = useState<boolean>(false)
+  const [showEmptyGrades, setShowEmptyGrades] = useState<boolean>(false)
+  const [showAllStudentsTable, setShowAllStudentsTable] = useState<boolean>(false)
 
   const [studentSearch, setStudentSearch] = useState<string>("")
   const [gvcnSearch, setGvcnSearch] = useState<string>("")
@@ -190,6 +194,20 @@ export default function UnifiedStudentProgressMatrix({
     setClassId("ALL")
   }
 
+  const deployedGradesKey = useMemo(
+    () => (Array.isArray(deployedGrades) ? deployedGrades.join(",") : ""),
+    [deployedGrades]
+  )
+
+  useEffect(() => {
+    if (Array.isArray(deployedGrades) && deployedGrades.length > 0) {
+      if (gradeFilter !== "ALL" && !deployedGrades.includes(gradeFilter)) {
+        setGradeFilter("ALL")
+        setClassId("ALL")
+      }
+    }
+  }, [deployedGradesKey])
+
   const loadMatrix = useCallback(async () => {
     setLoading(true)
     try {
@@ -204,6 +222,9 @@ export default function UnifiedStudentProgressMatrix({
       if (campusId && campusId !== "ALL") params.set("campusId", campusId)
       if (gradeFilter && gradeFilter !== "ALL") params.set("gradeLevel", gradeFilter)
       if (classId && classId !== "ALL") params.set("classId", classId)
+      if (deployedGradesKey) {
+        params.set("grades", deployedGradesKey)
+      }
 
       const [res, digestRes] = await Promise.all([
         fetch(`/api/advisory/progress-matrix?${params.toString()}`, {
@@ -231,7 +252,7 @@ export default function UnifiedStudentProgressMatrix({
     } finally {
       setLoading(false)
     }
-  }, [effectiveYearId, effectiveSchoolYear, term, campusId, gradeFilter, classId])
+  }, [effectiveYearId, effectiveSchoolYear, term, campusId, gradeFilter, classId, deployedGradesKey, deployedGrades !== undefined])
 
   useEffect(() => {
     loadMatrix()
@@ -383,28 +404,91 @@ export default function UnifiedStudentProgressMatrix({
     XLSX.writeFile(wb, `Theo_Doi_Tien_Do_Co_Van_${term}.xlsx`)
   }
 
+  const totalStudentsCount = reportSummary.totalStudents || 0
+  const progressAchievedCount =
+    (reportSummary.outcomeCounts?.MAKING_PROGRESS || 0) +
+    (reportSummary.outcomeCounts?.ACHIEVED || 0)
+
+  const activeGradesList = useMemo(() => {
+    const all = Array.isArray(hierarchySummary.grades) ? hierarchySummary.grades : []
+    return all.filter(
+      (g: any) =>
+        (g.withGoals || 0) > 0 ||
+        (g.consulted || 0) > 0 ||
+        (g.achieved || 0) > 0 ||
+        gradeFilter === g.gradeLevel
+    )
+  }, [hierarchySummary.grades, gradeFilter])
+
+  const emptyGradesList = useMemo(() => {
+    const all = Array.isArray(hierarchySummary.grades) ? hierarchySummary.grades : []
+    const activeSet = new Set(activeGradesList.map((g: any) => g.gradeLevel))
+    return all.filter((g: any) => !activeSet.has(g.gradeLevel))
+  }, [hierarchySummary.grades, activeGradesList])
+
+  const visibleGrades = showEmptyGrades
+    ? Array.isArray(hierarchySummary.grades)
+      ? hierarchySummary.grades
+      : []
+    : activeGradesList.length > 0
+      ? activeGradesList
+      : Array.isArray(hierarchySummary.grades)
+        ? hierarchySummary.grades
+        : []
+
+  const hasActiveFilters =
+    gradeFilter !== "ALL" ||
+    classId !== "ALL" ||
+    categoryFilter !== "ALL" ||
+    outcomeFilter !== "ALL" ||
+    quickFilter !== "ALL" ||
+    studentSearch.trim() !== "" ||
+    gvcnSearch.trim() !== "" ||
+    companionSearch.trim() !== ""
+
+  const shouldShowStudentTable =
+    role !== "ADMIN" || showAllStudentsTable || campusId !== "ALL" || hasActiveFilters
+
+  const resetAllFilters = () => {
+    setGradeFilter("ALL")
+    setClassId(defaultClassId || "ALL")
+    setCategoryFilter("ALL")
+    setOutcomeFilter("ALL")
+    setQuickFilter("ALL")
+    setStudentSearch("")
+    setGvcnSearch("")
+    setCompanionSearch("")
+    setShowAllStudentsTable(false)
+  }
+
+  const pct = (part: number, whole: number) =>
+    whole > 0 ? `${Math.round((part / whole) * 100)}%` : "0%"
+
   return (
     <div className="space-y-4">
-      {/* SECTION XI: ADMIN / MANAGER HIERARCHICAL SUMMARY & 7 REPORT METRICS */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
-          <div className="border-l-4 border-[#003B3A] pl-3">
-            <h3 className="text-sm sm:text-base font-bold text-[#003B3A]">
-              Theo dõi tiến độ & tiến bộ học sinh ({term})
-            </h3>
-            <p className="text-xs text-slate-500">
-              Một nguồn dữ liệu thống nhất hệ thống → cơ sở → khối → lớp → học sinh. Bấm vào từng ô trạng thái để xem dữ liệu nguồn.
-            </p>
+      {/* Unified Ledger Summary & Controls Card */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-xs space-y-3.5">
+        {/* Compact Header Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <div className="border-l-4 border-[#003B3A] pl-3">
+              <h2 className="text-sm sm:text-base font-bold text-[#003B3A] leading-tight">
+                Theo dõi tiến độ &amp; tiến bộ học sinh ({term})
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Bấm vào từng ô trạng thái trong bảng để xem hồ sơ nguồn chi tiết
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200">
+            <div className="inline-flex rounded-xl bg-[#F1F5F9] p-0.5 border border-[#E2E8F0]">
               {(["HK1", "HK2"] as const).map(t => (
                 <button
                   key={t}
                   type="button"
                   onClick={() => setTerm(t)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                     term === t
                       ? "bg-[#003B3A] text-white shadow-2xs"
                       : "text-slate-600 hover:text-slate-900"
@@ -417,99 +501,162 @@ export default function UnifiedStudentProgressMatrix({
 
             <button
               type="button"
-              onClick={loadMatrix}
-              disabled={loading}
-              className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              onClick={() => setShowDigestPanel(prev => !prev)}
+              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer tabular-nums transition-colors ${
+                showDigestPanel
+                  ? "bg-[#003B3A] text-white border-[#003B3A]"
+                  : "bg-[#F8FAFC] hover:bg-teal-50 text-[#00736E] border-[#E2E8F0]"
+              }`}
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-[#008B85] ${loading ? "animate-spin" : ""}`} />
-              <span>Làm mới</span>
+              <TrendingUp className="w-3.5 h-3.5" />
+              <span>Xu hướng &amp; Nhắc việc</span>
+              <span
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                  showDigestPanel
+                    ? "bg-white/20 text-white"
+                    : (digestData?.digestSummary?.totalActionItems ?? 0) > 0
+                      ? "bg-amber-100 text-amber-800"
+                      : "bg-slate-200/80 text-slate-600"
+                }`}
+              >
+                {digestData?.digestSummary?.totalActionItems ?? 0}
+              </span>
             </button>
 
             <button
               type="button"
-              onClick={() => setShowDigestPanel(prev => !prev)}
-              className="px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-[#00736E] border border-teal-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer tabular-nums"
+              onClick={loadMatrix}
+              disabled={loading}
+              className="px-2.5 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              title="Làm mới dữ liệu"
             >
-              <Clock className="w-3.5 h-3.5 text-[#008B85]" />
-              <span>
-                Bản tin nhắc việc ({digestData?.digestSummary?.totalActionItems ?? 0}) & Xu hướng tiến bộ
-              </span>
+              <RefreshCw className={`w-3.5 h-3.5 text-[#008B85] ${loading ? "animate-spin" : ""}`} />
+              <span className="hidden sm:inline">Làm mới</span>
             </button>
 
             <button
               type="button"
               onClick={handleExportExcel}
-              className="px-3.5 py-1.5 rounded-xl bg-[#003B3A] hover:bg-[#004D4A] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-2xs"
+              className="px-3 py-1.5 rounded-xl bg-[#003B3A] hover:bg-[#004D4A] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-2xs"
             >
-              <Download className="w-3.5 h-3.5 text-teal-300" />
-              <span>Xuất báo cáo Excel</span>
+              <Download className="w-3.5 h-3.5 text-[#5EEAD4]" />
+              <span>Xuất Excel</span>
             </button>
           </div>
         </div>
 
-        {/* 7 Báo cáo trọng tâm (Section XI) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5 tabular-nums">
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-            <span className="text-[11px] font-semibold text-slate-500 block">1. Thiết lập mục tiêu</span>
-            <span className="text-base font-bold text-[#003B3A]">
-              {reportSummary.goalSetupCount || 0}/{reportSummary.totalStudents || 0} HS
-            </span>
-          </div>
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-            <span className="text-[11px] font-semibold text-slate-500 block">2. Tư vấn 1:1</span>
-            <span className="text-base font-bold text-[#00736E]">
-              {reportSummary.consulted1on1Count || 0}/{reportSummary.totalStudents || 0} HS
-            </span>
-          </div>
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-            <span className="text-[11px] font-semibold text-slate-500 block">3. Phản hồi & xử lý</span>
-            <span className="text-base font-bold text-slate-800">
-              {reportSummary.feedbackTotalCount || 0}
-              <span className="text-xs font-medium text-amber-700 ml-1">
-                ({reportSummary.feedbackPendingCount || 0} chờ)
+        {/* Unified Academic Ledger KPI Strip */}
+        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]/50 overflow-hidden grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] tabular-nums">
+          <div className="px-3 py-2.5 bg-white">
+            <span className="text-[11px] font-medium text-slate-500 block">Thiết lập mục tiêu</span>
+            <div className="flex items-baseline justify-between gap-1 mt-0.5">
+              <span className="text-sm font-bold text-[#003B3A]">
+                {reportSummary.goalSetupCount || 0}
+                <span className="text-xs font-medium text-slate-400">/{totalStudentsCount}</span>
               </span>
-            </span>
+              <span className="text-[11px] font-semibold text-[#00736E]">
+                {pct(reportSummary.goalSetupCount || 0, totalStudentsCount)}
+              </span>
+            </div>
           </div>
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-            <span className="text-[11px] font-semibold text-slate-500 block">4. GVBM đồng hành</span>
-            <span className="text-base font-bold text-slate-800">
-              {reportSummary.gvbmCompletedStudents || 0}/{reportSummary.gvbmAssignedStudents || 0} HS
-            </span>
+
+          <div className="px-3 py-2.5 bg-white">
+            <span className="text-[11px] font-medium text-slate-500 block">Tư vấn 1:1</span>
+            <div className="flex items-baseline justify-between gap-1 mt-0.5">
+              <span className="text-sm font-bold text-[#00736E]">
+                {reportSummary.consulted1on1Count || 0}
+                <span className="text-xs font-medium text-slate-400">/{totalStudentsCount}</span>
+              </span>
+              <span className="text-[11px] font-semibold text-[#00736E]">
+                {pct(reportSummary.consulted1on1Count || 0, totalStudentsCount)}
+              </span>
+            </div>
           </div>
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-            <span className="text-[11px] font-semibold text-slate-500 block">5. Luồng Holland • TLHN</span>
-            <span className="text-base font-bold text-[#00736E]">
-              {reportSummary.tlhnCompletedStudents || 0}/{reportSummary.hollandCompletedCount || 0} HS
-            </span>
+
+          <div className="px-3 py-2.5 bg-white">
+            <span className="text-[11px] font-medium text-slate-500 block">Phản hồi &amp; xử lý</span>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-1.5 gap-y-0.5 mt-0.5">
+              <span className="text-sm font-bold text-slate-800">
+                {reportSummary.feedbackTotalCount || 0}
+              </span>
+              <span className="text-[11px] font-semibold text-amber-700 whitespace-nowrap">
+                {reportSummary.feedbackPendingCount || 0} chờ
+              </span>
+            </div>
           </div>
-          <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-            <span className="text-[11px] font-semibold text-slate-500 block">6. Đánh giá GVCN</span>
-            <span className="text-base font-bold text-emerald-700">
-              {reportSummary.advisorEvaluatedCount || 0}/{reportSummary.totalStudents || 0} HS
-            </span>
+
+          <div className="px-3 py-2.5 bg-white">
+            <span className="text-[11px] font-medium text-slate-500 block">GVBM đồng hành</span>
+            <div className="flex items-baseline justify-between gap-1 mt-0.5">
+              <span className="text-sm font-bold text-slate-800">
+                {reportSummary.gvbmCompletedStudents || 0}
+                <span className="text-xs font-medium text-slate-400">
+                  /{reportSummary.gvbmAssignedStudents || 0}
+                </span>
+              </span>
+              <span className="text-[11px] font-medium text-slate-400">HS</span>
+            </div>
           </div>
-          <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
-            <span className="text-[11px] font-semibold text-emerald-800 block">7. Có tiến bộ / Đạt</span>
-            <span className="text-base font-bold text-emerald-700">
-              {(reportSummary.outcomeCounts?.MAKING_PROGRESS || 0) +
-                (reportSummary.outcomeCounts?.ACHIEVED || 0)}{" "}
-              HS
-            </span>
+
+          <div className="px-3 py-2.5 bg-white">
+            <span className="text-[11px] font-medium text-slate-500 block">Holland &amp; TLHN</span>
+            <div className="flex items-baseline justify-between gap-1 mt-0.5">
+              <span className="text-sm font-bold text-[#00736E]">
+                {reportSummary.tlhnCompletedStudents || 0}
+                <span className="text-xs font-medium text-slate-400">
+                  /{reportSummary.hollandCompletedCount || 0}
+                </span>
+              </span>
+              <span className="text-[11px] font-medium text-slate-400">HS</span>
+            </div>
+          </div>
+
+          <div className="px-3 py-2.5 bg-white">
+            <span className="text-[11px] font-medium text-slate-500 block">Đánh giá GVCN</span>
+            <div className="flex items-baseline justify-between gap-1 mt-0.5">
+              <span className="text-sm font-bold text-emerald-700">
+                {reportSummary.advisorEvaluatedCount || 0}
+                <span className="text-xs font-medium text-slate-400">/{totalStudentsCount}</span>
+              </span>
+              <span className="text-[11px] font-semibold text-emerald-700">
+                {pct(reportSummary.advisorEvaluatedCount || 0, totalStudentsCount)}
+              </span>
+            </div>
+          </div>
+
+          <div className="px-3 py-2.5 bg-emerald-50/60">
+            <span className="text-[11px] font-semibold text-emerald-800 block">Có tiến bộ / Đạt</span>
+            <div className="flex items-baseline justify-between gap-1 mt-0.5">
+              <span className="text-sm font-bold text-emerald-700">
+                {progressAchievedCount} HS
+              </span>
+              <span className="text-[11px] font-semibold text-emerald-700">
+                {pct(progressAchievedCount, reportSummary.goalSetupCount || totalStudentsCount)}
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Hierarchical rollup strip for Admin (Hệ thống -> Cơ sở -> Khối -> Lớp) */}
-        {role === "ADMIN" && hierarchySummary.campuses?.length > 0 && (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 pt-1">
-            <div className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                <span className="flex items-center gap-1.5">
+        {/* Compact Hierarchical Scope Pills (Campus + Active Grades) */}
+        {role === "ADMIN" && (hierarchySummary.campuses?.length > 0 || visibleGrades.length > 0) && (
+          <div className="space-y-2 pt-0.5 tabular-nums">
+            {hierarchySummary.campuses?.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-500 inline-flex items-center gap-1 mr-1">
                   <Building2 className="w-3.5 h-3.5 text-[#00736E]" />
-                  <span>Tổng hợp theo cơ sở</span>
+                  Cơ sở:
                 </span>
-                <span className="text-[11px] text-slate-500">Bấm chọn cơ sở để lọc</span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 tabular-nums">
+                <button
+                  type="button"
+                  onClick={() => handleCampusChange("ALL")}
+                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                    campusId === "ALL"
+                      ? "bg-[#003B3A] text-white border-[#003B3A]"
+                      : "bg-white text-slate-600 border-[#E2E8F0] hover:bg-[#F8FAFC]"
+                  }`}
+                >
+                  Tất cả
+                </button>
                 {hierarchySummary.campuses.map((c: any) => {
                   const isActiveCampus = Boolean(c.campusId) && campusId === c.campusId
                   return (
@@ -520,80 +667,100 @@ export default function UnifiedStudentProgressMatrix({
                         if (!c.campusId) return
                         handleCampusChange(isActiveCampus ? "ALL" : c.campusId)
                       }}
-                      className={`p-2.5 rounded-lg border text-xs flex items-center justify-between text-left transition-all cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-lg border text-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
                         isActiveCampus
                           ? "bg-[#003B3A] text-white border-[#003B3A]"
-                          : "bg-white border-slate-200 hover:bg-slate-100"
+                          : "bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]"
                       }`}
                     >
-                      <div>
-                        <span className={`font-bold block ${isActiveCampus ? "text-white" : "text-slate-800"}`}>
-                          {c.campusName}
-                        </span>
-                        <span className={`text-[11px] ${isActiveCampus ? "text-teal-100" : "text-slate-500"}`}>
-                          Mục tiêu: {c.withGoals}/{c.totalStudents} • Tư vấn: {c.consulted}/{c.totalStudents}
-                        </span>
-                      </div>
-                      <span
-                        className={`px-2 py-0.5 rounded-md border font-bold text-[11px] ${
-                          isActiveCampus
-                            ? "bg-white/15 text-teal-100 border-white/25"
-                            : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                        }`}
-                      >
-                        Tiến bộ: {c.withProgress}
+                      <span className="font-semibold">{c.campusName}</span>
+                      <span className={`text-[11px] ${isActiveCampus ? "text-teal-100" : "text-slate-500"}`}>
+                        MT {c.withGoals}/{c.totalStudents}
                       </span>
+                      {c.withProgress > 0 && (
+                        <span
+                          className={`px-1.5 py-0.2 rounded text-[10px] font-semibold ${
+                            isActiveCampus
+                              ? "bg-white/15 text-[#5EEAD4]"
+                              : "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
+                          }`}
+                        >
+                          Tiến bộ {c.withProgress}
+                        </span>
+                      )}
                     </button>
                   )
                 })}
               </div>
-            </div>
+            )}
 
-            <div className="p-3 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                <span className="flex items-center gap-1.5">
+            {visibleGrades.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-500 inline-flex items-center gap-1 mr-1">
                   <Layers className="w-3.5 h-3.5 text-[#00736E]" />
-                  <span>Tổng hợp theo khối lớp</span>
+                  Khối:
                 </span>
-                <span className="text-[11px] text-slate-500">Tiến độ & kết quả phát triển</span>
-              </div>
-              <div className="flex flex-wrap gap-2 tabular-nums">
-                {hierarchySummary.grades.map((g: any) => (
+                <button
+                  type="button"
+                  onClick={() => setGradeFilter("ALL")}
+                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                    gradeFilter === "ALL"
+                      ? "bg-[#003B3A] text-white border-[#003B3A]"
+                      : "bg-white text-slate-600 border-[#E2E8F0] hover:bg-[#F8FAFC]"
+                  }`}
+                >
+                  Tất cả
+                </button>
+                {visibleGrades.map((g: any) => {
+                  const isActiveGrade = gradeFilter === g.gradeLevel
+                  return (
+                    <button
+                      key={g.gradeLevel}
+                      type="button"
+                      onClick={() =>
+                        setGradeFilter(prev => (prev === g.gradeLevel ? "ALL" : g.gradeLevel))
+                      }
+                      className={`px-2.5 py-1 rounded-lg border text-xs transition-colors inline-flex items-center gap-1.5 cursor-pointer ${
+                        isActiveGrade
+                          ? "bg-[#003B3A] text-white border-[#003B3A]"
+                          : "bg-white text-slate-700 border-[#E2E8F0] hover:bg-[#F8FAFC]"
+                      }`}
+                    >
+                      <span className="font-semibold">Khối {g.gradeLevel}</span>
+                      <span className={`text-[11px] ${isActiveGrade ? "text-teal-100" : "text-slate-500"}`}>
+                        MT {g.withGoals} · TV {g.consulted}
+                      </span>
+                    </button>
+                  )
+                })}
+                {emptyGradesList.length > 0 && (
                   <button
-                    key={g.gradeLevel}
                     type="button"
-                    onClick={() =>
-                      setGradeFilter(prev => (prev === g.gradeLevel ? "ALL" : g.gradeLevel))
-                    }
-                    className={`px-3 py-1.5 rounded-lg border text-xs text-left transition-all cursor-pointer ${
-                      gradeFilter === g.gradeLevel
-                        ? "bg-[#003B3A] text-white border-[#003B3A]"
-                        : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
-                    }`}
+                    onClick={() => setShowEmptyGrades(prev => !prev)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 hover:text-[#003B3A] hover:bg-slate-100 transition-colors cursor-pointer"
                   >
-                    <span className="font-bold block">Khối {g.gradeLevel} ({g.totalStudents} HS)</span>
-                    <span className="text-[10px] opacity-80">
-                      MT: {g.withGoals} • TV: {g.consulted} • Đạt: {g.achieved}
-                    </span>
+                    {showEmptyGrades
+                      ? "Ẩn khối chưa có dữ liệu"
+                      : `+${emptyGradesList.length} khối chưa có dữ liệu`}
                   </button>
-                ))}
+                )}
               </div>
-            </div>
+            )}
           </div>
         )}
 
-        {/* BẢN TIN NHẮC VIỆC ĐẦU NGÀY & BIỂU ĐỒ XU HƯỚNG TIẾN BỘ ĐA MỐC (GIỮA KỲ 1 → CUỐI KỲ 2) */}
-        {digestData && (
-          <div className="p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/90 space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
+        {/* Collapsible Trend Charts & Daily Digest Panel (Toggled from top toolbar) */}
+        {showDigestPanel && digestData && (
+          <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2.5">
               <div className="flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-[#008B85]" />
                 <div>
                   <h4 className="text-xs sm:text-sm font-bold text-[#003B3A]">
-                    Xu hướng tiến bộ qua 4 mốc học kỳ & Bản tin nhắc việc tự động
+                    Xu hướng tiến bộ qua 4 mốc học kỳ &amp; Bản tin nhắc việc tự động
                   </h4>
                   <p className="text-[11px] text-slate-500">
-                    Theo dõi sự dịch chuyển kết quả phát triển (Đạt mục tiêu / Có tiến bộ / Chưa ghi nhận tiến bộ / Chưa đủ dữ liệu) và phát thông báo nhắc việc thông minh (chống lặp 12h).
+                    Theo dõi dịch chuyển kết quả phát triển và phát thông báo nhắc việc thông minh (chống lặp 12h)
                   </p>
                 </div>
               </div>
@@ -601,25 +768,24 @@ export default function UnifiedStudentProgressMatrix({
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setShowDigestPanel(prev => !prev)}
-                  className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold cursor-pointer tabular-nums"
-                >
-                  {showDigestPanel
-                    ? "Thu gọn danh sách nhắc việc"
-                    : `Xem chi tiết nhắc việc (${digestData.digestSummary?.totalActionItems || 0})`}
-                </button>
-                <button
-                  type="button"
                   onClick={handleDispatchDigest}
                   disabled={dispatchingDigest || !digestData.digestItems?.length}
                   className="px-3 py-1.5 rounded-lg bg-[#003B3A] hover:bg-[#004D4A] disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-2xs tabular-nums"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5 text-teal-300" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#5EEAD4]" />
                   <span>
                     {dispatchingDigest
                       ? "Đang gửi nhắc việc..."
-                      : `Phát bản tin nhắc việc đầu ngày (${digestData.digestSummary?.totalActionItems || 0})`}
+                      : `Phát bản tin nhắc việc (${digestData.digestSummary?.totalActionItems || 0})`}
                   </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowDigestPanel(false)}
+                  className="p-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-500 border border-[#E2E8F0] cursor-pointer"
+                  aria-label="Thu gọn bảng xu hướng"
+                >
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
@@ -633,31 +799,31 @@ export default function UnifiedStudentProgressMatrix({
             {/* 5 chỉ số Bản tin nhắc việc đầu ngày */}
             {digestData.digestSummary && (
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 tabular-nums">
-                <div className="p-2.5 rounded-lg bg-white border border-slate-200/90">
+                <div className="p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
                   <div className="text-[11px] text-slate-500 font-medium">Holland chờ phân công TLHN</div>
                   <div className="text-sm font-bold text-[#003B3A] mt-0.5">
                     {digestData.digestSummary.hollandWaitingAssign} hồ sơ
                   </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-white border border-slate-200/90">
+                <div className="p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
                   <div className="text-[11px] text-slate-500 font-medium">GVBM/TLHN chờ tiếp nhận</div>
                   <div className="text-sm font-bold text-[#00736E] mt-0.5">
                     {digestData.digestSummary.companionWaitingAccept} nhiệm vụ
                   </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-white border border-slate-200/90">
+                <div className="p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
                   <div className="text-[11px] text-slate-500 font-medium">Nhiệm vụ đồng hành quá hạn</div>
                   <div className="text-sm font-bold text-rose-600 mt-0.5">
                     {digestData.digestSummary.companionOverdue} quá hạn
                   </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-white border border-slate-200/90">
+                <div className="p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
                   <div className="text-[11px] text-slate-500 font-medium">Kết quả hỗ trợ chờ xác nhận</div>
                   <div className="text-sm font-bold text-amber-700 mt-0.5">
                     {digestData.digestSummary.companionWaitingVerify} chờ duyệt
                   </div>
                 </div>
-                <div className="p-2.5 rounded-lg bg-white border border-slate-200/90">
+                <div className="p-2.5 rounded-lg bg-white border border-[#E2E8F0]">
                   <div className="text-[11px] text-slate-500 font-medium">Phản hồi HS cần quan tâm</div>
                   <div className="text-sm font-bold text-rose-700 mt-0.5">
                     {digestData.digestSummary.feedbackNeedsAttention} phản hồi
@@ -668,10 +834,10 @@ export default function UnifiedStudentProgressMatrix({
 
             {/* Biểu đồ xu hướng tiến bộ qua 4 mốc kiểm tra & 4 nhóm mục tiêu */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 tabular-nums">
-              <div className="p-3 rounded-xl bg-white border border-slate-200/90 space-y-2.5">
+              <div className="p-3 rounded-xl bg-white border border-[#E2E8F0] space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-[#003B3A]">
-                    Xu hướng tiến bộ qua 4 mốc học kỳ (Giữa kỳ 1 → Cuối kỳ 2)
+                    Xu hướng tiến bộ qua 4 mốc học kỳ
                   </span>
                   <div className="flex items-center gap-2 text-[10px] font-semibold">
                     <span className="flex items-center gap-1 text-emerald-700">
@@ -697,14 +863,14 @@ export default function UnifiedStudentProgressMatrix({
                           <span className="font-semibold text-slate-700">
                             {cp.label}{" "}
                             <span className="text-[11px] text-slate-400 font-normal">
-                              ({cp.totalStudents} HS • {cp.totalGoals} mục tiêu)
+                              ({cp.totalStudents} HS · {cp.totalGoals} mục tiêu)
                             </span>
                           </span>
-                          <span className="text-[11px] font-bold text-[#00736E]">
-                            Tích cực: {cp.positiveRate}% (Đạt: {cp.achievedCount} • Tiến bộ: {cp.makingProgressCount})
+                          <span className="text-[11px] font-semibold text-[#00736E]">
+                            Tích cực {cp.positiveRate}% ({cp.achievedCount} đạt · {cp.makingProgressCount} tiến bộ)
                           </span>
                         </div>
-                        <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden flex border border-slate-200/70">
+                        <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden flex border border-slate-200/70">
                           {achievedPct > 0 && (
                             <div
                               style={{ width: `${achievedPct}%` }}
@@ -733,12 +899,12 @@ export default function UnifiedStudentProgressMatrix({
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-white border border-slate-200/90 space-y-2.5">
+              <div className="p-3 rounded-xl bg-white border border-[#E2E8F0] space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-[#003B3A]">
-                    Phân bổ kết quả tiến bộ theo 4 nhóm mục tiêu chuẩn hóa
+                    Phân bổ kết quả theo 4 nhóm mục tiêu
                   </span>
-                  <span className="text-[10px] text-slate-500 font-medium">Mức ban đầu → Hiện tại → Cần đạt</span>
+                  <span className="text-[10px] text-slate-500 font-medium">Ban đầu → Hiện tại → Cần đạt</span>
                 </div>
                 <div className="space-y-2">
                   {(digestData.categoryTrends || []).map((cat: any) => {
@@ -755,13 +921,13 @@ export default function UnifiedStudentProgressMatrix({
                         <div className="flex items-center justify-between text-xs">
                           <span className="font-semibold text-slate-700">
                             {cat.label}{" "}
-                            <span className="text-[11px] text-slate-400 font-normal">({cat.total} mục tiêu)</span>
+                            <span className="text-[11px] text-slate-400 font-normal">({cat.total})</span>
                           </span>
-                          <span className="text-[11px] font-bold text-emerald-700">
-                            {positivePct}% tiến bộ/đạt ({cat.achieved} đạt • {cat.makingProgress} tiến bộ)
+                          <span className="text-[11px] font-semibold text-emerald-700">
+                            {positivePct}% ({cat.achieved} đạt · {cat.makingProgress} tiến bộ)
                           </span>
                         </div>
-                        <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden flex border border-slate-200/70">
+                        <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden flex border border-slate-200/70">
                           {achievedPct > 0 && (
                             <div style={{ width: `${achievedPct}%` }} className="h-full bg-emerald-600" />
                           )}
@@ -779,98 +945,76 @@ export default function UnifiedStudentProgressMatrix({
               </div>
             </div>
 
-            {/* Danh sách chi tiết Bản tin nhắc việc đầu ngày (khi bấm mở rộng) */}
-            {showDigestPanel && (
-              <div className="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#003B3A]">
-                    Danh sách hạng mục ưu tiên trong Bản tin nhắc việc đầu ngày ({digestData.digestItems?.length || 0} mục)
-                  </span>
-                  <span className="text-[11px] text-slate-500">
-                    Tự động lọc các đầu việc quá hạn, chờ phân công TLHN, chờ GVBM tiếp nhận và phản hồi HS cần quan tâm
-                  </span>
-                </div>
-                {!digestData.digestItems?.length ? (
-                  <div className="text-xs text-slate-500 py-2">
-                    Hiện không có hạng mục tồn đọng hoặc quá hạn cần nhắc việc.
-                  </div>
-                ) : (
-                  <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
-                    {digestData.digestItems.slice(0, 25).map((item: any) => (
-                      <div key={item.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div className="space-y-0.5">
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                                item.priority === "HIGH"
-                                  ? "bg-rose-50 text-rose-700 border-rose-200"
-                                  : "bg-amber-50 text-amber-800 border-amber-200"
-                              }`}
-                            >
-                              {item.priority === "HIGH" ? "Khẩn cấp" : "Cần chú ý"}
-                            </span>
-                            <span className="font-bold text-slate-800">{item.title}</span>
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            {item.description} • Phụ trách:{" "}
-                            <span className="font-semibold text-slate-700">{item.recipientName}</span>
-                          </div>
-                        </div>
-                        {(onNavigateToStudentTab || onNavigateStudentAction) && item.studentId && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onNavigateToStudentTab?.(item.studentId, item.targetTab || "companion_support")
-                              onNavigateStudentAction?.(item.studentId, item.studentCode || "", item.targetTab || "companion_support")
-                            }}
-                            className="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-[#00736E] border border-teal-200 text-[11px] font-semibold cursor-pointer"
-                          >
-                            Mở xử lý →
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
+            {/* Danh sách chi tiết Bản tin nhắc việc đầu ngày */}
+            <div className="p-3 rounded-xl bg-white border border-[#E2E8F0] space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-[#003B3A]">
+                  Hạng mục ưu tiên trong bản tin nhắc việc ({digestData.digestItems?.length || 0} mục)
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  Tự động lọc việc quá hạn, chờ phân công TLHN, chờ GVBM tiếp nhận
+                </span>
               </div>
-            )}
+              {!digestData.digestItems?.length ? (
+                <div className="text-xs text-slate-500 py-1.5">
+                  Hiện không có hạng mục tồn đọng hoặc quá hạn cần nhắc việc.
+                </div>
+              ) : (
+                <div className="max-h-52 overflow-y-auto divide-y divide-[#F1F5F9]">
+                  {digestData.digestItems.slice(0, 25).map((item: any) => (
+                    <div key={item.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
+                              item.priority === "HIGH"
+                                ? "bg-rose-50 text-rose-700 border-rose-200"
+                                : "bg-amber-50 text-amber-800 border-amber-200"
+                            }`}
+                          >
+                            {item.priority === "HIGH" ? "Khẩn cấp" : "Cần chú ý"}
+                          </span>
+                          <span className="font-semibold text-slate-800">{item.title}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {item.description} · Phụ trách:{" "}
+                          <span className="font-semibold text-slate-700">{item.recipientName}</span>
+                        </div>
+                      </div>
+                      {(onNavigateToStudentTab || onNavigateStudentAction) && item.studentId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onNavigateToStudentTab?.(item.studentId, item.targetTab || "companion_support")
+                            onNavigateStudentAction?.(item.studentId, item.studentCode || "", item.targetTab || "companion_support")
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-[#00736E] border border-teal-200 text-[11px] font-semibold cursor-pointer"
+                        >
+                          Mở xử lý
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
-        {/* Bộ lọc chi tiết (Section VIII) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-2.5 pt-1">
-          {role === "ADMIN" && campusesList.length > 0 && (
-            <div>
-              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Cơ sở</label>
-              <select
-                value={campusId}
-                onChange={e => handleCampusChange(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-medium bg-white"
-              >
-                <option value="ALL">Tất cả cơ sở</option>
-                {campusesList.map(c => (
-                  <option key={c.id} value={c.id}>
-                    {c.campusName}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-              Lớp học {classOptions.length > 0 ? `(${classOptions.length})` : ""}
-            </label>
+        {/* Streamlined Filter Row */}
+        <div className="pt-2 border-t border-[#F1F5F9] space-y-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
             <select
+              aria-label="Lọc theo lớp học"
               value={classId}
               onChange={e => setClassId(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-medium bg-white"
+              className="w-full px-2.5 py-1.5 rounded-xl border border-[#E2E8F0] text-xs font-medium bg-white text-slate-700 focus:outline-none focus:border-[#008B85]"
             >
               <option value="ALL">
                 {role === "ADMIN"
                   ? campusId !== "ALL"
-                    ? "Tất cả lớp trong cơ sở"
-                    : "Tất cả lớp"
+                    ? `Tất cả lớp (${classOptions.length})`
+                    : `Tất cả lớp (${classOptions.length})`
                   : "Tất cả lớp phụ trách"}
               </option>
               {classOptions.map(c => (
@@ -883,150 +1027,197 @@ export default function UnifiedStudentProgressMatrix({
                 </option>
               ))}
             </select>
-          </div>
 
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Nhóm mục tiêu</label>
             <select
+              aria-label="Lọc theo nhóm mục tiêu"
               value={categoryFilter}
               onChange={e => setCategoryFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-medium bg-white"
+              className="w-full px-2.5 py-1.5 rounded-xl border border-[#E2E8F0] text-xs font-medium bg-white text-slate-700 focus:outline-none focus:border-[#008B85]"
             >
               <option value="ALL">Tất cả nhóm mục tiêu</option>
-              <option value="HOC_TAP">1. Mục tiêu học tập</option>
-              <option value="THOI_QUEN">2. Mục tiêu thói quen / Sức khỏe</option>
-              <option value="KY_NANG_CAM_XUC">3. Kỹ năng & Cảm xúc</option>
-              <option value="DINH_HUONG">4. Định hướng phát triển</option>
+              <option value="HOC_TAP">Mục tiêu học tập</option>
+              <option value="THOI_QUEN">Thói quen &amp; Sức khỏe</option>
+              <option value="KY_NANG_CAM_XUC">Kỹ năng &amp; Cảm xúc</option>
+              <option value="DINH_HUONG">Định hướng phát triển</option>
             </select>
-          </div>
 
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Kết quả tiến bộ</label>
             <select
+              aria-label="Lọc theo kết quả tiến bộ"
               value={outcomeFilter}
               onChange={e => setOutcomeFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-medium bg-white"
+              className="w-full px-2.5 py-1.5 rounded-xl border border-[#E2E8F0] text-xs font-medium bg-white text-slate-700 focus:outline-none focus:border-[#008B85]"
             >
               <option value="ALL">Tất cả kết quả tiến bộ</option>
-              <option value="INSUFFICIENT_DATA">Chưa đủ dữ liệu đánh giá</option>
-              <option value="NO_PROGRESS">Chưa ghi nhận tiến bộ</option>
-              <option value="MAKING_PROGRESS">Có tiến bộ</option>
               <option value="ACHIEVED">Đạt mục tiêu</option>
+              <option value="MAKING_PROGRESS">Có tiến bộ</option>
+              <option value="NO_PROGRESS">Chưa ghi nhận tiến bộ</option>
+              <option value="INSUFFICIENT_DATA">Chưa đủ dữ liệu đánh giá</option>
             </select>
-          </div>
 
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Tìm học sinh</label>
-            <input
-              type="text"
-              value={studentSearch}
-              onChange={e => setStudentSearch(e.target.value)}
-              placeholder="Tên hoặc mã HS..."
-              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-medium bg-white"
-            />
-          </div>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={studentSearch}
+                onChange={e => setStudentSearch(e.target.value)}
+                placeholder="Tìm tên hoặc mã HS..."
+                className="w-full pl-8 pr-2.5 py-1.5 rounded-xl border border-[#E2E8F0] text-xs font-medium bg-white focus:outline-none focus:border-[#008B85]"
+              />
+            </div>
 
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Lọc theo GVCN</label>
             <input
               type="text"
               value={gvcnSearch}
               onChange={e => setGvcnSearch(e.target.value)}
-              placeholder="Tên GVCN..."
-              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-medium bg-white"
+              placeholder="Lọc theo tên GVCN..."
+              className="w-full px-2.5 py-1.5 rounded-xl border border-[#E2E8F0] text-xs font-medium bg-white focus:outline-none focus:border-[#008B85]"
             />
+
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={companionSearch}
+                onChange={e => setCompanionSearch(e.target.value)}
+                placeholder="GVBM / TLHN..."
+                className="w-full px-2.5 py-1.5 rounded-xl border border-[#E2E8F0] text-xs font-medium bg-white focus:outline-none focus:border-[#008B85]"
+              />
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold shrink-0 cursor-pointer"
+                  title="Đặt lại toàn bộ bộ lọc"
+                >
+                  Xóa lọc
+                </button>
+              )}
+            </div>
           </div>
 
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Lọc GV đồng hành</label>
-            <input
-              type="text"
-              value={companionSearch}
-              onChange={e => setCompanionSearch(e.target.value)}
-              placeholder="Tên GVBM / TLHN..."
-              className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-medium bg-white"
-            />
-          </div>
-        </div>
-
-        {/* Bộ lọc nhanh (Section VIII Quick Filters) */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1 tabular-nums">
-          {[
-            { key: "ALL", label: "Tất cả học sinh", count: quickCounts.ALL },
-            { key: "NO_GOAL", label: "Chưa có mục tiêu", count: quickCounts.NO_GOAL },
-            { key: "NO_CONSULT", label: "Chưa tư vấn", count: quickCounts.NO_CONSULT },
-            {
-              key: "WAITING_STUDENT_FEEDBACK",
-              label: "Chờ HS phản hồi",
-              count: quickCounts.WAITING_STUDENT_FEEDBACK
-            },
-            {
-              key: "WAITING_COMPANION_EVAL",
-              label: "Chờ GV đánh giá",
-              count: quickCounts.WAITING_COMPANION_EVAL
-            },
-            {
-              key: "WAITING_ADVISOR_EVAL",
-              label: "Chờ GVCN đánh giá",
-              count: quickCounts.WAITING_ADVISOR_EVAL
-            },
-            { key: "NEEDS_SUPPORT", label: "Cần hỗ trợ thêm", count: quickCounts.NEEDS_SUPPORT },
-            { key: "OVERDUE", label: "Quá hạn", count: quickCounts.OVERDUE }
-          ].map(qf => {
-            const active = quickFilter === qf.key
-            return (
-              <button
-                key={qf.key}
-                type="button"
-                onClick={() => setQuickFilter(qf.key as any)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer border ${
-                  active
-                    ? "bg-[#003B3A] text-white border-[#003B3A] shadow-2xs"
-                    : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
-                }`}
-              >
-                <span>{qf.label}</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                    active ? "bg-white/20 text-white" : "bg-white text-slate-600 border border-slate-200"
+          {/* Quick Status Filter Pills */}
+          <div className="flex flex-wrap items-center gap-1.5 tabular-nums">
+            {[
+              { key: "ALL", label: "Tất cả", count: quickCounts.ALL },
+              { key: "NO_GOAL", label: "Chưa có mục tiêu", count: quickCounts.NO_GOAL },
+              { key: "NO_CONSULT", label: "Chưa tư vấn", count: quickCounts.NO_CONSULT },
+              {
+                key: "WAITING_STUDENT_FEEDBACK",
+                label: "Chờ HS phản hồi",
+                count: quickCounts.WAITING_STUDENT_FEEDBACK
+              },
+              {
+                key: "WAITING_COMPANION_EVAL",
+                label: "Chờ GV đánh giá",
+                count: quickCounts.WAITING_COMPANION_EVAL
+              },
+              {
+                key: "WAITING_ADVISOR_EVAL",
+                label: "Chờ GVCN đánh giá",
+                count: quickCounts.WAITING_ADVISOR_EVAL
+              },
+              { key: "NEEDS_SUPPORT", label: "Cần hỗ trợ thêm", count: quickCounts.NEEDS_SUPPORT },
+              { key: "OVERDUE", label: "Quá hạn", count: quickCounts.OVERDUE }
+            ].map(qf => {
+              const active = quickFilter === qf.key
+              return (
+                <button
+                  key={qf.key}
+                  type="button"
+                  onClick={() => setQuickFilter(qf.key as any)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer border ${
+                    active
+                      ? "bg-[#003B3A] text-white border-[#003B3A]"
+                      : "bg-[#F8FAFC] text-slate-600 border-[#E2E8F0] hover:bg-slate-100"
                   }`}
                 >
-                  {qf.count}
-                </span>
-              </button>
-            )
-          })}
+                  <span>{qf.label}</span>
+                  <span
+                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                      active ? "bg-white/20 text-white" : "bg-white text-slate-600 border border-[#E2E8F0]"
+                    }`}
+                  >
+                    {qf.count}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
         </div>
       </div>
 
-      {/* SECTION VIII: 9-COLUMN EXPANDABLE STUDENT PROGRESS MATRIX */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+      {/* Sky-Line Academic Ledger Student Progress Matrix Table (only shown when scope/filter is selected for Admin) */}
+      {!shouldShowStudentTable ? (
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs px-5 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-[#F0FDFA] border border-teal-200/80 flex items-center justify-center shrink-0">
+              <Users className="w-4 h-4 text-[#00736E]" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-[#003B3A]">
+                Chọn phạm vi để xem danh sách Học sinh &amp; Lớp
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Chọn <strong>Cơ sở</strong>, <strong>Khối</strong>, <strong>Lớp học</strong>, bộ lọc trạng thái hoặc nhập từ khóa tìm kiếm ở phía trên để tải bảng chi tiết ({filteredRows.length.toLocaleString("vi-VN")} học sinh trong toàn hệ thống).
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {activeGradesList.slice(0, 4).map((g: any) => (
+              <button
+                key={g.gradeLevel}
+                type="button"
+                onClick={() => setGradeFilter(g.gradeLevel)}
+                className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-teal-50 text-[#003B3A] border border-[#E2E8F0] text-xs font-semibold transition-colors cursor-pointer tabular-nums"
+              >
+                Xem Khối {g.gradeLevel}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setShowAllStudentsTable(true)}
+              className="px-3 py-1.5 rounded-xl bg-[#003B3A] hover:bg-[#004D4A] text-white text-xs font-semibold transition-colors cursor-pointer tabular-nums"
+            >
+              Hiển thị tất cả ({filteredRows.length.toLocaleString("vi-VN")} HS)
+            </button>
+          </div>
+        </div>
+      ) : (
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs text-left border-collapse tabular-nums">
-            <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
-              <tr className="border-b text-[11px] font-semibold">
-                <th className="p-3 border-r border-white/15 min-w-[210px] font-semibold">
-                  1. Học sinh, lớp, GVCN/CVHT
+            <thead className="bg-[#003B3A] border-b border-[#003B3A]">
+              <tr className="text-[11px] font-semibold">
+                <th className="py-3 px-3 text-white border-r border-white/10 min-w-[210px] font-semibold whitespace-nowrap">
+                  Học sinh &amp; Lớp
                 </th>
-                <th className="p-3 border-r border-white/15 min-w-[130px] font-semibold">2. Mục tiêu</th>
-                <th className="p-3 border-r border-white/15 min-w-[130px] font-semibold">3. Tư vấn 1:1</th>
-                <th className="p-3 border-r border-white/15 min-w-[155px] font-semibold">
-                  4. Tự đánh giá và phản hồi HS
+                <th className="py-3 px-3 text-teal-100 border-r border-white/10 min-w-[125px] font-semibold whitespace-nowrap">
+                  Mục tiêu
                 </th>
-                <th className="p-3 border-r border-white/15 min-w-[155px] font-semibold">5. GVBM đánh giá</th>
-                <th className="p-3 border-r border-white/15 min-w-[165px] font-semibold">
-                  6. GV TLHN đánh giá
+                <th className="py-3 px-3 text-teal-100 border-r border-white/10 min-w-[125px] font-semibold whitespace-nowrap">
+                  Tư vấn 1:1
                 </th>
-                <th className="p-3 border-r border-white/15 min-w-[140px] font-semibold">
-                  7. GVCN/CVHT đánh giá
+                <th className="py-3 px-3 text-teal-100 border-r border-white/10 min-w-[150px] font-semibold whitespace-nowrap">
+                  Tự đánh giá &amp; phản hồi
                 </th>
-                <th className="p-3 border-r border-white/15 min-w-[150px] font-semibold">
-                  8. Kết quả tiến bộ
+                <th className="py-3 px-3 text-teal-100 border-r border-white/10 min-w-[145px] font-semibold whitespace-nowrap">
+                  GVBM đồng hành
                 </th>
-                <th className="p-3 min-w-[195px] font-semibold">9. Bước tiếp theo</th>
+                <th className="py-3 px-3 text-teal-100 border-r border-white/10 min-w-[155px] font-semibold whitespace-nowrap">
+                  GV TLHN
+                </th>
+                <th className="py-3 px-3 text-teal-100 border-r border-white/10 min-w-[135px] font-semibold whitespace-nowrap">
+                  Đánh giá GVCN
+                </th>
+                <th className="py-3 px-3 text-[#5EEAD4] border-r border-white/10 min-w-[145px] font-semibold whitespace-nowrap">
+                  Kết quả tiến bộ
+                </th>
+                <th className="py-3 px-3 text-white min-w-[190px] font-semibold whitespace-nowrap">
+                  Bước tiếp theo
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E2E8F0] text-slate-800">
+            <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white text-slate-800 tabular-nums">
               {loading ? (
                 <tr>
                   <td colSpan={9} className="p-10 text-center text-slate-400 font-medium">
@@ -1048,7 +1239,7 @@ export default function UnifiedStudentProgressMatrix({
 
                   return (
                     <React.Fragment key={r.studentId}>
-                      <tr className="hover:bg-slate-50/80 transition-colors">
+                      <tr className="transition-colors align-middle hover:bg-[#F8FAFC]">
                         {/* Col 1: Học sinh, lớp, GVCN/CVHT */}
                         <td className="p-3 border-r border-slate-200/80 align-top">
                           <div className="flex items-start gap-2">
@@ -1472,6 +1663,7 @@ export default function UnifiedStudentProgressMatrix({
           </table>
         </div>
       </div>
+      )}
 
       {/* SOURCE DATA & TIMELINE INSPECTOR MODAL (Section VIII & Section XI) */}
       {sourceModalData && (

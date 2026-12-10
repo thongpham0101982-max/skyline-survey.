@@ -18,10 +18,13 @@ import type {
   WorkHubKpiFormulaType,
   WorkHubKpiMissingRule,
   WorkHubKpiOutcomeBand,
+  WorkHubKpiPeriodTargets,
   WorkHubKpiTargetScope,
   WorkHubPlanPeriodType,
   WorkHubTaskRecord,
 } from "./types"
+import { KTDBCL_KPI_CATALOG_2026_2027 } from "./ktdbclKpiCatalog2627"
+import { matchBestKpiForTask } from "./kpiAutoMatcher"
 
 /**
  * Đánh giá ngưỡng kết quả (Đạt / Cảnh báo / Chưa đạt / Chưa đủ dữ liệu) theo 3 chiều đánh giá:
@@ -451,7 +454,7 @@ function defaultFormulaConfigForType(formulaType: WorkHubKpiFormulaType): WorkHu
 
 export async function listWorkHubKpiDefinitions(
   actor: WorkHubActorScope,
-  filters?: { targetScope?: string; activeOnly?: boolean }
+  filters?: { targetScope?: string; positionKey?: string; activeOnly?: boolean }
 ): Promise<WorkHubKpiDefinitionRecord[]> {
   await ensureWorkHubSchema()
   const pAny = prisma as any
@@ -466,6 +469,9 @@ export async function listWorkHubKpiDefinitions(
       if (filters?.activeOnly && !Number(r.isActive)) return false
       if (filters?.targetScope && filters.targetScope !== "ALL" && r.targetScope !== filters.targetScope) {
         return false
+      }
+      if (filters?.positionKey && filters.positionKey !== "ALL") {
+        if ((r.positionKey || "") !== filters.positionKey) return false
       }
       if (!actor.isExecutive) {
         if (
@@ -494,6 +500,14 @@ export async function listWorkHubKpiDefinitions(
         purpose: String(r.purpose || ""),
         unit: String(r.unit || "%"),
         targetScope: (r.targetScope as WorkHubKpiTargetScope) || "INDIVIDUAL",
+        positionKey: r.positionKey ? String(r.positionKey) : null,
+        positionLabel: r.positionLabel ? String(r.positionLabel) : null,
+        gradeGroup: r.gradeGroup ? String(r.gradeGroup) : null,
+        evaluatorNote: r.evaluatorNote ? String(r.evaluatorNote) : null,
+        raciNote: r.raciNote ? String(r.raciNote) : null,
+        periodTargets: r.periodTargetsJson
+          ? safeJsonParse<WorkHubKpiPeriodTargets | null>(r.periodTargetsJson, null)
+          : null,
         evaluationCycle: (r.evaluationCycle as WorkHubPlanPeriodType) || "MONTHLY",
         effectiveFrom: String(r.effectiveFrom),
         effectiveTo: r.effectiveTo ? String(r.effectiveTo) : null,
@@ -535,6 +549,12 @@ export async function saveWorkHubKpiDefinition(
     purpose: string
     unit: string
     targetScope: WorkHubKpiTargetScope
+    positionKey?: string | null
+    positionLabel?: string | null
+    gradeGroup?: string | null
+    evaluatorNote?: string | null
+    raciNote?: string | null
+    periodTargets?: WorkHubKpiPeriodTargets | null
     evaluationCycle: WorkHubPlanPeriodType
     effectiveFrom: string
     effectiveTo?: string | null
@@ -574,24 +594,32 @@ export async function saveWorkHubKpiDefinition(
   }
   const resolvedSourceType: WorkHubKpiDataSourceType =
     input.formulaType === "MANUAL_METRIC" ? "MANUAL" : input.dataSourceType || "AUTO"
+  const periodTargetsJson = input.periodTargets ? JSON.stringify(input.periodTargets) : null
 
   if (!input.id) {
     const id = makeWorkHubId("whkpi")
     await pAny.$executeRawUnsafe(
       `INSERT INTO "workhub_kpi_definitions" (
-        "id", "kpiCode", "name", "purpose", "unit", "targetScope", "evaluationCycle",
-        "effectiveFrom", "effectiveTo", "targetValue", "direction", "formulaType",
+        "id", "kpiCode", "name", "purpose", "unit", "targetScope",
+        "positionKey", "positionLabel", "gradeGroup", "evaluatorNote", "raciNote", "periodTargetsJson",
+        "evaluationCycle", "effectiveFrom", "effectiveTo", "targetValue", "direction", "formulaType",
         "formulaConfigJson", "dataSourceType", "passThreshold", "warningThreshold",
         "failThreshold", "weight", "capScorePercent", "confirmerRoleOrUserId",
         "missingDataRule", "exceptionNote", "currentVersion", "isActive",
         "departmentId", "campusId", "createdAt", "updatedAt"
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`,
       id,
       input.kpiCode.trim().toUpperCase(),
       input.name.trim(),
       input.purpose.trim(),
       input.unit.trim() || "%",
       input.targetScope,
+      input.positionKey?.trim() || null,
+      input.positionLabel?.trim() || null,
+      input.gradeGroup?.trim() || null,
+      input.evaluatorNote?.trim() || null,
+      input.raciNote?.trim() || null,
+      periodTargetsJson,
       input.evaluationCycle,
       new Date(input.effectiveFrom).toISOString(),
       input.effectiveTo ? new Date(input.effectiveTo).toISOString() : null,
@@ -660,7 +688,10 @@ export async function saveWorkHubKpiDefinition(
 
   await pAny.$executeRawUnsafe(
     `UPDATE "workhub_kpi_definitions"
-     SET "name" = ?, "purpose" = ?, "unit" = ?, "targetScope" = ?, "evaluationCycle" = ?,
+     SET "name" = ?, "purpose" = ?, "unit" = ?, "targetScope" = ?,
+         "positionKey" = ?, "positionLabel" = ?, "gradeGroup" = ?,
+         "evaluatorNote" = ?, "raciNote" = ?, "periodTargetsJson" = ?,
+         "evaluationCycle" = ?,
          "effectiveFrom" = ?, "effectiveTo" = ?, "targetValue" = ?, "direction" = ?,
          "formulaType" = ?, "formulaConfigJson" = ?, "dataSourceType" = ?,
          "passThreshold" = ?, "warningThreshold" = ?, "failThreshold" = ?,
@@ -672,6 +703,12 @@ export async function saveWorkHubKpiDefinition(
     input.purpose.trim(),
     input.unit.trim() || "%",
     input.targetScope,
+    input.positionKey !== undefined ? (input.positionKey?.trim() || null) : existing.positionKey,
+    input.positionLabel !== undefined ? (input.positionLabel?.trim() || null) : existing.positionLabel,
+    input.gradeGroup !== undefined ? (input.gradeGroup?.trim() || null) : existing.gradeGroup,
+    input.evaluatorNote !== undefined ? (input.evaluatorNote?.trim() || null) : existing.evaluatorNote,
+    input.raciNote !== undefined ? (input.raciNote?.trim() || null) : existing.raciNote,
+    input.periodTargets !== undefined ? periodTargetsJson : existing.periodTargetsJson,
     input.evaluationCycle,
     new Date(input.effectiveFrom).toISOString(),
     input.effectiveTo ? new Date(input.effectiveTo).toISOString() : null,
@@ -709,6 +746,201 @@ export async function saveWorkHubKpiDefinition(
 }
 
 /**
+ * Khởi tạo / đồng bộ bộ 61 chỉ số KPI chính thức Năm học 2026-2027 của Ban KT&ĐBCL
+ * (13 KPI Hệ thống BSC + 48 KPI cá nhân cho 6 vị trí). An toàn chạy lặp lại (idempotent theo kpiCode).
+ */
+export async function seedKtdbclKpiCatalog2026_2027(
+  actor: WorkHubActorScope,
+  departmentId?: string | null
+): Promise<{ created: number; skipped: number; total: number }> {
+  await ensureWorkHubSchema()
+  if (!actor.canManageKpiDefinitions) {
+    throw new WorkHubForbiddenError("Bạn không có quyền khởi tạo bộ chỉ số KPI.")
+  }
+
+  const pAny = prisma as any
+  const existingRows: any[] = await pAny.$queryRawUnsafe(
+    `SELECT "kpiCode" FROM "workhub_kpi_definitions"`
+  )
+  const existingCodes = new Set((existingRows || []).map((r) => String(r.kpiCode).toUpperCase()))
+
+  let resolvedDeptId = departmentId || actor.primaryDepartmentId || null
+  if (!resolvedDeptId) {
+    const roster = await resolveKtdbclRoster().catch(() => null)
+    resolvedDeptId = roster?.department?.id || null
+  }
+
+  let created = 0
+  let skipped = 0
+  for (const item of KTDBCL_KPI_CATALOG_2026_2027) {
+    if (existingCodes.has(item.kpiCode.toUpperCase())) {
+      skipped++
+      continue
+    }
+    await saveWorkHubKpiDefinition(actor, {
+      kpiCode: item.kpiCode,
+      name: item.name,
+      purpose: item.purpose,
+      unit: item.unit,
+      targetScope: item.targetScope,
+      positionKey: item.positionKey,
+      positionLabel: item.positionLabel,
+      gradeGroup: item.gradeGroup,
+      evaluatorNote: item.evaluatorNote,
+      raciNote: item.raciNote,
+      periodTargets: item.periodTargets,
+      evaluationCycle: "SEMESTER",
+      effectiveFrom: "2026-09-01",
+      effectiveTo: "2027-08-31",
+      targetValue: item.targetValue,
+      direction: item.direction,
+      formulaType: item.formulaType,
+      passThreshold: item.passThreshold,
+      warningThreshold: item.warningThreshold,
+      failThreshold: item.failThreshold,
+      weight: item.weight,
+      capScorePercent: item.capScorePercent,
+      exceptionNote: item.exceptionNote || null,
+      departmentId: resolvedDeptId,
+    })
+    created++
+  }
+
+  return { created, skipped, total: KTDBCL_KPI_CATALOG_2026_2027.length }
+}
+
+/**
+ * Tự động gán tiêu chí KPI phù hợp vào các đầu việc của từng nhóm chuyên môn Ban KT&ĐBCL
+ * dựa trên mã RACI trong tiêu đề, từ khóa nghiệp vụ và vị trí KPI của nhóm.
+ */
+export async function autoLinkWorkHubTasksToKpis(
+  actor: WorkHubActorScope,
+  options?: { overwriteExisting?: boolean }
+): Promise<{
+  linkedCount: number
+  alreadyLinkedCount: number
+  unmatchedCount: number
+  totalScanned: number
+  details: Array<{ taskId: string; title: string; groupName: string | null; kpiCode: string }>
+}> {
+  await ensureWorkHubSchema()
+  if (!actor.canManageKpiDefinitions && !actor.isExecutive && !actor.isDepartmentHead) {
+    throw new WorkHubForbiddenError("Bạn không có quyền tự động gán tiêu chí KPI cho đầu việc.")
+  }
+
+  const pAny = prisma as any
+  const [definitions, tasks, groups, metaRows] = await Promise.all([
+    listWorkHubKpiDefinitions(actor, { activeOnly: true }),
+    prisma.workTask.findMany({
+      select: {
+        id: true,
+        title: true,
+        category: true,
+        taskGroupId: true,
+        progress: true,
+        acceptanceStatus: true,
+      },
+    }),
+    prisma.taskGroup.findMany({ select: { id: true, name: true } }).catch(() => []),
+    typeof pAny.$queryRawUnsafe === "function"
+      ? (pAny.$queryRawUnsafe(`SELECT "taskId", "linkedKpiId" FROM "workhub_task_meta"`) as Promise<any[]>).catch(
+          () => []
+        )
+      : Promise.resolve([]),
+  ])
+
+  const groupNameMap = new Map<string, string>(groups.map((g) => [g.id, g.name]))
+  const existingMetaMap = new Map<string, string | null>(
+    (metaRows || []).map((m: any) => [String(m.taskId), m.linkedKpiId ? String(m.linkedKpiId) : null])
+  )
+
+  let linkedCount = 0
+  let alreadyLinkedCount = 0
+  let unmatchedCount = 0
+  const details: Array<{ taskId: string; title: string; groupName: string | null; kpiCode: string }> = []
+  const nowIso = new Date().toISOString()
+
+  for (const t of tasks) {
+    const existingKpiId = existingMetaMap.get(t.id)
+    if (existingKpiId && !options?.overwriteExisting) {
+      alreadyLinkedCount++
+      continue
+    }
+
+    const groupName = t.taskGroupId ? groupNameMap.get(t.taskGroupId) || null : null
+    const matched = matchBestKpiForTask(
+      {
+        title: t.title,
+        category: t.category,
+        taskGroupId: t.taskGroupId,
+        taskGroupName: groupName,
+      },
+      definitions
+    )
+
+    if (!matched) {
+      unmatchedCount++
+      continue
+    }
+
+    const mappedStatus =
+      t.progress === "COMPLETED" || t.acceptanceStatus === "APPROVED"
+        ? "COMPLETED"
+        : t.progress === "IN_PROGRESS"
+        ? "IN_PROGRESS"
+        : "ASSIGNED"
+    const mappedProgress = mappedStatus === "COMPLETED" ? 100 : mappedStatus === "IN_PROGRESS" ? 50 : 0
+    const generatedCode = `WH-${t.id.slice(-6).toUpperCase()}`
+
+    await pAny.$executeRawUnsafe(
+      `INSERT INTO "workhub_task_meta" (
+        "taskId", "taskCode", "workStatus", "progressPercent", "linkedKpiId", "updatedAt"
+      ) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT("taskId") DO UPDATE SET
+        "linkedKpiId" = excluded."linkedKpiId",
+        "updatedAt" = excluded."updatedAt"`,
+      t.id,
+      generatedCode,
+      mappedStatus,
+      mappedProgress,
+      matched.id,
+      nowIso
+    )
+
+    linkedCount++
+    details.push({
+      taskId: t.id,
+      title: t.title,
+      groupName,
+      kpiCode: matched.kpiCode,
+    })
+  }
+
+  return {
+    linkedCount,
+    alreadyLinkedCount,
+    unmatchedCount,
+    totalScanned: tasks.length,
+    details,
+  }
+}
+
+function resolvePeriodSlotForKey(periodKey: string): "dot1" | "dot2" | "dotHe" | null {
+  const up = periodKey.toUpperCase()
+  if (up.includes("DOT1") || up.includes("DOT_1")) return "dot1"
+  if (up.includes("DOT2") || up.includes("DOT_2")) return "dot2"
+  if (up.includes("DOTHE") || up.includes("DOT_HE") || up.includes("DOT3")) return "dotHe"
+  const mMatch = up.match(/-M(\d{2})$/)
+  if (mMatch) {
+    const m = Number(mMatch[1])
+    if (m >= 9 || m === 1) return "dot1"
+    if (m >= 2 && m <= 5) return "dot2"
+    if (m >= 6 && m <= 8) return "dotHe"
+  }
+  return null
+}
+
+/**
  * Tính toán và truy xuất kết quả KPI theo đối tượng (Cá nhân / Phòng ban / Cơ sở) và Kỳ đánh giá.
  * Nếu kỳ đánh giá đã được xác nhận chốt (status === 'CONFIRMED'), giữ nguyên công thức & kết quả phiên bản đã chốt!
  */
@@ -717,6 +949,7 @@ export async function evaluateTargetWorkHubKpis(
   params: {
     targetScope: WorkHubKpiTargetScope
     targetEntityId: string
+    positionKey?: string
     periodKey: string
     periodLabel: string
     periodStart: string
@@ -740,6 +973,7 @@ export async function evaluateTargetWorkHubKpis(
   const pAny = prisma as any
   const definitions = await listWorkHubKpiDefinitions(actor, {
     targetScope: params.targetScope,
+    positionKey: params.positionKey && params.positionKey !== "ALL" ? params.positionKey : undefined,
     activeOnly: false,
   })
 
@@ -905,6 +1139,7 @@ export async function evaluateTargetWorkHubKpis(
   }
 
   const evaluations: WorkHubKpiEvaluationResult[] = []
+  const activePeriodSlot = resolvePeriodSlotForKey(params.periodKey)
 
   for (const def of definitions) {
     const saved = savedByKpiId.get(def.id)
@@ -926,6 +1161,11 @@ export async function evaluateTargetWorkHubKpis(
         unit: unitStr,
         kpiVersion: Number(saved.kpiVersion || def.currentVersion),
         targetScope: params.targetScope,
+        positionKey: def.positionKey,
+        positionLabel: def.positionLabel,
+        gradeGroup: def.gradeGroup,
+        evaluatorNote: def.evaluatorNote,
+        raciNote: def.raciNote,
         targetEntityId: params.targetEntityId,
         targetEntityName,
         periodKey: params.periodKey,
@@ -968,6 +1208,23 @@ export async function evaluateTargetWorkHubKpis(
     if (effFrom.getTime() > pEnd.getTime()) continue
     if (effTo && effTo.getTime() < pStart.getTime()) continue
 
+    // Nếu KPI có cấu hình chỉ tiêu theo từng đợt (Đợt 1 / Đợt 2 / Đợt Hè), lấy chỉ tiêu & trọng số của đợt đang xét
+    let effectiveTarget = def.targetValue
+    let effectivePass = def.passThreshold
+    let effectiveWeight = def.weight
+    if (activePeriodSlot && def.periodTargets && def.periodTargets[activePeriodSlot]) {
+      const slot = def.periodTargets[activePeriodSlot]!
+      if (slot.target === null) {
+        // Không áp dụng (—) trong đợt này
+        continue
+      }
+      effectiveTarget = slot.target
+      effectivePass = slot.target
+      if (slot.weight !== undefined) {
+        effectiveWeight = slot.weight
+      }
+    }
+
     const manualVal =
       def.dataSourceType === "MANUAL" && saved && saved.actualValue !== null
         ? Number(saved.actualValue)
@@ -988,8 +1245,8 @@ export async function evaluateTargetWorkHubKpis(
     const band = evaluateKpiOutcomeBand({
       actualValue: calc.actualValue,
       direction: def.direction,
-      targetValue: def.targetValue,
-      passThreshold: def.passThreshold,
+      targetValue: effectiveTarget,
+      passThreshold: effectivePass,
       warningThreshold: def.warningThreshold,
       capScorePercent: def.capScorePercent,
       rangeMin: def.formulaConfig.rangeMin,
@@ -1005,6 +1262,11 @@ export async function evaluateTargetWorkHubKpis(
       unit: def.unit,
       kpiVersion: def.currentVersion,
       targetScope: params.targetScope,
+      positionKey: def.positionKey,
+      positionLabel: def.positionLabel,
+      gradeGroup: def.gradeGroup,
+      evaluatorNote: def.evaluatorNote,
+      raciNote: def.raciNote,
       targetEntityId: params.targetEntityId,
       targetEntityName,
       periodKey: params.periodKey,
@@ -1013,10 +1275,10 @@ export async function evaluateTargetWorkHubKpis(
       formulaType: def.formulaType,
       formulaConfig: def.formulaConfig,
       dataSourceType: def.dataSourceType,
-      targetValue: def.targetValue,
-      passThreshold: def.passThreshold,
+      targetValue: effectiveTarget,
+      passThreshold: effectivePass,
       warningThreshold: def.warningThreshold,
-      weight: def.weight,
+      weight: effectiveWeight,
       capScorePercent: def.capScorePercent,
       numeratorValue: calc.numeratorValue,
       denominatorValue: calc.denominatorValue,

@@ -1053,8 +1053,9 @@ export async function POST(req) {
         const ccList = buildPsychologyGdcsCcList({
           campusCodeOrName: campusName,
           giaovuEmail: data?.giaovuEmail,
-          tuyensinhEmail: data?.tuyensinhEmail
-        });
+          tuyensinhEmail: data?.tuyensinhEmail,
+          includeKtdbcl: false
+        }).filter((e) => e.toLowerCase() !== "ktdbcl@skylineschool.edu.vn");
         const emailSubject = `[Sky-line SMS - Xét Duyệt] Yêu cầu duyệt kết quả khảo sát đầu vào - Học sinh ${student.fullName} (${campusName})`;
         if (data?.previewOnly) {
           return NextResponse.json({

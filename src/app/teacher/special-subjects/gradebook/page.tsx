@@ -1,4 +1,5 @@
-"use client";
+"use client"
+import { SkylineBannerOverlay } from "@/components/ui/SkylineBannerOverlay";
 import React, { useState, useEffect } from "react";
 import { 
   ClipboardList, 
@@ -186,26 +187,27 @@ export default function TeacherSpecialGradebookPage() {
   return (
     <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
       {/* Header */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#003B3A] via-[#005854] to-[#00736E] text-white p-5 shadow-lg border border-teal-800/40 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] text-white p-6 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <SkylineBannerOverlay />
+        <div className="relative z-10">
           <div className="flex items-center space-x-2">
             <Link
               href="/teacher"
-              className="text-[11px] font-semibold text-teal-200 hover:text-white flex items-center space-x-1"
+              className="text-xs font-medium text-teal-200 hover:text-white flex items-center space-x-1"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Về Cổng Giáo viên</span>
             </Link>
-            <span className="text-teal-400">•</span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-400/20 text-teal-200 uppercase tracking-wider">
+            <span className="text-teal-300">•</span>
+            <span className="text-xs font-medium px-3 py-0.5 rounded-full bg-white/10 border border-white/20 text-teal-100">
               Sổ đánh giá Môn đặc thù
             </span>
           </div>
-          <h1 className="text-xl md:text-2xl font-bold mt-1 text-white tracking-tight">
+          <h1 className="text-2xl md:text-3xl font-extrabold mt-1.5 text-white tracking-tight">
             Đánh giá Môn học đặc thù Sky-Line
           </h1>
-          <p className="text-xs text-teal-100/80 mt-0.5">
-            Giáo viên phụ trách: {gradebookData?.assignment?.teacher?.teacherName || "Giáo viên"}
+          <p className="text-xs md:text-sm text-teal-100 mt-1">
+            Giáo viên phụ trách: <strong className="text-white">{gradebookData?.assignment?.teacher?.teacherName || "Giáo viên"}</strong>
           </p>
         </div>
 

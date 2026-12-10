@@ -8,7 +8,7 @@ import {
   Layers, ArrowUpRight, CheckCircle, BarChart3, RefreshCw, X, Eye, 
   FileSpreadsheet, Download, Lock, Unlock, Copy, AlertCircle, Building2, 
   GraduationCap, Shield, Leaf, User, BookOpen, Send, MapPin, 
-  Award, FolderKanban, Check, ChevronDown, Sliders, Printer
+  Award, FolderKanban, Check, ChevronDown, Sliders, Printer, PauseCircle
 } from "lucide-react";
 import toast from "react-hot-toast";
 import * as XLSX from "xlsx";
@@ -20,6 +20,7 @@ import { TeacherProfessionalConfigModal } from "@/app/teacher/experiential-activ
 import ClassEventEvaluationBookModal from "@/components/experiential/ClassEventEvaluationBookModal";
 import GvcnTrackingExportModal from "@/components/experiential/GvcnTrackingExportModal";
 import { ExperientialTabs } from "@/components/ExperientialTabs";
+import { SkylineBannerOverlay } from "@/components/ui/SkylineBannerOverlay";
 
 function formatGradesDisplay(grades: any): { label: string; fullText: string; isAll: boolean; count: number } {
   if (!grades) return { label: '—', fullText: '', isAll: false, count: 0 };
@@ -133,8 +134,6 @@ export default function ExperientialActivitiesList() {
     ]).then(([years, camps]) => {
       if (Array.isArray(years) && years.length > 0) {
         setAcademicYears(years);
-        const active = years.find(y => y.status === "ACTIVE" && !y.isOff) || years[0];
-        setSelectedYearId(active?.id || "");
       }
       if (Array.isArray(camps)) setCampuses(camps);
     });
@@ -418,6 +417,11 @@ export default function ExperientialActivitiesList() {
     const totalClasses = rawActivities.reduce((acc, curr) => acc + (curr.totalClassesCount || 0), 0);
     const completedClasses = rawActivities.reduce((acc, curr) => acc + (curr.completedClassesCount || 0), 0);
     const roleCompletionRate = totalClasses > 0 ? Math.round((completedClasses / totalClasses) * 100) : 0;
+    const totalNotDeployedClasses = rawActivities.reduce((sum, a) => {
+      const map = a.classImplementationStatus && typeof a.classImplementationStatus === 'object' ? a.classImplementationStatus : {};
+      const cnt = Object.values(map).filter((v: any) => v?.status === 'NOT_DEPLOYED').length;
+      return sum + cnt;
+    }, 0);
 
     return {
       total,
@@ -426,6 +430,7 @@ export default function ExperientialActivitiesList() {
       totalStudents,
       totalClasses,
       completedClasses,
+      totalNotDeployedClasses,
       roleCompletionRate
     };
   }, [rawActivities]);
@@ -448,258 +453,222 @@ export default function ExperientialActivitiesList() {
   ];
 
   return (
-    <div className="space-y-5 max-w-[1600px] mx-auto pb-12 font-sans px-4 sm:px-6">
+    <div className="space-y-5 max-w-[1600px] mx-auto pb-12 font-sans px-4 sm:px-6 pt-3">
       
-      {/* Page Title & Main Actions - ĐỒNG NHẤT VỚI DANH MỤC */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-3">
-        <div>
-          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider bg-teal-50 text-[#00A19A] border border-teal-200">
-              Tổ CTHS Phụ trách
-            </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
-              Ban ĐHCM & BP NK&HĐNGLL
-            </span>
-          </div>
-          <h1 className="text-2xl font-black text-slate-800 tracking-tight flex items-center gap-2.5">
-            <Layers className="w-6 h-6 text-[#003B3A]" />
-            Quản lý Triển khai & Đánh giá Hoạt động Trải nghiệm
-          </h1>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">
-            Giám sát tiến độ tiếp nhận tại các cơ sở, theo dõi GVCN nhập vai trò học sinh và cập nhật hồ sơ đánh giá năng lực cuối năm
-          </p>
+      {/* HERO BANNER — Unified Sky-Line Campus Gradient */}
+      <div className="relative rounded-3xl bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] p-6 text-white shadow-xl">
+        <div className="absolute inset-0 rounded-3xl overflow-hidden pointer-events-none">
+          <SkylineBannerOverlay />
         </div>
 
-        {/* Global Action Toolbar */}
-        <div className="flex items-center gap-2 flex-wrap">
-          {/* Nút Theo dõi theo GVCN (Đáp ứng yêu cầu đôn đốc đánh giá) */}
-          <button
-            type="button"
-            onClick={() => setIsGvcnTrackingModalOpen(true)}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-teal-900 bg-teal-50 border border-teal-300/80 hover:bg-teal-100 shadow-2xs transition-all cursor-pointer"
-            title="Xem bảng theo dõi tiến độ gán kế hoạch theo từng GVCN và danh sách học sinh chưa đánh giá"
-          >
-            <Users className="w-3.5 h-3.5 text-[#00A19A]" />
-            <span>Theo dõi theo GVCN</span>
-          </button>
-
-          {/* Nút Xuất Excel thông minh có Menu dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowExportMenu(!showExportMenu)}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 shadow-2xs transition-all cursor-pointer"
-              title="Tùy chọn xuất báo cáo Excel"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Xuất Excel</span>
-              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-            </button>
-
-            {showExportMenu && (
-              <>
-                <div 
-                  className="fixed inset-0 z-40" 
-                  onClick={() => setShowExportMenu(false)}
-                />
-                <div className="absolute right-0 mt-1.5 w-72 bg-white rounded-2xl shadow-xl border border-slate-200 p-1.5 z-50 animate-fade-in text-xs">
-                  <div className="px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400 border-b border-slate-100 mb-1">
-                    Lựa chọn loại file xuất Excel
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleExportGvcnTrackingExcel}
-                    className="w-full text-left p-2.5 rounded-xl hover:bg-teal-50 transition-colors flex items-start gap-2.5 cursor-pointer text-slate-800 hover:text-[#003B3A]"
-                  >
-                    <div className="w-7 h-7 rounded-lg bg-teal-100 text-[#00A19A] flex items-center justify-center shrink-0 mt-0.5">
-                      <Users className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-bold flex items-center gap-1">
-                        <span>Theo dõi Kế hoạch theo GVCN</span>
-                        <span className="px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded font-black text-[9px]">3 Sheet</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5 leading-tight">
-                        Mỗi GVCN được gán bao nhiêu KH, tiến độ đánh giá HS và danh sách HS chưa đánh giá
-                      </p>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowExportMenu(false);
-                      const curYear = academicYears.find(y => y.id === selectedYearId);
-                      const yr = curYear?.title || curYear?.name || "2026-2027";
-                      window.open(`/api/admin/experiential-activities/export-gvcn-pdf?academicYear=${encodeURIComponent(yr)}`, "_blank");
-                    }}
-                    className="w-full text-left p-2.5 rounded-xl hover:bg-emerald-50 transition-colors flex items-start gap-2.5 cursor-pointer text-slate-800 hover:text-emerald-900"
-                  >
-                    <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
-                      <Printer className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-bold flex items-center gap-1">
-                        <span>Xuất PDF Theo Dõi Theo GVCN</span>
-                        <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded font-black text-[9px]">A4 Dọc</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5 leading-tight">
-                        Mở bản in PDF chuẩn A4 từng GVCN (kế hoạch gán, tiến độ và HS chưa đánh giá)
-                      </p>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowExportMenu(false);
-                      const curYear = academicYears.find(y => y.id === selectedYearId);
-                      const yr = curYear?.title || curYear?.name || "2026-2027";
-                      window.open(`/api/admin/experiential-activities/export-monthly-pdf?academicYear=${encodeURIComponent(yr)}`, "_blank");
-                    }}
-                    className="w-full text-left p-2.5 rounded-xl hover:bg-teal-50 transition-colors flex items-start gap-2.5 cursor-pointer text-slate-800 hover:text-teal-800"
-                  >
-                    <div className="w-7 h-7 rounded-lg bg-teal-50 text-teal-800 flex items-center justify-center shrink-0 mt-0.5">
-                      <Calendar className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-bold flex items-center gap-1">
-                        <span>Xuất PDF Báo Cáo Theo Tháng</span>
-                        <span className="px-1.5 py-0.5 bg-teal-50 text-teal-800 rounded font-black text-[9px]">A4 Dọc</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5 leading-tight">
-                        Hoạt động theo tháng gắn theo lớp, GVCN phụ trách và tình trạng đánh giá
-                      </p>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowExportMenu(false);
-                      setIsGvcnTrackingModalOpen(true);
-                    }}
-                    className="w-full text-left p-2.5 rounded-xl hover:bg-slate-50 transition-colors flex items-start gap-2.5 cursor-pointer text-slate-700"
-                  >
-                    <div className="w-7 h-7 rounded-lg bg-teal-50 text-teal-800 flex items-center justify-center shrink-0 mt-0.5">
-                      <Eye className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-bold">Xem trước bảng theo dõi GVCN</div>
-                      <p className="text-[11px] text-slate-500 mt-0.5 leading-tight">
-                        Tra cứu trực tiếp trên màn hình trước khi xuất file
-                      </p>
-                    </div>
-                  </button>
-
-                  <div className="border-t border-slate-100 my-1" />
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowExportMenu(false);
-                      handleExportExcel();
-                    }}
-                    className="w-full text-left p-2.5 rounded-xl hover:bg-slate-50 transition-colors flex items-start gap-2.5 cursor-pointer text-slate-700"
-                  >
-                    <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 mt-0.5">
-                      <Layers className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-bold">Danh sách Hoạt động Triển khai</div>
-                      <p className="text-[11px] text-slate-500 mt-0.5 leading-tight">
-                        Xuất bảng danh mục các hoạt động đang hiển thị
-                      </p>
-                    </div>
-                  </button>
-                </div>
-              </>
-            )}
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-medium text-teal-200">
+                <Layers className="w-3.5 h-3.5 text-teal-300" />
+                <span>Tổ CTHS · Ban ĐHCM &amp; BP NK&amp;HĐNGLL</span>
+              </span>
+            </div>
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+              Quản lý Triển khai &amp; Đánh giá Hoạt động Trải nghiệm
+            </h1>
+            <p className="text-xs md:text-sm text-teal-100 max-w-3xl">
+              Giám sát tiến độ tiếp nhận tại các cơ sở, theo dõi GVCN nhập vai trò học sinh và cập nhật hồ sơ đánh giá năng lực cuối năm.
+            </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => router.push('/admin/experiential-activities/catalogs')}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#003B3A] to-[#00A19A] hover:brightness-105 shadow-md shadow-[#00A19A]/20 transition-all cursor-pointer"
-            title="Đẩy Kế Hoạch Xuống Cơ Sở & Báo Mail GVCN từ Danh mục"
-          >
-            <Send className="w-3.5 h-3.5" />
-            <span>Đẩy Cơ Sở & Báo Mail GVCN</span>
-          </button>
+          {/* Global Action Toolbar */}
+          <div className="flex items-center gap-2 flex-wrap shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsGvcnTrackingModalOpen(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-white/15 hover:bg-white/25 border border-white/25 backdrop-blur-md transition-all cursor-pointer"
+              title="Xem bảng theo dõi tiến độ gán kế hoạch theo từng GVCN và danh sách học sinh chưa đánh giá"
+            >
+              <Users className="w-3.5 h-3.5 text-teal-200" />
+              <span>Theo dõi GVCN</span>
+            </button>
+
+            {/* Nút Xuất Báo Cáo Dropdown */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowExportMenu(!showExportMenu)}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-white/15 hover:bg-white/25 border border-white/25 backdrop-blur-md transition-all cursor-pointer"
+                title="Tùy chọn xuất báo cáo Excel / PDF"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5 text-teal-200" />
+                <span>Xuất báo cáo</span>
+                <ChevronDown className={`w-3.5 h-3.5 text-teal-200 transition-transform ${showExportMenu ? 'rotate-180' : ''}`} />
+              </button>
+
+              {showExportMenu && (
+                <>
+                  <div 
+                    className="fixed inset-0 z-40" 
+                    onClick={() => setShowExportMenu(false)}
+                  />
+                  <div className="absolute right-0 mt-1.5 w-72 bg-white rounded-2xl shadow-xl border border-[#E2E8F0] p-1.5 z-50 text-xs text-slate-700">
+                    <div className="px-3 py-1.5 text-[11px] font-semibold text-slate-500 border-b border-slate-100 mb-1">
+                      Lựa chọn định dạng xuất báo cáo
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleExportGvcnTrackingExcel}
+                      className="w-full text-left p-2.5 rounded-xl hover:bg-teal-50 transition-colors flex items-start gap-2.5 cursor-pointer text-slate-800 hover:text-[#003B3A]"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-teal-100 text-[#00A19A] flex items-center justify-center shrink-0 mt-0.5">
+                        <Users className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-bold flex items-center gap-1">
+                          <span>Theo dõi Kế hoạch theo GVCN</span>
+                          <span className="px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded font-bold text-[10px]">3 Sheet</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5 leading-tight">
+                          Số KH gán theo GVCN, tiến độ đánh giá và HS chưa chấm
+                        </p>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowExportMenu(false);
+                        const curYear = academicYears.find(y => y.id === selectedYearId);
+                        const yr = curYear?.title || curYear?.name || "2026-2027";
+                        window.open(`/api/admin/experiential-activities/export-gvcn-pdf?academicYear=${encodeURIComponent(yr)}`, "_blank");
+                      }}
+                      className="w-full text-left p-2.5 rounded-xl hover:bg-emerald-50 transition-colors flex items-start gap-2.5 cursor-pointer text-slate-800 hover:text-emerald-900"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0 mt-0.5">
+                        <Printer className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-bold flex items-center gap-1">
+                          <span>Xuất PDF theo GVCN</span>
+                          <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded font-bold text-[10px]">A4</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5 leading-tight">
+                          Bản in PDF chuẩn A4 tiến độ từng GVCN
+                        </p>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowExportMenu(false);
+                        const curYear = academicYears.find(y => y.id === selectedYearId);
+                        const yr = curYear?.title || curYear?.name || "2026-2027";
+                        window.open(`/api/admin/experiential-activities/export-monthly-pdf?academicYear=${encodeURIComponent(yr)}`, "_blank");
+                      }}
+                      className="w-full text-left p-2.5 rounded-xl hover:bg-teal-50 transition-colors flex items-start gap-2.5 cursor-pointer text-slate-800 hover:text-teal-800"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-teal-50 text-teal-800 flex items-center justify-center shrink-0 mt-0.5">
+                        <Calendar className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-bold flex items-center gap-1">
+                          <span>Xuất PDF báo cáo theo tháng</span>
+                          <span className="px-1.5 py-0.5 bg-teal-50 text-teal-800 rounded font-bold text-[10px]">A4</span>
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-0.5 leading-tight">
+                          Hoạt động theo tháng gắn theo lớp và tình trạng đánh giá
+                        </p>
+                      </div>
+                    </button>
+
+                    <div className="border-t border-slate-100 my-1" />
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowExportMenu(false);
+                        handleExportExcel();
+                      }}
+                      className="w-full text-left p-2.5 rounded-xl hover:bg-slate-50 transition-colors flex items-start gap-2.5 cursor-pointer text-slate-700"
+                    >
+                      <div className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 mt-0.5">
+                        <Layers className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="font-bold">Danh sách hoạt động đang lọc (Excel)</div>
+                        <p className="text-[11px] text-slate-500 mt-0.5 leading-tight">
+                          Xuất toàn bộ bảng triển khai đang hiển thị
+                        </p>
+                      </div>
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => router.push('/admin/experiential-activities/catalogs')}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-[#003B3A] bg-white hover:bg-teal-50 shadow-md transition-all cursor-pointer"
+              title="Đẩy Kế Hoạch Xuống Cơ Sở & Báo Mail GVCN từ Danh mục"
+            >
+              <Send className="w-3.5 h-3.5 text-[#00A19A]" />
+              <span>Đẩy cơ sở &amp; Báo mail GVCN</span>
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Experiential Navigation Tabs */}
       <ExperientialTabs activeTab="activities" />
 
-      {/* 4 MODERN KPI METRICS - CHUẨN DESIGN SYSTEM DANH MỤC */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* Card 1: Tổng hoạt động */}
-        <div className="p-3.5 rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">Tổng hoạt động</span>
-            <div className="w-7 h-7 rounded-xl bg-teal-50 text-[#00A19A] flex items-center justify-center">
-              <Layers className="w-3.5 h-3.5" />
-            </div>
+      {/* UNIFIED 4-COLUMN ACADEMIC LEDGER KPI STRIP */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#E2E8F0] overflow-hidden tabular-nums">
+        <div className="px-4 py-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-600">Tổng hoạt động triển khai</span>
+            <Layers className="w-4 h-4 text-[#00A19A]" />
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-800">{stats.total}</span>
-            <span className="text-xs font-bold text-slate-400">hoạt động</span>
+          <div className="flex items-baseline gap-1.5 mt-1">
+            <span className="text-2xl font-extrabold text-[#003B3A]">{stats.total}</span>
+            <span className="text-xs text-slate-500">• {stats.deployed} đã đẩy cơ sở</span>
           </div>
-          <p className="text-[11px] text-teal-700 font-semibold mt-1 line-clamp-1">
-            {stats.deployed} đã đẩy cơ sở
-          </p>
         </div>
 
-        {/* Card 2: Lớp được phân bổ */}
-        <div className="p-3.5 rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">Lớp được phân bổ</span>
-            <div className="w-7 h-7 rounded-xl bg-teal-50 text-teal-800 flex items-center justify-center">
-              <Building2 className="w-3.5 h-3.5" />
-            </div>
+        <div className="px-4 py-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-600">Lớp được phân bổ</span>
+            <Building2 className="w-4 h-4 text-[#00736E]" />
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-slate-800">{stats.totalClasses}</span>
-            <span className="text-xs font-bold text-slate-400">lớp</span>
+          <div className="flex items-baseline gap-1.5 mt-1">
+            <span className="text-2xl font-extrabold text-[#00736E]">{stats.totalClasses}</span>
+            <span className="text-xs text-slate-500">
+              {stats.totalNotDeployedClasses > 0
+                ? `lượt • ${stats.totalNotDeployedClasses} chưa TK`
+                : 'lượt lớp toàn hệ thống'}
+            </span>
           </div>
-          <p className="text-[11px] text-slate-400 mt-1 line-clamp-1">
-            Toàn hệ thống Sky-Line
-          </p>
         </div>
 
-        {/* Card 3: Nhập vai trò HS */}
-        <div className="p-3.5 rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-black uppercase tracking-wider text-emerald-700">Nhập vai trò HS (Hồ sơ)</span>
-            <div className="w-7 h-7 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <FileCheck className="w-3.5 h-3.5" />
-            </div>
+        <div className="px-4 py-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-600">Hoàn thành đánh giá lớp</span>
+            <FileCheck className="w-4 h-4 text-[#059669]" />
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-emerald-700">{stats.roleCompletionRate}%</span>
+          <div className="flex items-baseline gap-1.5 mt-1">
+            <span className="text-2xl font-extrabold text-[#059669]">{stats.roleCompletionRate}%</span>
+            <span className="text-xs text-slate-500">({stats.completedClasses}/{stats.totalClasses} lớp)</span>
           </div>
-          <p className="text-[11px] text-emerald-800 font-semibold mt-1 line-clamp-1">
-            {stats.completedClasses}/{stats.totalClasses} lớp hoàn tất
-          </p>
         </div>
 
-        {/* Card 4: HS được ghi nhận */}
-        <div className="p-3.5 rounded-2xl border border-slate-200/90 bg-white shadow-2xs">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] font-black uppercase tracking-wider text-[#00A19A]">HS được ghi nhận</span>
-            <div className="w-7 h-7 rounded-xl bg-[#00A19A]/10 text-[#00A19A] flex items-center justify-center">
-              <Users className="w-3.5 h-3.5" />
-            </div>
+        <div className="px-4 py-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-600">Học sinh được ghi nhận</span>
+            <Users className="w-4 h-4 text-[#003B3A]" />
           </div>
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-black text-[#003B3A]">{stats.totalStudents}</span>
-            <span className="text-xs font-bold text-slate-400">học sinh</span>
+          <div className="flex items-baseline gap-1.5 mt-1">
+            <span className="text-2xl font-extrabold text-[#003B3A]">{stats.totalStudents}</span>
+            <span className="text-xs text-slate-500">lượt bổ sung hồ sơ</span>
           </div>
-          <p className="text-[11px] text-teal-800 font-semibold mt-1 line-clamp-1">
-            Bổ sung hồ sơ cuối năm
-          </p>
         </div>
       </div>
 
@@ -996,30 +965,30 @@ export default function ExperientialActivitiesList() {
           </div>
         </div>
       ) : viewMode === 'list' ? (
-        /* BẢNG DỮ LIỆU TRIỂN KHAI & ĐÁNH GIÁ - ĐỒNG NHẤT UX DANH MỤC */
-        <div className="bg-white border border-slate-200 rounded-3xl shadow-2xs overflow-hidden">
+        /* BẢNG DỮ LIỆU TRIỂN KHAI & ĐÁNH GIÁ — SKY-LINE ACADEMIC LEDGER */
+        <div className="bg-white border border-[#E2E8F0] rounded-2xl shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left border-collapse">
-              <thead className="bg-[#003B3A] border-b text-white border-[#003B3A]">
+            <table className="w-full text-xs text-left border-collapse tabular-nums">
+              <thead className="bg-[#003B3A] border-b border-[#003B3A]">
                 <tr className="text-[11px] font-semibold whitespace-nowrap">
-                  <th className="py-3 px-2 text-center w-12 font-bold">STT</th>
-                  <th className="py-3 px-3 w-28 whitespace-nowrap font-semibold">Khối áp dụng</th>
-                  <th className="py-3 px-4 min-w-[220px] font-semibold">Kế hoạch Hoạt động</th>
-                  <th className="py-3 px-3 min-w-[95px] whitespace-nowrap font-semibold">Bậc học</th>
-                  <th className="py-3 px-3 min-w-[100px] whitespace-nowrap font-semibold">Hệ học</th>
-                  <th className="py-3 px-3 min-w-[140px] font-semibold">Chủ đề giáo dục</th>
-                  <th className="py-3 px-3 min-w-[220px] font-semibold">Nội dung giáo dục</th>
-                  <th className="py-3 px-3 min-w-[130px] font-semibold">Môn phối hợp</th>
-                  <th className="py-3 px-3 min-w-[110px] whitespace-nowrap font-semibold">Thời gian & HK</th>
-                  <th className="py-3 px-3 min-w-[160px] font-semibold">Tiến độ Lớp & Hồ sơ HS</th>
-                  <th className="py-3 px-3 min-w-[110px] text-center font-semibold">Đánh giá</th>
-                  <th className="py-3 px-3 min-w-[120px] text-center font-semibold">Trạng thái</th>
-                  <th className="py-3 px-3 text-center min-w-[130px] sticky right-0 bg-[#003B3A] border-l border-white/15 shadow-xs font-semibold">
+                  <th className="py-3 px-2 text-center w-12 text-white font-semibold">STT</th>
+                  <th className="py-3 px-3 w-28 whitespace-nowrap text-teal-100 font-semibold">Khối áp dụng</th>
+                  <th className="py-3 px-4 min-w-[220px] text-white font-semibold">Kế hoạch hoạt động</th>
+                  <th className="py-3 px-3 min-w-[95px] whitespace-nowrap text-teal-100 font-semibold">Bậc học</th>
+                  <th className="py-3 px-3 min-w-[100px] whitespace-nowrap text-teal-100 font-semibold">Hệ học</th>
+                  <th className="py-3 px-3 min-w-[140px] text-teal-100 font-semibold">Chủ đề giáo dục</th>
+                  <th className="py-3 px-3 min-w-[220px] text-teal-100 font-semibold">Nội dung giáo dục</th>
+                  <th className="py-3 px-3 min-w-[130px] text-teal-100 font-semibold">Môn phối hợp</th>
+                  <th className="py-3 px-3 min-w-[110px] whitespace-nowrap text-teal-100 font-semibold">Thời gian &amp; HK</th>
+                  <th className="py-3 px-3 min-w-[165px] text-[#5EEAD4] font-semibold">Tiến độ lớp &amp; Hồ sơ HS</th>
+                  <th className="py-3 px-3 min-w-[110px] text-center text-teal-100 font-semibold">Đánh giá</th>
+                  <th className="py-3 px-3 min-w-[120px] text-center text-[#5EEAD4] font-semibold">Trạng thái</th>
+                  <th className="py-3 px-3 text-center min-w-[130px] sticky right-0 bg-[#003B3A] border-l border-white/15 shadow-xs text-white font-semibold">
                     Thao tác
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E2E8F0] font-medium text-slate-700">
+              <tbody className="divide-y divide-[#E2E8F0] font-medium text-slate-700 bg-white tabular-nums">
                 {activities.map((act, index) => {
                   const badge = getStatusBadge(act.status, act);
                   const totalClasses = act.totalClassesCount || 0;
@@ -1196,8 +1165,19 @@ export default function ExperientialActivitiesList() {
                               style={{ width: `${progressPercent}%` }}
                             />
                           </div>
-                          <div className="flex items-center justify-between text-[10px] text-slate-400">
+                          <div className="flex items-center justify-between text-[10px] text-slate-400 gap-1 flex-wrap">
                             <span>Ghi nhận: <strong className="text-slate-700">{act.participantsCount || 0} HS</strong></span>
+                            {(() => {
+                              const map = act.classImplementationStatus && typeof act.classImplementationStatus === 'object' ? act.classImplementationStatus : {};
+                              const notDepCnt = Object.values(map).filter((v: any) => v?.status === 'NOT_DEPLOYED').length;
+                              if (notDepCnt === 0) return null;
+                              return (
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 border border-slate-200 font-semibold">
+                                  <PauseCircle className="w-2.5 h-2.5 text-slate-500" />
+                                  {notDepCnt} chưa TK
+                                </span>
+                              );
+                            })()}
                             <span className="text-teal-700 font-semibold">Hồ sơ cuối</span>
                           </div>
                         </div>

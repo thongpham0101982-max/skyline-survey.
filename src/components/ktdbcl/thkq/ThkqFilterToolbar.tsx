@@ -124,6 +124,7 @@ export function ThkqFilterToolbar({
             onChange={(e) => setSelectedYearId(e.target.value)}
             className="w-full text-xs font-medium rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-slate-900 focus:outline-none focus:border-[#008B85]"
           >
+            <option value="">-- Chọn năm học --</option>
             {academicYears.map((y) => (
               <option key={y.id} value={y.id}>
                 {y.name || y.yearCode || "Năm học"}{" "}
@@ -143,6 +144,7 @@ export function ThkqFilterToolbar({
             onChange={(e) => setSelectedPeriod(e.target.value)}
             className="w-full text-xs font-medium rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-slate-900 focus:outline-none focus:border-[#008B85]"
           >
+            <option value="">-- Chọn kỳ kiểm tra --</option>
             {EVALUATION_PERIODS.map((p) => (
               <option key={p.value} value={p.value}>
                 {p.label}
@@ -160,10 +162,11 @@ export function ThkqFilterToolbar({
             value={selectedLevel}
             onChange={(e) => {
               setSelectedLevel(e.target.value)
-              setSelectedGrade("ALL")
+              setSelectedGrade("")
             }}
             className="w-full text-xs font-medium rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-slate-900 focus:outline-none focus:border-[#008B85]"
           >
+            <option value="">-- Chọn cấp học --</option>
             {LEVELS.map((lvl) => (
               <option key={lvl.value} value={lvl.value}>
                 {lvl.label}
@@ -182,6 +185,7 @@ export function ThkqFilterToolbar({
             onChange={(e) => setSelectedGrade(e.target.value)}
             className="w-full text-xs font-medium rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-slate-900 focus:outline-none focus:border-[#008B85]"
           >
+            <option value="">-- Chọn khối --</option>
             <option value="ALL">[Tất cả khối]</option>
             {availableGrades.map((g) => (
               <option key={g} value={g}>
@@ -204,6 +208,7 @@ export function ThkqFilterToolbar({
             onChange={(e) => setSelectedSubjectId(e.target.value)}
             className="w-full text-xs font-medium rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-slate-900 focus:outline-none focus:border-[#008B85]"
           >
+            <option value="">-- Chọn môn học --</option>
             <option value="ALL">
               [Tất cả môn theo kỳ ({displaySubjects.length} môn)]
             </option>
@@ -225,6 +230,7 @@ export function ThkqFilterToolbar({
             onChange={(e) => setSelectedCampusId(e.target.value)}
             className="w-full text-xs font-medium rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-slate-900 focus:outline-none focus:border-[#008B85]"
           >
+            <option value="">-- Chọn cơ sở --</option>
             <option value="ALL">[Toàn hệ thống Sky-Line]</option>
             {campuses.map((cp) => (
               <option key={cp.id} value={cp.id}>
@@ -245,6 +251,7 @@ export function ThkqFilterToolbar({
               onChange={(e) => setSelectedScoreRange(e.target.value)}
               className="w-full text-xs font-medium rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-slate-900 focus:outline-none focus:border-[#008B85]"
             >
+              <option value="">-- Chọn ngưỡng điểm --</option>
               {SCORE_RANGES.map((r) => (
                 <option key={r.value} value={r.value}>
                   {r.label}

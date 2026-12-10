@@ -9,19 +9,10 @@ export function TeacherClassesClient({ initialClasses, academicYears }: { initia
   const safeYears = useMemo(() => Array.isArray(academicYears) ? academicYears : [], [academicYears])
   const safeClasses = useMemo(() => Array.isArray(initialClasses) ? initialClasses.filter(Boolean) : [], [initialClasses])
 
-  const [selectedYearId, setSelectedYearId] = useState(() => getDefaultAcademicYearClient(safeYears)?.id || "")
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("selectedAcademicYear")
-      if (stored && safeYears.some(y => y && y.id === stored)) {
-        setSelectedYearId(stored)
-      }
-    }
-  }, [safeYears])
+  const [selectedYearId, setSelectedYearId] = useState("")
 
   const filteredClasses = useMemo(() => {
-    if (!selectedYearId) return safeClasses
+    if (!selectedYearId) return []
     return safeClasses.filter(c => c && c.academicYearId === selectedYearId)
   }, [safeClasses, selectedYearId])
 
@@ -49,6 +40,7 @@ export function TeacherClassesClient({ initialClasses, academicYears }: { initia
               }} 
               className="bg-transparent text-xs font-bold text-slate-700 outline-none cursor-pointer max-w-[140px] sm:max-w-none"
             >
+              <option value="">-- Chọn năm học --</option>
               {safeYears.filter(ay => ay && !ay.isOff).map(ay => (
                 <option key={ay.id} value={ay.id}>Năm học {ay.name}</option>
               ))}

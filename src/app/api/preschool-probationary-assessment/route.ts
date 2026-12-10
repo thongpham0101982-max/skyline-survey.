@@ -6,7 +6,10 @@ import {
   ensurePreschoolWorkflowSchema,
   appendPreschoolAuditLog,
 } from "@/lib/preschool-workflow-db"
-import { renderPreschoolPsychologyScreeningEmailHtml } from "@/lib/preschool-approval-service"
+import {
+  renderPreschoolPsychologyScreeningEmailHtml,
+  resolvePsychologyDepartmentHeadRecipients,
+} from "@/lib/preschool-approval-service"
 
 function isPreschoolCampusMatch(effCampus: string | null | undefined, cCode: string | null | undefined, cName: string | null | undefined): boolean {
   if (!effCampus) return false;
@@ -364,11 +367,21 @@ export async function POST(req: NextRequest) {
           baseUrl: originUrl,
         })
 
-        const mailRes = await sendEmail({
-          to: resolvedPsyEmail,
-          subject: `[Sky-Line SSM] Yêu cầu Sàng lọc tâm lý học thử - Bé ${updated.fullName} (${updated.studentCode})`,
-          html,
-        }).catch((err: any) => ({ success: false, error: err?.message || "Lỗi gửi email" }))
+        const psyHeads = await resolvePsychologyDepartmentHeadRecipients()
+        const primaryPsyTo =
+          resolvedPsyEmail && resolvedPsyEmail.includes("@")
+            ? resolvedPsyEmail.trim().toLowerCase()
+            : psyHeads.emails[0] || ""
+        const ccHeads = psyHeads.emails.filter((m) => m && m !== primaryPsyTo)
+
+        const mailRes = primaryPsyTo
+          ? await sendEmail({
+              to: primaryPsyTo,
+              cc: ccHeads.length > 0 ? ccHeads : undefined,
+              subject: `[Sky-Line SSM · KHẨN] Yêu cầu Khảo sát Tâm lý ngay (B7A) — Bé ${updated.fullName} (${updated.studentCode})`,
+              html,
+            }).catch((err: any) => ({ success: false, error: err?.message || "Lỗi gửi email" }))
+          : { success: false, error: "Chưa có địa chỉ email GV Tâm lý / Tổ trưởng Tổ Tâm lý" }
 
         if (mailRes?.success) {
           emailSent = true

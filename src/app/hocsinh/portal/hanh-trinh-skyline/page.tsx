@@ -57,7 +57,7 @@ const INTEREST_OPTIONS = [
     emoji: "🌱",
     label: "Cần thêm hướng dẫn",
     desc: "Em mong có thêm gợi ý dễ hiểu khi tham gia.",
-    colorCls: "border-purple-400 bg-purple-50 text-purple-950"
+    colorCls: "border-teal-400 bg-teal-50 text-teal-950"
   }
 ];
 
@@ -446,7 +446,7 @@ export default function StudentSkylineJourneyPage() {
               className="group p-4 bg-white rounded-xl border border-slate-200 hover:border-teal-400 hover:shadow-xs transition flex flex-col justify-between cursor-pointer"
             >
               <div>
-                <div className="w-9 h-9 rounded-lg bg-purple-50 border border-purple-200 text-purple-800 flex items-center justify-center mb-2.5 group-hover:scale-105 transition">
+                <div className="w-9 h-9 rounded-lg bg-teal-50 border border-teal-200 text-teal-800 flex items-center justify-center mb-2.5 group-hover:scale-105 transition">
                   <Award className="w-5 h-5" />
                 </div>
                 <h4 className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-teal-700">
@@ -504,7 +504,7 @@ export default function StudentSkylineJourneyPage() {
       case "COMPLETED":
         return { label: "Hoàn thành", cls: "bg-emerald-600 text-white", icon: "🚩" };
       case "WAITING_CONFIRMATION":
-        return { label: "Chờ GV xác nhận", cls: "bg-indigo-600 text-white", icon: "⏳" };
+        return { label: "Chờ GV xác nhận", cls: "bg-teal-600 text-white", icon: "⏳" };
       case "NEEDS_REVISION":
         return { label: "Cần bổ sung", cls: "bg-rose-600 text-white", icon: "✍️" };
       case "IN_PROGRESS":
@@ -692,7 +692,7 @@ export default function StudentSkylineJourneyPage() {
             <button
               type="button"
               onClick={() => handleOpenStage(continueStage)}
-              className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-black text-sm shadow-lg flex items-center gap-2 transition"
+              className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-400 hover:from-amber-300 hover:to-amber-300 text-slate-950 font-black text-sm shadow-lg flex items-center gap-2 transition"
             >
               <span>🚀 Tiếp tục hành trình: Chặng {continueStage.periodIndex} ({continueStage.lessonName})</span>
               <span>→</span>
@@ -909,7 +909,7 @@ export default function StudentSkylineJourneyPage() {
               </div>
               <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-sky-500 to-indigo-500 rounded-full transition-all"
+                  className="h-full bg-gradient-to-r from-sky-500 to-teal-500 rounded-full transition-all"
                   style={{ width: `${progressMetrics.curriculumProgressPercent}%` }}
                 />
               </div>
@@ -932,8 +932,8 @@ export default function StudentSkylineJourneyPage() {
               </div>
               <div className="text-[11px] font-bold text-slate-600">Vượt thử thách & Nhận Khiên</div>
             </div>
-            <div className="p-2 rounded-2xl bg-indigo-50 border border-indigo-200">
-              <div className="text-lg font-black text-indigo-800">
+            <div className="p-2 rounded-2xl bg-teal-50 border border-teal-200">
+              <div className="text-lg font-black text-teal-800">
                 {progressMetrics.teacherConfirmedCount}
               </div>
               <div className="text-[11px] font-bold text-slate-600">Đã được GV xác nhận</div>
@@ -1034,7 +1034,7 @@ export default function StudentSkylineJourneyPage() {
                     <span className="px-2.5 py-1 rounded-full bg-emerald-600 text-white">
                       🛡️🚩 Hoàn thành
                     </span>
-                    <span className="px-2.5 py-1 rounded-full bg-indigo-600 text-white">⏳ Chờ xác nhận</span>
+                    <span className="px-2.5 py-1 rounded-full bg-teal-600 text-white">⏳ Chờ xác nhận</span>
                     <span className="px-2.5 py-1 rounded-full bg-rose-600 text-white">✍️ Cần bổ sung</span>
                     <span className="px-2.5 py-1 rounded-full bg-sky-600 text-white">✨ Sẵn sàng</span>
                     <span className="px-2.5 py-1 rounded-full bg-slate-300 text-slate-700">🔒 Chưa mở</span>
@@ -1249,7 +1249,7 @@ export default function StudentSkylineJourneyPage() {
                           ? "bg-gradient-to-r from-amber-50 via-yellow-50/70 to-white border-amber-300"
                           : isRank2
                           ? "bg-slate-50/80 border-slate-200"
-                          : "bg-orange-50/50 border-orange-200";
+                          : "bg-amber-50/50 border-amber-200";
 
                         return (
                           <div
@@ -1278,7 +1278,7 @@ export default function StudentSkylineJourneyPage() {
                                         ? "bg-amber-400 text-slate-950"
                                         : isRank2
                                         ? "bg-slate-700 text-white"
-                                        : "bg-orange-500 text-white"
+                                        : "bg-amber-500 text-white"
                                     }`}
                                   >
                                     {medalEmoji} Hạng #{entry.rank}
@@ -1368,7 +1368,7 @@ export default function StudentSkylineJourneyPage() {
                                           : item.rank === 2
                                           ? "bg-slate-700 text-white"
                                           : item.rank === 3
-                                          ? "bg-orange-500 text-white"
+                                          ? "bg-amber-500 text-white"
                                           : "bg-slate-100 text-slate-700"
                                       }`}
                                     >
@@ -1529,7 +1529,7 @@ export default function StudentSkylineJourneyPage() {
                   ? "bg-gradient-to-r from-amber-50 via-yellow-50/70 to-white border-amber-300"
                   : isRank2
                   ? "bg-slate-50/80 border-slate-200"
-                  : "bg-orange-50/50 border-orange-200";
+                  : "bg-amber-50/50 border-amber-200";
 
                 return (
                   <div
@@ -1558,7 +1558,7 @@ export default function StudentSkylineJourneyPage() {
                                 ? "bg-amber-400 text-slate-950"
                                 : isRank2
                                 ? "bg-slate-700 text-white"
-                                : "bg-orange-500 text-white"
+                                : "bg-amber-500 text-white"
                             }`}
                           >
                             {medalEmoji} Hạng #{entry.rank}
@@ -1631,7 +1631,7 @@ export default function StudentSkylineJourneyPage() {
                                   : item.rank === 2
                                   ? "bg-slate-700 text-white"
                                   : item.rank === 3
-                                  ? "bg-orange-500 text-white"
+                                  ? "bg-amber-500 text-white"
                                   : "bg-slate-100 text-slate-700"
                               }`}
                             >
@@ -2133,7 +2133,7 @@ export default function StudentSkylineJourneyPage() {
                   type="button"
                   disabled={submittingSurvey}
                   onClick={() => handleSubmitWelcomeSurvey(true)}
-                  className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 text-slate-950 font-black text-xs sm:text-sm shadow-lg cursor-pointer disabled:opacity-50"
+                  className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-400 hover:from-amber-300 hover:to-amber-300 text-slate-950 font-black text-xs sm:text-sm shadow-lg cursor-pointer disabled:opacity-50"
                 >
                   🚀 Chọn Nhân Vật & Vào ngay Chặng 1 →
                 </button>

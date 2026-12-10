@@ -64,7 +64,7 @@ export function ResultsPageClient({ surveyStats, years }: Props) {
           <div className="bg-white px-4 py-2.5 rounded-2xl border border-slate-200 shadow-xs flex items-center gap-4">
             <Calendar className="w-5 h-5 text-[#48BFE3]" />
             <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Năm học</p>
+              <p className="text-[10px] font-black text-slate-400 leading-none mb-1">Năm học</p>
               <p className="text-sm font-black text-slate-800">{activeYearName}</p>
             </div>
           </div>
@@ -156,7 +156,7 @@ export function ResultsPageClient({ surveyStats, years }: Props) {
                 <div className="grid grid-cols-3 gap-6 lg:border-l lg:border-slate-100 lg:pl-8 py-2 min-w-[280px]">
                   {/* Completion stat */}
                   <div className="space-y-1">
-                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none block">Tiến độ</span>
+                    <span className="text-[10px] font-black text-slate-400 leading-none block">Tiến độ</span>
                     <div className="flex items-baseline gap-1">
                       <span className="text-xl font-black text-slate-800">{rate}%</span>
                     </div>
@@ -165,7 +165,7 @@ export function ResultsPageClient({ surveyStats, years }: Props) {
 
                   {/* NPS score */}
                   <div className="space-y-1">
-                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none block">Chỉ số NPS</span>
+                    <span className="text-[10px] font-black text-slate-400 leading-none block">Chỉ số NPS</span>
                     <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded-lg border text-sm font-black ${npsBg}`}>
                       {npsLabel}
                     </span>
@@ -173,7 +173,7 @@ export function ResultsPageClient({ surveyStats, years }: Props) {
 
                   {/* Avg Score */}
                   <div className="space-y-1">
-                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none block">Điểm TB</span>
+                    <span className="text-[10px] font-black text-slate-400 leading-none block">Điểm TB</span>
                     <span className="text-xl font-black text-slate-800 block">{s.avgScore}</span>
                     <span className="text-[10px] text-slate-400 font-bold block">Thang điểm 5</span>
                   </div>

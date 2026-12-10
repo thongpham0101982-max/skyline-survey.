@@ -1,4 +1,4 @@
-import { createHmac } from 'crypto'
+import { createHmac, timingSafeEqual } from 'crypto'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 
@@ -28,7 +28,9 @@ export function verifyStudentToken(token: string): StudentSession | null {
     const [b64, sig] = token.split('.')
     if (!b64 || !sig) return null
     const expected = createHmac('sha256', SECRET).update(b64).digest('base64url')
-    if (sig !== expected) return null
+    const sigBuf = Buffer.from(sig)
+    const expBuf = Buffer.from(expected)
+    if (sigBuf.length !== expBuf.length || !timingSafeEqual(sigBuf, expBuf)) return null
     const p = JSON.parse(Buffer.from(b64, 'base64url').toString()) as StudentSession
     return p.exp < Date.now() ? null : p
   } catch (e) { 

@@ -703,7 +703,7 @@ describe("SSM Sky-Line Timetable v2 — 8 Acceptance Scenarios", () => {
       },
     ])
     mockPrisma.teacher.findMany.mockResolvedValue([
-      { id: "gv-orig", teacherCode: "GV_VAN" },
+      { id: "gv-orig", teacherCode: "GV_VAN", teacherName: "Cô Văn Gốc", status: "ACTIVE", user: { status: "ACTIVE" } },
     ])
 
     // Week 1 (2026-09-14): SUBSTITUTE recorded on 2026-09-14
@@ -2663,5 +2663,466 @@ describe("SSM Sky-Line Timetable v2 — 8 Acceptance Scenarios", () => {
     const pairedSlot = res.generatedSlots.find((s) => s.altSubjectId === "sub-gdcd" || s.subjectId === "sub-gdcd")
     expect(pairedSlot).toBeDefined()
     expect(Boolean(pairedSlot?.altSubjectId)).toBe(true)
+  })
+
+  // ==========================================================================
+  // SCENARIO 21: Đối chiếu chính xác 100% Phân công (TA -> ESL 4+4, TLY -> GCX, HTT ≡ HĐTN, số nguyên [3,2])
+  // ==========================================================================
+  it("Scenario 21: bridges MOET companion assignments (TA -> ESL, TLY -> GCX), deduplicates fixed HTT/HĐTN slots, and avoids fake .5 splits", () => {
+    const mkSq = (id: string, subjectId: string, g6: number) => ({
+      id,
+      subjectId,
+      academicYearId: "ay-2627",
+      studyProgram: "Hệ S",
+      quota: g6,
+      quotaPrimary: 0,
+      quotaMiddle: g6,
+      quotaHigh: 0,
+      quotaG1: 0,
+      quotaG2: 0,
+      quotaG3: 0,
+      quotaG4: 0,
+      quotaG5: 0,
+      quotaG6: g6,
+      quotaG7: g6,
+      quotaG8: 0,
+      quotaG9: 0,
+      quotaG10: 0,
+      quotaG11: 0,
+      quotaG12: 0,
+    })
+
+    const quotaItems = reconcileQuotasAndAssignments({
+      classes: [
+        {
+          id: "c-61",
+          className: "6.1_CS1",
+          grade: "6",
+          level: "THCS",
+          educationSystem: "HNS",
+          homeroomTeacherId: "gv-hr",
+        },
+      ],
+      subjects: [
+        { id: "sub-esl", subjectCode: "ESL", subjectName: "ESL" },
+        { id: "sub-ta", subjectCode: "TA", subjectName: "Tiếng Anh" },
+        { id: "sub-gcx", subjectCode: "GCX", subjectName: "CXXH" },
+        { id: "sub-tly", subjectCode: "TLY", subjectName: "Tâm lý" },
+        { id: "sub-htt", subjectCode: "HTT", subjectName: "HĐTT- GDCĐ" },
+        { id: "sub-hdtn", subjectCode: "HDTN", subjectName: "HĐTN&HN" },
+        { id: "sub-nva", subjectCode: "NVA", subjectName: "Ngữ Văn" },
+      ],
+      teachers: [
+        { id: "gv-nn", teacherCode: "NN01", teacherName: "Howes Richard John" },
+        { id: "gv-vn", teacherCode: "VN01", teacherName: "Nguyễn Thị Hồng Nhung TA" },
+        { id: "gv-psy", teacherCode: "PSY01", teacherName: "Hoàng Trọng Đài" },
+        { id: "gv-hr", teacherCode: "HR01", teacherName: "Đào Thị Mỹ Linh" },
+        { id: "gv-nv2", teacherCode: "NV02", teacherName: "Cô Ngữ Văn Phụ" },
+      ],
+      subjectQuotas: [
+        mkSq("sq-esl", "sub-esl", 8),
+        mkSq("sq-ta", "sub-ta", 0),
+        mkSq("sq-gcx", "sub-gcx", 1),
+        mkSq("sq-tly", "sub-tly", 0),
+        mkSq("sq-htt", "sub-htt", 1),
+        mkSq("sq-hdtn", "sub-hdtn", 0),
+        mkSq("sq-nva", "sub-nva", 5),
+      ],
+      teachingAssignments: [
+        // Foreign teacher assigned on ESL, Vietnamese teacher assigned on TA
+        { id: "ta-1", academicYearId: "ay-2627", semester: 1, classId: "c-61", subjectId: "sub-esl", teacherId: "gv-nn" },
+        { id: "ta-2", academicYearId: "ay-2627", semester: 1, classId: "c-61", subjectId: "sub-ta", teacherId: "gv-vn" },
+        // Psychology teacher assigned on TLY -> bridges to GCX
+        { id: "ta-3", academicYearId: "ay-2627", semester: 1, classId: "c-61", subjectId: "sub-tly", teacherId: "gv-psy" },
+        // Two GVVN teachers on integer quota=5 (gv-hr is homeroom -> gets 3, gv-nv2 -> gets 2, NO 2.5!)
+        { id: "ta-4", academicYearId: "ay-2627", semester: 1, classId: "c-61", subjectId: "sub-nva", teacherId: "gv-nv2" },
+        { id: "ta-5", academicYearId: "ay-2627", semester: 1, classId: "c-61", subjectId: "sub-nva", teacherId: "gv-hr" },
+      ],
+      scheduledSlots: [],
+      cycleWeeks: 2,
+    })
+
+    // Phantom 0-quota TA and TLY must NOT appear as NO_QUOTA_DEFINED
+    expect(quotaItems.find((q) => q.subjectId === "sub-ta")).toBeUndefined()
+    expect(quotaItems.find((q) => q.subjectId === "sub-tly")).toBeUndefined()
+
+    const eslQ = quotaItems.find((q) => q.subjectId === "sub-esl")!
+    expect(eslQ.isDualGvvnGvnn).toBe(true)
+    expect(eslQ.gvvnTeacherId).toBe("gv-vn")
+    expect(eslQ.gvnnTeacherId).toBe("gv-nn")
+    expect(eslQ.assignedGvvnPeriods).toBe(4)
+    expect(eslQ.assignedGvnnPeriods).toBe(4)
+
+    const gcxQ = quotaItems.find((q) => q.subjectId === "sub-gcx")!
+    expect(gcxQ.primaryTeacherId).toBe("gv-psy")
+
+    const httQ = quotaItems.find((q) => q.subjectId === "sub-htt")!
+    expect(httQ.primaryTeacherId).toBe("gv-hr")
+
+    const nvaQ = quotaItems.find((q) => q.subjectId === "sub-nva")!
+    expect(nvaQ.teacherAllocations?.map((a) => a.assignedPeriods)).toEqual([3, 2])
+    expect(nvaQ.teacherAllocations?.[0].teacherId).toBe("gv-hr")
+
+    // Run scheduler with a legacy HĐTN&HN fixed rule at Monday Morning P1 -> must map to HTT (no duplicate HTT slot!)
+    const sched = runAutoScheduler({
+      campusId: "cs1",
+      academicYearId: "ay-2627",
+      semester: 1,
+      config: {
+        ...makeBaseConfig(),
+        scopeGroup: "TRUNG_HOC",
+        cycleWeeks: 2,
+        workingDays: ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"],
+        morningPeriods: 4,
+        afternoonPeriods: 4,
+        periodTimes: buildDefaultPeriodTimes("TRUNG_HOC", 4, 4),
+        fixedSlots: [
+          {
+            id: "fx-1",
+            label: "Chào cờ đầu tuần",
+            dayOfWeek: "MONDAY",
+            session: "MORNING",
+            periodNumber: 1,
+            subjectId: "sub-hdtn",
+            subjectName: "HĐTN&HN",
+            assignHomeroomTeacher: true,
+          },
+        ],
+        blockRules: [],
+        limitsAndPriorities: {
+          maxPeriodsPerDayPerSubject: 2,
+          maxConsecutivePeriodsPerTeacher: 4,
+          preferMorningForCoreSubjects: true,
+        },
+      },
+      classes: [
+        {
+          id: "c-61",
+          className: "6.1_CS1",
+          grade: "6",
+          level: "THCS",
+          campusId: "cs1",
+          homeroomTeacherId: "gv-hr",
+        },
+      ],
+      teachers: [
+        { id: "gv-nn", teacherCode: "NN01", teacherName: "Howes Richard John" },
+        { id: "gv-vn", teacherCode: "VN01", teacherName: "Nguyễn Thị Hồng Nhung TA" },
+        { id: "gv-psy", teacherCode: "PSY01", teacherName: "Hoàng Trọng Đài" },
+        { id: "gv-hr", teacherCode: "HR01", teacherName: "Đào Thị Mỹ Linh" },
+        { id: "gv-nv2", teacherCode: "NV02", teacherName: "Cô Ngữ Văn Phụ" },
+      ],
+      quotaItems,
+      existingSlots: [],
+    })
+
+    expect(sched.outcome).toBe("COMPLETED")
+    expect(sched.unscheduledActivities).toHaveLength(0)
+    // Total slots = 8 (ESL: 4 VN + 4 NN) + 1 (GCX) + 1 (HTT fixed) + 5 (NVA: 3 HR + 2 NV2) = 15 slots
+    expect(sched.generatedSlots).toHaveLength(15)
+    expect(
+      sched.generatedSlots.filter((s) => s.subjectId === "sub-esl" && s.teacherId === "gv-vn")
+    ).toHaveLength(4)
+    expect(
+      sched.generatedSlots.filter((s) => s.subjectId === "sub-esl" && s.teacherId === "gv-nn")
+    ).toHaveLength(4)
+    // Daily ceiling enforced even for ESL double-blocks: max 2 ESL periods on any day!
+    for (const day of ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"]) {
+      const eslOnDay = sched.generatedSlots.filter(
+        (s) => s.subjectId === "sub-esl" && s.dayOfWeek === day
+      )
+      expect(eslOnDay.length).toBeLessThanOrEqual(2)
+    }
+    expect(sched.validationReport.hasHardViolations).toBe(false)
+  })
+
+  // ==========================================================================
+  // SCENARIO 22: Kiểm soát di chuyển liên cơ sở nội bộ phiên bản (0 lỗi R02_CAMPUS_TRAVEL)
+  // ==========================================================================
+  it("Scenario 22: prevents intra-version multi-campus travel violations (CS1 <-> CS3) when scheduling multiple campuses together", () => {
+    const sched = runAutoScheduler({
+      campusId: "cs1",
+      academicYearId: "ay-2627",
+      semester: 1,
+      config: {
+        ...makeBaseConfig(),
+        scopeGroup: "TIEU_HOC",
+        cycleWeeks: 2,
+        workingDays: ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"],
+        morningPeriods: 4,
+        afternoonPeriods: 4,
+        periodTimes: buildDefaultPeriodTimes("TIEU_HOC", 4, 4),
+        fixedSlots: [],
+        blockRules: [],
+        limitsAndPriorities: {
+          maxPeriodsPerDayPerSubject: 2,
+          maxConsecutivePeriodsPerTeacher: 4,
+          preferMorningForCoreSubjects: true,
+        },
+      },
+      classes: [
+        { id: "c-cs1", className: "2.3INT_CS1", grade: "2", level: "Tiểu học", campusId: "cs1" },
+        { id: "c-cs3", className: "1UK_CS3", grade: "1", level: "Tiểu học", campusId: "cs3" },
+      ],
+      teachers: [
+        { id: "gv-raymond", teacherCode: "0201000351", teacherName: "Stephanie Lynn Raymond" },
+      ],
+      travelRules: [
+        {
+          fromCampusId: "cs1",
+          toCampusId: "cs3",
+          minTravelMinutes: 45,
+          allowSameSession: false,
+          allowSameDay: true,
+        },
+      ],
+      quotaItems: [
+        {
+          classId: "c-cs1",
+          className: "2.3INT_CS1",
+          grade: "2",
+          level: "Tiểu học",
+          educationSystem: "INT",
+          studyProgram: "Hệ I",
+          subjectId: "sub-esl",
+          subjectCode: "ESL",
+          subjectName: "ESL",
+          weeklyQuota: 8,
+          cycleQuota: 16,
+          cycleWeeks: 2,
+          scheduledWeeklyEquivalent: 0,
+          missingWeeklyPeriods: 8,
+          overScheduledWeeklyPeriods: 0,
+          primaryTeacherId: "gv-raymond",
+          primaryTeacherCode: "0201000351",
+          primaryTeacherName: "Stephanie Lynn Raymond",
+          coTeacherId: null,
+          coTeacherCode: null,
+          coTeacherName: null,
+          assignmentSource: "TEACHING_ASSIGNMENT",
+          status: "UNDER_SCHEDULED",
+        },
+        {
+          classId: "c-cs3",
+          className: "1UK_CS3",
+          grade: "1",
+          level: "Tiểu học",
+          educationSystem: "INT",
+          studyProgram: "Hệ I",
+          subjectId: "sub-esl",
+          subjectCode: "ESL",
+          subjectName: "ESL",
+          weeklyQuota: 8,
+          cycleQuota: 16,
+          cycleWeeks: 2,
+          scheduledWeeklyEquivalent: 0,
+          missingWeeklyPeriods: 8,
+          overScheduledWeeklyPeriods: 0,
+          primaryTeacherId: "gv-raymond",
+          primaryTeacherCode: "0201000351",
+          primaryTeacherName: "Stephanie Lynn Raymond",
+          coTeacherId: null,
+          coTeacherCode: null,
+          coTeacherName: null,
+          assignmentSource: "TEACHING_ASSIGNMENT",
+          status: "UNDER_SCHEDULED",
+        },
+      ],
+      existingSlots: [],
+    })
+
+    expect(sched.outcome).toBe("COMPLETED")
+    expect(sched.generatedSlots).toHaveLength(16)
+    expect(sched.generatedSlots.filter((s) => s.campusId === "cs1")).toHaveLength(8)
+    expect(sched.generatedSlots.filter((s) => s.campusId === "cs3")).toHaveLength(8)
+
+    const travelRuleReport = sched.validationReport.rules.find(
+      (r) => r.ruleCode === "R02_CAMPUS_TRAVEL"
+    )
+    expect(travelRuleReport?.status).toBe("PASSED")
+    expect(travelRuleReport?.issues).toHaveLength(0)
+  })
+
+  // ==========================================================================
+  // SCENARIO 23: Kempe-Chain / Ejection-Chain sửa kẹt khối tiết đôi (blockSize=2)
+  // ==========================================================================
+  it("Scenario 23: repairs blocked hard double-blocks via Kempe/Ejection-Chain relocation without leaving unscheduled periods", () => {
+    // Setup: Class 8.1 on a compact 2-day (Mon/Tue) x 2-morning-period frame (4 cells total).
+    // Existing unlocked single slot "Lịch sử" (gv-his) already occupies MONDAY Morning P1 (passed via pre-filled board test:
+    // here we force gv-his to be placed first or test cross-unit Kempe repair where gv-khtn is ONLY free on MONDAY P1-P2,
+    // while gv-his is ONLY free on MONDAY P1 or TUESDAY P1, and gv-dli is ONLY free on TUESDAY P2).
+    const busySlots = [
+      // gv-khtn (hard blockSize=2) is busy everywhere EXCEPT MONDAY Morning P1 & P2
+      { targetType: "TEACHER" as const, targetId: "gv-khtn", dayOfWeek: "TUESDAY" as const, session: "MORNING" as const, periodNumber: 1, weekType: "ALL" as const },
+      { targetType: "TEACHER" as const, targetId: "gv-khtn", dayOfWeek: "TUESDAY" as const, session: "MORNING" as const, periodNumber: 2, weekType: "ALL" as const },
+      // gv-dli (1 period) is ONLY free on MONDAY Morning P1 or TUESDAY Morning P2 (higher multi-campus rank -> placed FIRST on MONDAY P1 if greedy!)
+      { targetType: "TEACHER" as const, targetId: "gv-dli", dayOfWeek: "MONDAY" as const, session: "MORNING" as const, periodNumber: 2, weekType: "ALL" as const },
+      { targetType: "TEACHER" as const, targetId: "gv-dli", dayOfWeek: "TUESDAY" as const, session: "MORNING" as const, periodNumber: 1, weekType: "ALL" as const },
+      // gv-his (1 period) is free on TUESDAY Morning P1
+      { targetType: "TEACHER" as const, targetId: "gv-his", dayOfWeek: "MONDAY" as const, session: "MORNING" as const, periodNumber: 1, weekType: "ALL" as const },
+      { targetType: "TEACHER" as const, targetId: "gv-his", dayOfWeek: "MONDAY" as const, session: "MORNING" as const, periodNumber: 2, weekType: "ALL" as const },
+      { targetType: "TEACHER" as const, targetId: "gv-his", dayOfWeek: "TUESDAY" as const, session: "MORNING" as const, periodNumber: 2, weekType: "ALL" as const },
+    ]
+
+    const sched = runAutoScheduler({
+      campusId: "cs1",
+      academicYearId: "ay-2627",
+      semester: 1,
+      campuses: [
+        { id: "cs1", campusCode: "CS1", campusName: "CS1" },
+        { id: "cs4", campusCode: "CS4", campusName: "CS4 Hill" },
+      ],
+      // Make gv-dli a distant multi-campus teacher so gv-dli gets higher priority than gv-khtn and claims MONDAY P1 first!
+      teacherAssignmentsMeta: [
+        { teacherId: "gv-dli", campusId: "cs1", level: "THCS" },
+        { teacherId: "gv-dli", campusId: "cs4", level: "THCS" },
+      ],
+      // Baseline anchors gv-dli onto MONDAY P1 initially so Kempe/Ejection MUST evict gv-dli from MONDAY P1 -> TUESDAY P2 for gv-khtn's 2-period block!
+      baselineSlots: [
+        {
+          academicYearId: "ay-2627",
+          semester: 1,
+          campusId: "cs1",
+          level: "THCS",
+          grade: "8",
+          classId: "c-81",
+          className: "8.1_CS1",
+          dayOfWeek: "MONDAY",
+          session: "MORNING",
+          periodNumber: 1,
+          subjectId: "sub-dli",
+          subjectCode: "DLI",
+          subjectName: "Địa lí",
+          teacherId: "gv-dli",
+          weekType: "ALL",
+        },
+      ],
+      config: {
+        ...makeBaseConfig(),
+        scopeGroup: "TRUNG_HOC",
+        cycleWeeks: 2,
+        workingDays: ["MONDAY", "TUESDAY"],
+        morningPeriods: 2,
+        afternoonPeriods: 0,
+        periodTimes: buildDefaultPeriodTimes("TRUNG_HOC", 2, 0),
+        fixedSlots: [],
+        blockRules: [
+          {
+            id: "blk-khtn",
+            subjectId: "sub-khtn",
+            subjectName: "KHTN",
+            minConsecutive: 2,
+            maxConsecutive: 2,
+            requireSameSession: true,
+          },
+        ],
+        limitsAndPriorities: {
+          maxPeriodsPerDayPerSubject: 2,
+          maxConsecutivePeriodsPerTeacher: 4,
+          preferMorningForCoreSubjects: true,
+        },
+      },
+      classes: [{ id: "c-81", className: "8.1_CS1", grade: "8", level: "THCS", campusId: "cs1" }],
+      teachers: [
+        { id: "gv-khtn", teacherCode: "KHTN01", teacherName: "Thầy KHTN" },
+        { id: "gv-dli", teacherCode: "DLI01", teacherName: "Cô Địa Lí" },
+        { id: "gv-his", teacherCode: "HIS01", teacherName: "Thầy Lịch Sử" },
+      ],
+      busySlots,
+      quotaItems: [
+        {
+          classId: "c-81",
+          className: "8.1_CS1",
+          grade: "8",
+          level: "THCS",
+          educationSystem: "HNS",
+          studyProgram: "Hệ S",
+          subjectId: "sub-khtn",
+          subjectCode: "KHT",
+          subjectName: "Khoa học tự nhiên",
+          weeklyQuota: 2,
+          cycleQuota: 4,
+          cycleWeeks: 2,
+          scheduledWeeklyEquivalent: 0,
+          missingWeeklyPeriods: 2,
+          overScheduledWeeklyPeriods: 0,
+          primaryTeacherId: "gv-khtn",
+          primaryTeacherCode: "KHTN01",
+          primaryTeacherName: "Thầy KHTN",
+          coTeacherId: null,
+          coTeacherCode: null,
+          coTeacherName: null,
+          assignmentSource: "TEACHING_ASSIGNMENT",
+          status: "UNDER_SCHEDULED",
+        },
+        {
+          classId: "c-81",
+          className: "8.1_CS1",
+          grade: "8",
+          level: "THCS",
+          educationSystem: "HNS",
+          studyProgram: "Hệ S",
+          subjectId: "sub-dli",
+          subjectCode: "DLI",
+          subjectName: "Địa lí",
+          weeklyQuota: 1,
+          cycleQuota: 2,
+          cycleWeeks: 2,
+          scheduledWeeklyEquivalent: 0,
+          missingWeeklyPeriods: 1,
+          overScheduledWeeklyPeriods: 0,
+          primaryTeacherId: "gv-dli",
+          primaryTeacherCode: "DLI01",
+          primaryTeacherName: "Cô Địa Lí",
+          coTeacherId: null,
+          coTeacherCode: null,
+          coTeacherName: null,
+          assignmentSource: "TEACHING_ASSIGNMENT",
+          status: "UNDER_SCHEDULED",
+        },
+        {
+          classId: "c-81",
+          className: "8.1_CS1",
+          grade: "8",
+          level: "THCS",
+          educationSystem: "HNS",
+          studyProgram: "Hệ S",
+          subjectId: "sub-his",
+          subjectCode: "LSU",
+          subjectName: "Lịch sử",
+          weeklyQuota: 1,
+          cycleQuota: 2,
+          cycleWeeks: 2,
+          scheduledWeeklyEquivalent: 0,
+          missingWeeklyPeriods: 1,
+          overScheduledWeeklyPeriods: 0,
+          primaryTeacherId: "gv-his",
+          primaryTeacherCode: "HIS01",
+          primaryTeacherName: "Thầy Lịch Sử",
+          coTeacherId: null,
+          coTeacherCode: null,
+          coTeacherName: null,
+          assignmentSource: "TEACHING_ASSIGNMENT",
+          status: "UNDER_SCHEDULED",
+        },
+      ],
+      existingSlots: [],
+    })
+
+    expect(sched.outcome).toBe("COMPLETED")
+    expect(sched.unscheduledActivities).toHaveLength(0)
+    expect(sched.generatedSlots).toHaveLength(4)
+
+    const khtnSlots = sched.generatedSlots.filter((s) => s.subjectId === "sub-khtn")
+    expect(khtnSlots).toHaveLength(2)
+    expect(khtnSlots.every((s) => s.dayOfWeek === "MONDAY")).toBe(true)
+
+    const dliSlot = sched.generatedSlots.find((s) => s.subjectId === "sub-dli")
+    expect(dliSlot?.dayOfWeek).toBe("TUESDAY")
+    expect(dliSlot?.periodNumber).toBe(2)
+
+    const hisSlot = sched.generatedSlots.find((s) => s.subjectId === "sub-his")
+    expect(hisSlot?.dayOfWeek).toBe("TUESDAY")
+    expect(hisSlot?.periodNumber).toBe(1)
   })
 })

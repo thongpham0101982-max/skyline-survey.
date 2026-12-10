@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { requireStaffSession } from "@/lib/security-guard";
 import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth();
-    const userId = (session?.user as any)?.id;
-    if (!userId) {
-      return NextResponse.json({ error: "Chưa đăng nhập" }, { status: 401 });
+    const staff = await requireStaffSession();
+    if (!staff) {
+      return NextResponse.json({ error: "Chưa đăng nhập hoặc không có quyền" }, { status: 401 });
     }
 
     const { searchParams } = new URL(req.url);

@@ -160,7 +160,7 @@ export function TermGradesTab({
   }, [isHomeroomView, homeroomClasses, classes])
 
   // Filters state
-  const [selectedYearId, setSelectedYearId] = useState<string>(activeYearId || (academicYears[0]?.id ?? ""))
+  const [selectedYearId, setSelectedYearId] = useState<string>("")
   const [selectedCampus, setSelectedCampus] = useState<string>("ALL")
   const [selectedLevel, setSelectedLevel] = useState<"TIEU_HOC" | "THCS" | "THPT">("TIEU_HOC")
   const [selectedGrade, setSelectedGrade] = useState<string>("5")
@@ -1644,7 +1644,7 @@ export function TermGradesTab({
                 <select
                   value={selectedClassId}
                   onChange={e => setSelectedClassId(e.target.value)}
-                  className="w-full text-xs font-black text-teal-800 border-2 border-teal-200 rounded-xl px-3 py-2 bg-teal-50/50 focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="w-full text-xs font-black text-teal-800 border-2 border-teal-200 rounded-xl px-3 py-2 bg-teal-50/50 focus:ring-2 focus:ring-teal-500 outline-none"
                 >
                   {effectiveClasses.map(c => (
                     <option key={c.id} value={c.id}>
@@ -1662,7 +1662,7 @@ export function TermGradesTab({
                 <select
                   value={selectedSemester}
                   onChange={e => setSelectedSemester(e.target.value as any)}
-                  className="w-full text-xs font-extrabold border border-slate-300 rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500 outline-none text-slate-800"
+                  className="w-full text-xs font-extrabold border border-slate-300 rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-teal-500 outline-none text-slate-800"
                 >
                   <option value="HK1">Học kỳ 1 (HK1)</option>
                   <option value="HK2">{isPrimary ? "Học kỳ 2 / Cả năm (HK2 / CN)" : "Học kỳ 2 (HK2)"}</option>
@@ -1690,7 +1690,7 @@ export function TermGradesTab({
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Tìm mã hoặc tên HS..."
-                className="w-full pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-400 bg-slate-50/50"
+                className="w-full pl-8 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-400 bg-slate-50/50"
               />
             </div>
           </div>
@@ -1702,7 +1702,7 @@ export function TermGradesTab({
               <select
                 value={selectedCampus}
                 onChange={e => setSelectedCampus(e.target.value)}
-                className="w-full text-xs font-medium border border-slate-300 rounded-lg p-2 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                className="w-full text-xs font-medium border border-slate-300 rounded-lg p-2 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none"
               >
                 <option value="ALL">Toàn hệ thống (Tất cả)</option>
                 {campuses.map(c => (
@@ -1759,7 +1759,7 @@ export function TermGradesTab({
               <select
                 value={selectedGrade}
                 onChange={e => setSelectedGrade(e.target.value)}
-                className="w-full text-xs font-medium border border-slate-300 rounded-lg p-2 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                className="w-full text-xs font-medium border border-slate-300 rounded-lg p-2 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none"
               >
                 {gradeOptions.map(g => (
                   <option key={g} value={g}>
@@ -1778,7 +1778,7 @@ export function TermGradesTab({
                 value={selectedClassId}
                 onChange={e => setSelectedClassId(e.target.value)}
                 disabled={filteredClasses.length === 0}
-                className="w-full text-xs font-semibold border border-teal-200 rounded-lg p-2 bg-teal-50/50 text-teal-800 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                className="w-full text-xs font-semibold border border-teal-200 rounded-lg p-2 bg-teal-50/50 text-teal-800 focus:ring-2 focus:ring-teal-500 focus:outline-none"
               >
                 {filteredClasses.length === 0 ? (
                   <option value="">Không có lớp</option>
@@ -1798,7 +1798,7 @@ export function TermGradesTab({
               <select
                 value={selectedSemester}
                 onChange={e => setSelectedSemester(e.target.value as any)}
-                className="w-full text-xs font-semibold border border-slate-300 rounded-lg p-2 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none text-slate-800"
+                className="w-full text-xs font-semibold border border-slate-300 rounded-lg p-2 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none text-slate-800"
               >
                 <option value="HK1">Học kỳ 1 (HK1)</option>
                 <option value="HK2">{isPrimary ? "Học kỳ 2 / Cả năm" : "Học kỳ 2 (HK2)"}</option>
@@ -1815,7 +1815,7 @@ export function TermGradesTab({
                   placeholder="Mã hoặc tên HS..."
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
-                  className="w-full text-xs border border-slate-300 rounded-lg pl-8 pr-2.5 py-2 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  className="w-full text-xs border border-slate-300 rounded-lg pl-8 pr-2.5 py-2 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none"
                 />
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
               </div>
@@ -2723,7 +2723,7 @@ export function TermGradesTab({
                       placeholder="vd: Tiếng Pháp, Kỹ năng sống, Robotics..."
                       value={newSubName}
                       onChange={e => setNewSubName(e.target.value)}
-                      className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                      className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none"
                     />
                   </div>
 
@@ -2737,7 +2737,7 @@ export function TermGradesTab({
                       placeholder="vd: TPH..."
                       value={newSubCode}
                       onChange={e => setNewSubCode(e.target.value.toUpperCase())}
-                      className="w-full text-xs font-mono border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none uppercase"
+                      className="w-full text-xs font-mono border border-slate-300 rounded-lg px-2.5 py-2 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none uppercase"
                     />
                   </div>
 
@@ -2797,7 +2797,7 @@ export function TermGradesTab({
                       placeholder="Tìm môn học..."
                       value={subjectSearchFilter}
                       onChange={e => setSubjectSearchFilter(e.target.value)}
-                      className="w-full text-xs border border-slate-300 rounded-lg pl-8 pr-2.5 py-1.5 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                      className="w-full text-xs border border-slate-300 rounded-lg pl-8 pr-2.5 py-1.5 bg-white focus:ring-2 focus:ring-teal-500 focus:outline-none"
                     />
                     <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
                   </div>
@@ -2861,7 +2861,7 @@ export function TermGradesTab({
                                 type="checkbox"
                                 checked={sub.selected}
                                 onChange={() => handleToggleSelectSubject(sub.id)}
-                                className="w-4 h-4 text-teal-800 rounded border-slate-300 focus:ring-indigo-500 cursor-pointer"
+                                className="w-4 h-4 text-teal-800 rounded border-slate-300 focus:ring-teal-500 cursor-pointer"
                               />
                             </td>
 

@@ -155,7 +155,7 @@ export async function inspectConnectedSourceModules(params: {
       title: `[Khảo thí] Tổ chức & rà soát đề kỳ thi: ${ex.name}`,
       category: "Các kỳ thi/chuẩn đầu ra",
       dueDate: ex.examDate ? new Date(ex.examDate).toISOString().slice(0, 10) : defaultDue,
-      sourceUrl: "/admin/ktdbcl/khao-thi-so",
+      sourceUrl: "/admin/ktdbcl/exams",
       suggestedAssigneeId: null,
     })
   )
@@ -225,10 +225,10 @@ export async function inspectConnectedSourceModules(params: {
       code: "KHAO_THI",
       name: "Khảo thí, kiểm tra",
       status: "CONNECTED",
-      statusLabel: "Đã kết nối (Exam & Khảo thí Số)",
+      statusLabel: "Đã kết nối (Exam)",
       recordCount: exams.length,
-      moduleUrl: "/admin/ktdbcl/khao-thi-so",
-      description: "Liên thông danh sách kỳ thi, ma trận đề và kết quả khảo thí số OMR/LMS.",
+      moduleUrl: "/admin/ktdbcl/exams",
+      description: "Liên thông danh sách kỳ thi và kết quả khảo thí, thành tích học sinh.",
       candidateItems: khaoThiCandidates,
     }),
     buildModule({

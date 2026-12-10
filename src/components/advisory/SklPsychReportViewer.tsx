@@ -11,7 +11,9 @@ import {
   Calendar,
   Target,
   PlusCircle,
-  AlertTriangle
+  AlertTriangle,
+  BookOpen,
+  ClipboardList
 } from "lucide-react"
 import {
   DISC_STYLE_TABLE,
@@ -19,10 +21,10 @@ import {
   LYUSIN_EQ_SCALES,
   MBTI_PROFILES,
   OFFICIAL_DISCLAIMER_VI,
-  RIASEC_PROFILES,
-  type SklPsychTestCode,
-  type RiasecCode
+  type SklPsychTestCode
 } from "@/lib/advisory/skl-psych-suite"
+import { DateInput } from "@/components/ui/date-input"
+import TeacherHollandResultViewer from "./TeacherHollandResultViewer"
 
 interface SklPsychReportViewerProps {
   assessment: any
@@ -103,150 +105,68 @@ export default function SklPsychReportViewer({
   }
 
   // ---------------------------------------------------------------------------
-  // 1. HOLLAND SECTION
+  // 1. HOLLAND SECTION (Unified with TeacherHollandResultViewer & ILO 199 Careers)
   // ---------------------------------------------------------------------------
   const renderHolland = () => {
-    const hData = scoresSummary.HOLLAND || {
-      scores: assessment.scores || { R: 0, I: 0, A: 0, S: 0, E: 0, C: 0 },
-      maxScorePerGroup: 18,
-      top3: (assessment.top3 || []).map((t: any) => t.code || t),
-      top3Code: assessment.primaryResultCode || assessment.hollandCode || "RIA"
-    }
-    const scores = hData.scores || {}
+    const hData = scoresSummary.HOLLAND || {}
+    const scores = hData.scores || scoresSummary.scores || assessment.scores || null
     const maxScore = hData.maxScorePerGroup || 18
-    const groupsOrder: RiasecCode[] = ["R", "I", "A", "S", "E", "C"]
-    const sortedOrder = [...groupsOrder].sort((a, b) => (scores[b] ?? 0) - (scores[a] ?? 0))
-    const top3: RiasecCode[] =
-      Array.isArray(hData.top3) && hData.top3.length > 0
-        ? hData.top3
-        : sortedOrder.slice(0, 3)
-    const top3Code = hData.top3Code || assessment.primaryResultCode || top3.join("")
-    const tieNotice = profileAnalysis.tieNotice ?? hData.tieNotice ?? null
-    const subjectCombs: string[] = profileAnalysis.skylineSubjectCombinations || []
+    const hollandCode =
+      hData.top3Code || assessment.primaryResultCode || assessment.hollandCode || null
+    const combinedInterpretation =
+      profileAnalysis.combinedInterpretation || profileAnalysis.description || null
 
     return (
-      <div className="space-y-5">
-        <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-5">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-amber-200/80">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-800 block">
-                Mã Holland 3 Chữ Cái Chủ Đạo
-              </span>
-              <div className="flex flex-wrap items-center gap-3 mt-1.5">
-                <span className="text-2xl md:text-3xl font-black tracking-wider text-amber-700 font-mono bg-white px-4 py-1.5 rounded-xl border border-amber-300 shadow-xs">
-                  {top3Code}
-                </span>
-                <div className="text-xs text-slate-700 space-y-0.5">
-                  {top3.slice(0, 4).map((c, idx) => {
-                    const meta = RIASEC_PROFILES[c]
-                    return (
-                      <div key={c} className="font-semibold">
-                        #{idx + 1}:{" "}
-                        <span className="font-bold text-amber-900">{meta?.nameVi || c}</span> (
-                        {c} = {scores[c] ?? 0}/{maxScore} điểm)
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
-            <div className="bg-white/90 border border-amber-200 rounded-xl p-3 text-xs text-slate-600 max-w-xs">
-              <span className="font-bold text-amber-800 block mb-0.5">
-                💡 Cơ sở tư vấn hướng nghiệp:
-              </span>
-              Mỗi nhóm có điểm tối đa là <strong>{maxScore} điểm</strong>. Cùng một mã chủ đạo
-              nhưng điểm số từng nhóm càng cao thì nét tính cách nghề nghiệp của nhóm đó càng đậm
-              nét.
-            </div>
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden tabular-nums">
+        <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-[#003B3A] shrink-0" />
+            <h3 className="text-sm font-bold text-[#003B3A]">
+              Chi tiết Kết quả Khảo sát Holland (RIASEC) & Gợi ý Nghề nghiệp ILO
+            </h3>
           </div>
-
-          <div className="mt-4">
-            <span className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-2.5">
-              Điểm tổng kết 6 nhóm sở thích nghề nghiệp (Tối đa {maxScore} điểm/nhóm):
-            </span>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
-              {groupsOrder.map(code => {
-                const sc = scores[code] ?? 0
-                const isTop = top3.includes(code)
-                return (
-                  <div
-                    key={code}
-                    className={`p-3 rounded-xl border text-center transition ${
-                      isTop
-                        ? "bg-amber-600 text-white border-amber-600 shadow-xs"
-                        : "bg-white text-slate-700 border-slate-200"
-                    }`}
-                  >
-                    <div className="text-xs font-bold opacity-85">Nhóm {code}</div>
-                    <div className="text-lg font-black font-mono mt-0.5">
-                      {code} = {sc}/{maxScore}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {hollandCode && (
+              <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#003B3A] text-[#5EEAD4] font-mono">
+                Mã {hollandCode}
+              </span>
+            )}
+            {assessment.lookupCode && (
+              <span className="text-[11px] font-mono font-semibold bg-white border border-[#E2E8F0] text-slate-700 px-2.5 py-0.5 rounded-lg">
+                Mã tra cứu: {assessment.lookupCode}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-3 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-[#E2E8F0] rounded-lg text-[11px] font-semibold flex items-center gap-1 transition print:hidden cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5 text-[#003B3A]" />
+              <span>In báo cáo / PDF</span>
+            </button>
           </div>
         </div>
 
-        {tieNotice && (
-          <div className="p-4 bg-gradient-to-r from-amber-50 via-amber-50/80 to-teal-50/70 border border-amber-300/90 rounded-2xl text-xs md:text-sm text-amber-950 leading-relaxed shadow-xs flex items-start gap-3">
-            <span className="text-lg shrink-0 mt-0.5">⚖️</span>
-            <p className="font-medium">{tieNotice}</p>
-          </div>
-        )}
-
-        <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-3.5">
-          <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-            Biểu Đồ Phân Bổ Điểm Số 6 Nhóm RIASEC
-          </h4>
-          <div className="space-y-3">
-            {groupsOrder.map(code => {
-              const sc = scores[code] ?? 0
-              const pct = Math.round((sc / maxScore) * 100)
-              const meta = RIASEC_PROFILES[code]
-              const isTop = top3.includes(code)
-              return (
-                <div key={code} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className={`font-bold ${isTop ? "text-amber-700" : "text-slate-700"}`}>
-                      {code} – {meta?.nameVi} ({meta?.role}) {isTop && "★"}
-                    </span>
-                    <span className="font-mono font-bold text-slate-800">
-                      {sc}/{maxScore} ({pct}%)
-                    </span>
-                  </div>
-                  <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className={`h-full rounded-full bg-gradient-to-r ${
-                        meta?.color || "from-teal-500 to-emerald-600"
-                      } transition-all duration-500`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                  <p className="text-[11px] text-slate-500">{meta?.summary}</p>
-                </div>
-              )
-            })}
-          </div>
+        <div className="p-4">
+          <TeacherHollandResultViewer
+            key={assessment.id || "holland-result"}
+            compactHeader
+            data={{
+              studentName: assessment.studentName || "Học sinh",
+              studentCode: assessment.studentCode || undefined,
+              className: assessment.className || undefined,
+              surveyBatch: assessment.version || assessment.testName || undefined,
+              submittedAt:
+                assessment.submittedAt || assessment.completedAt || assessment.updatedAt || null,
+              status: assessment.status || "COMPLETED",
+              hollandCode,
+              scores,
+              maxScorePerGroup: maxScore,
+              combinedInterpretation,
+              studentReflection: assessment.studentReflection || null
+            }}
+          />
         </div>
-
-        {subjectCombs.length > 0 && (
-          <div className="bg-teal-50/60 border border-teal-200 rounded-2xl p-4">
-            <h4 className="text-xs font-bold text-teal-800 uppercase tracking-wider mb-2">
-              📚 Tổ hợp môn học THPT gợi ý tại Sky-Line
-            </h4>
-            <div className="flex flex-wrap gap-2">
-              {subjectCombs.map((comb, idx) => (
-                <span
-                  key={idx}
-                  className="text-xs font-bold bg-white text-teal-800 border border-teal-300 px-3 py-1 rounded-xl shadow-xs"
-                >
-                  {comb}
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     )
   }
@@ -863,44 +783,46 @@ export default function SklPsychReportViewer({
         </div>
       )}
 
-      {/* Top Key Conclusion Banner */}
-      <div className="p-5 bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 rounded-2xl shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-teal-700">
-            Kết luận đặc trưng ({testCode}):
-          </span>
-          <div className="flex items-center gap-2">
-            {assessment.lookupCode && (
-              <span className="text-[11px] font-mono font-bold bg-white border border-teal-200 text-teal-800 px-2.5 py-0.5 rounded-lg">
-                Mã tra cứu: {assessment.lookupCode}
+      {/* Top Key Conclusion Banner (Other tools; HOLLAND uses unified TeacherHollandResultViewer header) */}
+      {testCode !== "HOLLAND" && (
+        <div className="p-5 bg-gradient-to-r from-teal-50 to-emerald-50 border border-teal-200 rounded-2xl shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-teal-700">
+              Kết luận đặc trưng ({testCode}):
+            </span>
+            <div className="flex items-center gap-2">
+              {assessment.lookupCode && (
+                <span className="text-[11px] font-mono font-bold bg-white border border-teal-200 text-teal-800 px-2.5 py-0.5 rounded-lg">
+                  Mã tra cứu: {assessment.lookupCode}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-3 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-[11px] font-bold flex items-center gap-1 transition print:hidden cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>In báo cáo / PDF</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="text-xl md:text-2xl font-black text-teal-900 mt-1.5 flex flex-wrap items-center gap-2">
+            <span>{assessment.primaryResultLabel || assessment.primaryResultCode}</span>
+            {testCode !== "LYUSIN_EQ" && assessment.primaryResultCode && (
+              <span className="text-xs font-mono font-bold text-teal-700 bg-white border border-teal-200 px-2.5 py-0.5 rounded-lg">
+                Mã: {assessment.primaryResultCode}
               </span>
             )}
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="px-3 py-1 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 rounded-lg text-[11px] font-bold flex items-center gap-1 transition print:hidden cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>In báo cáo / PDF</span>
-            </button>
           </div>
-        </div>
 
-        <div className="text-xl md:text-2xl font-black text-teal-900 mt-1.5 flex flex-wrap items-center gap-2">
-          <span>{assessment.primaryResultLabel || assessment.primaryResultCode}</span>
-          {testCode !== "LYUSIN_EQ" && assessment.primaryResultCode && (
-            <span className="text-xs font-mono font-bold text-teal-700 bg-white border border-teal-200 px-2.5 py-0.5 rounded-lg">
-              Mã: {assessment.primaryResultCode}
-            </span>
+          {profileAnalysis.description && (
+            <p className="text-xs md:text-sm text-slate-700 leading-relaxed mt-2">
+              {profileAnalysis.description}
+            </p>
           )}
         </div>
-
-        {profileAnalysis.description && (
-          <p className="text-xs md:text-sm text-slate-700 leading-relaxed mt-2">
-            {profileAnalysis.description}
-          </p>
-        )}
-      </div>
+      )}
 
       {/* Test-specific visual breakdown */}
       {testCode === "HOLLAND" && renderHolland()}
@@ -909,8 +831,8 @@ export default function SklPsychReportViewer({
       {testCode === "LYUSIN_EQ" && renderLyusinEq()}
       {testCode === "MBTI" && renderMbti()}
 
-      {/* Strengths & Career Suggestions for EPI & HOLLAND */}
-      {(testCode === "EPI" || testCode === "HOLLAND") && (
+      {/* Strengths & Career Suggestions for EPI */}
+      {testCode === "EPI" && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {Array.isArray(profileAnalysis.strengths) && profileAnalysis.strengths.length > 0 && (
             <div className="bg-white border border-slate-200 rounded-2xl p-4">
@@ -987,11 +909,11 @@ export default function SklPsychReportViewer({
               setNewGoalContent("")
               setNewGoalAction("")
             }}
-            className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3"
+            className="bg-white rounded-2xl border border-[#E2E8F0] p-4 space-y-3"
           >
-            <h4 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-              <Target className="w-4 h-4 text-teal-600" />
-              <span>Liên Kết Sổ Mục Tiêu SMART & Tự Phản Tư</span>
+            <h4 className="text-xs font-bold text-[#003B3A] flex items-center gap-1.5">
+              <Target className="w-4 h-4 text-[#008B85]" />
+              <span>Liên kết Sổ Mục tiêu SMART & Tự phản tư</span>
             </h4>
             <textarea
               rows={2}
@@ -1001,13 +923,28 @@ export default function SklPsychReportViewer({
               className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-teal-500"
             />
             {orientationGoals.length > 0 && (
-              <div className="space-y-1 max-h-28 overflow-y-auto">
-                {orientationGoals.slice(0, 4).map((g: any) => {
+              <div className="space-y-1.5 max-h-36 overflow-y-auto pr-0.5">
+                {orientationGoals.map((g: any) => {
                   const checked = selectedGoalIds.includes(g.id)
+                  const goalLabel = g.targetText || g.goalContent || "Mục tiêu SMART"
+                  const catMap: Record<string, string> = {
+                    HOC_TAP: "Học tập",
+                    DINH_HUONG: "Định hướng",
+                    KY_NANG_SO_THICH: "Kỹ năng",
+                    KY_NANG_CAM_XUC: "Kỹ năng & Cảm xúc",
+                    THOI_QUEN: "Thói quen",
+                    THOI_QUEN_SUC_KHOE: "Thói quen",
+                    PHAM_CHAT: "Phẩm chất"
+                  }
+                  const catLabel = g.category ? catMap[g.category] || g.category : ""
                   return (
                     <label
                       key={g.id}
-                      className="flex items-start gap-2 p-2 rounded-lg bg-slate-50 border border-slate-200/70 text-[11px] cursor-pointer"
+                      className={`flex items-start gap-2 p-2 rounded-lg border text-[11px] cursor-pointer transition-colors ${
+                        checked
+                          ? "bg-[#F0FDFA] border-teal-300"
+                          : "bg-[#F8FAFC] border-[#E2E8F0] hover:border-teal-200"
+                      }`}
                     >
                       <input
                         type="checkbox"
@@ -1019,11 +956,18 @@ export default function SklPsychReportViewer({
                               : [...prev, g.id]
                           )
                         }
-                        className="mt-0.5 rounded text-teal-600"
+                        className="mt-0.5 rounded text-[#008B85] focus:ring-[#008B85]"
                       />
-                      <span className="font-medium text-slate-700 line-clamp-1">
-                        {g.goalContent}
-                      </span>
+                      <div className="min-w-0 flex-1">
+                        {catLabel && (
+                          <span className="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] text-[10px] font-semibold text-[#00736E]">
+                            {catLabel}
+                          </span>
+                        )}
+                        <span className="font-medium text-slate-700 leading-snug">
+                          {goalLabel}
+                        </span>
+                      </div>
                     </label>
                   )
                 })}
@@ -1044,7 +988,7 @@ export default function SklPsychReportViewer({
             <button
               type="submit"
               disabled={saving}
-              className="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs transition cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-[#008B85] hover:bg-[#00736E] text-white font-semibold text-xs transition cursor-pointer"
             >
               Lưu liên kết Mục tiêu & Tự phản tư
             </button>
@@ -1064,13 +1008,13 @@ export default function SklPsychReportViewer({
                 "Đã gửi đề nghị Tư vấn 1:1 tới Thầy/Cô GVCN!"
               )
             }}
-            className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 flex flex-col justify-between"
+            className="bg-white rounded-2xl border border-[#E2E8F0] p-4 space-y-3 flex flex-col justify-between"
           >
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h4 className="text-xs font-extrabold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
-                  <UserCheck className="w-4 h-4 text-teal-800" />
-                  <span>Đề Nghị Tư Vấn 1:1 Cùng GVCN / CVHT</span>
+                <h4 className="text-xs font-bold text-[#003B3A] flex items-center gap-1.5">
+                  <UserCheck className="w-4 h-4 text-[#008B85]" />
+                  <span>Đề nghị Tư vấn 1:1 cùng GVCN / CVHT</span>
                 </h4>
                 {assessment.consultationRequested && (
                   <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
@@ -1102,7 +1046,7 @@ export default function SklPsychReportViewer({
             <button
               type="submit"
               disabled={saving}
-              className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-[#003B3A] hover:bg-[#00524F] text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               <span>Gửi đề nghị Tư vấn 1:1</span>
@@ -1185,8 +1129,7 @@ export default function SklPsychReportViewer({
               <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
                 Ngày hẹn tư vấn 1:1
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={scheduledDate}
                 onChange={e => setScheduledDate(e.target.value)}
                 className="w-full px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs"
@@ -1290,47 +1233,169 @@ export default function SklPsychReportViewer({
         </div>
       )}
 
-      {/* Kết quả tư vấn Hướng nghiệp chuyên sâu từ GV Tâm lý / Tổ TLHN */}
-      {testCode === "HOLLAND" &&
-        careerIntensiveGuidance &&
-        Array.isArray(careerIntensiveGuidance.sessions) &&
-        careerIntensiveGuidance.sessions.length > 0 && (
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 space-y-3 text-xs tabular-nums">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F1F5F9] pb-2.5">
-              <div>
-                <h4 className="text-sm font-bold text-[#003B3A]">
-                  Kết quả tư vấn Hướng nghiệp chuyên sâu (GV Tâm lý / Tổ TLHN)
-                </h4>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Đồng bộ trực tiếp từ Sổ theo dõi Hướng nghiệp chuyên sâu để Học sinh, GVCN và Gia đình cùng theo dõi.
-                </p>
-              </div>
-              <span className="text-xs font-semibold text-[#00736E]">
-                {careerIntensiveGuidance.sessionCount} buổi · {careerIntensiveGuidance.latestLevel}
-              </span>
-            </div>
-            <div className="space-y-2.5">
-              {careerIntensiveGuidance.sessions.map((s: any) => (
-                <div key={s.id} className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                    <span className="font-semibold text-[#003B3A]">
-                      {s.periodName} · {s.counselorName}
-                    </span>
-                    <span className="font-semibold text-emerald-700">{s.trackingLevel}</span>
-                  </div>
-                  <p className="text-slate-700 leading-relaxed whitespace-pre-line">
-                    {s.discussion || s.comment}
+      {/* Tiến trình tư vấn Hướng nghiệp chuyên sâu (GV Tâm lý / Tổ TLHN) */}
+      {testCode === "HOLLAND" && (() => {
+        const sessions: any[] = Array.isArray(careerIntensiveGuidance?.sessions)
+          ? careerIntensiveGuidance.sessions
+          : []
+        const sessionCount = careerIntensiveGuidance?.sessionCount ?? sessions.length
+        const latestLevel = careerIntensiveGuidance?.latestLevel || ""
+
+        const getLevelBadgeClasses = (level: string) => {
+          const v = (level || "").toLowerCase()
+          if (v.includes("tốt") || v.includes("tiến bộ") || v.includes("chốt") || v.includes("hoàn thành")) {
+            return "bg-emerald-50 text-emerald-700 border-emerald-200"
+          }
+          if (v.includes("lưu ý") || v.includes("chưa") || v.includes("khẩn") || v.includes("cần")) {
+            return "bg-rose-50 text-rose-700 border-rose-200"
+          }
+          return "bg-amber-50 text-amber-800 border-amber-200"
+        }
+
+        return (
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden tabular-nums">
+            <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <ClipboardList className="w-4 h-4 text-[#003B3A] shrink-0" />
+                <div>
+                  <h4 className="text-sm font-bold text-[#003B3A]">
+                    Tiến trình tư vấn Hướng nghiệp chuyên sâu
+                  </h4>
+                  <p className="text-[11px] text-slate-500">
+                    Đồng bộ trực tiếp từ Sổ theo dõi Hướng nghiệp chuyên sâu (GV Tâm lý / Tổ TLHN)
                   </p>
-                  {s.homework && (
-                    <div className="p-2.5 rounded-lg bg-amber-50/70 border border-amber-200/70 text-[11px] text-amber-900">
-                      <strong>Nhiệm vụ sau buổi tư vấn:</strong> {s.homework}
-                    </div>
-                  )}
                 </div>
-              ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[#F0FDFA] text-[#00736E] border border-teal-200">
+                  {sessionCount} buổi tư vấn
+                </span>
+                {latestLevel && sessionCount > 0 && (
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${getLevelBadgeClasses(
+                      latestLevel
+                    )}`}
+                  >
+                    {latestLevel}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="p-4 space-y-3">
+              {Array.isArray(careerIntensiveGuidance?.assignedCounselors) &&
+                careerIntensiveGuidance.assignedCounselors.length > 0 && (
+                  <div className="bg-[#F0FDFA] rounded-xl border border-teal-200 px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-bold text-[#003B3A] inline-flex items-center gap-1.5">
+                      <UserCheck className="w-3.5 h-3.5 text-[#008B85]" />
+                      <span>GV phụ trách hướng nghiệp:</span>
+                    </span>
+                    {careerIntensiveGuidance.assignedCounselors.map((c: any) => (
+                      <span
+                        key={c.teacherId}
+                        className="px-2 py-0.5 rounded-full bg-white text-[#00736E] border border-teal-200 font-semibold text-[11px]"
+                      >
+                        {c.teacherName}
+                        {c.teacherCode ? ` (${c.teacherCode})` : ""}
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+              {careerIntensiveGuidance?.notes && (
+                <div className="bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] p-3.5 text-xs">
+                  <div className="font-semibold text-[#003B3A] mb-1">
+                    Thông tin tiếp nhận ban đầu
+                  </div>
+                  <p className="text-slate-700 whitespace-pre-line leading-relaxed">
+                    {careerIntensiveGuidance.notes}
+                  </p>
+                </div>
+              )}
+
+              {sessions.length === 0 ? (
+                <div className="bg-[#F8FAFC] rounded-xl border border-dashed border-[#CBD5E1] p-6 text-center text-xs text-slate-500 leading-relaxed">
+                  Chưa có buổi tư vấn Hướng nghiệp chuyên sâu nào được ghi nhận. Khi GV Tâm lý / Tổ
+                  TLHN cập nhật buổi tư vấn, nội dung trao đổi và nhiệm vụ sau buổi tư vấn sẽ tự
+                  động hiển thị tại đây.
+                </div>
+              ) : (
+                sessions.map((s: any, idx: number, arr: any[]) => {
+                  const sessionNumber = arr.length - idx
+                  return (
+                    <div
+                      key={s.id}
+                      className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#F1F5F9]">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-md bg-[#003B3A] text-white text-[11px] font-bold tabular-nums">
+                            Buổi {sessionNumber}
+                          </span>
+                          {s.periodName && (
+                            <span className="text-xs font-bold text-slate-800">
+                              {s.periodName}
+                            </span>
+                          )}
+                          {s.createdAt && (
+                            <span className="text-[11px] text-slate-500 tabular-nums">
+                              • {new Date(s.createdAt).toLocaleDateString("vi-VN")}
+                            </span>
+                          )}
+                          {s.counselorName && (
+                            <span className="text-[11px] text-slate-500">
+                              • {s.counselorName}
+                            </span>
+                          )}
+                        </div>
+                        {s.trackingLevel && (
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${getLevelBadgeClasses(
+                              s.trackingLevel
+                            )}`}
+                          >
+                            {s.trackingLevel}
+                          </span>
+                        )}
+                      </div>
+
+                      {Array.isArray(s.tools) && s.tools.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-semibold text-slate-500">Công cụ:</span>
+                          {s.tools.map((tool: string) => (
+                            <span
+                              key={tool}
+                              className="px-2 py-0.5 rounded-md bg-teal-50 text-[#00736E] border border-teal-200 text-[11px] font-medium"
+                            >
+                              {tool}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="text-xs text-slate-700 whitespace-pre-line leading-relaxed">
+                        {s.discussion || s.comment}
+                      </div>
+
+                      {s.homework && (
+                        <div className="rounded-xl bg-amber-50/70 border border-amber-200/80 p-3 text-xs">
+                          <div className="font-bold text-amber-900 mb-1 flex items-center gap-1.5">
+                            <ClipboardList className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                            <span>Nhiệm vụ sau buổi tư vấn</span>
+                          </div>
+                          <p className="text-amber-950/90 whitespace-pre-line leading-relaxed">
+                            {s.homework}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })
+              )}
             </div>
           </div>
-        )}
+        )
+      })()}
 
       {/* Official Sky-Line Disclaimer Footer */}
       <div className="p-4 bg-slate-100/90 border border-slate-200 rounded-2xl text-xs text-slate-600 leading-relaxed flex items-start gap-2.5">

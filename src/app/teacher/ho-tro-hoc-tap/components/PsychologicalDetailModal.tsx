@@ -780,7 +780,7 @@ export function PsychologicalDetailModal({
                     value={newPhhsNote}
                     onChange={e => setNewPhhsNote(e.target.value)}
                     placeholder="Phản hồi từ phụ huynh khi trao đổi..."
-                    className="w-full bg-teal-50/50 border border-teal-200 rounded-xl p-2.5 text-xs font-medium text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500/20"
+                    className="w-full bg-teal-50/50 border border-teal-200 rounded-xl p-2.5 text-xs font-medium text-slate-800 outline-none focus:ring-2 focus:ring-teal-500/20"
                   />
                 </div>
               </div>

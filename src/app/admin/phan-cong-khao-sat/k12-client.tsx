@@ -4,7 +4,7 @@ import {
   UserCheck, GraduationCap, BookOpen, Layers, Search, Trash2,
   Mail, Edit2, Loader2, Filter, Calendar, UserPlus, CheckCircle2,
   AlertCircle, X, Plus, RefreshCw, Users, ExternalLink, ArrowUpRight, Sparkles, Check, RotateCcw,
-  Award, ShieldCheck, Zap, FileCheck2, School, Clock, Download
+  Award, ShieldCheck, Zap, FileCheck2, School, Clock, Download, Eye
 } from "lucide-react"
 import { EmailSendConfirmModal, EmailConfirmRecipient } from "@/components/EmailSendConfirmModal"
 import {
@@ -33,6 +33,18 @@ function getInitials(name?: string) {
   const parts = name.trim().split(/\s+/)
   if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase()
   return (parts[parts.length - 2].charAt(0) + parts[parts.length - 1].charAt(0)).toUpperCase()
+}
+
+function formatSurveyDateVi(isoDate?: string | null) {
+  if (!isoDate) return ""
+  const raw = String(isoDate).trim()
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [y, m, d] = raw.split("-")
+    return `${d}/${m}/${y}`
+  }
+  const dt = new Date(raw)
+  if (Number.isNaN(dt.getTime())) return raw
+  return `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}/${dt.getFullYear()}`
 }
 
 function Toast({ msg, type }: { msg: string; type: "ok" | "err" }) {
@@ -149,13 +161,33 @@ export function PhanCongK12Client({
   const [confirm, setConfirm] = useState<ConfirmState | null>(null)
 
   // ─── Year ───
-  const defaultYear = academicYears.find(y => !y.isOff) || academicYears[0]
-  const [yearId, setYearId] = useState(defaultYear?.id || "")
+  const defaultYear = academicYears.find(y => y.status === "ACTIVE" || !y.isOff) || academicYears[0]
+  const [yearId, setYearId] = useState(() => {
+    if (typeof window !== "undefined") {
+      const stored = localStorage.getItem("selectedAcademicYear")
+      if (stored && academicYears.some(y => y.id === stored)) return stored
+    }
+    return defaultYear?.id || ""
+  })
+  useEffect(() => {
+    const syncYear = () => {
+      const stored = localStorage.getItem("selectedAcademicYear")
+      if (stored && academicYears.some(y => y.id === stored)) {
+        setYearId(stored)
+      } else if (defaultYear?.id) {
+        setYearId(defaultYear.id)
+      }
+    }
+    window.addEventListener("academicYearChanged", syncYear)
+    return () => window.removeEventListener("academicYearChanged", syncYear)
+  }, [academicYears, defaultYear?.id])
 
   // ─── Chuẩn quy trình chất lượng Sky-Line: Chọn Danh sách Hệ S / Hệ I (riêng Chuyển hệ không tách Hệ S/I, áp dụng Quy chế Hệ I) ───
   const isTransferMode = mode === "transfer"
   const [activeK12Track, setActiveK12Track] = useState<K12TrackType>(isTransferMode ? "HE_I" : "HE_S")
   const [trackStudentCounts, setTrackStudentCounts] = useState<{ heS: number; heI: number }>({ heS: 0, heI: 0 })
+  const [hideAssignmentHistory, setHideAssignmentHistory] = useState(true)
+  const [showEmptySessions, setShowEmptySessions] = useState(false)
 
   // ─── Grades ───
   const [activeGrades, setActiveGrades] = useState<string[]>(grades)
@@ -232,9 +264,13 @@ export function PhanCongK12Client({
   const [asLoading, setAsLoading] = useState(false)
   const [asPeriodId, setAsPeriodId] = useState("")
   const [asBatchId, setAsBatchId] = useState("")
-  const [asMonthFilter, setAsMonthFilter] = useState(() => getCurrentMonthYearKey())
+  const [asMonthFilter, setAsMonthFilter] = useState("all")
   const [asFilterBatchId, setAsFilterBatchId] = useState("")
   const [asSessionId, setAsSessionId] = useState("")
+  const [asSurveyDate, setAsSurveyDate] = useState("")
+  const [asSurveyStartTime, setAsSurveyStartTime] = useState("")
+  const [asSurveyEndTime, setAsSurveyEndTime] = useState("")
+  const [asSurveyTimeNote, setAsSurveyTimeNote] = useState("")
   const [asNotifyingId, setAsNotifyingId] = useState<string | null>(null)
   const [asNotifyingAll, setAsNotifyingAll] = useState(false)
 
@@ -449,11 +485,9 @@ export function PhanCongK12Client({
   const [teacherQuickSearch, setTeacherQuickSearch] = useState("")
   const [assignTableSearch, setAssignTableSearch] = useState("")
 
-  // ─── Auto-set period ───
+  // ─── Chỉ reset period nếu kỳ đang chọn không còn trong danh sách (mặc định để trống, không tự chọn sẵn kỳ đầu tiên) ───
   useEffect(() => {
-    if (visiblePeriods.length > 0 && (!asPeriodId || !visiblePeriods.some(p => p.id === asPeriodId))) {
-      setAsPeriodId(visiblePeriods[0].id)
-    } else if (visiblePeriods.length === 0 && asPeriodId) {
+    if (asPeriodId && !visiblePeriods.some(p => p.id === asPeriodId)) {
       setAsPeriodId("")
     }
   }, [visiblePeriods, asPeriodId])
@@ -579,6 +613,17 @@ export function PhanCongK12Client({
     setAsBatchId(targetBatchId)
     setAsFilterBatchId(targetBatchId || "all")
 
+    // Tự động nạp Ngày & Thời gian khảo sát từ Phiên / Lịch ca thi
+    if (sess.sessionDate) {
+      const dt = new Date(sess.sessionDate)
+      if (!Number.isNaN(dt.getTime())) {
+        setAsSurveyDate(dt.toISOString().slice(0, 10))
+      }
+    }
+    if (sess.startTime) setAsSurveyStartTime(String(sess.startTime).slice(0, 5))
+    if (sess.endTime) setAsSurveyEndTime(String(sess.endTime).slice(0, 5))
+    if (sess.room) setAsSurveyTimeNote(`Phòng ${sess.room}`)
+
     // Tự động chọn Khối & Hệ của học sinh trong phiên
     const sessionStudents = (sess.studentSessions || []).map((ss: any) => ss.student).filter(Boolean)
     if (sessionStudents.length > 0) {
@@ -647,13 +692,28 @@ export function PhanCongK12Client({
     targetAssignments.forEach(a => {
       const key = `${a.userId}_${a.batchId || "null"}`
       if (!groups[key]) {
-        groups[key] = { ...a, ids: [a.id], subjects: a.subject ? [a.subject.name] : [], subjectIds: a.subjectId ? [a.subjectId] : [], grades: [a.grade], educationSystems: [a.educationSystem] }
+        groups[key] = {
+          ...a,
+          ids: [a.id],
+          subjects: a.subject ? [a.subject.name] : [],
+          subjectIds: a.subjectId ? [a.subjectId] : [],
+          grades: [a.grade],
+          educationSystems: [a.educationSystem],
+          surveyDate: a.surveyDate || "",
+          surveyStartTime: a.surveyStartTime || "",
+          surveyEndTime: a.surveyEndTime || "",
+          surveyTimeNote: a.surveyTimeNote || ""
+        }
       } else {
         groups[key].ids.push(a.id)
         if (a.subject && !groups[key].subjects.includes(a.subject.name)) groups[key].subjects.push(a.subject.name)
         if (a.subjectId && !groups[key].subjectIds.includes(a.subjectId)) groups[key].subjectIds.push(a.subjectId)
         if (!groups[key].grades.includes(a.grade)) groups[key].grades.push(a.grade)
         if (!groups[key].educationSystems.includes(a.educationSystem)) groups[key].educationSystems.push(a.educationSystem)
+        if (!groups[key].surveyDate && a.surveyDate) groups[key].surveyDate = a.surveyDate
+        if (!groups[key].surveyStartTime && a.surveyStartTime) groups[key].surveyStartTime = a.surveyStartTime
+        if (!groups[key].surveyEndTime && a.surveyEndTime) groups[key].surveyEndTime = a.surveyEndTime
+        if (!groups[key].surveyTimeNote && a.surveyTimeNote) groups[key].surveyTimeNote = a.surveyTimeNote
       }
     })
     const values = Object.values(groups)
@@ -691,6 +751,12 @@ export function PhanCongK12Client({
     if (!asPeriodId || !asTeacherId || !asSelSubjects.length || !asSelGrades.length || !asSelSystems.length) {
       return notify("Vui lòng chọn đầy đủ Kỳ, GV, Môn, Khối và Hệ học", "err")
     }
+    if (!asSurveyDate.trim() || !asSurveyStartTime.trim() || !asSurveyEndTime.trim()) {
+      return notify("Vui lòng chọn bắt buộc Ngày khảo sát và Thời gian khảo sát (Từ giờ – Đến giờ) trước khi xác nhận phân công", "err")
+    }
+    if (asSurveyEndTime <= asSurveyStartTime) {
+      return notify("Giờ kết thúc (Đến giờ) phải lớn hơn Giờ bắt đầu (Từ giờ)", "err")
+    }
     setAsSubmitting(true)
     try {
       const payloads: any[] = []
@@ -709,6 +775,10 @@ export function PhanCongK12Client({
           periodId: asPeriodId,
           batchId: asBatchId || null,
           sessionId: asSessionId || null,
+          surveyDate: asSurveyDate || null,
+          surveyStartTime: asSurveyStartTime || null,
+          surveyEndTime: asSurveyEndTime || null,
+          surveyTimeNote: asSurveyTimeNote.trim() || null,
           assignments: payloads
         })
       })
@@ -843,6 +913,10 @@ export function PhanCongK12Client({
     setAsSelSubjects(a.subjectIds || [])
     setAsSelGrades(a.grades || [])
     setAsSelSystems(a.educationSystems)
+    setAsSurveyDate(a.surveyDate || "")
+    setAsSurveyStartTime(a.surveyStartTime || "")
+    setAsSurveyEndTime(a.surveyEndTime || "")
+    setAsSurveyTimeNote(a.surveyTimeNote || "")
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
@@ -998,8 +1072,8 @@ export function PhanCongK12Client({
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-xs sm:text-sm font-bold text-[#003B3A]">
                   {mode === "transfer"
-                    ? "Ngữ cảnh Kỳ, Đợt & Phiên / Lịch ca thi Chuyển hệ"
-                    : "Ngữ cảnh Kỳ, Đợt & Phiên / Lịch ca thi K-12"}
+                    ? "Chọn Kỳ, Đợt & Ca khảo sát Chuyển hệ"
+                    : "Chọn Kỳ, Đợt & Ca khảo sát Phổ thông K-12"}
                 </h2>
                 {asPeriodId && (
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#00A19A]/15 text-[#005854] border border-[#00A19A]/25">
@@ -1237,12 +1311,12 @@ export function PhanCongK12Client({
               </Field>
             </div>
 
-            {/* Đợt khảo sát trong kỳ (trực quan, mặc định Toàn kỳ — không ép chọn sẵn 1 đợt) */}
+            {/* Đợt khảo sát trong kỳ (mặc định để trống, người dùng chủ động chọn đợt hoặc chọn Toàn kỳ) */}
             <div className="lg:col-span-4">
               <Field label={`Đợt khảo sát trong kỳ${asSelPeriod?.batches?.length ? ` (${asSelPeriod.batches.length} đợt)` : ""}`}>
                 {!asPeriodId ? (
                   <div className="h-[42px] px-4 rounded-xl bg-slate-50 border border-dashed border-slate-200 flex items-center text-xs text-slate-400">
-                    Vui lòng chọn Kỳ khảo sát trước
+                    -- Chọn đợt khảo sát --
                   </div>
                 ) : (
                   <div className="relative flex items-center gap-1.5">
@@ -1262,7 +1336,7 @@ export function PhanCongK12Client({
                         <option value="">
                           {asSelSession
                             ? `Đang lọc theo Phiên: ${asSelSession.name}`
-                            : "-- Tất cả đợt trong kỳ (Toàn kỳ) --"}
+                            : "-- Chọn đợt khảo sát --"}
                         </option>
                         {[...(asSelPeriod?.batches || [])]
                           .filter((b: any) => !asMonthFilter || asMonthFilter === "all" || getBatchMonthYearKey(b) === asMonthFilter || b.id === asBatchId)
@@ -1286,7 +1360,7 @@ export function PhanCongK12Client({
                           setAsBatchId("")
                           setAsFilterBatchId("all")
                         }}
-                        title="Bỏ lọc đợt, xem tất cả đợt trong kỳ"
+                        title="Xóa chọn đợt khảo sát"
                         className="h-[42px] px-2.5 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-500 hover:text-rose-600 border border-slate-200 hover:border-rose-200 text-xs font-bold transition-colors cursor-pointer shrink-0"
                       >
                         ✕
@@ -1341,30 +1415,50 @@ export function PhanCongK12Client({
           </div>
           </div>
 
-          {/* Thanh chọn nhanh Phiên / Lịch ca thi đang mở */}
-          {visibleSessions.length > 0 && (
+          {/* Thanh chọn nhanh Phiên / Lịch ca thi đang mở (mặc định chỉ hiện phiên có HS) */}
+          {visibleSessions.length > 0 && (() => {
+            const sessionsWithCounts = visibleSessions.map((s: any) => ({
+              s,
+              stCount: (s.studentSessions || [])
+                .map((ss: any) => ss.student)
+                .filter((st: any) => st && (isTransferMode || getStudentK12Track(st) === activeK12Track)).length,
+            }))
+            const nonEmptySessions = sessionsWithCounts.filter((x) => x.stCount > 0 || asSessionId === x.s.id)
+            const emptyCount = sessionsWithCounts.length - nonEmptySessions.length
+            const displayedSessions = showEmptySessions || nonEmptySessions.length === 0 ? sessionsWithCounts : nonEmptySessions
+            return (
             <div className="p-3 bg-gradient-to-r from-teal-50/60 via-slate-50/80 to-white rounded-xl border border-teal-200/70 space-y-2 tabular-nums">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-[#003B3A]">
                   <Clock className="w-3.5 h-3.5 text-[#00736E]" />
-                  <span>Chọn nhanh Phiên / Lịch ca thi ({visibleSessions.length} phiên đang mở · {isTransferMode ? "Chuyển hệ" : activeK12Track === "HE_I" ? "Hệ I" : "Hệ S"}):</span>
+                  <span>
+                    Chọn nhanh Ca khảo sát ({nonEmptySessions.length} ca có HS · {isTransferMode ? "Chuyển hệ" : activeK12Track === "HE_I" ? "Hệ I" : "Hệ S"}):
+                  </span>
                 </div>
-                {asSessionId && (
-                  <button
-                    type="button"
-                    onClick={() => handleSelectSession("")}
-                    className="text-[11px] font-bold text-slate-500 hover:text-rose-600 underline cursor-pointer"
-                  >
-                    Bỏ chọn phiên (Xem theo Đợt khảo sát)
-                  </button>
-                )}
+                <div className="flex items-center gap-3">
+                  {emptyCount > 0 && nonEmptySessions.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowEmptySessions((prev) => !prev)}
+                      className="text-[11px] font-semibold text-slate-500 hover:text-[#00736E] cursor-pointer"
+                    >
+                      {showEmptySessions ? "Ẩn ca trống (0 HS)" : `Hiện thêm ${emptyCount} ca trống`}
+                    </button>
+                  )}
+                  {asSessionId && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectSession("")}
+                      className="text-[11px] font-bold text-slate-500 hover:text-rose-600 underline cursor-pointer"
+                    >
+                      Bỏ chọn ca
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="flex flex-wrap gap-2">
-                {visibleSessions.map((s: any) => {
+                {displayedSessions.map(({ s, stCount }) => {
                   const isSel = asSessionId === s.id
-                  const stCount = (s.studentSessions || [])
-                    .map((ss: any) => ss.student)
-                    .filter((st: any) => st && (isTransferMode || getStudentK12Track(st) === activeK12Track)).length
                   const dStr = s.sessionDate ? new Date(s.sessionDate).toLocaleDateString("vi-VN") : ""
                   const cCode = s.campus?.campusCode || s.campus?.campusName || ""
                   const exCount = (s.examiners?.length || 0) + (s.batch?.InputAssessmentTeacherAssignment?.length ? 1 : 0)
@@ -1415,7 +1509,8 @@ export function PhanCongK12Client({
                 })}
               </div>
             </div>
-          )}
+            )
+          })()}
 
           {/* Bảng hợp nhất: Hồ sơ Kết quả Học tập & Quy chế Tuyển sinh — Tất cả HS để chọn Phân công */}
           {asPeriodId && (() => {
@@ -1444,7 +1539,7 @@ export function PhanCongK12Client({
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="border-l-4 border-[#003B3A] pl-2.5 flex items-center gap-2">
                       <h3 className="text-xs sm:text-sm font-bold text-[#003B3A]">
-                        Hồ sơ Kết quả Học tập &amp; Quy chế Tuyển sinh
+                        Danh sách học sinh đủ điều kiện phân công
                       </h3>
                       <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#F0FDFA] text-[#005854] border border-teal-200">
                         {allScopeStudents.length} HS
@@ -1841,10 +1936,9 @@ export function PhanCongK12Client({
               </div>
 
               {(asDeptId || teacherQuickSearch.trim()) && filteredTeachers.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto p-2 bg-slate-50/80 rounded-xl border border-slate-200/60 custom-scrollbar">
+                <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2 bg-slate-50/80 rounded-xl border border-slate-200/60 custom-scrollbar">
                   {filteredTeachers.map(t => {
                     const isSelected = asTeacherId === t.userId
-                    const assignCount = assignments.filter(a => a.userId === t.userId && (!asBatchId || a.batchId === asBatchId)).length
                     return (
                       <button
                         key={t.userId}
@@ -1857,13 +1951,6 @@ export function PhanCongK12Client({
                         }`}
                       >
                         <span>{t.teacherName}</span>
-                        {assignCount > 0 && (
-                          <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-                            isSelected ? "bg-white/25 text-white" : "bg-teal-50 text-[#00736E]"
-                          }`}>
-                            {assignCount}
-                          </span>
-                        )}
                       </button>
                     )
                   })}
@@ -1871,230 +1958,46 @@ export function PhanCongK12Client({
               )}
             </div>
 
-            {/* Hiển thị phân công hiện tại của giáo viên */}
+            {/* Thông tin ngắn gọn GV đang chọn (không hiển thị lược sử phân công cũ gây rối) */}
             {!asTeacherId ? (
-              <div className="flex-1 flex flex-col items-center justify-center p-6 bg-slate-50/60 border border-dashed border-slate-200 rounded-xl text-center">
-                <div className="w-11 h-11 rounded-2xl bg-teal-50 border border-teal-100 text-[#00736E] flex items-center justify-center mb-2.5">
+              <div className="flex-1 flex flex-col items-center justify-center p-5 bg-slate-50/60 border border-dashed border-slate-200 rounded-xl text-center">
+                <div className="w-10 h-10 rounded-2xl bg-teal-50 border border-teal-100 text-[#00736E] flex items-center justify-center mb-2">
                   <UserCheck className="w-5 h-5" />
                 </div>
                 <p className="text-xs font-bold text-slate-700">Chưa chọn Giáo viên phụ trách</p>
                 <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
-                  Chọn Tổ chuyên môn và Giáo viên ở trên để xem hồ sơ phân công hiện tại hoặc giao môn khảo sát mới.
+                  Chọn Tổ chuyên môn và Giáo viên ở trên để gán phạm vi khảo sát ở khung bên phải.
                 </p>
               </div>
             ) : (() => {
-              const allTeacherAssigns = assignments.filter(a => a.userId === asTeacherId)
-              const batchTeacherAssigns = asBatchId ? allTeacherAssigns.filter(a => a.batchId === asBatchId) : allTeacherAssigns
-              const isFilteringByBatch = asBatchId && teacherAssignBatchMode === "current"
-              const displayedAssigns = isFilteringByBatch ? batchTeacherAssigns : allTeacherAssigns
-
-              // Gom nhóm theo Môn học
-              const map = new Map<string, { subjectId: string; subjectName: string; items: any[] }>()
-              displayedAssigns.forEach(a => {
-                const sId = a.subjectId || a.subject?.id || "unknown"
-                const sName = a.subject?.name || "Môn khác"
-                if (!map.has(sId)) {
-                  map.set(sId, { subjectId: sId, subjectName: sName, items: [] })
-                }
-                map.get(sId)!.items.push(a)
-              })
-
-              // Sắp xếp các mục trong từng môn theo Khối và Hệ
-              map.forEach(group => {
-                group.items.sort((x, y) => {
-                  const gX = parseInt(String(x.grade).replace(/\D/g, "")) || 0
-                  const gY = parseInt(String(y.grade).replace(/\D/g, "")) || 0
-                  if (gX !== gY) return gX - gY
-                  return String(x.educationSystem || "").localeCompare(String(y.educationSystem || ""))
-                })
-              })
-
-              const subjectGroups = Array.from(map.values())
               const currentTeacher = teachers.find(t => t.userId === asTeacherId)
-
               return (
-                <div className="p-4 bg-teal-50/25 border border-teal-200/60 rounded-xl space-y-3 flex-1 flex flex-col">
-                  {/* Header */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-teal-200/50 pb-2.5">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-xl bg-[#00736E] text-white flex items-center justify-center text-xs font-bold shadow-2xs">
-                        {getInitials(currentTeacher?.teacherName)}
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-1.5">
-                          <span className="text-xs font-bold text-[#003B3A]">{currentTeacher?.teacherName || "Giáo viên"}</span>
-                          <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-[#00736E]/15 text-[#005854]">
-                            {displayedAssigns.length} nhiệm vụ
-                          </span>
-                        </div>
-                        <span className="text-[11px] text-slate-500 font-normal">
-                          Phân công hiện tại của GV {subjectGroups.length > 0 && `• ${subjectGroups.length} môn`}
-                        </span>
-                      </div>
+                <div className="p-4 bg-[#F0FDFA]/60 border border-[#CCFBF1] rounded-xl flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-[#003B3A] text-white flex items-center justify-center text-xs font-bold shadow-2xs shrink-0">
+                      {getInitials(currentTeacher?.teacherName)}
                     </div>
-
-                    {/* Quick Actions */}
-                    {displayedAssigns.length > 0 && (
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => loadAssignToForm(displayedAssigns)}
-                          title="Nạp phân công lên form phạm vi bên phải"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-[#005854] bg-white hover:bg-teal-50 border border-teal-200 rounded-lg transition-colors cursor-pointer shadow-2xs"
-                        >
-                          <ArrowUpRight className="w-3 h-3 text-[#00736E]" />
-                          <span>Nạp tất cả</span>
-                        </button>
-                        {canDelete && (
-                          <button
-                            type="button"
-                            onClick={() => confirmDeleteAssigns(
-                              displayedAssigns.map(a => a.id),
-                              isFilteringByBatch 
-                                ? `toàn bộ ${displayedAssigns.length} phân công của GV trong đợt này` 
-                                : `toàn bộ ${displayedAssigns.length} phân công của GV trong kỳ khảo sát`
-                            )}
-                            title="Xóa tất cả phân công đang hiển thị của giáo viên này"
-                            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-rose-600 bg-white hover:bg-rose-50 border border-rose-200/70 rounded-lg transition-colors cursor-pointer shadow-2xs"
-                          >
-                            <Trash2 className="w-3 h-3 text-rose-500" />
-                            <span>Xóa hết</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-[#003B3A] truncate">
+                        {currentTeacher?.teacherName || "Giáo viên"}
+                      </p>
+                      <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                        {[
+                          currentTeacher?.departmentRel?.name,
+                          currentTeacher?.campus?.campusCode || currentTeacher?.campus?.campusName,
+                          currentTeacher?.email || currentTeacher?.user?.email,
+                        ].filter(Boolean).join(" · ") || "Sẵn sàng nhận phân công khảo sát"}
+                      </p>
+                    </div>
                   </div>
-
-                  {/* Batch Filter Switch */}
-                  {asBatchId && (
-                    <div className="flex items-center gap-1 p-1 bg-slate-200/60 rounded-xl text-xs font-semibold">
-                      <button
-                        type="button"
-                        onClick={() => setTeacherAssignBatchMode("current")}
-                        className={`flex-1 py-1.5 px-2 rounded-lg transition-all text-center cursor-pointer ${
-                          teacherAssignBatchMode === "current"
-                            ? "bg-white text-[#003B3A] shadow-2xs font-bold"
-                            : "text-slate-600 hover:text-slate-800"
-                        }`}
-                      >
-                        Đợt đang chọn ({batchTeacherAssigns.length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setTeacherAssignBatchMode("all")}
-                        className={`flex-1 py-1.5 px-2 rounded-lg transition-all text-center cursor-pointer ${
-                          teacherAssignBatchMode === "all"
-                            ? "bg-white text-[#003B3A] shadow-2xs font-bold"
-                            : "text-slate-600 hover:text-slate-800"
-                        }`}
-                      >
-                        Tất cả đợt của kỳ ({allTeacherAssigns.length})
-                      </button>
-                    </div>
-                  )}
-
-                  {/* Danh sách phân công gom theo Môn */}
-                  {displayedAssigns.length === 0 ? (
-                    <div className="py-6 text-center bg-white rounded-xl border border-dashed border-slate-200 p-3 flex-1 flex flex-col items-center justify-center">
-                      {isFilteringByBatch && allTeacherAssigns.length > 0 ? (
-                        <div className="space-y-1.5">
-                          <p className="text-xs text-slate-600 font-medium">Chưa có phân công nào trong đợt này.</p>
-                          <p className="text-xs text-amber-600 font-medium">
-                            Giáo viên đang có {allTeacherAssigns.length} phân công ở các đợt khác của kỳ này.
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => setTeacherAssignBatchMode("all")}
-                            className="text-xs font-bold text-[#00736E] hover:underline cursor-pointer"
-                          >
-                            Xem tất cả đợt ({allTeacherAssigns.length}) &rarr;
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="text-xs text-slate-400 font-normal">
-                          Giáo viên chưa được giao môn khảo sát nào trong kỳ này. Hãy chọn phạm vi ở khung bên phải (Mục 2).
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="max-h-60 overflow-y-auto space-y-2 pr-1 custom-scrollbar flex-1">
-                      {subjectGroups.map(group => (
-                        <div
-                          key={group.subjectId}
-                          className="bg-white rounded-xl border border-slate-200/80 p-2.5 space-y-1.5 shadow-2xs"
-                        >
-                          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="w-2 h-2 rounded-full bg-[#00A19A] flex-shrink-0"></span>
-                              <span className="font-bold text-xs text-[#003B3A] truncate" title={group.subjectName}>
-                                {group.subjectName}
-                              </span>
-                              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-teal-50 text-[#00736E] border border-teal-200/60 flex-shrink-0">
-                                {group.items.length}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1 flex-shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => loadAssignToForm(group.items)}
-                                title={`Nạp môn ${group.subjectName} lên form`}
-                                className="inline-flex items-center gap-0.5 px-2 py-0.5 text-[11px] font-bold text-[#00736E] bg-teal-50 hover:bg-teal-100 rounded-md transition-colors cursor-pointer"
-                              >
-                                <ArrowUpRight className="w-3 h-3 text-[#00736E]" />
-                                <span>Nạp</span>
-                              </button>
-                              {canDelete && (
-                                <button
-                                  type="button"
-                                  onClick={() => confirmDeleteAssigns(
-                                    group.items.map((i: any) => i.id),
-                                    `tất cả phân công môn "${group.subjectName}" của GV`
-                                  )}
-                                  title={`Xóa tất cả phân công môn ${group.subjectName}`}
-                                  className="p-1 text-slate-300 hover:text-rose-600 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                </button>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Chips danh sách khối và hệ */}
-                          <div className="flex flex-wrap gap-1">
-                            {group.items.map((item: any) => (
-                              <div
-                                key={item.id}
-                                className="group/chip inline-flex items-center gap-1.5 pl-2 pr-1 py-0.5 bg-slate-50 border border-slate-200/70 rounded-lg text-xs text-slate-700 transition-all"
-                              >
-                                <span className="font-semibold text-slate-800">Khối {item.grade}</span>
-                                <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase border ${getSystemBadgeStyle(item.educationSystem)}`}>
-                                  {item.educationSystem}
-                                </span>
-                                {(!isFilteringByBatch || !asBatchId) && item.batch?.name && (
-                                  <span className="text-[10px] text-slate-400 max-w-[80px] truncate" title={item.batch.name}>
-                                    • {item.batch.name}
-                                  </span>
-                                )}
-                                {canDelete && (
-                                  <button
-                                    type="button"
-                                    onClick={() => confirmDeleteAssigns(
-                                      [item.id],
-                                      `phân công ${group.subjectName} - Khối ${item.grade} (${item.educationSystem})`
-                                    )}
-                                    title="Xóa phân công này"
-                                    className="p-0.5 text-slate-300 hover:text-rose-500 rounded transition-colors cursor-pointer"
-                                  >
-                                    <X className="w-3 h-3" />
-                                  </button>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setAsTeacherId("")}
+                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 bg-white border border-slate-200 hover:text-rose-600 hover:border-rose-200 transition-colors cursor-pointer shrink-0"
+                    title="Bỏ chọn giáo viên"
+                  >
+                    Đổi GV
+                  </button>
                 </div>
               )
             })()}
@@ -2275,6 +2178,103 @@ export function PhanCongK12Client({
                   </div>
                 </div>
               </div>
+
+              {/* 3. Thời gian khảo sát & Ngày tháng năm (Bắt buộc) */}
+              <div className={`p-4 rounded-xl border space-y-3 tabular-nums transition-colors ${!asSurveyDate || !asSurveyStartTime || !asSurveyEndTime ? "bg-[#FFFBEB]/60 border-amber-300/80" : "bg-[#F8FAFC] border-[#E2E8F0]"}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-[#003B3A] flex items-center gap-1.5">
+                    <Clock className="w-4 h-4 text-[#00736E]" />
+                    <span>Thời gian khảo sát &amp; Ngày thực hiện <span className="text-rose-500">*</span></span>
+                  </label>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAsSurveyStartTime("08:00")
+                        setAsSurveyEndTime("11:30")
+                      }}
+                      className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white border border-slate-200 text-slate-600 hover:border-[#00736E] hover:text-[#003B3A] transition-colors cursor-pointer"
+                    >
+                      Sáng (08:00 – 11:30)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAsSurveyStartTime("13:00")
+                        setAsSurveyEndTime("17:00")
+                      }}
+                      className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-white border border-slate-200 text-slate-600 hover:border-[#00736E] hover:text-[#003B3A] transition-colors cursor-pointer"
+                    >
+                      Chiều (13:00 – 17:00)
+                    </button>
+                    {(asSurveyDate || asSurveyStartTime || asSurveyEndTime || asSurveyTimeNote) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAsSurveyDate("")
+                          setAsSurveyStartTime("")
+                          setAsSurveyEndTime("")
+                          setAsSurveyTimeNote("")
+                        }}
+                        className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                      >
+                        Xóa lịch
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                  <div className="sm:col-span-4">
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Ngày khảo sát (Ngày/Tháng/Năm) <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="date"
+                      required
+                      value={asSurveyDate}
+                      onChange={e => setAsSurveyDate(e.target.value)}
+                      className="w-full bg-white border border-slate-200/90 rounded-xl px-3 py-2 text-xs font-semibold text-[#003B3A] outline-none focus:border-[#00736E] focus:ring-2 focus:ring-teal-500/20"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Từ giờ <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="time"
+                      required
+                      value={asSurveyStartTime}
+                      onChange={e => setAsSurveyStartTime(e.target.value)}
+                      className="w-full bg-white border border-slate-200/90 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#003B3A] outline-none focus:border-[#00736E] focus:ring-2 focus:ring-teal-500/20"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Đến giờ <span className="text-rose-500">*</span>
+                    </label>
+                    <input
+                      type="time"
+                      required
+                      value={asSurveyEndTime}
+                      onChange={e => setAsSurveyEndTime(e.target.value)}
+                      className="w-full bg-white border border-slate-200/90 rounded-xl px-2.5 py-2 text-xs font-semibold text-[#003B3A] outline-none focus:border-[#00736E] focus:ring-2 focus:ring-teal-500/20"
+                    />
+                  </div>
+                  <div className="sm:col-span-4">
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                      Phòng / Ghi chú ca
+                    </label>
+                    <input
+                      type="text"
+                      value={asSurveyTimeNote}
+                      onChange={e => setAsSurveyTimeNote(e.target.value)}
+                      placeholder="VD: Phòng 201 · Ca sáng..."
+                      className="w-full bg-white border border-slate-200/90 rounded-xl px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-[#00736E] focus:ring-2 focus:ring-teal-500/20 placeholder:text-slate-400"
+                    />
+                  </div>
+                </div>
+              </div>
             </div>
 
             {/* Integrated Action Footer inside Right Card */}
@@ -2327,43 +2327,56 @@ export function PhanCongK12Client({
 
           {asPeriodId && (
             <div className="flex flex-wrap items-center gap-2.5">
-              {/* Tìm nhanh trong bảng phân công */}
-              <div className="relative min-w-[200px]">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={assignTableSearch}
-                  onChange={e => setAssignTableSearch(e.target.value)}
-                  placeholder="Tìm GV, môn học, khối..."
-                  className="w-full bg-white border border-slate-200/80 rounded-xl pl-8 pr-7 py-1.5 text-xs text-slate-700 outline-none focus:border-[#00736E] transition-colors shadow-2xs"
-                />
-                {assignTableSearch && (
-                  <button
-                    type="button"
-                    onClick={() => setAssignTableSearch("")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
+              {!hideAssignmentHistory && (
+                <>
+                  {/* Tìm nhanh trong bảng phân công */}
+                  <div className="relative min-w-[200px]">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={assignTableSearch}
+                      onChange={e => setAssignTableSearch(e.target.value)}
+                      placeholder="Tìm GV, môn học, khối..."
+                      className="w-full bg-white border border-slate-200/80 rounded-xl pl-8 pr-7 py-1.5 text-xs text-slate-700 outline-none focus:border-[#00736E] transition-colors shadow-2xs"
+                    />
+                    {assignTableSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setAssignTableSearch("")}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
 
-              <div className="flex items-center gap-1.5">
-                <Filter className="w-3.5 h-3.5 text-[#00736E]" />
-                <span className="text-xs text-slate-600 font-semibold">Đợt:</span>
-                <select
-                  value={asFilterBatchId || "all"}
-                  onChange={e => setAsFilterBatchId(e.target.value)}
-                  className="bg-white border border-slate-200/80 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#00736E] transition-colors shadow-2xs cursor-pointer min-w-[160px]"
-                >
-                  <option value="all">-- Tất cả các đợt của kỳ --</option>
-                  {asSelPeriod?.batches?.map((b: any) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name} {b.id === latestBatch?.id ? "(Mới nhất)" : ""}
-                    </option>
-                  ))}
-                </select>
-              </div>
+                  <div className="flex items-center gap-1.5">
+                    <Filter className="w-3.5 h-3.5 text-[#00736E]" />
+                    <span className="text-xs text-slate-600 font-semibold">Đợt:</span>
+                    <select
+                      value={asFilterBatchId || "all"}
+                      onChange={e => setAsFilterBatchId(e.target.value)}
+                      className="bg-white border border-slate-200/80 rounded-xl px-3 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-[#00736E] transition-colors shadow-2xs cursor-pointer min-w-[160px]"
+                    >
+                      <option value="all">-- Tất cả các đợt của kỳ --</option>
+                      {asSelPeriod?.batches?.map((b: any) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name} {b.id === latestBatch?.id ? "(Mới nhất)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setHideAssignmentHistory((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-xl border border-[#CBD5E1] bg-white hover:bg-slate-50 text-[#003B3A] cursor-pointer"
+              >
+                <Eye className="w-3.5 h-3.5 text-[#00736E]" />
+                <span>{hideAssignmentHistory ? "Hiện danh sách đã phân công" : "Thu gọn lịch sử"}</span>
+              </button>
 
               {(asFilterBatchId || groupedAssignments.length > 0) && (
                 <button
@@ -2381,7 +2394,7 @@ export function PhanCongK12Client({
           )}
         </div>
 
-        {!asPeriodId ? (
+        {hideAssignmentHistory ? null : !asPeriodId ? (
           <div className="flex flex-col items-center justify-center py-14 text-center">
             <div className="w-12 h-12 rounded-2xl bg-teal-50 border border-teal-100 flex items-center justify-center mb-3">
               <Calendar className="w-6 h-6 text-[#00736E]" />
@@ -2402,8 +2415,9 @@ export function PhanCongK12Client({
                   <th className="px-4 py-3 font-bold text-[11px]">Giáo viên phụ trách</th>
                   <th className="px-4 py-3 font-bold text-[11px]">Môn khảo sát</th>
                   <th className="px-4 py-3 font-bold text-[11px]">Khối lớp</th>
-                  <th className="px-4 py-3 font-bold text-[11px]">Hệ đào tạo</th>
-                  <th className="px-4 py-3 font-bold text-[11px] text-center">Học sinh</th>
+                  <th className="px-4 py-3 font-semibold text-[11px] text-teal-100">Hệ đào tạo</th>
+                  <th className="px-4 py-3 font-semibold text-[11px] text-[#5EEAD4]">Thời gian khảo sát</th>
+                  <th className="px-4 py-3 font-semibold text-[11px] text-teal-100 text-center">Học sinh</th>
                   <th className="px-4 py-3 font-bold text-[11px] text-right">Thao tác</th>
                 </tr>
               </thead>
@@ -2456,6 +2470,33 @@ export function PhanCongK12Client({
                             </span>
                           ))}
                         </div>
+                      </td>
+                      <td className="px-4 py-3 tabular-nums">
+                        {a.surveyDate || a.surveyStartTime || a.surveyEndTime || a.surveyTimeNote ? (
+                          <div className="space-y-0.5 text-[11px]">
+                            {a.surveyDate && (
+                              <div className="font-semibold text-[#003B3A] flex items-center gap-1">
+                                <Calendar className="w-3 h-3 text-[#00736E] shrink-0" />
+                                <span>{formatSurveyDateVi(a.surveyDate)}</span>
+                              </div>
+                            )}
+                            {(a.surveyStartTime || a.surveyEndTime) && (
+                              <div className="font-medium text-[#00736E] flex items-center gap-1">
+                                <Clock className="w-3 h-3 shrink-0" />
+                                <span>
+                                  {a.surveyStartTime && a.surveyEndTime
+                                    ? `${a.surveyStartTime} – ${a.surveyEndTime}`
+                                    : a.surveyStartTime || a.surveyEndTime}
+                                </span>
+                              </div>
+                            )}
+                            {a.surveyTimeNote && (
+                              <div className="text-[10.5px] text-slate-500">{a.surveyTimeNote}</div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400 italic">Chưa xếp lịch</span>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-center">
                         <button 
@@ -2540,6 +2581,19 @@ export function PhanCongK12Client({
                   </div>
                   <p className="text-xs text-teal-100/90 font-normal mt-0.5">
                     Đợt: <span className="text-white font-semibold">{viewingStudentAssignment.batch?.name || "Tất cả đợt"}</span> • 
+                    {(viewingStudentAssignment.surveyDate || viewingStudentAssignment.surveyStartTime) && (
+                      <>
+                        Lịch: <span className="text-[#5EEAD4] font-semibold tabular-nums">
+                          {[
+                            formatSurveyDateVi(viewingStudentAssignment.surveyDate),
+                            viewingStudentAssignment.surveyStartTime && viewingStudentAssignment.surveyEndTime
+                              ? `${viewingStudentAssignment.surveyStartTime}–${viewingStudentAssignment.surveyEndTime}`
+                              : viewingStudentAssignment.surveyStartTime || viewingStudentAssignment.surveyEndTime,
+                            viewingStudentAssignment.surveyTimeNote
+                          ].filter(Boolean).join(" • ")}
+                        </span> •{" "}
+                      </>
+                    )}
                     Môn: <span className="text-teal-200 font-semibold">{viewingStudentAssignment.subjects.join(", ")}</span> • 
                     Khối: <span className="text-white font-semibold">{viewingStudentAssignment.grades.join(", ")}</span> • 
                     Hệ: <span className="text-white font-semibold">{viewingStudentAssignment.educationSystems.join(", ")}</span>

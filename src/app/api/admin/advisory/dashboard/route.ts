@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
 import { getDefaultAcademicYear } from "@/lib/academicYear"
+import { getAdvisoryDeploymentConfig } from "@/lib/advisory/deployment-config"
 
 export const dynamic = "force-dynamic"
 
@@ -24,6 +25,8 @@ export async function GET(req: Request) {
   try {
     const session = await auth()
     if (!session) return jsonResponse({ error: "Chưa đăng nhập" }, 401)
+    const role = String((session.user as any)?.role || "").toUpperCase().trim()
+    if (["PARENT", "STUDENT"].includes(role)) return jsonResponse({ error: "Không có quyền truy cập" }, 403)
 
     const { searchParams } = new URL(req.url)
     const campusId = searchParams.get("campusId") || ""
@@ -32,7 +35,7 @@ export async function GET(req: Request) {
     const statusColor = searchParams.get("statusColor") || ""
     const search = (searchParams.get("search") || "").trim()
     const gradesParam = (searchParams.get("grades") || searchParams.get("grade") || "").trim()
-    const selectedGrades = gradesParam
+    const explicitGrades = gradesParam
       ? gradesParam.split(",").map(g => g.trim().replace(/^[kK]/, "")).filter(Boolean)
       : []
 
@@ -43,6 +46,16 @@ export async function GET(req: Request) {
         academicYearId = activeYear.id
       }
     }
+
+    // 1b. Áp dụng cấu hình khối triển khai (AdvisoryDeploymentConfig) từ CSDL
+    const deployCfg = await getAdvisoryDeploymentConfig(academicYearId || "DEFAULT").catch(() => null)
+    const deployedGrades = deployCfg?.deployedGrades || []
+    const selectedGrades =
+      explicitGrades.length > 0
+        ? deployedGrades.length > 0
+          ? explicitGrades.filter(g => deployedGrades.includes(g))
+          : explicitGrades
+        : deployedGrades
 
     // 2. Tìm kiếm đa trường: Tên HS, Mã HS, Tên Lớp, Tên GVCN
     let matchingClassIds: string[] = []
@@ -162,7 +175,9 @@ export async function GET(req: Request) {
       const g = resolveGrade(st.class?.grade, st.class?.className)
       if (g) availableGradesSet.add(g)
     })
-    const availableGrades = Array.from(availableGradesSet).sort((a, b) => Number(a) - Number(b))
+    const availableGrades = Array.from(availableGradesSet)
+      .filter(g => deployedGrades.length === 0 || deployedGrades.includes(g))
+      .sort((a, b) => Number(a) - Number(b))
 
     // Lọc theo Khối nếu được chọn
     const students = selectedGrades.length > 0

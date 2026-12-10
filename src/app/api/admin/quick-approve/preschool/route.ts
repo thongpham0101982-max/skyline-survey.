@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import {
+  checkPreschoolDevFormCompleteness,
+  formatPreschoolApprovalTimestamp,
   notifyPreschoolBghReviewResultToStakeholders,
   notifyPreschoolGdcsResultToStakeholders,
+  resolveRequestPublicBaseUrl,
   verifyPreschoolApprovalToken,
   verifyWorkflowQuickApproveToken,
   verifyPreschoolPsychologyToken,
@@ -603,6 +606,25 @@ export async function POST(req: NextRequest) {
       const approverLabel = payload.approverName || payload.approverEmail || "Giám đốc Điều hành Cơ sở"
 
       if (payload.step === "B10") {
+        const completeness = await checkPreschoolDevFormCompleteness(student.id)
+        if (!completeness.ready) {
+          const msg = completeness.reason || "Phiếu đánh giá phát triển chưa hoàn thành đầy đủ tiêu chí B5/B4B. Vui lòng yêu cầu bổ sung phiếu trước khi duyệt."
+          if (wantsJson) return NextResponse.json({ error: msg, code: "PRESCHOOL_FORM_INCOMPLETE", completeness }, { status: 400 })
+          return renderHtmlPage({
+            title: "Cần bổ sung phiếu đánh giá trước khi Duyệt",
+            subtitle: "Hệ thống tạm chặn phê duyệt do phiếu đánh giá phát triển chưa hoàn thiện",
+            tone: "amber",
+            status: 400,
+            bodyHtml: `
+              <div class="info-box">
+                <div class="row"><span class="label">Họ và tên trẻ</span><span class="val">${student.fullName} (${student.studentCode})</span></div>
+                <div class="row"><span class="label">Tiến độ phiếu B5/B4B</span><span class="val" style="color:#D97706;">Đã chấm ${completeness.scoredCount}/${completeness.totalRequired} tiêu chí</span></div>
+              </div>
+              <p style="font-size:13px;color:#92400E;">${msg}</p>
+              <a class="btn" href="/admin/xet-duyet-ket-qua?tab=preschool">Mở SSM để gửi Yêu cầu bổ sung phiếu</a>
+            `,
+          })
+        }
         if (student.finalApprovedOutcome) {
           if (wantsJson) {
             return NextResponse.json({
@@ -681,8 +703,9 @@ export async function POST(req: NextRequest) {
           outcome,
           admissionResult,
           approverName: approverLabel,
+          approvedAt: nowIso,
           comment,
-          baseUrl: req.nextUrl.origin,
+          baseUrl: resolveRequestPublicBaseUrl(req),
         }).catch(() => {})
 
         // Best-effort sync with Entrance Operations Dashboard
@@ -730,6 +753,7 @@ export async function POST(req: NextRequest) {
               <div class="row"><span class="label">Kết quả phê duyệt</span><span class="val">${admissionResult}</span></div>
               <div class="row"><span class="label">Tiến độ mới</span><span class="val">Đã duyệt</span></div>
               <div class="row"><span class="label">Người duyệt</span><span class="val">${approverLabel}</span></div>
+              <div class="row"><span class="label">Thời gian xét duyệt</span><span class="val">${formatPreschoolApprovalTimestamp(nowIso)}</span></div>
             </div>
             <p style="font-size:13px;color:#334155;">${nextStepText}</p>
             <a class="btn-outline" href="/admin/khao-sat-mam-non?studentId=${encodeURIComponent(student.id)}">Mở hồ sơ trên SSM</a>
@@ -775,9 +799,12 @@ export async function POST(req: NextRequest) {
             bodyHtml: `<p>${msg}</p><a class="btn-outline" href="javascript:history.back()">Quay lại điền đầy đủ</a>`,
           })
         }
-        const dateCheck = validateFollowUpBusinessDays(new Date(), trialPeriod, 2)
-        if (!dateCheck.valid) {
-          const msg = dateCheck.message || "Thời gian hẹn trải nghiệm (B7B) phải tối thiểu sau 2 ngày làm việc."
+        const preCheckRounds = await getStudentRounds(student.id).catch(() => [])
+        const preCheckLatestRound = preCheckRounds[preCheckRounds.length - 1]
+        const baseSurveyDate = preCheckLatestRound?.actualAt || preCheckLatestRound?.scheduledAt || new Date()
+        const dateCheck = validateFollowUpBusinessDays(baseSurveyDate, trialPeriod, 2)
+        if (!dateCheck.valid && !dateCheck.isSoftWarning) {
+          const msg = dateCheck.message || "Thời gian hẹn trải nghiệm (B7B) không hợp lệ."
           if (wantsJson) return NextResponse.json({ error: msg }, { status: 400 })
           return renderHtmlPage({
             title: "Thời gian hẹn chưa hợp lệ",
@@ -881,6 +908,7 @@ export async function POST(req: NextRequest) {
           decision: "HEN_TRAI_NGHIEM_BO_SUNG",
           approverName: actorDisplay,
           approverEmail: legacyEmail || null,
+          approvedAt: nowIso,
           comment: combinedComment,
           trialInfo: {
             grade: trialGrade,
@@ -888,7 +916,7 @@ export async function POST(req: NextRequest) {
             teacherName: trialTeacher,
             period: formattedPeriod,
           },
-          baseUrl: req.nextUrl.origin,
+          baseUrl: resolveRequestPublicBaseUrl(req),
         }).catch(() => {})
 
         if (wantsJson) {
@@ -912,6 +940,7 @@ export async function POST(req: NextRequest) {
               <div class="row"><span class="label">Thời gian hẹn mới</span><span class="val">${formattedPeriod}</span></div>
               ${parentNote ? `<div class="row"><span class="label">Ghi chú phụ huynh</span><span class="val">${parentNote.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</span></div>` : ""}
               <div class="row"><span class="label">Người định tuyến</span><span class="val">${actorDisplay}</span></div>
+              <div class="row"><span class="label">Thời gian xét duyệt</span><span class="val">${formatPreschoolApprovalTimestamp(nowIso)}</span></div>
             </div>
             <a class="btn-outline" href="/admin/xet-duyet-ket-qua?tab=preschool">Mở bảng Xét duyệt trên SSM</a>
           `,
@@ -919,6 +948,26 @@ export async function POST(req: NextRequest) {
       }
 
       // BGH_DE_XUAT_DAT hoặc BGH_DE_XUAT_CHUA_DAT → Trình thẳng GĐCS (B10)
+      const completenessBgh = await checkPreschoolDevFormCompleteness(student.id)
+      if (!completenessBgh.ready) {
+        const msg = completenessBgh.reason || "Phiếu đánh giá phát triển chưa hoàn thành đầy đủ tiêu chí B5/B4B. Vui lòng yêu cầu bổ sung phiếu trước khi duyệt."
+        if (wantsJson) return NextResponse.json({ error: msg, code: "PRESCHOOL_FORM_INCOMPLETE", completeness: completenessBgh }, { status: 400 })
+        return renderHtmlPage({
+          title: "Cần bổ sung phiếu đánh giá trước khi Duyệt",
+          subtitle: "Chưa thể định tuyến trình B10 do phiếu đánh giá phát triển chưa hoàn thiện",
+          tone: "amber",
+          status: 400,
+          bodyHtml: `
+            <div class="info-box">
+              <div class="row"><span class="label">Họ và tên trẻ</span><span class="val">${student.fullName} (${student.studentCode})</span></div>
+              <div class="row"><span class="label">Tiến độ phiếu B5/B4B</span><span class="val" style="color:#D97706;">Đã chấm ${completenessBgh.scoredCount}/${completenessBgh.totalRequired} tiêu chí</span></div>
+            </div>
+            <p style="font-size:13px;color:#92400E;">${msg}</p>
+            <a class="btn" href="/admin/xet-duyet-ket-qua?tab=preschool">Mở SSM để gửi Yêu cầu bổ sung phiếu</a>
+          `,
+        })
+      }
+
       const bghDecision = legacyAction === "BGH_DE_XUAT_DAT" ? "DE_XUAT_DAT" : "DE_XUAT_CHUA_DAT"
       const bghLabel = bghDecision === "DE_XUAT_DAT" ? "Đề xuất Đạt → Trình B10" : "Đề xuất Chưa đạt → B10"
 
@@ -977,8 +1026,9 @@ export async function POST(req: NextRequest) {
         decision: bghDecision,
         approverName: actorDisplay,
         approverEmail: legacyEmail || null,
+        approvedAt: nowIso,
         comment: comment || null,
-        baseUrl: req.nextUrl.origin,
+        baseUrl: resolveRequestPublicBaseUrl(req),
       }).catch(() => {})
 
       if (wantsJson) {
@@ -994,11 +1044,44 @@ export async function POST(req: NextRequest) {
             <div class="row"><span class="label">Họ tên trẻ</span><span class="val">${student.fullName} (${student.studentCode})</span></div>
             <div class="row"><span class="label">Kết quả Bước 1 (B6/B9A)</span><span class="val">${bghLabel}</span></div>
             <div class="row"><span class="label">Người định tuyến</span><span class="val">${actorDisplay}</span></div>
+            <div class="row"><span class="label">Thời gian xét duyệt</span><span class="val">${formatPreschoolApprovalTimestamp(nowIso)}</span></div>
           </div>
           <a class="btn-outline" href="/admin/xet-duyet-ket-qua?tab=preschool">Mở bảng Xét duyệt trên SSM</a>
         `,
       })
     }
+
+    const completenessGdcs = await checkPreschoolDevFormCompleteness(student.id)
+    if (!completenessGdcs.ready) {
+      const msg = completenessGdcs.reason || "Phiếu đánh giá phát triển chưa hoàn thành đầy đủ tiêu chí B5/B4B. Vui lòng yêu cầu bổ sung phiếu trước khi duyệt."
+      if (wantsJson) return NextResponse.json({ error: msg, code: "PRESCHOOL_FORM_INCOMPLETE", completeness: completenessGdcs }, { status: 400 })
+      return renderHtmlPage({
+        title: "Cần bổ sung phiếu đánh giá trước khi Duyệt",
+        subtitle: "Chưa thể phê duyệt B10 do phiếu đánh giá phát triển chưa hoàn thiện",
+        tone: "amber",
+        status: 400,
+        bodyHtml: `
+          <div class="info-box">
+            <div class="row"><span class="label">Họ và tên trẻ</span><span class="val">${student.fullName} (${student.studentCode})</span></div>
+            <div class="row"><span class="label">Tiến độ phiếu B5/B4B</span><span class="val" style="color:#D97706;">Đã chấm ${completenessGdcs.scoredCount}/${completenessGdcs.totalRequired} tiêu chí</span></div>
+          </div>
+          <p style="font-size:13px;color:#92400E;">${msg}</p>
+          <a class="btn" href="/admin/xet-duyet-ket-qua?tab=preschool">Mở SSM để gửi Yêu cầu bổ sung phiếu</a>
+        `,
+      })
+    }
+
+    const gdcsEmailUser = legacyEmail
+      ? await (prisma as any).user
+          .findFirst({
+            where: { email: legacyEmail },
+            select: { fullName: true },
+          })
+          .catch(() => null)
+      : null
+    const gdcsActorDisplay = gdcsEmailUser?.fullName
+      ? `${gdcsEmailUser.fullName} (${legacyEmail})`
+      : legacyEmail || "Giám đốc Cơ sở"
 
     const gdcsStatus =
       legacyAction === "APPROVE_MIEN_HT"
@@ -1024,8 +1107,8 @@ export async function POST(req: NextRequest) {
        WHERE "id" = ?`,
       finalOutcome,
       gdcsStatus,
-      comment || `Phê duyệt qua Email (${legacyEmail})`,
-      legacyEmail || "GĐCS",
+      comment || `Phê duyệt qua Email (${gdcsActorDisplay})`,
+      gdcsActorDisplay,
       nowIso,
       admissionResult,
       nowIso,
@@ -1037,7 +1120,7 @@ export async function POST(req: NextRequest) {
       action: "APPROVE_B10",
       fromStatus: student.workflowStatus || "CHO_DUYET",
       toStatus: "DA_DUYET",
-      actorName: legacyEmail || "GĐCS",
+      actorName: gdcsActorDisplay,
       actorRole: "GDCS",
       source: "EMAIL_QUICK_APPROVE",
       detail: { legacyAction, gdcsStatus, admissionResult, comment: comment || null },
@@ -1048,9 +1131,10 @@ export async function POST(req: NextRequest) {
       student,
       outcome: finalOutcome,
       admissionResult,
-      approverName: legacyEmail || "Giám đốc Cơ sở",
+      approverName: gdcsActorDisplay,
+      approvedAt: nowIso,
       comment,
-      baseUrl: req.nextUrl.origin,
+      baseUrl: resolveRequestPublicBaseUrl(req),
     }).catch(() => {})
 
     if (wantsJson) {
@@ -1059,8 +1143,17 @@ export async function POST(req: NextRequest) {
 
     return renderHtmlPage({
       title: `Đã phê duyệt: ${admissionResult}`,
+      subtitle: "Trạng thái hồ sơ trên SSM đã được tự động cập nhật sang Đã duyệt",
       tone: finalOutcome === "DAT" ? "emerald" : "rose",
-      bodyHtml: `<p>Trạng thái hồ sơ của bé <strong>${student.fullName}</strong> đã tự động cập nhật sang <strong>Đã duyệt</strong>.</p><a class="btn-outline" href="/admin/khao-sat-mam-non?studentId=${encodeURIComponent(student.id)}">Mở hồ sơ trên SSM</a>`,
+      bodyHtml: `
+        <div class="info-box">
+          <div class="row"><span class="label">Họ tên trẻ</span><span class="val">${student.fullName} (${student.studentCode})</span></div>
+          <div class="row"><span class="label">Kết quả phê duyệt</span><span class="val">${admissionResult}</span></div>
+          <div class="row"><span class="label">Người phê duyệt</span><span class="val">${gdcsActorDisplay}</span></div>
+          <div class="row"><span class="label">Thời gian xét duyệt</span><span class="val">${formatPreschoolApprovalTimestamp(nowIso)}</span></div>
+        </div>
+        <a class="btn-outline" href="/admin/khao-sat-mam-non?studentId=${encodeURIComponent(student.id)}">Mở hồ sơ trên SSM</a>
+      `,
     })
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Internal Server Error" }, { status: 500 })

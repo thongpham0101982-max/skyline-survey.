@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
+import { assertActiveUsers } from "@/lib/active-teacher-guard"
 import { auth } from "@/lib/auth"
 import { sendEmail } from "@/lib/mail"
 import { executeEntranceWorkflowAction } from "@/lib/entrance-progress/entranceProgressEngine"
@@ -100,6 +101,13 @@ export async function POST(req) {
     }
     const body = await req.json();
     const { action, data } = body;
+
+    if (data?.assignedUserId) {
+      const activeCheck = await assertActiveUsers([data.assignedUserId]);
+      if (!activeCheck.ok) {
+        return NextResponse.json({ error: activeCheck.error }, { status: 400 });
+      }
+    }
     
     if (action === "CREATE_PERIOD") {
       const result = await (prisma as any).inputAssessmentPeriod.create({
@@ -147,6 +155,13 @@ export async function PUT(req) {
     }
     const body = await req.json();
     const { action, id, data } = body;
+
+    if (data?.assignedUserId) {
+      const activeCheck = await assertActiveUsers([data.assignedUserId]);
+      if (!activeCheck.ok) {
+        return NextResponse.json({ error: activeCheck.error }, { status: 400 });
+      }
+    }
     
     if (action === "UPDATE_PERIOD") {
       const result = await (prisma as any).inputAssessmentPeriod.update({
@@ -164,46 +179,49 @@ export async function PUT(req) {
       return NextResponse.json(result);
     }
     else if (action === "UPDATE_BATCH") {
-      const result = await (prisma as any).inputAssessmentBatch.update({
-        where: { id },
-        data: {
-           ...(data.name !== undefined && { name: data.name }),
-           ...(data.startDate !== undefined && { startDate: new Date(data.startDate) }),
-           ...(data.endDate !== undefined && { endDate: new Date(data.endDate) }),
-           ...(data.campusId !== undefined && { campusId: data.campusId || null }),
-           ...(data.assignedUserId !== undefined && { assignedUserId: data.assignedUserId || null }),
-           ...(data.status !== undefined && { status: data.status }),
-           ...(data.batchNumber !== undefined && { batchNumber: typeof data.batchNumber === 'string' ? parseInt(data.batchNumber) : data.batchNumber }),
-        },
-        include: { period: true }
-      });
-
-      if (data.status !== undefined) {
-        const targetSessionStatus = data.status === "COMPLETED" ? "COMPLETED" : "SCHEDULED";
-        await (prisma as any).inputAssessmentSession.updateMany({
-          where: { batchId: id },
-          data: { status: targetSessionStatus }
+      const result = await prisma.$transaction(async (tx: any) => {
+        const updatedBatch = await tx.inputAssessmentBatch.update({
+          where: { id },
+          data: {
+            ...(data.name !== undefined && { name: data.name }),
+            ...(data.startDate !== undefined && { startDate: new Date(data.startDate) }),
+            ...(data.endDate !== undefined && { endDate: new Date(data.endDate) }),
+            ...(data.campusId !== undefined && { campusId: data.campusId || null }),
+            ...(data.assignedUserId !== undefined && { assignedUserId: data.assignedUserId || null }),
+            ...(data.status !== undefined && { status: data.status }),
+            ...(data.batchNumber !== undefined && { batchNumber: typeof data.batchNumber === 'string' ? parseInt(data.batchNumber) : data.batchNumber }),
+          },
+          include: { period: true }
         });
 
-        if (data.status === "COMPLETED" && result?.periodId) {
-          const activeRemaining = await (prisma as any).inputAssessmentBatch.count({
-            where: { periodId: result.periodId, status: "ACTIVE" }
+        if (data.status !== undefined) {
+          const targetSessionStatus = data.status === "COMPLETED" ? "COMPLETED" : "SCHEDULED";
+          await tx.inputAssessmentSession.updateMany({
+            where: { batchId: id },
+            data: { status: targetSessionStatus }
           });
-          if (activeRemaining === 0 && result?.period?.academicYearId) {
-            const pName = (result.period.name || "").toLowerCase();
-            if (pName.includes("khảo sát lẻ") || pName.includes("lẻ")) {
-              await (prisma as any).inputAssessmentSession.updateMany({
-                where: {
-                  academicYearId: result.period.academicYearId,
-                  sessionType: "LE",
-                  status: { not: "COMPLETED" }
-                },
-                data: { status: "COMPLETED" }
-              });
+
+          if (data.status === "COMPLETED" && updatedBatch?.periodId) {
+            const activeRemaining = await tx.inputAssessmentBatch.count({
+              where: { periodId: updatedBatch.periodId, status: "ACTIVE" }
+            });
+            if (activeRemaining === 0 && updatedBatch?.period?.academicYearId) {
+              const pName = (updatedBatch.period.name || "").toLowerCase();
+              if (pName.includes("khảo sát lẻ") || pName.includes("lẻ")) {
+                await tx.inputAssessmentSession.updateMany({
+                  where: {
+                    academicYearId: updatedBatch.period.academicYearId,
+                    sessionType: "LE",
+                    status: { not: "COMPLETED" }
+                  },
+                  data: { status: "COMPLETED" }
+                });
+              }
             }
           }
         }
-      }
+        return updatedBatch;
+      });
       return NextResponse.json(result);
     }
     else if (action === "BULK_UPDATE_BATCH_STATUS") {
@@ -212,16 +230,17 @@ export async function PUT(req) {
       if (!ids.length || !status) {
         return NextResponse.json({ error: "Thiếu danh sách đợt hoặc trạng thái" }, { status: 400 });
       }
-      const result = await (prisma as any).inputAssessmentBatch.updateMany({
-        where: { id: { in: ids } },
-        data: { status }
-      });
-
       const targetSessionStatus = status === "COMPLETED" ? "COMPLETED" : "SCHEDULED";
-      await (prisma as any).inputAssessmentSession.updateMany({
-        where: { batchId: { in: ids } },
-        data: { status: targetSessionStatus }
-      });
+      const [result] = await prisma.$transaction([
+        (prisma as any).inputAssessmentBatch.updateMany({
+          where: { id: { in: ids } },
+          data: { status }
+        }),
+        (prisma as any).inputAssessmentSession.updateMany({
+          where: { batchId: { in: ids } },
+          data: { status: targetSessionStatus }
+        }),
+      ]);
 
       if (status === "COMPLETED") {
         const sampleBatch = await (prisma as any).inputAssessmentBatch.findFirst({

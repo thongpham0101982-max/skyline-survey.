@@ -14,6 +14,7 @@ import {
   Heart,
   UserCheck
 } from "lucide-react"
+import { DateInput } from "@/components/ui/date-input"
 
 interface StudentActionEvidencePanelProps {
   studentId: string
@@ -257,8 +258,7 @@ export default function StudentActionEvidencePanel({
             className="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold focus:outline-none focus:border-teal-600"
           />
           <div className="flex items-center gap-2">
-            <input
-              type="date"
+            <DateInput
               value={newActionDeadline}
               onChange={e => setNewActionDeadline(e.target.value)}
               className="px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700"

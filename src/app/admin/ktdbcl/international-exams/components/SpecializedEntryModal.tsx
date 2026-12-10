@@ -9,19 +9,29 @@ import {
   CheckCircle2,
   AlertTriangle,
   FileText,
-  Sparkles,
   UserCheck,
+  Bell,
+  Loader2,
+  Save,
+  GraduationCap,
+  Link2,
 } from 'lucide-react';
 import {
+  CAM_MAIN_SCALE_RANGE,
   EXAM_FAMILY_META,
   EXAM_TYPE_META,
+  YLE_SKYLINE_GROUPS,
   ExamFamilyCode,
   ExamTypeCode,
+  auditCamMainResult,
   calculateOfficialIeltsOverall,
   classifyCheckpoint50Score,
+  classifyCheckpointLegacy6Score,
   classifyKetScale,
   classifyPetScale,
   classifyYleShieldGroup,
+  formatCamCefrLabel,
+  formatCamGradeShortLabel,
   formatYleResultCode,
   parseYleResultCode,
   suggestPearsonBandReference,
@@ -32,6 +42,7 @@ import {
   saveIntlExamResultAction,
   searchStudentsForIntlExamAction,
 } from '../actions';
+import { DateInput } from "@/components/ui/date-input"
 
 interface Props {
   isOpen: boolean;
@@ -39,6 +50,7 @@ interface Props {
   editingRecord?: any | null;
   preselectedStudent?: any | null;
   defaultExamFamily?: ExamFamilyCode;
+  defaultExamType?: ExamTypeCode;
   defaultAcademicYear?: string;
   ssmCampuses?: Array<{ id: string; campusCode: string; campusName: string }>;
   ssmClasses?: Array<{
@@ -53,7 +65,13 @@ interface Props {
     educationSystem: string;
     studentCount?: number;
   }>;
-  onSaved: () => void;
+  onSaved: (meta?: {
+    studentName: string;
+    examType: ExamTypeCode;
+    examFamily: ExamFamilyCode;
+    academicYearText: string;
+    isEdit: boolean;
+  }) => void;
 }
 
 export default function SpecializedEntryModal({
@@ -62,14 +80,24 @@ export default function SpecializedEntryModal({
   editingRecord,
   preselectedStudent,
   defaultExamFamily = 'CAMBRIDGE_YLE',
-  defaultAcademicYear = '2026-2027',
+  defaultExamType,
+  defaultAcademicYear = '',
   ssmCampuses = [],
   ssmClasses = [],
   onSaved,
 }: Props) {
+  const resolvedCurrentYear =
+    (defaultAcademicYear && defaultAcademicYear !== 'ALL' ? defaultAcademicYear : '') ||
+    ssmClasses[0]?.academicYearName ||
+    '';
+
+  const availableAcademicYears = Array.from(
+    new Set([resolvedCurrentYear, editingRecord?.academicYearText || ''].filter(Boolean))
+  );
+
   const [examFamily, setExamFamily] = useState<ExamFamilyCode>(defaultExamFamily);
   const [examType, setExamType] = useState<ExamTypeCode>('STARTERS');
-  const [academicYearText, setAcademicYearText] = useState('2026-2027');
+  const [academicYearText, setAcademicYearText] = useState(resolvedCurrentYear);
   const [semesterCode, setSemesterCode] = useState<'HK1' | 'HK2' | 'SUMMER'>('HK1');
   const [examMonth, setExamMonth] = useState<string>('10');
   const [examDate, setExamDate] = useState('');
@@ -136,12 +164,13 @@ export default function SpecializedEntryModal({
   const [chkSciScore, setChkSciScore] = useState<string>('36');
   const [chkSciBand, setChkSciBand] = useState<string>('HIGH');
 
-  // Certificate fields
+  // Certificate & Statement fields
   const [certificateNumber, setCertificateNumber] = useState('');
   const [candidateNumber, setCandidateNumber] = useState('');
   const [centerNumber, setCenterNumber] = useState('');
-  const [certificateStatus, setCertificateStatus] = useState('RECEIVED_AT_SCHOOL');
+  const [certificateStatus, setCertificateStatus] = useState('PENDING');
   const [certificateFileUrl, setCertificateFileUrl] = useState('');
+  const [statementFileUrl, setStatementFileUrl] = useState('');
   const [issueDate, setIssueDate] = useState('');
   const [remarks, setRemarks] = useState('');
   const [autoNotifyStakeholders, setAutoNotifyStakeholders] = useState(true);
@@ -152,10 +181,66 @@ export default function SpecializedEntryModal({
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg(null);
+    setSearchQuery('');
+    setSearchResults([]);
+
+    const resetScoreAndCertFields = () => {
+      setSemesterCode('HK1');
+      setExamMonth('10');
+      setExamDate('');
+      setSittingStatus('COMPLETED');
+      setIsHistoricalOverallOnly(false);
+
+      setYleRw(5);
+      setYleListening(5);
+      setYleSpeaking(5);
+      setYleQuickCode('RW5-L5-S5');
+      setYleTotalOnly(15);
+
+      setCamReading('135');
+      setCamWriting('135');
+      setCamListening('140');
+      setCamSpeaking('142');
+      setCamOverallScale('138');
+      setCamRawStatement('');
+
+      setIeltsListening('7.0');
+      setIeltsReading('7.0');
+      setIeltsWriting('6.0');
+      setIeltsSpeaking('6.5');
+      setIeltsOverallBand('6.5');
+
+      setPearsonMathScore('52');
+      setPearsonMathBand('P3');
+      setPearsonSciScore('46');
+      setPearsonSciBand('P2');
+      setPearsonEngScore('');
+      setPearsonEngBand('');
+
+      setChkScaleType('CHECKPOINT_50');
+      setChkEslScore('38');
+      setChkEslBand('HIGH');
+      setChkMathScore('44');
+      setChkMathBand('OUTSTANDING');
+      setChkSciScore('36');
+      setChkSciBand('HIGH');
+
+      setCertificateNumber('');
+      setCandidateNumber('');
+      setCenterNumber('');
+      setCertificateStatus('PENDING');
+      setCertificateFileUrl('');
+      setStatementFileUrl('');
+      setIssueDate('');
+      setRemarks('');
+      setAutoNotifyStakeholders(true);
+    };
+
     if (editingRecord) {
+      resetScoreAndCertFields();
       setExamFamily(editingRecord.examFamily);
       setExamType(editingRecord.examType);
-      setAcademicYearText(editingRecord.academicYearText || '2026-2027');
+      setAcademicYearText(editingRecord.academicYearText || resolvedCurrentYear);
       setSemesterCode(editingRecord.semesterCode || 'HK1');
       setExamMonth(editingRecord.examMonth ? String(editingRecord.examMonth) : '10');
       setExamDate(editingRecord.examDate ? editingRecord.examDate.slice(0, 10) : '');
@@ -169,6 +254,23 @@ export default function SpecializedEntryModal({
       setGrade(editingRecord.gradeSnapshot || '');
       setClassName(editingRecord.classNameSnapshot || '');
       setEduSystem(editingRecord.eduSystemSnapshot || 'Hội nhập');
+      setPickerCampusCode(editingRecord.campusCodeSnapshot || 'ALL');
+
+      const matchedClass = ssmClasses.find(
+        (cl) =>
+          cl.className === editingRecord.classNameSnapshot &&
+          (!editingRecord.campusCodeSnapshot || cl.campusCode === editingRecord.campusCodeSnapshot) &&
+          (!editingRecord.academicYearText || cl.academicYearName === editingRecord.academicYearText)
+      );
+      if (matchedClass) {
+        setPickerClassId(matchedClass.id);
+        getStudentsByClassForIntlExamAction(matchedClass.id)
+          .then((list) => setClassStudents(list))
+          .catch(() => setClassStudents([]));
+      } else {
+        setPickerClassId('');
+        setClassStudents([]);
+      }
 
       const skills = editingRecord.skillResults || [];
       if (editingRecord.examFamily === 'CAMBRIDGE_YLE') {
@@ -197,36 +299,48 @@ export default function SpecializedEntryModal({
         const m = skills.find((s: any) => s.componentCode === 'MATH');
         const sc = skills.find((s: any) => s.componentCode === 'SCIENCE');
         const en = skills.find((s: any) => s.componentCode === 'ENGLISH');
-        setPearsonMathScore(m?.numericScore !== undefined ? String(m.numericScore) : '');
+        setPearsonMathScore(m?.numericScore !== undefined && m?.numericScore !== null ? String(m.numericScore) : '');
         setPearsonMathBand(m?.officialBandCode || '');
-        setPearsonSciScore(sc?.numericScore !== undefined ? String(sc.numericScore) : '');
+        setPearsonSciScore(sc?.numericScore !== undefined && sc?.numericScore !== null ? String(sc.numericScore) : '');
         setPearsonSciBand(sc?.officialBandCode || '');
-        setPearsonEngScore(en?.numericScore !== undefined ? String(en.numericScore) : '');
+        setPearsonEngScore(en?.numericScore !== undefined && en?.numericScore !== null ? String(en.numericScore) : '');
         setPearsonEngBand(en?.officialBandCode || '');
       } else if (editingRecord.examFamily === 'CAMBRIDGE_CHECKPOINT') {
+        const detectedScale: 'CHECKPOINT_50' | 'CHECKPOINT_6' = skills.some(
+          (s: any) => s.scaleUnit === 'CHECKPOINT_6'
+        )
+          ? 'CHECKPOINT_6'
+          : 'CHECKPOINT_50';
+        setChkScaleType(detectedScale);
         const esl = skills.find((s: any) => s.componentCode === 'ESL');
         const m = skills.find((s: any) => s.componentCode === 'MATH');
         const sc = skills.find((s: any) => s.componentCode === 'SCIENCE');
-        setChkEslScore(esl?.numericScore !== undefined ? String(esl.numericScore) : '');
+        setChkEslScore(esl?.numericScore !== undefined && esl?.numericScore !== null ? String(esl.numericScore) : '');
         setChkEslBand(esl?.officialBandCode || 'HIGH');
-        setChkMathScore(m?.numericScore !== undefined ? String(m.numericScore) : '');
+        setChkMathScore(m?.numericScore !== undefined && m?.numericScore !== null ? String(m.numericScore) : '');
         setChkMathBand(m?.officialBandCode || 'HIGH');
-        setChkSciScore(sc?.numericScore !== undefined ? String(sc.numericScore) : '');
+        setChkSciScore(sc?.numericScore !== undefined && sc?.numericScore !== null ? String(sc.numericScore) : '');
         setChkSciBand(sc?.officialBandCode || 'HIGH');
       }
 
       setCertificateNumber(editingRecord.certificate?.certificateNumber || '');
       setCandidateNumber(editingRecord.certificate?.candidateNumber || '');
       setCenterNumber(editingRecord.certificate?.centerNumber || '');
-      setCertificateStatus(editingRecord.certificate?.certificateStatus || 'RECEIVED_AT_SCHOOL');
+      setCertificateStatus(editingRecord.certificate?.certificateStatus || 'PENDING');
       setCertificateFileUrl(editingRecord.certificate?.fileUrl || '');
+      setStatementFileUrl(editingRecord.certificate?.statementFileUrl || '');
       setIssueDate(editingRecord.certificate?.issueDate ? editingRecord.certificate.issueDate.slice(0, 10) : '');
       setRemarks(editingRecord.remarks || '');
     } else if (preselectedStudent) {
+      resetScoreAndCertFields();
       setExamFamily(defaultExamFamily);
       const defaultTypes = EXAM_FAMILY_META[defaultExamFamily].examTypes;
-      setExamType(defaultTypes[0]);
-      const studentYear = preselectedStudent.academicYearName || defaultAcademicYear || '2026-2027';
+      setExamType(
+        defaultExamType && defaultTypes.includes(defaultExamType)
+          ? defaultExamType
+          : defaultTypes[0]
+      );
+      const studentYear = preselectedStudent.academicYearName || resolvedCurrentYear;
       setAcademicYearText(studentYear);
       setStudentId(preselectedStudent.id);
       setStudentCode(preselectedStudent.studentCode || '');
@@ -245,14 +359,16 @@ export default function SpecializedEntryModal({
       } else {
         setClassStudents([]);
       }
-      setIsHistoricalOverallOnly(false);
     } else {
+      resetScoreAndCertFields();
       setExamFamily(defaultExamFamily);
       const defaultTypes = EXAM_FAMILY_META[defaultExamFamily].examTypes;
-      setExamType(defaultTypes[0]);
-      setAcademicYearText(
-        defaultAcademicYear && defaultAcademicYear !== 'ALL' ? defaultAcademicYear : '2026-2027'
+      setExamType(
+        defaultExamType && defaultTypes.includes(defaultExamType)
+          ? defaultExamType
+          : defaultTypes[0]
       );
+      setAcademicYearText(resolvedCurrentYear);
       setStudentId(null);
       setStudentCode('');
       setStudentName('');
@@ -264,9 +380,8 @@ export default function SpecializedEntryModal({
       setPickerCampusCode('ALL');
       setPickerClassId('');
       setClassStudents([]);
-      setIsHistoricalOverallOnly(false);
     }
-  }, [isOpen, editingRecord, preselectedStudent, defaultExamFamily, defaultAcademicYear]);
+  }, [isOpen, editingRecord, preselectedStudent, defaultExamFamily, defaultExamType, defaultAcademicYear, ssmClasses]);
 
   const handleClassPickerChange = async (nextClassId: string) => {
     setPickerClassId(nextClassId);
@@ -392,9 +507,33 @@ export default function SpecializedEntryModal({
           (Number(camReading) + Number(camWriting) + Number(camListening) + Number(camSpeaking)) / 4
         )
       : null;
-  const camActiveOverall = Number(camOverallScale) || camSuggestedAvg || 130;
+  const camActiveOverall =
+    camOverallScale !== '' && !isNaN(Number(camOverallScale))
+      ? Math.round(Number(camOverallScale))
+      : camSuggestedAvg;
   const camLiveRule =
-    examType === 'PET' ? classifyPetScale(camActiveOverall) : classifyKetScale(camActiveOverall);
+    camActiveOverall !== null
+      ? examType === 'PET'
+        ? classifyPetScale(camActiveOverall)
+        : classifyKetScale(camActiveOverall)
+      : null;
+  const camLiveAudit =
+    examFamily === 'CAMBRIDGE_MAIN' && sittingStatus === 'COMPLETED'
+      ? auditCamMainResult({
+          examType,
+          overallScale: camActiveOverall,
+          sittingStatus,
+          rawStatement: camRawStatement,
+          skillScores: !isHistoricalOverallOnly
+            ? [
+                { componentCode: 'READING', numericScore: camReading !== '' ? Number(camReading) : null },
+                { componentCode: 'WRITING', numericScore: camWriting !== '' ? Number(camWriting) : null },
+                { componentCode: 'LISTENING', numericScore: camListening !== '' ? Number(camListening) : null },
+                { componentCode: 'SPEAKING', numericScore: camSpeaking !== '' ? Number(camSpeaking) : null },
+              ]
+            : null,
+        })
+      : null;
 
   const ieltsSuggestedBand =
     !isHistoricalOverallOnly &&
@@ -507,13 +646,20 @@ export default function SpecializedEntryModal({
         centerNumber: centerNumber || null,
         certificateStatus,
         certificateFileUrl: certificateFileUrl || null,
+        statementFileUrl: statementFileUrl || null,
         issueDate: issueDate || null,
         remarks: remarks || null,
         autoNotifyStakeholders,
       };
 
       await saveIntlExamResultAction(payload);
-      onSaved();
+      onSaved({
+        studentName,
+        examType,
+        examFamily,
+        academicYearText,
+        isEdit: Boolean(editingRecord?.id),
+      });
       onClose();
     } catch (err: any) {
       setErrorMsg(err?.message || 'Có lỗi xảy ra khi lưu kết quả thi.');
@@ -522,408 +668,550 @@ export default function SpecializedEntryModal({
     }
   };
 
+  const footerSummaryText =
+    sittingStatus === 'ABSENT'
+      ? 'Vắng thi'
+      : examFamily === 'CAMBRIDGE_YLE'
+      ? `${yleComputedTotal}/15 khiên${yleComputedCode ? ` (${yleComputedCode})` : ''}`
+      : examFamily === 'CAMBRIDGE_MAIN'
+      ? camLiveAudit?.needsReview
+        ? `${camActiveOverall ?? '-'} điểm · Cần đối chiếu`
+        : `${camActiveOverall ?? '-'} điểm · ${formatCamGradeShortLabel(camLiveRule?.gradeCode)} · ${formatCamCefrLabel(camLiveRule?.cefr)}`
+      : examFamily === 'IELTS'
+      ? `Band ${ieltsOverallBand || ieltsSuggestedBand || '-'}`
+      : examFamily === 'PEARSON_EDEXCEL'
+      ? [
+          pearsonMathScore ? `Math ${pearsonMathScore}${pearsonMathBand ? ` (${pearsonMathBand})` : ''}` : null,
+          pearsonSciScore ? `Sci ${pearsonSciScore}${pearsonSciBand ? ` (${pearsonSciBand})` : ''}` : null,
+          pearsonEngScore ? `Eng ${pearsonEngScore}${pearsonEngBand ? ` (${pearsonEngBand})` : ''}` : null,
+        ]
+          .filter(Boolean)
+          .join(' • ') || 'Chưa nhập điểm môn'
+      : [
+          chkEslScore ? `ESL ${chkEslScore}` : null,
+          chkMathScore ? `Math ${chkMathScore}` : null,
+          chkSciScore ? `Sci ${chkSciScore}` : null,
+        ]
+          .filter(Boolean)
+          .join(' • ') || 'Chưa nhập điểm môn';
+
+  const yleGroupMeta = YLE_SKYLINE_GROUPS[yleComputedGroup];
+
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto">
-        {/* Header */}
-        <div className="sticky top-0 z-10 bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
-          <div>
-            <span className="text-[11px] font-extrabold uppercase tracking-wider text-teal-700">
-              Biểu mẫu Nhập Kết quả & Chứng chỉ Chuyên biệt
-            </span>
-            <h2 className="text-lg font-black text-slate-900">
-              {editingRecord ? 'Cập nhật Kết quả Kỳ thi Quốc tế' : 'Nhập Kết quả Kỳ thi Quốc tế Mới'}
-            </h2>
+    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+        {/* Sky-Line Deep Pine Masthead Header */}
+        <div className="shrink-0 bg-[#003B3A] text-white px-6 py-4 flex items-center justify-between gap-4 border-b border-[#002E2D]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+              <Award className="w-5 h-5 text-[#5EEAD4]" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-[#5EEAD4] truncate">
+                Khảo thí quốc tế & Chứng chỉ • {EXAM_TYPE_META[examType]?.label}
+              </div>
+              <h2 className="text-base sm:text-lg font-extrabold text-white tracking-tight truncate">
+                {editingRecord ? 'Cập nhật kết quả kỳ thi quốc tế' : 'Nhập kết quả kỳ thi quốc tế mới'}
+              </h2>
+            </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 transition"
+            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition shrink-0"
+            title="Đóng biểu mẫu"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
-          {errorMsg && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-800 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
+        <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+          <div className="flex-1 overflow-y-auto bg-[#F8FAFC] p-5 sm:p-6 space-y-5">
+            {errorMsg && (
+              <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-[#E11D48] flex items-center gap-2.5">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
 
-          {/* 1. Chọn Nhóm Kỳ thi & Bài thi */}
-          <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-4">
-            <div className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
-              Bước 1: Chọn Tổ chức Khảo thí & Bài thi Chính thức
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
-              {(Object.keys(EXAM_FAMILY_META) as ExamFamilyCode[]).map((fam) => {
-                const meta = EXAM_FAMILY_META[fam];
-                const active = examFamily === fam;
-                return (
-                  <button
-                    type="button"
-                    key={fam}
-                    onClick={() => handleFamilyChange(fam)}
-                    className={`p-3 rounded-xl border text-left transition ${
-                      active
-                        ? 'bg-slate-900 text-white border-slate-900 shadow-xs'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    <div className="text-[10px] font-semibold opacity-75">{meta.organization}</div>
-                    <div className="text-xs font-black mt-0.5">{meta.shortLabel}</div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2">
-              <div className="sm:col-span-2 lg:col-span-1">
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Cấp độ / Bài thi cụ thể
-                </label>
-                <select
-                  value={examType}
-                  onChange={(e) => setExamType(e.target.value as ExamTypeCode)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
-                >
-                  {EXAM_FAMILY_META[examFamily].examTypes.map((t) => (
-                    <option key={t} value={t}>
-                      {EXAM_TYPE_META[t].label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Năm học</label>
-                <select
-                  value={academicYearText}
-                  onChange={(e) => handleAcademicYearChange(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
-                >
-                  <option value="2026-2027">2026-2027</option>
-                  <option value="2025-2026">2025-2026</option>
-                  <option value="2024-2025">2024-2025</option>
-                  <option value="2023-2024">2023-2024</option>
-                  <option value="2022-2023">2022-2023</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Kỳ học</label>
-                <select
-                  value={semesterCode}
-                  onChange={(e) => setSemesterCode(e.target.value as 'HK1' | 'HK2' | 'SUMMER')}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
-                >
-                  <option value="HK1">Học kỳ I</option>
-                  <option value="HK2">Học kỳ II</option>
-                  <option value="SUMMER">Học kỳ Hè</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Tháng thi</label>
-                <select
-                  value={examMonth}
-                  onChange={(e) => {
-                    const m = Number(e.target.value);
-                    setExamMonth(e.target.value);
-                    if (m >= 8 && m <= 12) setSemesterCode('HK1');
-                    else if (m >= 1 && m <= 5) setSemesterCode('HK2');
-                    else if (m === 6 || m === 7) setSemesterCode('SUMMER');
-                  }}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
-                >
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
-                    <option key={m} value={String(m)}>
-                      Tháng {m}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">Ngày thi</label>
-                <input
-                  type="date"
-                  value={examDate}
-                  onChange={(e) => {
-                    setExamDate(e.target.value);
-                    if (e.target.value) {
-                      const d = new Date(e.target.value);
-                      if (!isNaN(d.getTime())) {
-                        const m = d.getMonth() + 1;
-                        setExamMonth(String(m));
-                        if (m >= 8 && m <= 12) setSemesterCode('HK1');
-                        else if (m >= 1 && m <= 5) setSemesterCode('HK2');
-                        else setSemesterCode('SUMMER');
-                      }
-                    }
-                  }}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Trạng thái dự thi
-                </label>
-                <select
-                  value={sittingStatus}
-                  onChange={(e) => setSittingStatus(e.target.value as 'COMPLETED' | 'ABSENT')}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
-                >
-                  <option value="COMPLETED">Hoàn thành (COMPLETED)</option>
-                  <option value="ABSENT">Vắng thi (ABSENT)</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* 2. Thông tin Học sinh & Liên thông Hồ sơ SSM */}
-          <div className="bg-white rounded-2xl p-4 border border-slate-200 space-y-3.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <div className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
-                  Bước 2: Chọn Học sinh từ Dữ liệu Gốc SSM (Tự động điền Họ tên, Mã HS, Cơ sở, Lớp)
+            {/* Bước 1: Tổ chức khảo thí & Thời gian dự thi */}
+            <section className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 space-y-4 shadow-2xs">
+              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#F1F5F9]">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-6 h-6 rounded-lg bg-[#003B3A] text-white text-xs font-bold flex items-center justify-center tabular-nums">
+                    1
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900">
+                      Tổ chức khảo thí & Thông tin đợt thi
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Chọn tổ chức, bài thi chính thức và thời điểm dự thi
+                    </p>
+                  </div>
                 </div>
-                <p className="text-[11px] text-slate-500 mt-0.5">
-                  Chỉ ghi nhận học sinh có trong hệ thống SSM • Không tự động thêm mới học sinh ngoài SSM
-                </p>
-              </div>
-              {studentId ? (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">
-                  <UserCheck className="w-3.5 h-3.5" />
-                  Đã chọn từ SSM: {studentName} ({studentCode})
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-bold">
-                  Chưa chọn học sinh SSM
-                </span>
-              )}
-            </div>
-
-            {/* Cách 1: Chọn theo Cơ sở -> Lớp -> Học sinh trong SSM */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                  1. Lọc theo Cơ sở SSM
-                </label>
-                <select
-                  value={pickerCampusCode}
-                  onChange={(e) => {
-                    setPickerCampusCode(e.target.value);
-                    setPickerClassId('');
-                    setClassStudents([]);
-                  }}
-                  className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-bold bg-white"
-                >
-                  <option value="ALL">-- Tất cả Cơ sở SSM --</option>
-                  {ssmCampuses.map((c) => (
-                    <option key={c.id} value={c.campusCode}>
-                      {c.campusCode} - {c.campusName}
-                    </option>
-                  ))}
-                </select>
               </div>
 
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                  2. Chọn Lớp học SSM ({academicYearText})
-                </label>
-                <select
-                  value={pickerClassId}
-                  onChange={(e) => handleClassPickerChange(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs font-bold bg-white"
-                >
-                  <option value="">-- Chọn Lớp năm {academicYearText} --</option>
-                  {ssmClasses
-                    .filter(
-                      (cl) =>
-                        (!academicYearText ||
-                          academicYearText === 'ALL' ||
-                          cl.academicYearName === academicYearText) &&
-                        (pickerCampusCode === 'ALL' || cl.campusCode === pickerCampusCode)
-                    )
-                    .map((cl) => (
-                      <option key={cl.id} value={cl.id}>
-                        Lớp {cl.className} ({cl.campusCode} • {cl.academicYearName}
-                        {typeof cl.studentCount === 'number' ? ` • ${cl.studentCount} HS` : ''})
-                      </option>
-                    ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                  3. Chọn Học sinh trong Lớp ({classStudents.length})
-                </label>
-                <select
-                  value={studentId || ''}
-                  disabled={!pickerClassId || loadingClassStudents}
-                  onChange={(e) => {
-                    const found = classStudents.find((s) => s.id === e.target.value);
-                    if (found) selectStudentFromDirectory(found);
-                  }}
-                  className="w-full px-2.5 py-2 rounded-lg border border-teal-400 text-xs font-bold bg-white disabled:bg-slate-100 disabled:text-slate-400"
-                >
-                  <option value="">
-                    {loadingClassStudents
-                      ? 'Đang tải danh sách lớp...'
-                      : pickerClassId
-                      ? '-- Chọn Học sinh trong lớp --'
-                      : '-- Chọn Lớp trước --'}
-                  </option>
-                  {classStudents.map((st) => (
-                    <option key={st.id} value={st.id}>
-                      {st.studentName} ({st.studentCode})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Cách 2: Tìm kiếm nhanh theo Tên hoặc Mã HS trong SSM */}
-            <div className="relative">
-              <div className="flex items-center border border-teal-300 rounded-xl bg-teal-50/30 px-3 py-2">
-                <Search className="w-4 h-4 text-teal-600 mr-2" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => handleSearchStudent(e.target.value)}
-                  placeholder="Hoặc gõ tìm nhanh Họ và tên / Mã HS trong SSM để tự động lấy Mã HS, Cơ sở, Lớp..."
-                  className="w-full text-xs bg-transparent focus:outline-none"
-                />
-              </div>
-              {searchResults.length > 0 && (
-                <div className="absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-52 overflow-y-auto divide-y divide-slate-100">
-                  {searchResults.map((st) => (
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                {(Object.keys(EXAM_FAMILY_META) as ExamFamilyCode[]).map((fam) => {
+                  const meta = EXAM_FAMILY_META[fam];
+                  const active = examFamily === fam;
+                  const shortOrg =
+                    fam === 'IELTS'
+                      ? 'British Council / IDP'
+                      : fam === 'CAMBRIDGE_CHECKPOINT'
+                      ? 'Cambridge International'
+                      : meta.organization;
+                  return (
                     <button
                       type="button"
-                      key={st.id}
-                      onClick={() => selectStudentFromDirectory(st)}
-                      className="w-full px-4 py-2.5 text-left hover:bg-teal-50 flex items-center justify-between text-xs"
+                      key={fam}
+                      onClick={() => handleFamilyChange(fam)}
+                      className={`p-3 rounded-xl border text-left transition flex flex-col justify-between min-h-[72px] ${
+                        active
+                          ? 'bg-[#003B3A] text-white border-[#003B3A] shadow-xs ring-2 ring-[#00A19A]/30'
+                          : 'bg-[#F8FAFC] text-slate-700 border-[#E2E8F0] hover:bg-white hover:border-[#00A19A]/50'
+                      }`}
                     >
-                      <div>
-                        <span className="font-extrabold text-slate-900">{st.studentName}</span>
-                        <span className="ml-2 text-slate-500 font-mono">({st.studentCode})</span>
+                      <div
+                        className={`text-[11px] font-medium truncate ${
+                          active ? 'text-[#5EEAD4]' : 'text-slate-500'
+                        }`}
+                      >
+                        {shortOrg}
                       </div>
-                      <div className="text-[11px] font-semibold text-teal-700">
-                        Lớp {st.className} • {st.campusCode} ({st.academicYearName || academicYearText})
+                      <div className="text-xs font-extrabold leading-snug mt-1">
+                        {meta.shortLabel}
                       </div>
                     </button>
-                  ))}
-                </div>
-              )}
-            </div>
+                  );
+                })}
+              </div>
 
-            {/* Các trường Thông tin Học sinh tự động lấy từ SSM (Read-only) */}
-            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Họ và tên Học sinh * <span className="text-[10px] text-teal-700">(Tự động từ SSM)</span>
-                </label>
-                <input
-                  type="text"
-                  readOnly
-                  required
-                  value={studentName}
-                  placeholder="Chọn học sinh từ SSM ở trên..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-900 text-xs font-extrabold cursor-not-allowed"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Mã HS <span className="text-[10px] text-teal-700">(Tự động SSM)</span>
-                </label>
-                <input
-                  type="text"
-                  readOnly
-                  value={studentCode}
-                  placeholder="Tự động lấy..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-800 text-xs font-mono font-bold cursor-not-allowed"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Cơ sở <span className="text-[10px] text-teal-700">(Tự động SSM)</span>
-                </label>
-                <input
-                  type="text"
-                  readOnly
-                  value={campusCode}
-                  placeholder="Tự động lấy..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-800 text-xs font-bold cursor-not-allowed"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Lớp <span className="text-[10px] text-teal-700">(Tự động SSM)</span>
-                </label>
-                <input
-                  type="text"
-                  readOnly
-                  value={className}
-                  placeholder="Tự động lấy..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-800 text-xs font-bold cursor-not-allowed"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* 3. BIỂU MẪU ĐIỂM CHUYÊN BIỆT THEO TỪNG KỲ THI */}
-          {sittingStatus === 'COMPLETED' && (
-            <div className="bg-white rounded-2xl p-5 border-2 border-teal-600/30 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 pt-1 tabular-nums">
                 <div>
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-teal-700">
-                    Bước 3: Cấu trúc Điểm & Quy chuẩn Đánh giá Chính thức
-                  </span>
-                  <h3 className="text-sm font-black text-slate-900">
-                    {EXAM_FAMILY_META[examFamily].label}
-                  </h3>
-                </div>
-                {(examFamily === 'CAMBRIDGE_YLE' ||
-                  examFamily === 'CAMBRIDGE_MAIN' ||
-                  examFamily === 'IELTS') && (
-                  <label className="inline-flex items-center gap-2 text-xs font-bold text-amber-800 bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={isHistoricalOverallOnly}
-                      onChange={(e) => setIsHistoricalOverallOnly(e.target.checked)}
-                      className="rounded text-amber-600"
-                    />
-                    <span>Chế độ dữ liệu lịch sử (Chỉ có Điểm tổng / Overall)</span>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Cấp độ / Bài thi cụ thể
                   </label>
+                  <select
+                    value={examType}
+                    onChange={(e) => {
+                      const nextType = e.target.value as ExamTypeCode;
+                      setExamType(nextType);
+                      if (
+                        examFamily === 'PEARSON_EDEXCEL' &&
+                        (nextType === 'IPRIMARY' || nextType === 'ILOWERSECONDARY')
+                      ) {
+                        setPearsonMathBand(
+                          pearsonMathScore !== ''
+                            ? suggestPearsonBandReference(Number(pearsonMathScore), nextType)
+                            : ''
+                        );
+                        setPearsonSciBand(
+                          pearsonSciScore !== ''
+                            ? suggestPearsonBandReference(Number(pearsonSciScore), nextType)
+                            : ''
+                        );
+                        setPearsonEngBand(
+                          pearsonEngScore !== ''
+                            ? suggestPearsonBandReference(Number(pearsonEngScore), nextType)
+                            : ''
+                        );
+                      }
+                    }}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 bg-white focus:border-[#008B85] focus:ring-2 focus:ring-[#00A19A]/20 focus:outline-none"
+                  >
+                    {EXAM_FAMILY_META[examFamily].examTypes.map((t) => (
+                      <option key={t} value={t}>
+                        {EXAM_TYPE_META[t].label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Năm học
+                    </label>
+                    <select
+                      value={academicYearText}
+                      onChange={(e) => handleAcademicYearChange(e.target.value)}
+                      disabled={availableAcademicYears.length <= 1}
+                      className="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 bg-white disabled:bg-slate-50 disabled:text-slate-700 focus:border-[#008B85] focus:ring-2 focus:ring-[#00A19A]/20 focus:outline-none"
+                    >
+                      {availableAcademicYears.map((yr) => (
+                        <option key={yr} value={yr}>
+                          {yr}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Kỳ học
+                    </label>
+                    <select
+                      value={semesterCode}
+                      onChange={(e) => setSemesterCode(e.target.value as 'HK1' | 'HK2' | 'SUMMER')}
+                      className="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 bg-white focus:border-[#008B85] focus:ring-2 focus:ring-[#00A19A]/20 focus:outline-none"
+                    >
+                      <option value="HK1">Học kỳ I</option>
+                      <option value="HK2">Học kỳ II</option>
+                      <option value="SUMMER">Học kỳ Hè</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Trạng thái dự thi
+                  </label>
+                  <select
+                    value={sittingStatus}
+                    onChange={(e) => setSittingStatus(e.target.value as 'COMPLETED' | 'ABSENT')}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 bg-white focus:border-[#008B85] focus:ring-2 focus:ring-[#00A19A]/20 focus:outline-none"
+                  >
+                    <option value="COMPLETED">Hoàn thành bài thi</option>
+                    <option value="ABSENT">Vắng thi</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Tháng thi
+                  </label>
+                  <select
+                    value={examMonth}
+                    onChange={(e) => {
+                      const m = Number(e.target.value);
+                      setExamMonth(e.target.value);
+                      if (m >= 8 && m <= 12) setSemesterCode('HK1');
+                      else if (m >= 1 && m <= 5) setSemesterCode('HK2');
+                      else if (m === 6 || m === 7) setSemesterCode('SUMMER');
+                    }}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 bg-white focus:border-[#008B85] focus:ring-2 focus:ring-[#00A19A]/20 focus:outline-none"
+                  >
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => (
+                      <option key={m} value={String(m)}>
+                        Tháng {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2 lg:col-span-2">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Ngày thi chính thức <span className="font-normal text-slate-400">(Tùy chọn)</span>
+                  </label>
+                  <DateInput
+                    value={examDate}
+                    onChange={(e) => {
+                      setExamDate(e.target.value);
+                      if (e.target.value) {
+                        const d = new Date(e.target.value);
+                        if (!isNaN(d.getTime())) {
+                          const m = d.getMonth() + 1;
+                          setExamMonth(String(m));
+                          if (m >= 8 && m <= 12) setSemesterCode('HK1');
+                          else if (m >= 1 && m <= 5) setSemesterCode('HK2');
+                          else setSemesterCode('SUMMER');
+                        }
+                      }
+                    }}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs font-semibold text-slate-900 bg-white focus:border-[#008B85] focus:ring-2 focus:ring-[#00A19A]/20 focus:outline-none"
+                  />
+                </div>
+              </div>
+            </section>
+
+            {/* Bước 2: Chọn Học sinh từ Dữ liệu gốc SSM */}
+            <section className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 space-y-4 shadow-2xs">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-[#F1F5F9]">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-6 h-6 rounded-lg bg-[#003B3A] text-white text-xs font-bold flex items-center justify-center tabular-nums">
+                    2
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-extrabold text-slate-900">
+                      Chọn học sinh từ hệ thống SSM
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Tự động đồng bộ Họ tên, Mã HS, Cơ sở, Lớp từ dữ liệu gốc
+                    </p>
+                  </div>
+                </div>
+                {studentId ? (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 text-[#059669] border border-emerald-200 text-xs font-bold tabular-nums shrink-0">
+                    <UserCheck className="w-3.5 h-3.5" />
+                    Đã xác minh SSM
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-[#D97706] border border-amber-200 text-xs font-semibold shrink-0">
+                    Chưa chọn học sinh
+                  </span>
                 )}
               </div>
 
-              {/* A. FORM STARTERS / MOVERS / FLYERS */}
-              {examFamily === 'CAMBRIDGE_YLE' && (
-                <div className="space-y-4">
-                  {!isHistoricalOverallOnly ? (
-                    <>
-                      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+              {/* Tìm kiếm nhanh theo Tên hoặc Mã HS */}
+              <div className="relative">
+                <div className="flex items-center h-10 border border-[#00A19A]/50 rounded-xl bg-[#F0FDFA]/50 px-3.5 focus-within:border-[#008B85] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#00A19A]/20 transition">
+                  <Search className="w-4 h-4 text-[#008B85] mr-2.5 shrink-0" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => handleSearchStudent(e.target.value)}
+                    placeholder="Gõ Họ và tên hoặc Mã HS để tìm nhanh trong SSM..."
+                    className="w-full text-xs font-medium text-slate-900 placeholder:text-slate-400 bg-transparent focus:outline-none"
+                  />
+                  {isSearching && (
+                    <Loader2 className="w-4 h-4 text-[#008B85] animate-spin shrink-0 ml-2" />
+                  )}
+                </div>
+                {searchResults.length > 0 && (
+                  <div className="absolute z-20 left-0 right-0 mt-1.5 bg-white border border-[#E2E8F0] rounded-xl shadow-xl max-h-56 overflow-y-auto divide-y divide-[#F1F5F9]">
+                    {searchResults.map((st) => (
+                      <button
+                        type="button"
+                        key={st.id}
+                        onClick={() => selectStudentFromDirectory(st)}
+                        className="w-full px-4 py-2.5 text-left hover:bg-[#F0FDFA] flex items-center justify-between gap-3 text-xs transition"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-bold text-slate-900">{st.studentName}</span>
+                          <span className="ml-2 text-slate-500 font-mono tabular-nums">
+                            {st.studentCode}
+                          </span>
+                        </div>
+                        <div className="text-[11px] font-semibold text-[#00736E] shrink-0 tabular-nums">
+                          Lớp {st.className} • {st.campusCode} ({st.academicYearName || academicYearText})
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Hoặc chọn theo Cơ sở -> Lớp -> Học sinh */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#F8FAFC] p-3.5 rounded-xl border border-[#E2E8F0] tabular-nums">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                    Cơ sở SSM
+                  </label>
+                  <select
+                    value={pickerCampusCode}
+                    onChange={(e) => {
+                      setPickerCampusCode(e.target.value);
+                      setPickerClassId('');
+                      setClassStudents([]);
+                    }}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:border-[#008B85] focus:outline-none"
+                  >
+                    <option value="ALL">Tất cả cơ sở</option>
+                    {ssmCampuses.map((c) => (
+                      <option key={c.id} value={c.campusCode}>
+                        {c.campusCode} - {c.campusName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                    Lớp học ({academicYearText})
+                  </label>
+                  <select
+                    value={pickerClassId}
+                    onChange={(e) => handleClassPickerChange(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:border-[#008B85] focus:outline-none"
+                  >
+                    <option value="">Chọn lớp năm {academicYearText}</option>
+                    {ssmClasses
+                      .filter(
+                        (cl) =>
+                          (!academicYearText ||
+                            academicYearText === 'ALL' ||
+                            cl.academicYearName === academicYearText) &&
+                          (pickerCampusCode === 'ALL' || cl.campusCode === pickerCampusCode)
+                      )
+                      .map((cl) => (
+                        <option key={cl.id} value={cl.id}>
+                          Lớp {cl.className} ({cl.campusCode}
+                          {typeof cl.studentCount === 'number' ? ` • ${cl.studentCount} HS` : ''})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1.5">
+                    Học sinh trong lớp ({classStudents.length})
+                  </label>
+                  <select
+                    value={studentId || ''}
+                    disabled={!pickerClassId || loadingClassStudents}
+                    onChange={(e) => {
+                      const found = classStudents.find((s) => s.id === e.target.value);
+                      if (found) selectStudentFromDirectory(found);
+                    }}
+                    className="w-full h-9 px-3 rounded-lg border border-[#00A19A] text-xs font-semibold text-slate-900 bg-white disabled:bg-slate-100 disabled:border-slate-200 disabled:text-slate-400 focus:border-[#008B85] focus:outline-none"
+                  >
+                    <option value="">
+                      {loadingClassStudents
+                        ? 'Đang tải danh sách...'
+                        : pickerClassId
+                        ? 'Chọn học sinh trong lớp'
+                        : 'Chọn lớp trước'}
+                    </option>
+                    {classStudents.map((st) => (
+                      <option key={st.id} value={st.id}>
+                        {st.studentName} ({st.studentCode})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Thẻ Hồ sơ Học sinh đã chọn */}
+              {studentId ? (
+                <div className="rounded-xl bg-[#F0FDFA] border border-teal-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 tabular-nums">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-[#003B3A] text-[#5EEAD4] flex items-center justify-center shrink-0">
+                      <GraduationCap className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-extrabold text-[#003B3A]">
+                          {studentName}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-white border border-teal-200 text-[11px] font-mono font-bold text-slate-800">
+                          {studentCode}
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-600 mt-0.5">
+                        Lớp <strong className="text-slate-800">{className || '-'}</strong>
+                        {grade ? ` • Khối ${grade}` : ''} • Cơ sở{' '}
+                        <strong className="text-slate-800">{campusCode || '-'}</strong>
+                        {eduSystem ? ` • ${eduSystem}` : ''}
+                        {studentDob ? ` • NS: ${new Date(studentDob).toLocaleDateString('vi-VN')}` : ''}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStudentId(null);
+                      setStudentCode('');
+                      setStudentName('');
+                      setStudentDob('');
+                      setCampusCode('');
+                      setGrade('');
+                      setClassName('');
+                      setEduSystem('');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-white border border-teal-200 hover:bg-teal-50 text-xs font-semibold text-[#00736E] transition"
+                  >
+                    Đổi học sinh
+                  </button>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-300 bg-[#F8FAFC] px-4 py-3 text-xs text-slate-500 flex items-center gap-2">
+                  <UserCheck className="w-4 h-4 text-slate-400 shrink-0" />
+                  <span>
+                    Vui lòng tìm kiếm hoặc chọn theo Cơ sở → Lớp → Học sinh ở trên để tự động liên kết hồ sơ SSM.
+                  </span>
+                </div>
+              )}
+            </section>
+
+            {/* Bước 3: Biểu mẫu điểm chuyên biệt theo từng kỳ thi */}
+            {sittingStatus === 'COMPLETED' && (
+              <section className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#008B85] p-4 sm:p-5 space-y-4 shadow-2xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2.5 border-b border-[#F1F5F9]">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-6 h-6 rounded-lg bg-[#008B85] text-white text-xs font-bold flex items-center justify-center tabular-nums">
+                      3
+                    </span>
+                    <div>
+                      <h3 className="text-sm font-extrabold text-slate-900">
+                        Kết quả & Quy chuẩn đánh giá chính thức
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        {EXAM_FAMILY_META[examFamily].label}
+                      </p>
+                    </div>
+                  </div>
+                  {(examFamily === 'CAMBRIDGE_YLE' ||
+                    examFamily === 'CAMBRIDGE_MAIN' ||
+                    examFamily === 'IELTS') && (
+                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#D97706] bg-amber-50 px-3 py-1.5 rounded-xl border border-amber-200 cursor-pointer shrink-0">
+                      <input
+                        type="checkbox"
+                        checked={isHistoricalOverallOnly}
+                        onChange={(e) => setIsHistoricalOverallOnly(e.target.checked)}
+                        className="rounded text-[#D97706] focus:ring-[#D97706]"
+                      />
+                      <span>Chế độ dữ liệu lịch sử (Chỉ nhập điểm tổng)</span>
+                    </label>
+                  )}
+                </div>
+
+                {/* A. FORM STARTERS / MOVERS / FLYERS */}
+                {examFamily === 'CAMBRIDGE_YLE' && (
+                  <div className="space-y-4 tabular-nums">
+                    {!isHistoricalOverallOnly ? (
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
                         {[
-                          { label: 'Reading & Writing (0–5 khiên)', val: yleRw, setter: setYleRw },
-                          { label: 'Listening (0–5 khiên)', val: yleListening, setter: setYleListening },
-                          { label: 'Speaking (0–5 khiên)', val: yleSpeaking, setter: setYleSpeaking },
+                          {
+                            label: 'Reading & Writing',
+                            sub: 'Thang 0–5 khiên',
+                            val: yleRw,
+                            onSelect: (num: number) => {
+                              setYleRw(num);
+                              setYleQuickCode(formatYleResultCode(num, yleListening, yleSpeaking));
+                            },
+                          },
+                          {
+                            label: 'Listening',
+                            sub: 'Thang 0–5 khiên',
+                            val: yleListening,
+                            onSelect: (num: number) => {
+                              setYleListening(num);
+                              setYleQuickCode(formatYleResultCode(yleRw, num, yleSpeaking));
+                            },
+                          },
+                          {
+                            label: 'Speaking',
+                            sub: 'Thang 0–5 khiên',
+                            val: yleSpeaking,
+                            onSelect: (num: number) => {
+                              setYleSpeaking(num);
+                              setYleQuickCode(formatYleResultCode(yleRw, yleListening, num));
+                            },
+                          },
                         ].map((item) => (
                           <div
                             key={item.label}
-                            className="p-3.5 rounded-xl bg-slate-50 border border-slate-200"
+                            className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5"
                           >
-                            <label className="block text-xs font-extrabold text-slate-700 mb-2">
-                              {item.label}
-                            </label>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-extrabold text-slate-900">
+                                {item.label}
+                              </span>
+                              <span className="text-[11px] font-bold text-[#00736E] bg-[#F0FDFA] border border-teal-200 px-2 py-0.5 rounded-md">
+                                {item.val}/5 khiên
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-6 gap-1.5">
                               {[0, 1, 2, 3, 4, 5].map((num) => (
                                 <button
                                   type="button"
                                   key={num}
-                                  onClick={() => item.setter(num)}
-                                  className={`w-8 h-8 rounded-lg text-xs font-black transition ${
+                                  onClick={() => item.onSelect(num)}
+                                  className={`h-9 rounded-lg text-xs font-extrabold transition ${
                                     item.val === num
-                                      ? 'bg-teal-600 text-white shadow-xs'
-                                      : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'
+                                      ? 'bg-[#008B85] text-white shadow-xs ring-2 ring-[#00A19A]/30'
+                                      : 'bg-white border border-slate-200 text-slate-700 hover:border-[#00A19A] hover:text-[#003B3A]'
                                   }`}
                                 >
                                   {num}
@@ -932,10 +1220,53 @@ export default function SpecializedEntryModal({
                             </div>
                           </div>
                         ))}
+                      </div>
+                    ) : (
+                      <div className="max-w-xs">
+                        <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                          Tổng số khiên lịch sử (0–15 khiên)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={15}
+                          value={yleTotalOnly}
+                          onChange={(e) => setYleTotalOnly(Number(e.target.value))}
+                          className="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-sm font-extrabold text-[#003B3A] focus:border-[#008B85] focus:outline-none"
+                        />
+                      </div>
+                    )}
 
-                        <div className="p-3.5 rounded-xl bg-teal-50 border border-teal-200">
-                          <label className="block text-xs font-extrabold text-teal-900 mb-1">
-                            Nhập nhanh Mã kết quả
+                    {/* Thanh tổng hợp kết quả YLE + Nhập nhanh mã */}
+                    <div className="rounded-xl bg-[#F0FDFA] border border-teal-200 p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+                      <div className="lg:col-span-4 flex items-center gap-3">
+                        <div className="w-11 h-11 rounded-xl bg-[#003B3A] text-[#5EEAD4] flex items-center justify-center shrink-0">
+                          <Shield className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <div className="text-[11px] font-semibold text-slate-600">
+                            Tổng số khiên đạt được
+                          </div>
+                          <div className="text-xl font-black text-[#003B3A] leading-tight">
+                            {yleComputedTotal}{' '}
+                            <span className="text-xs font-bold text-slate-500">/ 15 khiên</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="lg:col-span-4">
+                        <div className="text-[11px] font-semibold text-slate-600">
+                          Phân nhóm quản trị Sky-Line
+                        </div>
+                        <div className="text-xs font-extrabold text-[#059669] mt-0.5">
+                          {yleGroupMeta?.label || yleComputedGroup}
+                        </div>
+                      </div>
+
+                      {!isHistoricalOverallOnly && (
+                        <div className="lg:col-span-4">
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            Nhập nhanh mã kết quả (VD: RW4-L5-S5)
                           </label>
                           <input
                             type="text"
@@ -949,488 +1280,654 @@ export default function SpecializedEntryModal({
                                 setYleSpeaking(parsed.speaking);
                               }
                             }}
-                            placeholder="RW4-L5-S5"
-                            className="w-full px-3 py-1.5 rounded-lg border border-teal-300 text-xs font-mono font-bold bg-white"
+                            placeholder="RW5-L5-S5"
+                            className="w-full h-9 px-3 rounded-lg border border-teal-300 text-xs font-mono font-bold text-[#003B3A] bg-white focus:border-[#008B85] focus:outline-none"
                           />
-                          <div className="text-[11px] text-teal-700 mt-1.5">
-                            Tự động tạo: <strong>{yleComputedCode}</strong>
-                          </div>
                         </div>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="max-w-xs">
-                      <label className="block text-xs font-bold text-slate-700 mb-1">
-                        Tổng số khiên lịch sử (0–15 khiên)
-                      </label>
-                      <input
-                        type="number"
-                        min={0}
-                        max={15}
-                        value={yleTotalOnly}
-                        onChange={(e) => setYleTotalOnly(Number(e.target.value))}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-black"
-                      />
-                    </div>
-                  )}
-
-                  <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <div>
-                      <span className="font-bold text-emerald-900">Tổng khiên tự động tính: </span>
-                      <span className="text-base font-black text-emerald-700 ml-1">
-                        {yleComputedTotal} / 15 khiên
-                      </span>
-                      {yleComputedCode && (
-                        <span className="ml-2 px-2 py-0.5 rounded bg-white border border-emerald-300 font-mono font-bold text-emerald-900">
-                          {yleComputedCode}
-                        </span>
                       )}
                     </div>
-                    <div className="font-bold text-emerald-800">
-                      Nhóm quản trị Sky-Line: <span className="underline">{yleComputedGroup}</span>
-                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* B. FORM KET / PET */}
-              {examFamily === 'CAMBRIDGE_MAIN' && (
-                <div className="space-y-4">
-                  {!isHistoricalOverallOnly && (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      {[
-                        { label: '1. Reading (Scale)', val: camReading, setter: setCamReading },
-                        { label: '2. Writing (Scale)', val: camWriting, setter: setCamWriting },
-                        { label: '3. Listening (Scale)', val: camListening, setter: setCamListening },
-                        { label: '4. Speaking (Scale)', val: camSpeaking, setter: setCamSpeaking },
-                      ].map((sk) => (
-                        <div key={sk.label}>
-                          <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                            {sk.label}
+                {/* B. FORM KET / PET */}
+                {examFamily === 'CAMBRIDGE_MAIN' && (
+                  <div className="space-y-4 tabular-nums">
+                    {/* Chọn rõ bài thi KET / PET ngay trên vùng nhập điểm */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3.5 py-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-bold text-slate-700">Bài thi áp dụng thang điểm:</span>
+                        {(['KET', 'PET'] as const).map((t) => (
+                          <button
+                            key={t}
+                            type="button"
+                            onClick={() => setExamType(t)}
+                            className={`px-3 py-1 rounded-lg text-xs font-bold border transition ${
+                              examType === t
+                                ? 'bg-[#003B3A] text-white border-[#003B3A]'
+                                : 'bg-white text-slate-600 border-slate-200 hover:border-[#008B85]'
+                            }`}
+                          >
+                            {EXAM_TYPE_META[t].shortLabel}
+                          </button>
+                        ))}
+                      </div>
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        Dải hợp lệ:{' '}
+                        <strong className="text-[#003B3A]">
+                          {examType === 'PET'
+                            ? `${CAM_MAIN_SCALE_RANGE.PET.min}–${CAM_MAIN_SCALE_RANGE.PET.max} (Đạt chuẩn B1 ≥ ${CAM_MAIN_SCALE_RANGE.PET.targetMin})`
+                            : `${CAM_MAIN_SCALE_RANGE.KET.min}–${CAM_MAIN_SCALE_RANGE.KET.max} (Đạt chuẩn A2 ≥ ${CAM_MAIN_SCALE_RANGE.KET.targetMin})`}
+                        </strong>
+                      </span>
+                    </div>
+
+                    {!isHistoricalOverallOnly && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        {[
+                          { label: 'Reading (Scale)', val: camReading, setter: setCamReading },
+                          { label: 'Writing (Scale)', val: camWriting, setter: setCamWriting },
+                          { label: 'Listening (Scale)', val: camListening, setter: setCamListening },
+                          { label: 'Speaking (Scale)', val: camSpeaking, setter: setCamSpeaking },
+                        ].map((sk) => (
+                          <div key={sk.label} className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              {sk.label}
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={230}
+                              value={sk.val}
+                              onChange={(e) => sk.setter(e.target.value)}
+                              className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs font-bold text-slate-900 bg-white focus:border-[#008B85] focus:outline-none"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
+                      <div className="p-3.5 rounded-xl bg-[#F0FDFA] border border-teal-200 space-y-2.5">
+                        <div>
+                          <label className="block text-xs font-extrabold text-[#003B3A] mb-1.5">
+                            Overall Score trên phiếu Cambridge *
+                          </label>
+                          <div className="flex gap-2">
+                            <input
+                              type="number"
+                              min={0}
+                              max={230}
+                              required
+                              value={camOverallScale}
+                              onChange={(e) => setCamOverallScale(e.target.value)}
+                              className={`w-full h-10 px-3 rounded-xl border-2 text-sm font-black bg-white focus:outline-none ${
+                                camLiveAudit?.needsReview
+                                  ? 'border-[#D97706] text-amber-900'
+                                  : 'border-[#008B85] text-[#003B3A]'
+                              }`}
+                            />
+                            {camSuggestedAvg !== null && (
+                              <button
+                                type="button"
+                                onClick={() => setCamOverallScale(String(camSuggestedAvg))}
+                                className="px-3 rounded-xl bg-[#003B3A] hover:bg-[#004f4d] text-white text-xs font-bold shrink-0 transition"
+                              >
+                                Gợi ý TB: {camSuggestedAvg}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                            Grade / CEFR trên phiếu gốc (tùy chọn để tự đối chiếu)
                           </label>
                           <input
-                            type="number"
-                            min={80}
-                            max={170}
-                            value={sk.val}
-                            onChange={(e) => sk.setter(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+                            type="text"
+                            value={camRawStatement}
+                            onChange={(e) => setCamRawStatement(e.target.value)}
+                            placeholder="VD: Grade A · B1 (để trống sẽ tự lấy theo điểm)"
+                            className="w-full h-8 px-2.5 rounded-lg border border-teal-200 bg-white text-xs font-semibold text-slate-800 focus:border-[#008B85] focus:outline-none"
                           />
                         </div>
-                      ))}
-                    </div>
-                  )}
+                      </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-                    <div>
-                      <label className="block text-xs font-extrabold text-blue-900 mb-1">
-                        5. Overall Cambridge Scale Chính thức *
-                      </label>
-                      <div className="flex gap-2">
-                        <input
-                          type="number"
-                          min={80}
-                          max={170}
-                          required
-                          value={camOverallScale}
-                          onChange={(e) => setCamOverallScale(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border-2 border-blue-400 text-sm font-black text-blue-900"
-                        />
-                        {camSuggestedAvg !== null && (
-                          <button
-                            type="button"
-                            onClick={() => setCamOverallScale(String(camSuggestedAvg))}
-                            className="px-2.5 py-1 rounded-xl bg-blue-100 text-blue-800 text-[11px] font-bold shrink-0"
-                          >
-                            Gợi ý TB: {camSuggestedAvg}
-                          </button>
+                      <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                        <div className="text-[11px] font-semibold text-slate-500">
+                          Đối chiếu Grade theo thang {examType}
+                        </div>
+                        {camLiveAudit?.needsReview ? (
+                          <div className="mt-1 space-y-1">
+                            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-xs font-extrabold">
+                              <AlertTriangle className="w-3.5 h-3.5 text-[#D97706]" />
+                              <span>Cần đối chiếu</span>
+                            </div>
+                            <div className="text-[11px] text-amber-800 font-medium">
+                              Chưa dùng bản ghi này để tính tỷ lệ đạt chuẩn mục tiêu.
+                            </div>
+                          </div>
+                        ) : camLiveRule ? (
+                          <>
+                            <div className="text-sm font-extrabold text-[#003B3A] mt-1">
+                              {formatCamGradeShortLabel(camLiveRule.gradeCode)} ({camLiveRule.statement})
+                            </div>
+                            <div
+                              className={`text-xs font-semibold mt-0.5 ${
+                                camLiveRule.meetsTargetLevel
+                                  ? 'text-[#059669]'
+                                  : camLiveRule.awardedCertificate
+                                  ? 'text-[#D97706]'
+                                  : 'text-[#E11D48]'
+                              }`}
+                            >
+                              {camLiveRule.meetsTargetLevel
+                                ? `Đạt chuẩn mục tiêu ${examType} (${examType === 'KET' ? '≥120' : '≥140'})`
+                                : camLiveRule.awardedCertificate
+                                ? 'Được cấp chứng chỉ nhưng chưa đạt chuẩn mục tiêu'
+                                : 'Dưới ngưỡng cấp chứng chỉ'}
+                            </div>
+                          </>
+                        ) : (
+                          <div className="text-xs text-slate-400 mt-1">Nhập Overall Score để đối chiếu</div>
                         )}
                       </div>
+
+                      <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                        <div className="text-[11px] font-semibold text-slate-500">
+                          Khung năng lực CEFR quy chiếu
+                        </div>
+                        <div className="text-lg font-black text-[#008B85] mt-0.5">
+                          {camLiveAudit?.needsReview
+                            ? 'Chờ đối chiếu'
+                            : camLiveRule
+                            ? formatCamCefrLabel(camLiveRule.cefr)
+                            : '-'}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {examType === 'KET'
+                            ? 'KET: 120–139 A2 · 140–150 B1'
+                            : 'PET: 140–159 B1 · 160–170 B2'}
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="p-3 rounded-xl bg-blue-50 border border-blue-200">
-                      <div className="text-[11px] font-bold text-blue-700">
-                        6. Kết quả phân loại (Tự động quy chiếu)
+                    {/* Hiển thị lý do ngay trên dòng nhập nếu điểm ngoài dải hoặc Grade/CEFR lệch */}
+                    {camLiveAudit?.needsReview && camLiveAudit.reasons.length > 0 && (
+                      <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-xs font-extrabold text-amber-900">
+                            <AlertTriangle className="w-4 h-4 text-[#D97706] shrink-0" />
+                            <span>Cảnh báo đối chiếu điểm {EXAM_TYPE_META[examType]?.shortLabel}</span>
+                          </div>
+                          {camLiveAudit.suggestedExamType && (
+                            <button
+                              type="button"
+                              onClick={() => setExamType(camLiveAudit.suggestedExamType!)}
+                              className="px-2.5 py-1 rounded-lg bg-[#003B3A] hover:bg-[#004f4d] text-white text-[11px] font-bold transition"
+                            >
+                              Đổi nhanh sang {EXAM_TYPE_META[camLiveAudit.suggestedExamType].shortLabel}
+                            </button>
+                          )}
+                        </div>
+                        <ul className="list-disc pl-5 text-xs text-amber-900 space-y-1 font-medium">
+                          {camLiveAudit.reasons.map((reason, idx) => (
+                            <li key={idx}>{reason}</li>
+                          ))}
+                        </ul>
+                        <div className="text-[11px] text-amber-800">
+                          Bạn vẫn có thể lưu để giữ nguyên dữ liệu gốc trong lúc rà soát; hệ thống sẽ gắn cờ{' '}
+                          <strong>Cần đối chiếu</strong> và chưa tính bản ghi này vào tỷ lệ đạt chuẩn.
+                        </div>
                       </div>
-                      <div className="text-sm font-black text-blue-950 mt-0.5">
-                        {camLiveRule.statement} ({camLiveRule.gradeCode})
-                      </div>
-                      <div className="text-[11px] text-blue-700 mt-0.5">
-                        {camLiveRule.awardedCertificate
-                          ? 'Đủ điều kiện cấp chứng chỉ'
-                          : 'Dưới dải cấp chứng chỉ (Không ép thành Grade C)'}
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-teal-50 border border-teal-200">
-                      <div className="text-[11px] font-bold text-teal-800">7. CEFR Level</div>
-                      <div className="text-lg font-black text-teal-800 mt-0.5">
-                        {camLiveRule.cefr}
-                      </div>
-                      <div className="text-[11px] text-teal-800">
-                        Quy chuẩn: {examType === 'KET' ? 'KET 2020 (120–150)' : 'PET 2020 (140–170)'}
-                      </div>
-                    </div>
+                    )}
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* C. FORM IELTS */}
-              {examFamily === 'IELTS' && (
-                <div className="space-y-4">
-                  {!isHistoricalOverallOnly && (
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      {[
-                        { label: 'Listening (Band 0–9)', val: ieltsListening, setter: setIeltsListening },
-                        { label: 'Reading (Band 0–9)', val: ieltsReading, setter: setIeltsReading },
-                        { label: 'Writing (Band 0–9)', val: ieltsWriting, setter: setIeltsWriting },
-                        { label: 'Speaking (Band 0–9)', val: ieltsSpeaking, setter: setIeltsSpeaking },
-                      ].map((sk) => (
-                        <div key={sk.label}>
-                          <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                            {sk.label}
-                          </label>
+                {/* C. FORM IELTS */}
+                {examFamily === 'IELTS' && (
+                  <div className="space-y-4 tabular-nums">
+                    {!isHistoricalOverallOnly && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        {[
+                          { label: 'Listening (0–9)', val: ieltsListening, setter: setIeltsListening },
+                          { label: 'Reading (0–9)', val: ieltsReading, setter: setIeltsReading },
+                          { label: 'Writing (0–9)', val: ieltsWriting, setter: setIeltsWriting },
+                          { label: 'Speaking (0–9)', val: ieltsSpeaking, setter: setIeltsSpeaking },
+                        ].map((sk) => (
+                          <div key={sk.label} className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                              {sk.label}
+                            </label>
+                            <input
+                              type="number"
+                              step="0.5"
+                              min={0}
+                              max={9}
+                              value={sk.val}
+                              onChange={(e) => sk.setter(e.target.value)}
+                              className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs font-bold text-slate-900 bg-white focus:border-[#008B85] focus:outline-none"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                      <div className="p-3.5 rounded-xl bg-[#F0FDFA] border border-teal-200">
+                        <label className="block text-xs font-extrabold text-[#003B3A] mb-1.5">
+                          Overall Band trên TRF chính thức (0.0–9.0, bước 0.5) *
+                        </label>
+                        <div className="flex gap-2">
                           <input
                             type="number"
                             step="0.5"
                             min={0}
                             max={9}
-                            value={sk.val}
-                            onChange={(e) => sk.setter(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"
+                            required
+                            value={ieltsOverallBand}
+                            onChange={(e) => setIeltsOverallBand(e.target.value)}
+                            className="w-full h-10 px-3 rounded-xl border-2 border-[#008B85] text-sm font-black text-[#003B3A] bg-white focus:outline-none"
                           />
+                          {ieltsSuggestedBand !== null && (
+                            <button
+                              type="button"
+                              onClick={() => setIeltsOverallBand(String(ieltsSuggestedBand))}
+                              className="px-3 rounded-xl bg-[#003B3A] hover:bg-[#004f4d] text-white text-xs font-bold shrink-0 transition"
+                            >
+                              Gợi ý IELTS: {ieltsSuggestedBand.toFixed(1)}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] flex items-center">
+                        <div>
+                          <div className="text-xs font-bold text-slate-800">
+                            Quy tắc làm tròn IELTS chính thức
+                          </div>
+                          <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                            Trung bình 4 kỹ năng lẻ .25 làm tròn lên .5; lẻ .75 làm tròn lên 1.0. Hệ thống ưu tiên lưu Overall in trên bảng điểm TRF gốc.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* D. FORM PEARSON EDEXCEL */}
+                {examFamily === 'PEARSON_EDEXCEL' && (
+                  <div className="space-y-3.5 tabular-nums">
+                    <div className="text-xs text-[#00736E] bg-[#F0FDFA] px-3.5 py-2.5 rounded-xl border border-teal-200">
+                      Lưu điểm chính thức và mức đánh giá gốc (<strong>P1–P3</strong> cho iPrimary;{' '}
+                      <strong>S1–S4</strong> cho iLowerSecondary) riêng từng môn. Có thể để trống môn không dự thi.
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                      {[
+                        {
+                          title: 'Mathematics (Toán quốc tế)',
+                          score: pearsonMathScore,
+                          setScore: setPearsonMathScore,
+                          band: pearsonMathBand,
+                          setBand: setPearsonMathBand,
+                        },
+                        {
+                          title: 'Science (Khoa học quốc tế)',
+                          score: pearsonSciScore,
+                          setScore: setPearsonSciScore,
+                          band: pearsonSciBand,
+                          setBand: setPearsonSciBand,
+                        },
+                        {
+                          title: 'English (Tùy chọn mở rộng)',
+                          score: pearsonEngScore,
+                          setScore: setPearsonEngScore,
+                          band: pearsonEngBand,
+                          setBand: setPearsonEngBand,
+                        },
+                      ].map((sub) => (
+                        <div
+                          key={sub.title}
+                          className="p-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] space-y-2.5"
+                        >
+                          <div className="text-xs font-extrabold text-slate-900">{sub.title}</div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1">
+                              Điểm chính thức
+                            </label>
+                            <input
+                              type="number"
+                              value={sub.score}
+                              onChange={(e) => {
+                                sub.setScore(e.target.value);
+                                if (e.target.value !== '' && !sub.band) {
+                                  sub.setBand(
+                                    suggestPearsonBandReference(
+                                      Number(e.target.value),
+                                      examType as 'IPRIMARY' | 'ILOWERSECONDARY'
+                                    )
+                                  );
+                                }
+                              }}
+                              placeholder="Để trống nếu không thi"
+                              className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs font-bold bg-white focus:border-[#008B85] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1">
+                              Mức đánh giá trên bảng điểm
+                            </label>
+                            <select
+                              value={sub.band}
+                              onChange={(e) => sub.setBand(e.target.value)}
+                              className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs font-bold bg-white focus:border-[#008B85] focus:outline-none"
+                            >
+                              <option value="">Chọn mức đánh giá</option>
+                              {examType === 'IPRIMARY' ? (
+                                <>
+                                  <option value="P3">P3 (Highest Achievement)</option>
+                                  <option value="P2">P2 (Expected Standard)</option>
+                                  <option value="P1">P1 (Developing Standard)</option>
+                                  <option value="BELOW_P1">Unclassified (Dưới P1)</option>
+                                </>
+                              ) : (
+                                <>
+                                  <option value="S4">S4 (Exceptional)</option>
+                                  <option value="S3">S3 (High)</option>
+                                  <option value="S2">S2 (Expected)</option>
+                                  <option value="S1">S1 (Developing)</option>
+                                  <option value="BELOW_S1">Unclassified (Dưới S1)</option>
+                                </>
+                              )}
+                            </select>
+                          </div>
                         </div>
                       ))}
                     </div>
-                  )}
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-extrabold text-rose-900 mb-1">
-                        Overall Band trên TRF Chính thức (0.0–9.0, bước 0.5) *
-                      </label>
-                      <div className="flex gap-2">
-                        <input
-                          type="number"
-                          step="0.5"
-                          min={0}
-                          max={9}
-                          required
-                          value={ieltsOverallBand}
-                          onChange={(e) => setIeltsOverallBand(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border-2 border-rose-400 text-sm font-black text-rose-900"
-                        />
-                        {ieltsSuggestedBand !== null && (
-                          <button
-                            type="button"
-                            onClick={() => setIeltsOverallBand(String(ieltsSuggestedBand))}
-                            className="px-3 py-1 rounded-xl bg-rose-100 text-rose-800 text-xs font-bold shrink-0"
-                          >
-                            Gợi ý chuẩn IELTS: {ieltsSuggestedBand.toFixed(1)}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center">
-                      <div>
-                        <div className="font-extrabold">Quy tắc làm tròn IELTS chính thức:</div>
-                        <div className="text-[11px] mt-0.5">
-                          Trung bình 4 kỹ năng lẻ .25 làm tròn lên .5; lẻ .75 làm tròn lên 1.0. Hệ thống ưu tiên lưu Overall trên bảng điểm TRF chính thức.
-                        </div>
-                      </div>
-                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* D. FORM PEARSON EDEXCEL */}
-              {examFamily === 'PEARSON_EDEXCEL' && (
-                <div className="space-y-3">
-                  <div className="text-xs text-teal-800 bg-teal-50 p-3 rounded-xl border border-teal-200">
-                    Lưu điểm chính thức và mức đánh giá gốc (<strong>P1, P2, P3</strong> cho iPrimary; <strong>S1, S2, S3, S4</strong> cho iLowerSecondary) riêng từng môn học. Học sinh chỉ dự thi 1 môn có thể để trống môn còn lại.
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    {[
-                      {
-                        title: '1. Mathematics (Toán Quốc tế)',
-                        score: pearsonMathScore,
-                        setScore: setPearsonMathScore,
-                        band: pearsonMathBand,
-                        setBand: setPearsonMathBand,
-                      },
-                      {
-                        title: '2. Science (Khoa học Quốc tế)',
-                        score: pearsonSciScore,
-                        setScore: setPearsonSciScore,
-                        band: pearsonSciBand,
-                        setBand: setPearsonSciBand,
-                      },
-                      {
-                        title: '3. English (Tùy chọn mở rộng)',
-                        score: pearsonEngScore,
-                        setScore: setPearsonEngScore,
-                        band: pearsonEngBand,
-                        setBand: setPearsonEngBand,
-                      },
-                    ].map((sub) => (
-                      <div
-                        key={sub.title}
-                        className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2.5"
+                {/* E. FORM CAMBRIDGE CHECKPOINT */}
+                {examFamily === 'CAMBRIDGE_CHECKPOINT' && (
+                  <div className="space-y-3.5 tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F8FAFC] px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] text-xs text-slate-700">
+                      <span>
+                        Thang Checkpoint (0–50): 0 Unclassified • 1–10 Basic • 11–20 Aspiring • 21–30 Good • 31–40 High • 41–50 Outstanding.
+                      </span>
+                      <select
+                        value={chkScaleType}
+                        onChange={(e) => {
+                          const nextScale = e.target.value as 'CHECKPOINT_50' | 'CHECKPOINT_6';
+                          setChkScaleType(nextScale);
+                          const classify =
+                            nextScale === 'CHECKPOINT_6'
+                              ? classifyCheckpointLegacy6Score
+                              : classifyCheckpoint50Score;
+                          if (chkEslScore !== '') setChkEslBand(classify(Number(chkEslScore)).bandCode);
+                          if (chkMathScore !== '') setChkMathBand(classify(Number(chkMathScore)).bandCode);
+                          if (chkSciScore !== '') setChkSciBand(classify(Number(chkSciScore)).bandCode);
+                        }}
+                        className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800 focus:border-[#008B85] focus:outline-none"
                       >
-                        <div className="text-xs font-extrabold text-slate-800">{sub.title}</div>
-                        <div>
-                          <label className="block text-[11px] text-slate-600 mb-1">
-                            Điểm chính thức
-                          </label>
-                          <input
-                            type="number"
-                            value={sub.score}
-                            onChange={(e) => {
-                              sub.setScore(e.target.value);
-                              if (e.target.value !== '' && !sub.band) {
-                                sub.setBand(
-                                  suggestPearsonBandReference(
-                                    Number(e.target.value),
-                                    examType as 'IPRIMARY' | 'ILOWERSECONDARY'
-                                  )
-                                );
-                              }
-                            }}
-                            placeholder="Để trống nếu không thi"
-                            className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-white"
-                          />
+                        <option value="CHECKPOINT_50">Thang chuẩn 0–50 (Hiện hành)</option>
+                        <option value="CHECKPOINT_6">Thang lịch sử 0.0–6.0 (Cũ)</option>
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                      {[
+                        {
+                          title: 'English as a Second Language (ESL)',
+                          score: chkEslScore,
+                          setScore: setChkEslScore,
+                          band: chkEslBand,
+                          setBand: setChkEslBand,
+                        },
+                        {
+                          title: 'Mathematics (Toán quốc tế)',
+                          score: chkMathScore,
+                          setScore: setChkMathScore,
+                          band: chkMathBand,
+                          setBand: setChkMathBand,
+                        },
+                        {
+                          title: 'Science (Khoa học quốc tế)',
+                          score: chkSciScore,
+                          setScore: setChkSciScore,
+                          band: chkSciBand,
+                          setBand: setChkSciBand,
+                        },
+                      ].map((sub) => (
+                        <div
+                          key={sub.title}
+                          className="p-3.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] space-y-2.5"
+                        >
+                          <div className="text-xs font-extrabold text-slate-900">{sub.title}</div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1">
+                              Điểm môn ({chkScaleType === 'CHECKPOINT_50' ? '0–50' : '0.0–6.0'})
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={chkScaleType === 'CHECKPOINT_50' ? 50 : 6}
+                              step={chkScaleType === 'CHECKPOINT_50' ? 1 : 0.1}
+                              value={sub.score}
+                              onChange={(e) => {
+                                sub.setScore(e.target.value);
+                                if (e.target.value !== '') {
+                                  const c =
+                                    chkScaleType === 'CHECKPOINT_6'
+                                      ? classifyCheckpointLegacy6Score(Number(e.target.value))
+                                      : classifyCheckpoint50Score(Number(e.target.value));
+                                  sub.setBand(c.bandCode);
+                                }
+                              }}
+                              placeholder="Để trống nếu không thi"
+                              className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs font-bold bg-white focus:border-[#008B85] focus:outline-none"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-600 mb-1">
+                              Performance Band
+                            </label>
+                            <select
+                              value={sub.band}
+                              onChange={(e) => sub.setBand(e.target.value)}
+                              className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs font-bold bg-white focus:border-[#008B85] focus:outline-none"
+                            >
+                              <option value="OUTSTANDING">Outstanding (41–50)</option>
+                              <option value="HIGH">High (31–40)</option>
+                              <option value="GOOD">Good (21–30)</option>
+                              <option value="ASPIRING">Aspiring (11–20)</option>
+                              <option value="BASIC">Basic (1–10)</option>
+                              <option value="UNCLASSIFIED">Unclassified (0)</option>
+                            </select>
+                          </div>
                         </div>
-                        <div>
-                          <label className="block text-[11px] text-slate-600 mb-1">
-                            Mức đánh giá gốc trên bảng điểm
-                          </label>
-                          <select
-                            value={sub.band}
-                            onChange={(e) => sub.setBand(e.target.value)}
-                            className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-white"
-                          >
-                            <option value="">-- Chọn mức --</option>
-                            {examType === 'IPRIMARY' ? (
-                              <>
-                                <option value="P3">P3 (Highest Achievement)</option>
-                                <option value="P2">P2 (Expected Standard)</option>
-                                <option value="P1">P1 (Developing Standard)</option>
-                                <option value="BELOW_P1">Unclassified (Dưới P1)</option>
-                              </>
-                            ) : (
-                              <>
-                                <option value="S4">S4 (Exceptional)</option>
-                                <option value="S3">S3 (High)</option>
-                                <option value="S2">S2 (Expected)</option>
-                                <option value="S1">S1 (Developing)</option>
-                                <option value="BELOW_S1">Unclassified (Dưới S1)</option>
-                              </>
-                            )}
-                          </select>
-                        </div>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* Bước 4: Hồ sơ chứng chỉ & Thông báo */}
+            <section className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 space-y-4 shadow-2xs">
+              <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#F1F5F9]">
+                <span className="w-6 h-6 rounded-lg bg-[#003B3A] text-white text-xs font-bold flex items-center justify-center tabular-nums">
+                  4
+                </span>
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Hồ sơ chứng chỉ, minh chứng & Đồng bộ thông báo
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Lưu số hiệu Statement of Results / TRF, bản scan và gửi thông báo tới GVCN, Phụ huynh, Học sinh
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 tabular-nums">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Số hiệu chứng chỉ / TRF
+                  </label>
+                  <input
+                    type="text"
+                    value={certificateNumber}
+                    onChange={(e) => setCertificateNumber(e.target.value)}
+                    placeholder="VD: C1234567"
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs font-mono font-semibold text-slate-900 bg-white focus:border-[#008B85] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Trạng thái chứng chỉ
+                  </label>
+                  <select
+                    value={certificateStatus}
+                    onChange={(e) => setCertificateStatus(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 bg-white focus:border-[#008B85] focus:outline-none"
+                  >
+                    <option value="PENDING">Đang chờ chứng chỉ gốc (Chưa lưu CC)</option>
+                    <option value="RECEIVED_AT_SCHOOL">Đã về trường (Đã lưu CC)</option>
+                    <option value="ISSUED_TO_STUDENT">Đã bàn giao học sinh (Đã lưu CC)</option>
+                    <option value="DIGITAL_VERIFIED">Đã xác thực bản số (Đã lưu CC)</option>
+                    <option value="NOT_AWARDED">Không cấp chứng chỉ</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Ngày cấp chứng chỉ
+                  </label>
+                  <DateInput
+                    value={issueDate}
+                    onChange={(e) => setIssueDate(e.target.value)}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs font-semibold text-slate-900 bg-white focus:border-[#008B85] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Tách riêng 2 tệp minh chứng: Phiếu điểm vs Chứng chỉ */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 tabular-nums">
+                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                  <label className="block text-xs font-bold text-[#003B3A] mb-1.5">
+                    1. Tệp / Link Phiếu điểm (Statement of Results / TRF)
+                  </label>
+                  <div className="relative">
+                    <FileText className="w-3.5 h-3.5 text-[#008B85] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={statementFileUrl}
+                      onChange={(e) => setStatementFileUrl(e.target.value)}
+                      placeholder="https://... hoặc /uploads/phieu-diem.pdf"
+                      className="w-full h-10 pl-8 pr-3 rounded-xl border border-slate-300 text-xs text-slate-900 bg-white focus:border-[#008B85] focus:outline-none"
+                    />
                   </div>
                 </div>
-              )}
+                <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                  <label className="block text-xs font-bold text-[#003B3A] mb-1.5">
+                    2. Tệp / Link Chứng chỉ (Certificate scan)
+                  </label>
+                  <div className="relative">
+                    <Link2 className="w-3.5 h-3.5 text-[#059669] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={certificateFileUrl}
+                      onChange={(e) => setCertificateFileUrl(e.target.value)}
+                      placeholder="https://... hoặc /uploads/chung-chi.pdf"
+                      className="w-full h-10 pl-8 pr-3 rounded-xl border border-slate-300 text-xs text-slate-900 bg-white focus:border-[#008B85] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              </div>
 
-              {/* E. FORM CAMBRIDGE CHECKPOINT */}
-              {examFamily === 'CAMBRIDGE_CHECKPOINT' && (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 p-3 rounded-xl border border-amber-200 text-xs text-amber-900">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Ghi chú chuyên môn / Đối soát
+                </label>
+                <input
+                  type="text"
+                  value={remarks}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  placeholder="Ghi chú thêm về đợt thi hoặc chứng chỉ (nếu có)..."
+                  className="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-xs text-slate-900 bg-white focus:border-[#008B85] focus:outline-none"
+                />
+              </div>
+
+              <label className="flex items-start gap-3 p-3.5 rounded-xl bg-[#F0FDFA] border border-teal-200 cursor-pointer hover:bg-[#E6FAF7] transition">
+                <input
+                  type="checkbox"
+                  checked={autoNotifyStakeholders}
+                  onChange={(e) => setAutoNotifyStakeholders(e.target.checked)}
+                  className="mt-0.5 rounded text-[#008B85] focus:ring-[#00A19A]"
+                />
+                <div className="text-xs min-w-0">
+                  <div className="font-bold text-[#003B3A] flex items-center gap-1.5">
+                    <Bell className="w-3.5 h-3.5 text-[#008B85] shrink-0" />
                     <span>
-                      Quy chuẩn Checkpoint (0–50): 0 Unclassified • 1–10 Basic • 11–20 Aspiring • 21–30 Good • 31–40 High • 41–50 Outstanding.
+                      Tự động gửi thông báo 3 chiều (GVCN lớp • Phụ huynh • Cổng học sinh)
                     </span>
-                    <select
-                      value={chkScaleType}
-                      onChange={(e) => setChkScaleType(e.target.value as any)}
-                      className="px-2.5 py-1 rounded-lg border border-amber-300 bg-white text-xs font-bold"
-                    >
-                      <option value="CHECKPOINT_50">Thang chuẩn 0–50 (Hiện hành)</option>
-                      <option value="CHECKPOINT_6">Thang lịch sử 0.0–6.0 (Cũ)</option>
-                    </select>
                   </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    {[
-                      {
-                        title: '1. English as a Second Language (ESL)',
-                        score: chkEslScore,
-                        setScore: setChkEslScore,
-                        band: chkEslBand,
-                        setBand: setChkEslBand,
-                      },
-                      {
-                        title: '2. Mathematics (Toán Quốc tế)',
-                        score: chkMathScore,
-                        setScore: setChkMathScore,
-                        band: chkMathBand,
-                        setBand: setChkMathBand,
-                      },
-                      {
-                        title: '3. Science (Khoa học Quốc tế)',
-                        score: chkSciScore,
-                        setScore: setChkSciScore,
-                        band: chkSciBand,
-                        setBand: setChkSciBand,
-                      },
-                    ].map((sub) => (
-                      <div
-                        key={sub.title}
-                        className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-2.5"
-                      >
-                        <div className="text-xs font-extrabold text-slate-800">{sub.title}</div>
-                        <div>
-                          <label className="block text-[11px] text-slate-600 mb-1">
-                            Điểm môn ({chkScaleType === 'CHECKPOINT_50' ? '0–50' : '0.0–6.0'})
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            max={chkScaleType === 'CHECKPOINT_50' ? 50 : 6}
-                            step={chkScaleType === 'CHECKPOINT_50' ? 1 : 0.1}
-                            value={sub.score}
-                            onChange={(e) => {
-                              sub.setScore(e.target.value);
-                              if (e.target.value !== '' && chkScaleType === 'CHECKPOINT_50') {
-                                const c = classifyCheckpoint50Score(Number(e.target.value));
-                                sub.setBand(c.bandCode);
-                              }
-                            }}
-                            placeholder="Để trống nếu không thi"
-                            className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[11px] text-slate-600 mb-1">
-                            Performance Band (Tự động / Chỉnh sửa)
-                          </label>
-                          <select
-                            value={sub.band}
-                            onChange={(e) => sub.setBand(e.target.value)}
-                            className="w-full px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-white"
-                          >
-                            <option value="OUTSTANDING">Outstanding (41–50)</option>
-                            <option value="HIGH">High (31–40)</option>
-                            <option value="GOOD">Good (21–30)</option>
-                            <option value="ASPIRING">Aspiring (11–20)</option>
-                            <option value="BASIC">Basic (1–10)</option>
-                            <option value="UNCLASSIFIED">Unclassified (0)</option>
-                          </select>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+                  <p className="text-[11px] text-slate-600 mt-0.5">
+                    Khi lưu kết quả đạt chứng chỉ, hệ thống tự động thông báo cho GVCN lớp{' '}
+                    <strong>{className || 'SSM'}</strong>, gửi tin chúc mừng tới Phụ huynh và hiển thị trên Cổng Học sinh.
+                  </p>
                 </div>
-              )}
-            </div>
-          )}
-
-          {/* 4. Lưu Minh chứng Chứng chỉ */}
-          <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
-            <div className="text-xs font-extrabold text-slate-800 uppercase tracking-wider">
-              Bước 4: Quản lý Hồ sơ Chứng chỉ & Minh chứng (Statement of Results / TRF)
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Số hiệu Chứng chỉ / TRF Number
-                </label>
-                <input
-                  type="text"
-                  value={certificateNumber}
-                  onChange={(e) => setCertificateNumber(e.target.value)}
-                  placeholder="VD: C1234567 / TRF..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Trạng thái Chứng chỉ
-                </label>
-                <select
-                  value={certificateStatus}
-                  onChange={(e) => setCertificateStatus(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"
-                >
-                  <option value="PENDING">Đang chờ chứng chỉ gốc (PENDING)</option>
-                  <option value="RECEIVED_AT_SCHOOL">Đã về trường (RECEIVED_AT_SCHOOL)</option>
-                  <option value="ISSUED_TO_STUDENT">Đã bàn giao Học sinh (ISSUED_TO_STUDENT)</option>
-                  <option value="DIGITAL_VERIFIED">Đã xác thực bản số (DIGITAL_VERIFIED)</option>
-                  <option value="NOT_AWARDED">Không cấp chứng chỉ (NOT_AWARDED)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Ngày cấp chứng chỉ
-                </label>
-                <input
-                  type="date"
-                  value={issueDate}
-                  onChange={(e) => setIssueDate(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  Link file Scan Chứng chỉ (PDF/Ảnh)
-                </label>
-                <input
-                  type="text"
-                  value={certificateFileUrl}
-                  onChange={(e) => setCertificateFileUrl(e.target.value)}
-                  placeholder="https://... hoặc /uploads/..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                />
-              </div>
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                Ghi chú Chuyên môn / Đối soát
               </label>
-              <input
-                type="text"
-                value={remarks}
-                onChange={(e) => setRemarks(e.target.value)}
-                placeholder="Ghi chú thêm (nếu có)..."
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-              />
-            </div>
-
-            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-teal-50/80 border border-teal-200 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={autoNotifyStakeholders}
-                onChange={(e) => setAutoNotifyStakeholders(e.target.checked)}
-                className="mt-0.5 rounded text-teal-600"
-              />
-              <div className="text-xs">
-                <div className="font-extrabold text-teal-900">
-                  Tự động gửi Thông báo & Đồng bộ 3 Chiều tới: Tài khoản GVCN Lớp • Giao diện Phụ huynh • Cổng Học sinh
-                </div>
-                <div className="text-[11px] text-teal-700 mt-0.5">
-                  Khi lưu kết quả đạt chứng chỉ, hệ thống tự động thông báo cho GVCN lớp ({className || 'SSM'}), gửi tin chúc mừng tới Tài khoản Phụ huynh và hiển thị Huy hiệu Vinh danh trên Cổng Học sinh.
-                </div>
-              </div>
-            </label>
+            </section>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-100"
-            >
-              Hủy bỏ
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-black shadow-sm disabled:opacity-50"
-            >
-              {saving ? 'Đang lưu...' : editingRecord ? 'Lưu Cập Nhật Kết Quả' : 'Lưu Kết Quả Kỳ Thi'}
-            </button>
+          {/* Sticky Footer với Tóm tắt kết quả trực tiếp */}
+          <div className="shrink-0 bg-white border-t border-[#E2E8F0] px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 tabular-nums min-w-0">
+              {studentId ? (
+                <>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F0FDFA] text-[#003B3A] border border-teal-200 font-bold">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#059669]" />
+                    {studentName}
+                  </span>
+                  <span className="font-semibold text-slate-700">
+                    {EXAM_TYPE_META[examType]?.shortLabel}
+                  </span>
+                  <span className="text-slate-300">•</span>
+                  <span className="font-extrabold text-[#008B85]">{footerSummaryText}</span>
+                </>
+              ) : (
+                <span className="text-slate-500">
+                  Chọn học sinh SSM ở Bước 2 để kích hoạt lưu kết quả
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={onClose}
+                className="h-10 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition"
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="h-10 px-5 rounded-xl bg-[#008B85] hover:bg-[#00736E] text-white text-xs font-extrabold shadow-xs disabled:opacity-50 inline-flex items-center gap-2 transition"
+              >
+                {saving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Đang lưu...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-4 h-4" />
+                    <span>
+                      {editingRecord ? 'Lưu cập nhật kết quả' : 'Lưu kết quả kỳ thi'}
+                    </span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </form>
       </div>

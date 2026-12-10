@@ -5,7 +5,7 @@ import Link from "next/link"
 import {
   BookOpen, Calendar, User, Clock, AlertCircle, CheckCircle2,
   Sparkles, ArrowRight, MessageSquare, ShieldCheck, RefreshCw, ChevronRight, HelpCircle,
-  Table, LayoutGrid, Edit3, Save, X, Feather, Star, Heart, Smile, Target
+  Table, LayoutGrid, Edit3, Save, X, Feather, Star, Heart, Smile, Target, ClipboardList
 } from "lucide-react"
 import TriPartyWorkflowBanner from "@/components/advisory/TriPartyWorkflowBanner"
 
@@ -18,8 +18,9 @@ export default function StudentConsultationDiaryPage() {
 
   const [consultations, setConsultations] = useState<any[]>([])
   const [reflections, setReflections] = useState<any[]>([])
+  const [careerGuidance, setCareerGuidance] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [activeTab, setActiveTab] = useState<"consultations" | "reflections">("consultations")
+  const [activeTab, setActiveTab] = useState<"consultations" | "reflections" | "career_intensive">("consultations")
   const [viewMode, setViewMode] = useState<"table" | "cards">("table")
 
   // Modal Student Self-Reflection State for Consultation Session (Type A - Phản hồi sau tư vấn)
@@ -64,6 +65,7 @@ export default function StudentConsultationDiaryPage() {
           localStorage.setItem("currentStudent", JSON.stringify(data))
           loadConsultationLogs(sId, data.studentCode)
           loadStandaloneReflections(sId)
+          loadCareerIntensiveGuidance(sId, data.studentCode)
         }
       })
       .catch(console.error)
@@ -98,6 +100,22 @@ export default function StudentConsultationDiaryPage() {
       if (res.ok) {
         const data = await res.json()
         setReflections(Array.isArray(data) ? data : [])
+      }
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  async function loadCareerIntensiveGuidance(sId: string, sCode: string) {
+    if (!sId && !sCode) return
+    try {
+      const res = await fetch(
+        `/api/advisory/psych-suite?studentId=${encodeURIComponent(sId)}&studentCode=${encodeURIComponent(sCode)}&_t=${Date.now()}`,
+        { cache: "no-store" }
+      )
+      if (res.ok) {
+        const data = await res.json()
+        setCareerGuidance(data?.careerIntensiveGuidance || null)
       }
     } catch (e) {
       console.error(e)
@@ -365,7 +383,7 @@ export default function StudentConsultationDiaryPage() {
 
         <button
           onClick={() => setActiveTab("reflections")}
-          className={`flex-1 py-3 px-4 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all ${
+          className={`flex-1 py-3 px-4 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
             activeTab === "reflections"
               ? "bg-[#003B3A] text-white shadow-md"
               : "text-slate-600 hover:bg-slate-100"
@@ -373,6 +391,20 @@ export default function StudentConsultationDiaryPage() {
         >
           <Feather className="w-4 h-4 text-amber-300" />
           <span>B. Tự đánh giá thực hiện mục tiêu ({reflections.length})</span>
+        </button>
+
+        <button
+          onClick={() => setActiveTab("career_intensive")}
+          className={`flex-1 py-3 px-4 rounded-xl text-xs font-black flex items-center justify-center gap-2 transition-all cursor-pointer ${
+            activeTab === "career_intensive"
+              ? "bg-[#003B3A] text-white shadow-md"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          <ClipboardList className="w-4 h-4 text-[#5EEAD4]" />
+          <span>
+            C. Tiến trình tư vấn Hướng nghiệp chuyên sâu ({careerGuidance?.sessionCount ?? 0})
+          </span>
         </button>
       </div>
 
@@ -863,6 +895,135 @@ export default function StudentConsultationDiaryPage() {
             )}
           </div>
 
+        </div>
+      )}
+
+      {/* TAB 3: TIẾN TRÌNH TƯ VẤN HƯỚNG NGHIỆP CHUYÊN SÂU */}
+      {activeTab === "career_intensive" && (
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden tabular-nums">
+          <div className="px-5 py-4 bg-[#003B3A] text-white flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <h3 className="text-sm sm:text-base font-bold">
+                Tiến trình tư vấn Hướng nghiệp chuyên sâu — {studentName}
+              </h3>
+              <p className="text-xs text-teal-100/90">
+                Đồng bộ trực tiếp từ Sổ theo dõi Hướng nghiệp chuyên sâu (GV Tâm lý / Tổ TLHN) •{" "}
+                {careerGuidance?.sessionCount ?? 0} buổi tư vấn
+              </p>
+            </div>
+            <Link
+              href="/hocsinh/portal/khao-sat-holland"
+              className="px-3.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition"
+            >
+              Mở Khảo sát Holland
+            </Link>
+          </div>
+
+          <div className="p-4 sm:p-5 space-y-4 bg-[#F8FAFC]/60">
+            {Array.isArray(careerGuidance?.assignedCounselors) &&
+              careerGuidance.assignedCounselors.length > 0 && (
+                <div className="bg-white rounded-xl border border-[#E2E8F0] p-3.5 flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-bold text-[#003B3A] inline-flex items-center gap-1.5">
+                    <User className="w-3.5 h-3.5 text-[#008B85]" />
+                    <span>GV phụ trách hướng nghiệp:</span>
+                  </span>
+                  {careerGuidance.assignedCounselors.map((c: any) => (
+                    <span
+                      key={c.teacherId}
+                      className="px-2.5 py-0.5 rounded-full bg-[#F0FDFA] text-[#00736E] border border-teal-200 font-semibold"
+                    >
+                      {c.teacherName}
+                      {c.teacherCode ? ` (${c.teacherCode})` : ""}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+            {careerGuidance?.notes && (
+              <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 text-xs">
+                <div className="font-bold text-[#003B3A] mb-1">Thông tin tiếp nhận ban đầu</div>
+                <p className="text-slate-700 whitespace-pre-line leading-relaxed">
+                  {careerGuidance.notes}
+                </p>
+              </div>
+            )}
+
+            {!careerGuidance?.sessions || careerGuidance.sessions.length === 0 ? (
+              <div className="bg-white rounded-xl border border-dashed border-[#CBD5E1] p-8 text-center space-y-2">
+                <ClipboardList className="w-8 h-8 text-slate-300 mx-auto" />
+                <p className="text-sm font-bold text-[#003B3A]">
+                  Chưa có buổi tư vấn Hướng nghiệp chuyên sâu nào được ghi nhận
+                </p>
+                <p className="text-xs text-slate-500 max-w-lg mx-auto leading-relaxed">
+                  Khi Giáo viên Tâm lý / Tổ Tâm lý – Hướng nghiệp cập nhật nhật ký buổi tư vấn, nội
+                  dung trao đổi và nhiệm vụ sau buổi tư vấn sẽ tự động đồng bộ tại đây.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {careerGuidance.sessions.map((s: any, idx: number, arr: any[]) => (
+                  <div
+                    key={s.id || idx}
+                    className="bg-white rounded-xl border border-[#E2E8F0] p-4 space-y-3 shadow-2xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#F1F5F9]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2 py-0.5 rounded-md bg-[#003B3A] text-white text-[11px] font-bold">
+                          Buổi {arr.length - idx}
+                        </span>
+                        {s.periodName && (
+                          <span className="text-xs font-bold text-slate-800">{s.periodName}</span>
+                        )}
+                        {s.createdAt && (
+                          <span className="text-[11px] text-slate-500">
+                            • {new Date(s.createdAt).toLocaleDateString("vi-VN")}
+                          </span>
+                        )}
+                        {s.counselorName && (
+                          <span className="text-[11px] text-slate-500">• {s.counselorName}</span>
+                        )}
+                      </div>
+                      {s.trackingLevel && (
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                          {s.trackingLevel}
+                        </span>
+                      )}
+                    </div>
+
+                    {Array.isArray(s.tools) && s.tools.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[11px] font-semibold text-slate-500">Công cụ:</span>
+                        {s.tools.map((tool: string) => (
+                          <span
+                            key={tool}
+                            className="px-2 py-0.5 rounded-md bg-teal-50 text-[#00736E] border border-teal-200 text-[11px] font-medium"
+                          >
+                            {tool}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="text-xs text-slate-700 whitespace-pre-line leading-relaxed">
+                      {s.discussion || s.comment}
+                    </div>
+
+                    {s.homework && (
+                      <div className="rounded-xl bg-amber-50/70 border border-amber-200/80 p-3 text-xs">
+                        <div className="font-bold text-amber-900 mb-1 flex items-center gap-1.5">
+                          <ClipboardList className="h-3.5 w-3.5 text-amber-700 shrink-0" />
+                          <span>Nhiệm vụ sau buổi tư vấn</span>
+                        </div>
+                        <p className="text-amber-950/90 whitespace-pre-line leading-relaxed">
+                          {s.homework}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

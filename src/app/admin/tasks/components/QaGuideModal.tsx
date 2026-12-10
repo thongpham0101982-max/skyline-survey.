@@ -49,9 +49,9 @@ export function QaGuideModal({
 
   const promptExamples = [
     {
-      title: "Tạo đợt kiểm tra OMR định kỳ",
-      prompt: "Tạo nhiệm vụ kiểm tra OMR môn Toán khối 10 tại cơ sở Riverside, hạn chót thứ 6 tuần sau, phân công cho giáo viên bộ môn chuẩn bị đề và phiếu trả lời trắc nghiệm.",
-      tag: "Khảo thí số",
+      title: "Tổ chức kỳ thi học sinh giỏi",
+      prompt: "Tạo nhiệm vụ rà soát danh sách thí sinh dự thi học sinh giỏi môn Toán khối 10 tại cơ sở Riverside, hạn chót thứ 6 tuần sau, phân công tổ chuyên môn kiểm tra hồ sơ.",
+      tag: "Khảo thí",
     },
     {
       title: "Khảo sát đầu vào đợt 2",
@@ -226,7 +226,7 @@ export function QaGuideModal({
                   {
                     step: "1",
                     title: "Khởi tạo nhiệm vụ (Task Inception)",
-                    desc: "Tạo thủ công hoặc đồng bộ tự động từ các phân hệ Khảo thí số, Khảo sát đầu vào, Dự giờ... Xác định rõ tiêu đề, độ ưu tiên (Thấp / Trung bình / Cao / Khẩn cấp) và phạm vi cơ sở.",
+                    desc: "Tạo thủ công hoặc đồng bộ tự động từ các phân hệ Khảo thí, Khảo sát đầu vào, Dự giờ... Xác định rõ tiêu đề, độ ưu tiên (Thấp / Trung bình / Cao / Khẩn cấp) và phạm vi cơ sở.",
                     badge: "DRAFT / ASSIGNED",
                     color: "bg-slate-100 text-slate-700",
                   },
@@ -301,8 +301,8 @@ export function QaGuideModal({
                 {[
                   {
                     code: "KHAO_THI",
-                    title: "1. Khảo thí số (OMR & LMS)",
-                    desc: "Tự động sinh task khi mở kỳ kiểm tra, nhắc duyệt ma trận đề, kiểm tra niêm phong bài thi và khóa sổ điểm đúng hạn.",
+                    title: "1. Khảo thí & Kỳ thi",
+                    desc: "Tự động sinh task khi mở kỳ thi, theo dõi tiến độ tổ chức, tổng hợp kết quả và rà soát chứng chỉ quốc tế đúng hạn.",
                     icon: FileCheck2,
                     tag: "Khảo thí",
                   },

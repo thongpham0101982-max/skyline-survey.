@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import React, { useEffect, useState } from "react"
 import {
   X,
   Loader2,
@@ -27,7 +27,12 @@ import {
   PRESCHOOL_WORKFLOW_STATUS_META,
   PreschoolWorkflowStatus,
   addBusinessDays,
+  isPreschoolHeightCriterion,
+  isPreschoolPhysicalCriterion,
+  isPreschoolWeightCriterion,
+  parsePreschoolPhysicalNote,
 } from "@/lib/preschool-workflow"
+import { getProbationAgeGroup } from "@/lib/preschool"
 import { PreschoolPrintableDocument } from "./PreschoolPrintableDocument"
 
 interface Props {
@@ -87,7 +92,9 @@ export function PreschoolDossierDrawer({ studentId, initialTab, singleTabOnly = 
   const [trialPsyId, setTrialPsyId] = useState("")
   const [trialPsyNote, setTrialPsyNote] = useState("")
   const [trialCriteriaMap, setTrialCriteriaMap] = useState<Record<string, { trialResult: string; evaluator: string; psyFlag: boolean }>>({})
-  const [trialFilterMode, setTrialFilterMode] = useState<"ALL" | "ATTENTION">("ALL")
+  const [trialFilterMode, setTrialFilterMode] = useState<"ALL" | "UNSCORED" | "ATTENTION">("ALL")
+  const [trialAreaFilter, setTrialAreaFilter] = useState<string>("ALL")
+  const [probationCriteriaList, setProbationCriteriaList] = useState<Array<{ code: string; area: string; name: string }>>([])
 
   // B7A Psychology (BM.KTĐBCL.09)
   const [psyRatings, setPsyRatings] = useState<Record<string, { result: string; note: string }>>({})
@@ -259,6 +266,37 @@ export function PreschoolDossierDrawer({ studentId, initialTab, singleTabOnly = 
       fetchDossier(studentId)
     }
   }, [studentId, initialTab])
+
+  // Đồng bộ Tiêu chí Học thử / Trải nghiệm (PROBATION) từ Cấu hình Khảo sát Mầm non theo đúng nhóm tuổi của trẻ
+  useEffect(() => {
+    const grade = dossier?.student?.grade
+    if (!studentId || !grade) {
+      setProbationCriteriaList([])
+      return
+    }
+    const probAge = getProbationAgeGroup(grade)
+    let cancelled = false
+    fetch(`/api/preschool-dev-areas?type=PROBATION&ageGroup=${encodeURIComponent(probAge)}`)
+      .then((r) => (r.ok ? r.json() : []))
+      .then((areas: any[]) => {
+        if (cancelled || !Array.isArray(areas)) return
+        const flat: Array<{ code: string; area: string; name: string }> = []
+        for (const a of areas) {
+          for (const c of a.criteria || []) {
+            flat.push({
+              code: c.code || c.id,
+              area: a.name || "Đánh giá học trải nghiệm",
+              name: c.name || "—",
+            })
+          }
+        }
+        setProbationCriteriaList(flat)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [studentId, dossier?.student?.grade])
 
   if (!studentId) return null
 
@@ -434,13 +472,13 @@ export function PreschoolDossierDrawer({ studentId, initialTab, singleTabOnly = 
   }
 
   const tabs: Array<{ id: DrawerTab; label: string; icon: any }> = [
-    { id: "intake", label: "B1–B3 Tiếp nhận", icon: ClipboardCheck },
-    { id: "health", label: "B4A Y tế", icon: Stethoscope },
-    { id: "evaluation", label: "B5/B4B Đánh giá", icon: FileText },
-    { id: "trial", label: "B6 Học trải nghiệm", icon: CalendarPlus },
-    { id: "psychology", label: "B7 Khảo sát tâm lý", icon: Brain },
-    { id: "review", label: "B6/B9A/B10 Duyệt", icon: CheckCircle2 },
-    { id: "letters", label: "B11–B13 Thư & Lưu", icon: Archive },
+    { id: "intake", label: "1. Tiếp nhận", icon: ClipboardCheck },
+    { id: "health", label: "2. Y tế", icon: Stethoscope },
+    { id: "evaluation", label: "3. Đánh giá phát triển", icon: FileText },
+    { id: "trial", label: "4. Học trải nghiệm", icon: CalendarPlus },
+    { id: "psychology", label: "5. Tâm lý", icon: Brain },
+    { id: "review", label: "6. Phê duyệt", icon: CheckCircle2 },
+    { id: "letters", label: "7. Thư & Lưu hồ sơ", icon: Archive },
     { id: "history", label: "Lịch sử", icon: History },
   ]
 
@@ -1136,11 +1174,15 @@ export function PreschoolDossierDrawer({ studentId, initialTab, singleTabOnly = 
                         : []
 
                   if (devCriteriaRows.length > 0) {
-                    const liveDat = devCriteriaRows.filter((r) => (devScoresMap[r.criteriaId || r.id]?.result || "") === "DAT").length
-                    const liveKhongDat = devCriteriaRows.filter((r) => (devScoresMap[r.criteriaId || r.id]?.result || "") === "KHONG_DAT").length
-                    const liveChuaTh = devCriteriaRows.filter((r) => (devScoresMap[r.criteriaId || r.id]?.result || "") === "CHUA_THE_HIEN").length
+                    const nonPhysicalRows = devCriteriaRows.filter((r) => !isPreschoolPhysicalCriterion(r))
+                    const physicalRowsCount = devCriteriaRows.length - nonPhysicalRows.length
+                    const liveDat = nonPhysicalRows.filter((r) => (devScoresMap[r.criteriaId || r.id]?.result || "") === "DAT").length
+                    const liveKhongDat = nonPhysicalRows.filter((r) => (devScoresMap[r.criteriaId || r.id]?.result || "") === "KHONG_DAT").length
+                    const liveChuaTh = nonPhysicalRows.filter((r) => (devScoresMap[r.criteriaId || r.id]?.result || "") === "CHUA_THE_HIEN").length
                     const liveScored = liveDat + liveKhongDat + liveChuaTh
                     const livePct = liveScored > 0 ? Math.round((liveDat / liveScored) * 100) : 0
+                    const effHeightDisplay = heightCm || viewingRound?.heightCm || legacyDev?.heightCm || ""
+                    const effWeightDisplay = weightKg || viewingRound?.weightKg || legacyDev?.weightKg || ""
 
                     return (
                       <div className="space-y-4">
@@ -1148,11 +1190,11 @@ export function PreschoolDossierDrawer({ studentId, initialTab, singleTabOnly = 
                         <div className="rounded-xl border border-teal-200/80 bg-[#F0FDFA]/40 p-3.5 space-y-2.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="text-xs font-bold text-[#003B3A]">
-                              Kết quả Phiếu đánh giá phát triển ({devCriteriaRows.length} tiêu chí)
+                              Kết quả Phiếu đánh giá phát triển ({nonPhysicalRows.length} tiêu chí{physicalRowsCount > 0 ? ` · ${physicalRowsCount} chỉ số thể chất` : ""})
                             </span>
                             <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums">
                               <span className="font-semibold text-emerald-700">
-                                {liveDat}/{devCriteriaRows.length} Đạt ({livePct}%)
+                                {liveDat}/{nonPhysicalRows.length} Đạt ({livePct}%)
                               </span>
                               <span className="text-slate-300">·</span>
                               <span className="text-rose-700 font-medium">{liveKhongDat} Không đạt</span>
@@ -1175,33 +1217,59 @@ export function PreschoolDossierDrawer({ studentId, initialTab, singleTabOnly = 
                                   const cid = sc.criteriaId || sc.id
                                   const resVal = sc.result || devScoresMap[cid]?.result || ""
                                   const noteVal = sc.note || devScoresMap[cid]?.note || ""
+                                  const isHeight = isPreschoolHeightCriterion(sc)
+                                  const isWeight = isPreschoolWeightCriterion(sc)
+                                  const isPhysical = isHeight || isWeight
+                                  const parsedPhysical = isPhysical ? parsePreschoolPhysicalNote(noteVal) : null
+                                  const fallbackMeasure =
+                                    isHeight && effHeightDisplay
+                                      ? `${effHeightDisplay} cm`
+                                      : isWeight && effWeightDisplay
+                                        ? `${effWeightDisplay} kg`
+                                        : ""
+                                  const measureDisplay = parsedPhysical ? parsedPhysical.measureText || fallbackMeasure : ""
+
                                   return (
                                     <tr key={cid} className="hover:bg-[#F8FAFC]">
                                       <td className="py-2 px-2.5 text-slate-600 align-middle">{sc.areaName || "—"}</td>
                                       <td className="py-2 px-2.5 text-slate-800 align-middle">{sc.criteriaName}</td>
                                       <td className="py-2 px-2.5 align-middle whitespace-nowrap">
-                                        <span
-                                          className={
-                                            resVal === "DAT"
-                                              ? "font-semibold text-emerald-700"
+                                        {isPhysical ? (
+                                          measureDisplay ? (
+                                            <span className="inline-flex px-2 py-0.5 rounded-md bg-[#F0FDFA] text-[#00736E] border border-teal-200 font-semibold">
+                                              {measureDisplay}
+                                            </span>
+                                          ) : (
+                                            <span className="text-slate-400">Chưa đo</span>
+                                          )
+                                        ) : (
+                                          <span
+                                            className={
+                                              resVal === "DAT"
+                                                ? "font-semibold text-emerald-700"
+                                                : resVal === "KHONG_DAT"
+                                                  ? "font-semibold text-rose-700"
+                                                  : resVal === "CHUA_THE_HIEN"
+                                                    ? "font-semibold text-amber-700"
+                                                    : "text-slate-400"
+                                            }
+                                          >
+                                            {resVal === "DAT"
+                                              ? "Đạt"
                                               : resVal === "KHONG_DAT"
-                                                ? "font-semibold text-rose-700"
+                                                ? "Không đạt"
                                                 : resVal === "CHUA_THE_HIEN"
-                                                  ? "font-semibold text-amber-700"
-                                                  : "text-slate-400"
-                                          }
-                                        >
-                                          {resVal === "DAT"
-                                            ? "Đạt"
-                                            : resVal === "KHONG_DAT"
-                                              ? "Không đạt"
-                                              : resVal === "CHUA_THE_HIEN"
-                                                ? "Chưa thể hiện"
-                                                : "Chưa đánh giá"}
-                                        </span>
+                                                  ? "Chưa thể hiện"
+                                                  : "Chưa đánh giá"}
+                                          </span>
+                                        )}
                                       </td>
                                       <td className="py-2 px-2.5 text-slate-500 align-middle">
-                                        {noteVal ? String(noteVal).replace(/\|/g, " — ") : "—"}
+                                        {isPhysical
+                                          ? parsedPhysical?.observationNote || "—"
+                                          : noteVal
+                                            ? String(noteVal).replace(/\|/g, " — ")
+                                            : "—"}
                                       </td>
                                     </tr>
                                   )
@@ -1418,11 +1486,20 @@ export function PreschoolDossierDrawer({ studentId, initialTab, singleTabOnly = 
                               onChange={(e) => setSelectedFormCode(e.target.value)}
                               className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800"
                             >
-                              {EVALUATION_FORM_CODES.map((code) => (
-                                <option key={code} value={code}>
-                                  {code} — {PRESCHOOL_FORM_REGISTRY[code].shortTitle}
-                                </option>
-                              ))}
+                              <optgroup label="Mầm non Hệ S (6 mẫu)">
+                                {EVALUATION_FORM_CODES.filter((c) => PRESCHOOL_FORM_REGISTRY[c].system === "HE_S").map((code) => (
+                                  <option key={code} value={code}>
+                                    {code} — {PRESCHOOL_FORM_REGISTRY[code].shortTitle}
+                                  </option>
+                                ))}
+                              </optgroup>
+                              <optgroup label="Mầm non Hệ Global (3 mẫu)">
+                                {EVALUATION_FORM_CODES.filter((c) => PRESCHOOL_FORM_REGISTRY[c].system === "HE_GLOBAL").map((code) => (
+                                  <option key={code} value={code}>
+                                    {code} — {PRESCHOOL_FORM_REGISTRY[code].shortTitle}
+                                  </option>
+                                ))}
+                              </optgroup>
                             </select>
                             {isViewingLatest && (
                               <button
@@ -1446,61 +1523,164 @@ export function PreschoolDossierDrawer({ studentId, initialTab, singleTabOnly = 
                         )}
                       </div>
 
-                      {/* Criteria Table */}
-                      <div className="rounded-2xl border border-[#E2E8F0] overflow-hidden">
-                        <table className="w-full text-left border-collapse">
-                          <thead className="bg-[#003B3A] text-white text-[11px] font-semibold">
-                            <tr>
-                              <th className="py-2.5 px-3 text-teal-100">Lĩnh vực</th>
-                              <th className="py-2.5 px-3 text-white">Tiêu chí ({activeFormDef.code})</th>
-                              <th className="py-2.5 px-3 text-[#5EEAD4]">Đánh giá</th>
-                              <th className="py-2.5 px-3 text-teal-100">Ghi chú</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#E2E8F0] bg-white">
-                            {activeFormDef.defaultCriteria.map((c) => {
-                              const cur = criteriaRatings[c.code] || { result: "", note: "" }
-                              return (
-                                <tr key={c.code} className="hover:bg-[#F8FAFC]">
-                                  <td className="py-2.5 px-3 font-medium text-slate-600 align-middle">{c.area}</td>
-                                  <td className="py-2.5 px-3 text-slate-800 align-middle">{c.name}</td>
-                                  <td className="py-2.5 px-3 align-middle">
-                                    <select
-                                      value={cur.result}
-                                      onChange={(e) =>
-                                        setCriteriaRatings((prev) => ({
-                                          ...prev,
-                                          [c.code]: { ...cur, result: e.target.value },
-                                        }))
+                      {/* Criteria Table — Gom nhóm theo Lĩnh vực & Chọn nhanh 1 chạm */}
+                      {(() => {
+                        const groupedEval: Array<{ area: string; items: typeof activeFormDef.defaultCriteria }> = []
+                        const areaIdx = new Map<string, number>()
+                        for (const c of activeFormDef.defaultCriteria) {
+                          const idx = areaIdx.get(c.area)
+                          if (idx !== undefined) groupedEval[idx].items.push(c)
+                          else {
+                            areaIdx.set(c.area, groupedEval.length)
+                            groupedEval.push({ area: c.area, items: [c] })
+                          }
+                        }
+                        const totalEval = activeFormDef.defaultCriteria.length
+                        const scoredEval = activeFormDef.defaultCriteria.filter((c) => Boolean(criteriaRatings[c.code]?.result)).length
+                        const unscoredEval = Math.max(0, totalEval - scoredEval)
+                        return (
+                          <div className="rounded-2xl border border-[#E2E8F0] overflow-hidden shadow-xs">
+                            <div className="px-4 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 tabular-nums">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-bold text-[#003B3A]">
+                                  Phiếu tiêu chí phát triển ({activeFormDef.code})
+                                </span>
+                                <span className="px-2 py-0.5 rounded-md bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1] text-[11px] font-semibold">
+                                  {scoredEval}/{totalEval} đã chấm
+                                </span>
+                              </div>
+                              {unscoredEval > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setCriteriaRatings((prev) => {
+                                      const next = { ...prev }
+                                      for (const c of activeFormDef.defaultCriteria) {
+                                        if (!next[c.code]?.result) {
+                                          const passOpt = c.options.find((o) => o.label.toLowerCase() === "đạt") || c.options[0]
+                                          if (passOpt) {
+                                            next[c.code] = { result: passOpt.label, note: next[c.code]?.note || "" }
+                                          }
+                                        }
                                       }
-                                      className="rounded-lg border border-[#E2E8F0] px-2 py-1 bg-white text-xs"
-                                    >
-                                      <option value="">-- Chọn --</option>
-                                      {c.options.map((o) => (
-                                        <option key={o.key} value={o.label}>{o.label}</option>
-                                      ))}
-                                    </select>
-                                  </td>
-                                  <td className="py-2.5 px-3 align-middle">
-                                    <input
-                                      type="text"
-                                      value={cur.note}
-                                      onChange={(e) =>
-                                        setCriteriaRatings((prev) => ({
-                                          ...prev,
-                                          [c.code]: { ...cur, note: e.target.value },
-                                        }))
-                                      }
-                                      placeholder="Nhận xét..."
-                                      className="w-full rounded-lg border border-[#E2E8F0] px-2 py-1 text-xs"
-                                    />
-                                  </td>
-                                </tr>
-                              )
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
+                                      return next
+                                    })
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F0FDFA] hover:bg-[#CCFBF1] text-[#003B3A] border border-[#99F6E4] text-[11px] font-semibold transition-colors cursor-pointer"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-[#008B85]" />
+                                  <span>Đạt nhanh ({unscoredEval} chưa chấm)</span>
+                                </button>
+                              )}
+                            </div>
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left border-collapse text-xs tabular-nums">
+                                <thead className="bg-[#003B3A] text-white text-[11px] font-semibold">
+                                  <tr>
+                                    <th className="py-2.5 px-3 text-white">Tiêu chí đánh giá</th>
+                                    <th className="py-2.5 px-3 text-[#5EEAD4] whitespace-nowrap">Đánh giá (1 chạm)</th>
+                                    <th className="py-2.5 px-3 text-teal-100 w-44">Ghi chú</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-[#E2E8F0] bg-white">
+                                  {groupedEval.map((grp) => {
+                                    const passCount = grp.items.filter((c) => (criteriaRatings[c.code]?.result || "").toLowerCase() === "đạt").length
+                                    return (
+                                      <React.Fragment key={grp.area}>
+                                        <tr className="bg-[#F0FDFA]/90 border-y border-[#CCFBF1]">
+                                          <td colSpan={3} className="py-2 px-3">
+                                            <div className="flex items-center justify-between gap-2">
+                                              <div className="flex items-center gap-2">
+                                                <span className="w-1.5 h-3.5 rounded-full bg-[#008B85]" />
+                                                <span className="text-xs font-bold text-[#003B3A]">{grp.area}</span>
+                                                <span className="px-1.5 py-0.2 rounded bg-white border border-[#CCFBF1] text-[10px] font-bold text-[#00736E]">
+                                                  {passCount}/{grp.items.length} Đạt
+                                                </span>
+                                              </div>
+                                              {passCount < grp.items.length && (
+                                                <button
+                                                  type="button"
+                                                  onClick={() => {
+                                                    setCriteriaRatings((prev) => {
+                                                      const next = { ...prev }
+                                                      for (const c of grp.items) {
+                                                        const passOpt = c.options.find((o) => o.label.toLowerCase() === "đạt") || c.options[0]
+                                                        if (passOpt) {
+                                                          next[c.code] = { result: passOpt.label, note: next[c.code]?.note || "" }
+                                                        }
+                                                      }
+                                                      return next
+                                                    })
+                                                  }}
+                                                  className="text-[11px] font-semibold text-[#00736E] hover:text-[#003B3A] hover:underline cursor-pointer"
+                                                >
+                                                  ✓ Đạt cả lĩnh vực
+                                                </button>
+                                              )}
+                                            </div>
+                                          </td>
+                                        </tr>
+                                        {grp.items.map((c) => {
+                                          const cur = criteriaRatings[c.code] || { result: "", note: "" }
+                                          return (
+                                            <tr key={c.code} className="hover:bg-[#F8FAFC] transition-colors">
+                                              <td className="py-2.5 px-3 text-slate-800 align-middle font-medium leading-snug">{c.name}</td>
+                                              <td className="py-2.5 px-3 align-middle whitespace-nowrap">
+                                                <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 gap-0.5">
+                                                  {c.options.map((o) => {
+                                                    const isSel = cur.result === o.label
+                                                    const lower = o.label.toLowerCase()
+                                                    const activeCls = lower === "đạt"
+                                                      ? "bg-emerald-600 text-white shadow-2xs"
+                                                      : lower.includes("không đạt") || lower.includes("chưa đạt")
+                                                        ? "bg-rose-600 text-white shadow-2xs"
+                                                        : "bg-amber-500 text-white shadow-2xs"
+                                                    return (
+                                                      <button
+                                                        key={o.key}
+                                                        type="button"
+                                                        onClick={() =>
+                                                          setCriteriaRatings((prev) => ({
+                                                            ...prev,
+                                                            [c.code]: { ...cur, result: isSel ? "" : o.label },
+                                                          }))
+                                                        }
+                                                        className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                                                          isSel ? activeCls : "text-slate-600 hover:bg-white hover:text-[#003B3A]"
+                                                        }`}
+                                                      >
+                                                        {o.label === "Chưa thể hiện" ? "Chưa TH" : o.label}
+                                                      </button>
+                                                    )
+                                                  })}
+                                                </div>
+                                              </td>
+                                              <td className="py-2.5 px-3 align-middle">
+                                                <input
+                                                  type="text"
+                                                  value={cur.note}
+                                                  onChange={(e) =>
+                                                    setCriteriaRatings((prev) => ({
+                                                      ...prev,
+                                                      [c.code]: { ...cur, note: e.target.value },
+                                                    }))
+                                                  }
+                                                  placeholder="Nhận xét..."
+                                                  className="w-full rounded-lg border border-[#E2E8F0] px-2 py-1 text-xs focus:border-[#00A19A] outline-none"
+                                                />
+                                              </td>
+                                            </tr>
+                                          )
+                                        })}
+                                      </React.Fragment>
+                                    )
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+                        )
+                      })()}
 
                       <div>
                         <label className="block font-semibold text-slate-700 mb-1">Nhận xét tổng hợp của Giáo viên</label>
@@ -1602,21 +1782,40 @@ export function PreschoolDossierDrawer({ studentId, initialTab, singleTabOnly = 
 
             {/* TAB 3B: B6 PHÂN CÔNG HỌC TRẢI NGHIỆM, KẾT QUẢ HỌC TRẢI NGHIỆM & SÀNG LỌC TÂM LÝ */}
             {!loading && student && activeTab === "trial" && (() => {
+              const legacyScoreByCode = new Map<string, string>()
+              if (legacyDev?.scores?.length) {
+                for (const sc of legacyDev.scores) {
+                  const lbl = sc.result === "DAT" ? "Đạt" : sc.result === "KHONG_DAT" ? "Không đạt" : "Chưa thể hiện"
+                  if (sc.criteriaCode) legacyScoreByCode.set(sc.criteriaCode, lbl)
+                }
+              }
+
               const trialCriteriaRows: Array<{ key: string; area: string; name: string; initialResult: string }> =
-                legacyDev && legacyDev.scores?.length > 0
-                  ? legacyDev.scores.map((sc: any) => ({
-                      key: sc.criteriaCode || sc.id || sc.criteriaName,
-                      area: sc.areaName || "Đánh giá phát triển",
-                      name: sc.criteriaName || "—",
-                      initialResult:
-                        sc.result === "DAT" ? "Đạt" : sc.result === "KHONG_DAT" ? "Không đạt" : "Chưa thể hiện",
-                    }))
-                  : activeFormDef.defaultCriteria.map((c) => ({
+                probationCriteriaList.length > 0
+                  ? probationCriteriaList.map((c) => ({
                       key: c.code,
                       area: c.area,
                       name: c.name,
-                      initialResult: criteriaRatings[c.code]?.result || "—",
+                      initialResult: legacyScoreByCode.get(c.code) || criteriaRatings[c.code]?.result || "—",
                     }))
+                  : legacyDev && legacyDev.scores?.length > 0
+                    ? legacyDev.scores
+                        .filter((sc: any) => !isPreschoolPhysicalCriterion(sc))
+                        .map((sc: any) => ({
+                          key: sc.criteriaCode || sc.id || sc.criteriaName,
+                          area: sc.areaName || "Đánh giá phát triển",
+                          name: sc.criteriaName || "—",
+                          initialResult:
+                            sc.result === "DAT" ? "Đạt" : sc.result === "KHONG_DAT" ? "Không đạt" : "Chưa thể hiện",
+                        }))
+                    : activeFormDef.defaultCriteria
+                        .filter((c) => !isPreschoolPhysicalCriterion(c))
+                        .map((c) => ({
+                          key: c.code,
+                          area: c.area,
+                          name: c.name,
+                          initialResult: criteriaRatings[c.code]?.result || "—",
+                        }))
 
               const selectedPsyUser = allDirectoryUsers.find((u) => u.id === trialPsyId)
               const psyStatus = String(student.trialPsychologyStatus || "").toUpperCase()
@@ -1650,15 +1849,102 @@ export function PreschoolDossierDrawer({ studentId, initialTab, singleTabOnly = 
               const trialScoredCount = trialDatCount + trialChuaDatCount + trialChuaThCount
               const trialFlaggedCount = trialCriteriaRows.filter((r) => trialCriteriaMap[r.key]?.psyFlag).length
               const trialProgressPct = trialCriteriaRows.length > 0 ? Math.round((trialScoredCount / trialCriteriaRows.length) * 100) : 0
-              const visibleTrialRows =
-                trialFilterMode === "ATTENTION"
-                  ? trialCriteriaRows.filter(
-                      (r) =>
-                        r.initialResult !== "Đạt" ||
-                        trialCriteriaMap[r.key]?.psyFlag ||
-                        (trialCriteriaMap[r.key]?.trialResult && trialCriteriaMap[r.key]?.trialResult !== "DAT")
-                    )
-                  : trialCriteriaRows
+              const trialUnscoredCount = Math.max(0, trialCriteriaRows.length - trialScoredCount)
+              const trialAttentionCount = trialCriteriaRows.filter(
+                (r) =>
+                  r.initialResult !== "Đạt" ||
+                  trialCriteriaMap[r.key]?.psyFlag ||
+                  (trialCriteriaMap[r.key]?.trialResult && trialCriteriaMap[r.key]?.trialResult !== "DAT")
+              ).length
+
+              // Group criteria by Lĩnh vực (Domain) preserving original order
+              const trialAreaSummaryMap = new Map<
+                string,
+                { area: string; total: number; dat: number; chuaDat: number; chuaTh: number; flagged: number }
+              >()
+              for (const r of trialCriteriaRows) {
+                const cur = trialAreaSummaryMap.get(r.area) || {
+                  area: r.area,
+                  total: 0,
+                  dat: 0,
+                  chuaDat: 0,
+                  chuaTh: 0,
+                  flagged: 0,
+                }
+                cur.total += 1
+                const tr = trialCriteriaMap[r.key]?.trialResult
+                if (tr === "DAT") cur.dat += 1
+                else if (tr === "CHUA_DAT") cur.chuaDat += 1
+                else if (tr === "CHUA_THE_HIEN") cur.chuaTh += 1
+                if (trialCriteriaMap[r.key]?.psyFlag) cur.flagged += 1
+                trialAreaSummaryMap.set(r.area, cur)
+              }
+              const trialAreaSummaries = Array.from(trialAreaSummaryMap.values())
+
+              const visibleTrialRows = trialCriteriaRows.filter((r) => {
+                if (trialAreaFilter !== "ALL" && r.area !== trialAreaFilter) return false
+                if (trialFilterMode === "UNSCORED") {
+                  return !trialCriteriaMap[r.key]?.trialResult
+                }
+                if (trialFilterMode === "ATTENTION") {
+                  return (
+                    r.initialResult !== "Đạt" ||
+                    trialCriteriaMap[r.key]?.psyFlag ||
+                    (trialCriteriaMap[r.key]?.trialResult && trialCriteriaMap[r.key]?.trialResult !== "DAT")
+                  )
+                }
+                return true
+              })
+
+              const groupedVisibleTrialRows: Array<{
+                area: string
+                rows: Array<{ key: string; area: string; name: string; initialResult: string; globalIdx: number }>
+              }> = []
+              const groupIdxMap = new Map<string, number>()
+              visibleTrialRows.forEach((r) => {
+                const globalIdx = trialCriteriaRows.findIndex((x) => x.key === r.key) + 1
+                const existingIdx = groupIdxMap.get(r.area)
+                if (existingIdx !== undefined) {
+                  groupedVisibleTrialRows[existingIdx].rows.push({ ...r, globalIdx })
+                } else {
+                  groupIdxMap.set(r.area, groupedVisibleTrialRows.length)
+                  groupedVisibleTrialRows.push({ area: r.area, rows: [{ ...r, globalIdx }] })
+                }
+              })
+
+              const handleQuickMarkUnscoredDat = () => {
+                setTrialCriteriaMap((prev) => {
+                  const next = { ...prev }
+                  for (const r of trialCriteriaRows) {
+                    const existing = next[r.key]
+                    if (!existing?.trialResult) {
+                      next[r.key] = {
+                        trialResult: "DAT",
+                        evaluator: existing?.evaluator || trialTeacher || "",
+                        psyFlag: Boolean(existing?.psyFlag),
+                      }
+                    }
+                  }
+                  return next
+                })
+              }
+
+              const handleQuickMarkAreaDat = (areaName: string) => {
+                setTrialCriteriaMap((prev) => {
+                  const next = { ...prev }
+                  for (const r of trialCriteriaRows) {
+                    if (r.area === areaName) {
+                      const existing = next[r.key]
+                      next[r.key] = {
+                        trialResult: "DAT",
+                        evaluator: existing?.evaluator || trialTeacher || "",
+                        psyFlag: Boolean(existing?.psyFlag),
+                      }
+                    }
+                  }
+                  return next
+                })
+              }
 
               const psyConclusionMap: Record<string, { label: string; cls: string }> = {
                 BINH_THUONG: { label: "Phát triển tâm lý bình thường", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
@@ -1979,130 +2265,349 @@ export function PreschoolDossierDrawer({ studentId, initialTab, singleTabOnly = 
                     </div>
                   </div>
 
-                  {/* 2. Phiếu đánh giá phát triển kèm cột Học trải nghiệm */}
-                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h4 className="text-sm font-bold text-[#003B3A]">
-                          Phiếu theo dõi đánh giá hoạt động trải nghiệm ({trialCriteriaRows.length} tiêu chí)
-                        </h4>
-                        <div className="flex flex-wrap items-center gap-2 mt-1 text-[11px] tabular-nums">
-                          <span className="font-semibold text-emerald-700">{trialDatCount} Đạt</span>
-                          <span className="text-slate-300">·</span>
-                          <span className="font-semibold text-rose-700">{trialChuaDatCount} Chưa đạt</span>
-                          <span className="text-slate-300">·</span>
-                          <span className="font-semibold text-amber-700">{trialChuaThCount} Chưa thể hiện</span>
-                          {trialFlaggedCount > 0 && (
-                            <>
-                              <span className="text-slate-300">·</span>
-                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-semibold">
-                                {trialFlaggedCount} tiêu chí gắn cờ Tâm lý
+                  {/* 2. Phiếu đánh giá phát triển kèm cột Học trải nghiệm — Sky-Line Academic Ledger */}
+                  <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+                    {/* Header + Progress Bar + Quick Actions */}
+                    <div className="p-4 border-b border-[#E2E8F0] space-y-3 bg-[#F8FAFC]/60">
+                      <div className="flex flex-wrap items-start justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="text-sm font-bold text-[#003B3A] border-l-4 border-[#003B3A] pl-2.5">
+                              Phiếu theo dõi đánh giá hoạt động trải nghiệm
+                            </h4>
+                            <span className="px-2 py-0.5 rounded-md bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1] text-[11px] font-semibold tabular-nums">
+                              {trialScoredCount}/{trialCriteriaRows.length} đã đánh giá ({trialProgressPct}%)
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1.5 text-[11px] tabular-nums">
+                            <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                              <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                              {trialDatCount} Đạt
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-semibold text-rose-700">
+                              <span className="w-2 h-2 rounded-full bg-rose-500" />
+                              {trialChuaDatCount} Chưa đạt
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
+                              <span className="w-2 h-2 rounded-full bg-amber-500" />
+                              {trialChuaThCount} Chưa thể hiện
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-medium text-slate-500">
+                              <span className="w-2 h-2 rounded-full bg-slate-300" />
+                              {trialUnscoredCount} Chưa chấm
+                            </span>
+                            {trialFlaggedCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-semibold border border-amber-200">
+                                {trialFlaggedCount} gắn cờ Tâm lý
                               </span>
-                            </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {trialUnscoredCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={handleQuickMarkUnscoredDat}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#F0FDFA] hover:bg-[#CCFBF1] text-[#003B3A] border border-[#99F6E4] text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                              title="Đánh dấu Đạt cho tất cả các tiêu chí chưa chấm"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#008B85]" />
+                              <span>Đạt nhanh ({trialUnscoredCount} chưa chấm)</span>
+                            </button>
                           )}
+                          <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-white p-0.5 text-[11px] font-semibold tabular-nums">
+                            <button
+                              type="button"
+                              onClick={() => setTrialFilterMode("ALL")}
+                              className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
+                                trialFilterMode === "ALL" ? "bg-[#003B3A] text-white" : "text-slate-600 hover:text-[#003B3A]"
+                              }`}
+                            >
+                              Tất cả ({trialCriteriaRows.length})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setTrialFilterMode("UNSCORED")}
+                              className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
+                                trialFilterMode === "UNSCORED" ? "bg-[#008B85] text-white" : "text-slate-600 hover:text-[#003B3A]"
+                              }`}
+                            >
+                              Chưa chấm ({trialUnscoredCount})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setTrialFilterMode("ATTENTION")}
+                              className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
+                                trialFilterMode === "ATTENTION" ? "bg-amber-600 text-white" : "text-slate-600 hover:text-amber-700"
+                              }`}
+                            >
+                              Cần chú ý ({trialAttentionCount})
+                            </button>
+                          </div>
                         </div>
                       </div>
-                      <div className="inline-flex rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 text-[11px] font-semibold">
-                        <button
-                          type="button"
-                          onClick={() => setTrialFilterMode("ALL")}
-                          className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
-                            trialFilterMode === "ALL" ? "bg-[#003B3A] text-white" : "text-slate-600 hover:text-[#003B3A]"
-                          }`}
-                        >
-                          Tất cả ({trialCriteriaRows.length})
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setTrialFilterMode("ATTENTION")}
-                          className={`px-2.5 py-1 rounded-lg cursor-pointer transition-colors ${
-                            trialFilterMode === "ATTENTION" ? "bg-amber-600 text-white" : "text-slate-600 hover:text-amber-700"
-                          }`}
-                        >
-                          Cần chú ý / Tâm lý
-                        </button>
-                      </div>
+
+                      {/* Segmented Visual Progress Bar */}
+                      {trialCriteriaRows.length > 0 && (
+                        <div className="h-2 w-full rounded-full bg-slate-200/80 overflow-hidden flex">
+                          {trialDatCount > 0 && (
+                            <div
+                              className="h-full bg-emerald-500 transition-all duration-300"
+                              style={{ width: `${(trialDatCount / trialCriteriaRows.length) * 100}%` }}
+                              title={`Đạt: ${trialDatCount}`}
+                            />
+                          )}
+                          {trialChuaThCount > 0 && (
+                            <div
+                              className="h-full bg-amber-400 transition-all duration-300"
+                              style={{ width: `${(trialChuaThCount / trialCriteriaRows.length) * 100}%` }}
+                              title={`Chưa thể hiện: ${trialChuaThCount}`}
+                            />
+                          )}
+                          {trialChuaDatCount > 0 && (
+                            <div
+                              className="h-full bg-rose-500 transition-all duration-300"
+                              style={{ width: `${(trialChuaDatCount / trialCriteriaRows.length) * 100}%` }}
+                              title={`Chưa đạt: ${trialChuaDatCount}`}
+                            />
+                          )}
+                        </div>
+                      )}
+
+                      {/* Domain Overview Pills (Bao quát nhanh từng Lĩnh vực) */}
+                      {trialAreaSummaries.length > 1 && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5 tabular-nums">
+                          <button
+                            type="button"
+                            onClick={() => setTrialAreaFilter("ALL")}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                              trialAreaFilter === "ALL"
+                                ? "bg-[#003B3A] text-white border-[#003B3A]"
+                                : "bg-white text-slate-600 border-[#E2E8F0] hover:border-[#00A19A] hover:text-[#003B3A]"
+                            }`}
+                          >
+                            Tất cả lĩnh vực ({trialAreaSummaries.length})
+                          </button>
+                          {trialAreaSummaries.map((a) => {
+                            const isSelected = trialAreaFilter === a.area
+                            const allDone = a.dat + a.chuaDat + a.chuaTh === a.total
+                            const allDat = a.dat === a.total && a.total > 0
+                            return (
+                              <button
+                                key={a.area}
+                                type="button"
+                                onClick={() => setTrialAreaFilter(isSelected ? "ALL" : a.area)}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? "bg-[#003B3A] text-white border-[#003B3A]"
+                                    : allDat
+                                      ? "bg-emerald-50/70 text-emerald-800 border-emerald-200 hover:border-emerald-400"
+                                      : a.chuaDat > 0 || a.flagged > 0
+                                        ? "bg-amber-50/70 text-amber-900 border-amber-200 hover:border-amber-400"
+                                        : "bg-white text-slate-700 border-[#E2E8F0] hover:border-[#00A19A]"
+                                }`}
+                              >
+                                <span className="truncate max-w-[180px]">{a.area}</span>
+                                <span
+                                  className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
+                                    isSelected
+                                      ? "bg-white/15 text-white"
+                                      : allDone
+                                        ? "bg-white text-emerald-700"
+                                        : "bg-slate-100 text-slate-600"
+                                  }`}
+                                >
+                                  {a.dat}/{a.total}
+                                </span>
+                                {a.flagged > 0 && (
+                                  <span
+                                    className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"
+                                    title={`${a.flagged} tiêu chí gắn cờ Tâm lý`}
+                                  />
+                                )}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
                     </div>
-                    <div className="max-h-[340px] overflow-y-auto rounded-xl border border-[#E2E8F0]">
-                      <table className="w-full text-left border-collapse text-[11px] tabular-nums">
-                        <thead className="bg-[#003B3A] text-white sticky top-0 z-10">
+
+                    {/* Grouped Academic Ledger Table (No cramped inner scrollbox) */}
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-xs tabular-nums">
+                        <thead className="bg-[#003B3A] border-b border-[#003B3A]">
                           <tr>
-                            <th className="py-2 px-2.5 text-teal-100 font-semibold">Lĩnh vực</th>
-                            <th className="py-2 px-2.5 text-white font-semibold">Tiêu chí</th>
-                            <th className="py-2 px-2.5 text-teal-100 font-semibold whitespace-nowrap">KQ Đánh giá</th>
-                            <th className="py-2 px-2.5 text-[#5EEAD4] font-semibold">Học trải nghiệm</th>
+                            <th className="py-2.5 px-3 text-teal-100 text-[11px] font-semibold w-10 text-center">#</th>
+                            <th className="py-2.5 px-3 text-white text-[11px] font-semibold">Tiêu chí theo dõi</th>
+                            <th className="py-2.5 px-3 text-teal-100 text-[11px] font-semibold whitespace-nowrap text-center w-24">
+                              KQ Đầu vào
+                            </th>
+                            <th className="py-2.5 px-3 text-[#5EEAD4] text-[11px] font-semibold whitespace-nowrap text-right w-[290px]">
+                              Đánh giá Học trải nghiệm &amp; Tâm lý
+                            </th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#E2E8F0] bg-white">
-                          {visibleTrialRows.map((row) => {
-                            const entry = trialCriteriaMap[row.key] || {
-                              trialResult: "",
-                              evaluator: trialTeacher || "",
-                              psyFlag: false,
-                            }
-                            return (
-                              <tr key={row.key} className={entry.psyFlag ? "bg-amber-50/40 hover:bg-amber-50/70" : "hover:bg-[#F8FAFC]"}>
-                                <td className="py-2 px-2.5 text-slate-600 align-middle">{row.area}</td>
-                                <td className="py-2 px-2.5 text-slate-800 align-middle">{row.name}</td>
-                                <td className="py-2 px-2.5 font-semibold whitespace-nowrap align-middle">
-                                  <span
-                                    className={
-                                      row.initialResult === "Đạt"
-                                        ? "text-emerald-700"
-                                        : row.initialResult === "Không đạt"
-                                          ? "text-rose-700"
-                                          : "text-amber-700"
+                          {groupedVisibleTrialRows.length === 0 ? (
+                            <tr>
+                              <td colSpan={4} className="py-8 px-4 text-center text-xs text-slate-500">
+                                Không có tiêu chí nào khớp bộ lọc hiện tại.
+                              </td>
+                            </tr>
+                          ) : (
+                            groupedVisibleTrialRows.map((group) => {
+                              const areaStats = trialAreaSummaryMap.get(group.area)
+                              const areaDat = areaStats?.dat || 0
+                              const areaTotal = areaStats?.total || group.rows.length
+                              return (
+                                <React.Fragment key={group.area}>
+                                  {/* Domain Section Header Row */}
+                                  <tr className="bg-[#F0FDFA]/90 border-y border-[#CCFBF1]">
+                                    <td colSpan={4} className="py-2 px-3">
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2">
+                                          <span className="w-1.5 h-4 rounded-full bg-[#008B85]" />
+                                          <span className="text-xs font-bold text-[#003B3A]">{group.area}</span>
+                                          <span className="px-2 py-0.5 rounded-md bg-white border border-[#CCFBF1] text-[10px] font-bold text-[#00736E]">
+                                            {areaDat}/{areaTotal} Đạt
+                                          </span>
+                                        </div>
+                                        {areaDat < areaTotal && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleQuickMarkAreaDat(group.area)}
+                                            className="text-[11px] font-semibold text-[#00736E] hover:text-[#003B3A] hover:underline cursor-pointer"
+                                          >
+                                            ✓ Đạt cả lĩnh vực
+                                          </button>
+                                        )}
+                                      </div>
+                                    </td>
+                                  </tr>
+
+                                  {/* Criteria Rows */}
+                                  {group.rows.map((row) => {
+                                    const entry = trialCriteriaMap[row.key] || {
+                                      trialResult: "",
+                                      evaluator: trialTeacher || "",
+                                      psyFlag: false,
                                     }
-                                  >
-                                    {row.initialResult}
-                                  </span>
-                                </td>
-                                <td className="py-2 px-2.5 align-middle">
-                                  <div className="flex flex-col gap-1">
-                                    <select
-                                      value={entry.trialResult}
-                                      onChange={(e) =>
-                                        setTrialCriteriaMap((prev) => ({
-                                          ...prev,
-                                          [row.key]: { ...entry, trialResult: e.target.value },
-                                        }))
-                                      }
-                                      className={`rounded-lg border px-2 py-1 bg-white text-[11px] font-semibold ${
-                                        entry.trialResult === "DAT"
-                                          ? "border-emerald-300 text-emerald-700"
-                                          : entry.trialResult === "CHUA_DAT"
-                                            ? "border-rose-300 text-rose-700"
-                                            : entry.trialResult === "CHUA_THE_HIEN"
-                                              ? "border-amber-300 text-amber-700"
-                                              : "border-[#E2E8F0] text-slate-600"
-                                      }`}
-                                    >
-                                      <option value="">-- Chọn --</option>
-                                      <option value="DAT">Đạt</option>
-                                      <option value="CHUA_DAT">Chưa đạt</option>
-                                      <option value="CHUA_THE_HIEN">Chưa thể hiện</option>
-                                    </select>
-                                    <label className="inline-flex items-center gap-1 text-[10px] text-amber-800 cursor-pointer select-none">
-                                      <input
-                                        type="checkbox"
-                                        checked={entry.psyFlag}
-                                        onChange={(e) => {
-                                          const checked = e.target.checked
-                                          setTrialCriteriaMap((prev) => ({
-                                            ...prev,
-                                            [row.key]: { ...entry, psyFlag: checked },
-                                          }))
-                                          if (checked && !trialPsyScreening) setTrialPsyScreening(true)
-                                        }}
-                                        className="w-3.5 h-3.5 rounded accent-amber-600 cursor-pointer"
-                                      />
-                                      Sàng lọc tâm lý
-                                    </label>
-                                  </div>
-                                </td>
-                              </tr>
-                            )
-                          })}
+                                    const toggleResult = (val: "DAT" | "CHUA_DAT" | "CHUA_THE_HIEN") => {
+                                      setTrialCriteriaMap((prev) => ({
+                                        ...prev,
+                                        [row.key]: {
+                                          ...entry,
+                                          trialResult: entry.trialResult === val ? "" : val,
+                                        },
+                                      }))
+                                    }
+                                    return (
+                                      <tr
+                                        key={row.key}
+                                        className={`transition-colors align-middle ${
+                                          entry.psyFlag
+                                            ? "bg-amber-50/50 hover:bg-amber-50/80"
+                                            : entry.trialResult === "DAT"
+                                              ? "bg-emerald-50/15 hover:bg-[#F8FAFC]"
+                                              : entry.trialResult === "CHUA_DAT"
+                                                ? "bg-rose-50/25 hover:bg-rose-50/40"
+                                                : "hover:bg-[#F8FAFC]"
+                                        }`}
+                                      >
+                                        <td className="py-2.5 px-3 text-center text-[11px] font-semibold text-slate-400">
+                                          {row.globalIdx}
+                                        </td>
+                                        <td className="py-2.5 px-3 text-slate-800 leading-snug font-medium">
+                                          {row.name}
+                                        </td>
+                                        <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                                          {row.initialResult === "—" ? (
+                                            <span className="text-slate-300">—</span>
+                                          ) : (
+                                            <span
+                                              className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
+                                                row.initialResult === "Đạt"
+                                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                                  : row.initialResult === "Không đạt"
+                                                    ? "bg-rose-50 text-rose-700 border-rose-200"
+                                                    : "bg-amber-50 text-amber-700 border-amber-200"
+                                              }`}
+                                            >
+                                              {row.initialResult}
+                                            </span>
+                                          )}
+                                        </td>
+                                        <td className="py-2.5 px-3">
+                                          <div className="flex items-center justify-end gap-1.5 flex-wrap sm:flex-nowrap">
+                                            {/* 1-Click Segmented Evaluation Pills */}
+                                            <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5 gap-0.5">
+                                              <button
+                                                type="button"
+                                                onClick={() => toggleResult("DAT")}
+                                                className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                                  entry.trialResult === "DAT"
+                                                    ? "bg-emerald-600 text-white shadow-2xs"
+                                                    : "text-slate-600 hover:bg-white hover:text-emerald-700"
+                                                }`}
+                                              >
+                                                Đạt
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => toggleResult("CHUA_DAT")}
+                                                className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                                  entry.trialResult === "CHUA_DAT"
+                                                    ? "bg-rose-600 text-white shadow-2xs"
+                                                    : "text-slate-600 hover:bg-white hover:text-rose-700"
+                                                }`}
+                                              >
+                                                Chưa đạt
+                                              </button>
+                                              <button
+                                                type="button"
+                                                onClick={() => toggleResult("CHUA_THE_HIEN")}
+                                                className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                                  entry.trialResult === "CHUA_THE_HIEN"
+                                                    ? "bg-amber-500 text-white shadow-2xs"
+                                                    : "text-slate-600 hover:bg-white hover:text-amber-700"
+                                                }`}
+                                                title="Chưa thể hiện"
+                                              >
+                                                Chưa TH
+                                              </button>
+                                            </div>
+
+                                            {/* Compact 1-Click Psychology Screening Flag */}
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                const nextFlag = !entry.psyFlag
+                                                setTrialCriteriaMap((prev) => ({
+                                                  ...prev,
+                                                  [row.key]: { ...entry, psyFlag: nextFlag },
+                                                }))
+                                                if (nextFlag && !trialPsyScreening) setTrialPsyScreening(true)
+                                              }}
+                                              title="Gắn cờ cần Sàng lọc tâm lý cho tiêu chí này"
+                                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[10px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                                entry.psyFlag
+                                                  ? "bg-amber-600 text-white border-amber-600 shadow-2xs"
+                                                  : "bg-white text-slate-500 border-[#E2E8F0] hover:border-amber-300 hover:text-amber-700"
+                                              }`}
+                                            >
+                                              <AlertTriangle className="w-3 h-3" />
+                                              <span>Tâm lý</span>
+                                            </button>
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    )
+                                  })}
+                                </React.Fragment>
+                              )
+                            })
+                          )}
                         </tbody>
                       </table>
                     </div>

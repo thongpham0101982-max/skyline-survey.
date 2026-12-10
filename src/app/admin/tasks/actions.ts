@@ -5,6 +5,7 @@ import { auth } from "@/lib/auth"
 import { sendEmail } from "@/lib/mail"
 import { getOperationalScope } from "@/lib/session"
 import { getQaMetadataMapForTasks, upsertQaTaskMetadata } from "@/lib/qa-workspace/schemaInit"
+import { assertActiveUsers } from "@/lib/active-teacher-guard"
 
 function resolveUserEmail(u: any) {
   let email = u?.teacher?.email || u?.email;
@@ -84,6 +85,10 @@ export async function createTask(data: any) {
 
     let primaryTask: any = null
     let createdTasksCount = 0
+    const activeUserCheck = await assertActiveUsers(assignedUserIds)
+    if (!activeUserCheck.ok) {
+      return { success: false, error: activeUserCheck.error }
+    }
 
     for (const uid of assignedUserIds) {
       const task = await prisma.workTask.create({

@@ -19,6 +19,7 @@ import StudentProfileCoverA4 from "@/components/student/StudentProfileCoverA4"
 import StudentProfileSectionConfigModal from "@/components/student/StudentProfileSectionConfigModal"
 import StudentProfileInlineSectionToggles from "@/components/student/StudentProfileInlineSectionToggles"
 import { StudentSpecialSubjectsSection } from "@/components/student/StudentSpecialSubjectsSection"
+import { StudentPortraitSection } from "@/components/student-portrait/StudentPortraitSection"
 import { StudentCtqtGradesSection } from "@/components/student/StudentCtqtGradesSection"
 import { isBilingualOrCtqtSubject } from "@/lib/ctqt/studentProfilePortfolio"
 import StudentInternationalExamsSection from "@/components/student/StudentInternationalExamsSection"
@@ -97,25 +98,6 @@ export function StudentProfilesAdminClient({
   activeYearId,
   activeYearName
 }: StudentProfilesAdminClientProps) {
-  const handleResetMOETData = async () => {
-    if (!confirm("Bạn có chắc chắn muốn RESET XÓA SẠCH toàn bộ dữ liệu Kết quả Học tập (MOET) năm học 2025-2026 không?\n\nThao tác này sẽ làm sạch cơ sở dữ liệu để bạn tải lên tệp Import hoàn toàn mới.")) return
-    try {
-      const res = await fetch("/api/admin/ktdbcl/reset-kqht", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ academicYear: "2025-2026" })
-      })
-      const data = await res.json()
-      if (data.success) {
-        alert(data.message || "Đã reset xong dữ liệu MOET 2025-2026!")
-        window.location.reload()
-      } else {
-        alert("Lỗi reset: " + data.message)
-      }
-    } catch (err: any) {
-      alert("Lỗi reset dữ liệu: " + err.message)
-    }
-  }
   const achLabelMaps = useMemo(
     () => buildAchievementLabelMaps([], [], academicYears),
     [academicYears]
@@ -158,13 +140,17 @@ export function StudentProfilesAdminClient({
     }
   }
 
-  // Filter States
-  const [selectedYearId, setSelectedYearId] = useState(activeYearId)
+  // Filter States (Blank-First)
+  const [selectedYearId, setSelectedYearId] = useState("")
   const [schoolBlock, setSchoolBlock] = useState<"k12" | "preschool">("k12")
-  const [selectedCampusId, setSelectedCampusId] = useState(campuses?.[0]?.id || "all")
-  const [selectedGrade, setSelectedGrade] = useState("all")
-  const [selectedClassId, setSelectedClassId] = useState("all")
+  const [selectedCampusId, setSelectedCampusId] = useState("")
+  const [selectedGrade, setSelectedGrade] = useState("")
+  const [selectedClassId, setSelectedClassId] = useState("")
   const [searchQuery, setSearchQuery] = useState("")
+
+  const hasSelectedFilter = Boolean(
+    selectedYearId || selectedCampusId || selectedGrade || selectedClassId || searchQuery.trim()
+  )
 
   // Students list and loading states
   const [students, setStudents] = useState<any[]>([])
@@ -395,18 +381,22 @@ export function StudentProfilesAdminClient({
   // Load students from API when filters change
   useEffect(() => {
     // To prevent loading thousands of records, we require at least Campus or Grade or Class to be selected
-    // unless searchQuery is populated
-    // If no filter selected, we automatically query the active year students
+    // Blank-First: chỉ tải danh sách học sinh khi người dùng có thao tác chọn bộ lọc hoặc nhập tìm kiếm
+    if (!hasSelectedFilter) {
+      setStudents([])
+      setLoadingStudents(false)
+      return
+    }
 
     async function fetchStudentsList() {
       try {
         setLoadingStudents(true)
         const params = new URLSearchParams()
         params.set("action", "getProfiles")
-        params.set("academicYearId", selectedYearId)
+        if (selectedYearId) params.set("academicYearId", selectedYearId)
         
-        if (selectedCampusId !== "all") params.set("campusId", selectedCampusId)
-        if (selectedClassId !== "all") params.set("classId", selectedClassId)
+        if (selectedCampusId && selectedCampusId !== "all") params.set("campusId", selectedCampusId)
+        if (selectedClassId && selectedClassId !== "all") params.set("classId", selectedClassId)
         if (searchQuery.trim()) params.set("search", searchQuery.trim())
 
         // Fetch
@@ -416,12 +406,12 @@ export function StudentProfilesAdminClient({
           let data = result.data || []
           
           // If we filtered by grade locally (only when no specific class is selected)
-          if (selectedGrade !== "all" && selectedClassId === "all") {
+          if (selectedGrade && selectedGrade !== "all" && (!selectedClassId || selectedClassId === "all")) {
             data = data.filter((s: any) => s.class?.grade === selectedGrade)
           }
 
           // If block filter is preschool/k12 (only when no specific class is selected)
-          if (selectedClassId === "all") {
+          if (!selectedClassId || selectedClassId === "all") {
             data = data.filter((s: any) => {
               const isPreschoolGrade = ["12 đến 18 tháng", "18 đến 24 tháng", "24 đến 36 tháng", "3 đến 4 tuổi", "4 đến 5 tuổi", "5 đến 6 tuổi"].includes(s.class?.grade)
               return schoolBlock === "k12" ? !isPreschoolGrade : isPreschoolGrade
@@ -535,6 +525,9 @@ export function StudentProfilesAdminClient({
   const tabs = useMemo(() => {
     const baseTabs = [
       { id: "cv", label: "Xem chi tiết HSHS (A4)", icon: User },
+      ...(currentStudentSectionVisibility.fiveValuesPortrait !== false
+        ? [{ id: "portrait_5_values", label: "Chân dung 5 giá trị & Minh chứng", icon: Layers }]
+        : []),
       ...(currentStudentSectionVisibility.entranceOrientationReport !== false
         ? [{ id: "entrance_orientation_a4", label: "Báo cáo Phỏng vấn Định hướng Học sinh & Trao đổi PHHS", icon: ClipboardCheck }]
         : []),
@@ -546,7 +539,10 @@ export function StudentProfilesAdminClient({
       { id: "comments", label: "Nhận xét nổi bật GVCN", icon: MessageSquare }
     ];
     return baseTabs;
-  }, [currentStudentSectionVisibility.entranceOrientationReport]);
+  }, [
+    currentStudentSectionVisibility.entranceOrientationReport,
+    currentStudentSectionVisibility.fiveValuesPortrait,
+  ]);
 
   const toggleLike = (postId: string) => {
     setPostLikes(prev => {
@@ -615,6 +611,7 @@ export function StudentProfilesAdminClient({
               onChange={(e) => setSelectedYearId(e.target.value)}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#00A19A]"
             >
+              <option value="">-- Chọn năm học --</option>
               {academicYears.map(y => (
                 <option key={y.id} value={y.id}>{y.name}</option>
               ))}
@@ -656,6 +653,7 @@ export function StudentProfilesAdminClient({
               onChange={(e) => setSelectedCampusId(e.target.value)}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#00A19A]"
             >
+              <option value="">-- Chọn cơ sở --</option>
               <option value="all">Tất cả cơ sở</option>
               {campuses.map(c => (
                 <option key={c.id} value={c.id}>{c.campusName}</option>
@@ -674,6 +672,7 @@ export function StudentProfilesAdminClient({
               onChange={(e) => setSelectedGrade(e.target.value)}
               className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#00A19A]"
             >
+              <option value="">-- Chọn khối --</option>
               <option value="all">Tất cả Khối</option>
               {gradeOptions.map(g => (
                 <option key={g} value={g}>Khối {g}</option>
@@ -1380,6 +1379,17 @@ export function StudentProfilesAdminClient({
               <div className="p-6 flex-grow">
                 {selectedStudent ? (
                   <div>
+                    {/* TAB: TẦNG 6 - CHÂN DUNG 5 GIÁ TRỊ & KHO MINH CHỨNG */}
+                    {activeTab === "portrait_5_values" && (
+                      <StudentPortraitSection
+                        studentId={selectedStudent.id}
+                        studentCode={selectedStudent.studentCode}
+                        academicYearId={selectedStudent.academicYearId || selectedYearId || undefined}
+                        studentName={selectedStudent.studentName}
+                        classNameLabel={selectedStudent.className || selectedStudent.class?.className}
+                      />
+                    )}
+
                     {/* TAB: CV INTEGRATED - 6 CORE SECTIONS */}
                     {(activeTab === "cv" || activeTab === "advisory_360") && (() => {
                       const sectionVisibility = resolveStudentSectionVisibility(selectedStudent, configMap);

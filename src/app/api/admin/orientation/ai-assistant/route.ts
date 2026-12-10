@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { staffAuth as auth } from "@/lib/security-guard";
 import {
   generateSuggestedInterviewQuestions,
   draftCriterionComment,

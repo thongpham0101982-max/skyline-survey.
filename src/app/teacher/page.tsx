@@ -109,6 +109,7 @@ interface MetricData {
     generalStudentCount: number
     preschoolStudentCount: number
     totalStudentCount: number
+    completedBatchCount?: number
     batches: Array<{
       key: string
       periodId: string
@@ -117,6 +118,9 @@ interface MetricData {
       batchName: string
       isPreschool: boolean
       studentCount: number
+      b4ConfirmedCount?: number
+      b4Completed?: boolean
+      b4ConfirmedAt?: string | null
       subjects: string[]
       grades: string[]
     }>
@@ -1831,13 +1835,19 @@ export default function TeacherDashboard() {
                   <h3 className="text-sm sm:text-base font-extrabold tracking-tight text-white">
                     Phân công Phỏng vấn định hướng
                   </h3>
-                  <div className="flex items-center gap-1.5 tabular-nums">
+                  <div className="flex items-center gap-1.5 tabular-nums flex-wrap">
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-white text-[#B45309] shadow-2xs">
                       {entranceBatches.length} đợt được giao
                     </span>
                     <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-[#003B3A] text-[#5EEAD4] border border-[#5EEAD4]/40">
                       {finalMetrics.entranceAssignments?.totalStudentCount || 0} HS khảo sát
                     </span>
+                    {(finalMetrics.entranceAssignments?.completedBatchCount || 0) > 0 && (
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                        Hoàn thành: {finalMetrics.entranceAssignments?.completedBatchCount}/{entranceBatches.length} đợt
+                      </span>
+                    )}
                   </div>
                 </div>
                 <p className="text-[11px] text-amber-50/95 font-medium mt-0.5">
@@ -1896,6 +1906,7 @@ export default function TeacherDashboard() {
                   <th className="py-2.5 px-3 font-semibold text-white">Đợt khảo sát</th>
                   <th className="py-2.5 px-3 hidden md:table-cell font-semibold text-teal-100">Nội dung & Khối</th>
                   <th className="py-2.5 px-3 text-right whitespace-nowrap font-semibold text-[#5EEAD4]">Số lượng</th>
+                  <th className="py-2.5 px-3 text-center whitespace-nowrap font-semibold text-[#5EEAD4]">Trạng thái</th>
                   <th className="py-2.5 pl-3 pr-4 text-right whitespace-nowrap font-semibold text-white">Thao tác</th>
                 </tr>
               </thead>
@@ -1905,9 +1916,20 @@ export default function TeacherDashboard() {
                     b.subjects.length > 0 ? b.subjects.join(", ") : "",
                     b.grades.length > 0 ? `${b.isPreschool ? "Nhóm" : "Khối"} ${b.grades.join(", ")}` : ""
                   ].filter(Boolean).join(" • ")
+                  const isB4Done = Boolean(b.b4Completed)
+                  const b4Count = Number(b.b4ConfirmedCount || 0)
+                  const isB4Partial = !isB4Done && b4Count > 0 && b.studentCount > 0
+                  const confirmedAtLabel = b.b4ConfirmedAt
+                    ? new Date(b.b4ConfirmedAt).toLocaleString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
+                    : ""
 
                   return (
-                    <tr key={b.key} className="hover:bg-amber-50/40 transition-colors align-middle">
+                    <tr
+                      key={b.key}
+                      className={`transition-colors align-middle ${
+                        isB4Done ? "bg-emerald-50/25 hover:bg-emerald-50/50" : "hover:bg-amber-50/40"
+                      }`}
+                    >
                       <td className="py-3 pl-4 pr-3 whitespace-nowrap align-middle">
                         <div className="flex items-center gap-2">
                           <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${
@@ -1921,7 +1943,7 @@ export default function TeacherDashboard() {
                         </div>
                       </td>
 
-                      <td className="py-3 px-3 align-middle max-w-[220px] sm:max-w-[320px] lg:max-w-[400px]">
+                      <td className="py-3 px-3 align-middle max-w-[220px] sm:max-w-[300px] lg:max-w-[360px]">
                         <div className="font-semibold text-slate-800 truncate" title={b.batchName}>
                           {b.batchName}
                         </div>
@@ -1932,7 +1954,7 @@ export default function TeacherDashboard() {
                         )}
                       </td>
 
-                      <td className="py-3 px-3 align-middle hidden md:table-cell max-w-[240px]">
+                      <td className="py-3 px-3 align-middle hidden md:table-cell max-w-[220px]">
                         <div className="text-slate-600 font-medium truncate" title={detailStr}>
                           {detailStr || "—"}
                         </div>
@@ -1950,12 +1972,44 @@ export default function TeacherDashboard() {
                         </span>
                       </td>
 
+                      <td className="py-3 px-3 text-center whitespace-nowrap align-middle">
+                        {isB4Done ? (
+                          <span
+                            title={confirmedAtLabel ? `Đã xác nhận hoàn thành đánh giá (B4) lúc ${confirmedAtLabel}` : "Đã xác nhận hoàn thành đánh giá (B4)"}
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                            <span>Hoàn thành</span>
+                          </span>
+                        ) : isB4Partial ? (
+                          <span
+                            title={`Đã xác nhận B4 cho ${b4Count}/${b.studentCount} học sinh`}
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-[#00736E] border border-teal-200 tabular-nums"
+                          >
+                            <Clock className="w-3.5 h-3.5 text-[#00A19A] shrink-0" />
+                            <span>Đang thực hiện ({b4Count}/{b.studentCount})</span>
+                          </span>
+                        ) : (
+                          <span
+                            title="Cần bấm Xác nhận hoàn thành đánh giá (B4) trong trang khảo sát"
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200"
+                          >
+                            <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            <span>Chờ xác nhận B4</span>
+                          </span>
+                        )}
+                      </td>
+
                       <td className="py-3 pl-3 pr-4 text-right whitespace-nowrap align-middle">
                         <Link
                           href={`/teacher/input-assessments?type=${b.isPreschool ? "preschool" : "general"}&periodId=${b.periodId}&batchId=${b.batchId || "all"}`}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-[#00A19A] hover:bg-[#003B3A] text-white shadow-2xs transition-colors"
+                          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-bold shadow-2xs transition-colors ${
+                            isB4Done
+                              ? "bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300"
+                              : "bg-[#00A19A] hover:bg-[#003B3A] text-white"
+                          }`}
                         >
-                          <span>Vào khảo sát</span>
+                          <span>{isB4Done ? "Xem lại" : "Vào khảo sát"}</span>
                           <ChevronRight className="w-3.5 h-3.5" />
                         </Link>
                       </td>

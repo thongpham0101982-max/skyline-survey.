@@ -22,6 +22,7 @@ import {
 } from "@/lib/ktdbcl/thkqPeriodicReportEngine"
 import { buildPeriodicReportWorkbook } from "@/lib/ktdbcl/thkqPeriodicExcelExporter"
 import { ThkqPeriodicStudentDetailModal } from "./ThkqPeriodicStudentDetailModal"
+import { EmptyState } from "@/components/ui/EmptyState"
 
 interface Props {
   academicYears: any[]
@@ -40,12 +41,10 @@ export function ThkqPeriodicTestReportView({
   initialClasses = [],
   defaultFocusSection = "TABLE",
 }: Props) {
-  // 1. Bộ lọc đang chọn
-  const [draftYearId, setDraftYearId] = useState<string>(
-    activeYearId || academicYears[0]?.id || ""
-  )
-  const [draftLevel, setDraftLevel] = useState<string>("TIEU_HOC")
-  const [draftPeriod, setDraftPeriod] = useState<string>("GK1")
+  // 1. Bộ lọc đang chọn (Blank-First)
+  const [draftYearId, setDraftYearId] = useState<string>("")
+  const [draftLevel, setDraftLevel] = useState<string>("")
+  const [draftPeriod, setDraftPeriod] = useState<string>("")
   const [draftSubjectId, setDraftSubjectId] = useState<string>("")
   const [draftTestColumnKey, setDraftTestColumnKey] = useState<string>("OFFICIAL")
   const [draftCampusId, setDraftCampusId] = useState<string>("ALL")
@@ -278,10 +277,13 @@ export function ThkqPeriodicTestReportView({
     ]
   )
 
+  // Blank-First: không tự chạy báo cáo khi mới mở trang; chỉ chạy khi người dùng chọn bộ lọc / bấm Xem báo cáo
   useEffect(() => {
-    runReport()
+    if (draftYearId && draftLevel && draftPeriod) {
+      runReport()
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [draftYearId, draftLevel, draftPeriod])
 
   const handleOpenDrilldown = async (params: {
     row: PeriodicReportRow
@@ -488,6 +490,7 @@ export function ThkqPeriodicTestReportView({
               }}
               className="w-full text-xs font-medium rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-slate-900 focus:outline-none focus:border-[#008B85]"
             >
+              <option value="">-- Chọn năm học --</option>
               {academicYears.map((y: any) => (
                 <option key={y.id} value={y.id}>
                   {y.name} {y.status === "ACTIVE" ? "(Mặc định)" : ""}
@@ -508,10 +511,13 @@ export function ThkqPeriodicTestReportView({
                 setDraftLevel(nextLvl)
                 setDraftGrade("ALL")
                 setDraftClassId("ALL")
-                runReport({ level: nextLvl, grade: "ALL", classId: "ALL", subjectId: "" })
+                if (draftYearId && nextLvl && draftPeriod) {
+                  runReport({ level: nextLvl, grade: "ALL", classId: "ALL", subjectId: "" })
+                }
               }}
               className="w-full text-xs font-medium rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-slate-900 focus:outline-none focus:border-[#008B85]"
             >
+              <option value="">-- Chọn cấp học --</option>
               <option value="TIEU_HOC">Tiểu học (Khối 1–5)</option>
               <option value="THCS">THCS (Khối 6–9)</option>
               <option value="THPT">THPT (Khối 10–12)</option>
@@ -529,10 +535,13 @@ export function ThkqPeriodicTestReportView({
                 const nextP = e.target.value
                 setDraftPeriod(nextP)
                 setDraftTestColumnKey("OFFICIAL")
-                runReport({ evaluationPeriod: nextP, testColumnKey: "OFFICIAL" })
+                if (draftYearId && draftLevel && nextP) {
+                  runReport({ evaluationPeriod: nextP, testColumnKey: "OFFICIAL" })
+                }
               }}
               className="w-full text-xs font-medium rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-slate-900 focus:outline-none focus:border-[#008B85]"
             >
+              <option value="">-- Chọn kỳ kiểm tra --</option>
               {periodOptions
                 .filter((p: any) => p.isConfigured !== false)
                 .map((p: any) => (
@@ -1345,7 +1354,12 @@ export function ThkqPeriodicTestReportView({
             </div>
           )}
         </>
-      ) : null}
+      ) : (
+        <EmptyState
+          variant="filter-required"
+          description="Vui lòng chọn Năm học, Cấp học và Kỳ kiểm tra trên bộ lọc phía trên để xem thống kê kết quả kiểm tra định kỳ."
+        />
+      )}
 
       {/* Modal Drill-down danh sách học sinh cấu thành chỉ tiêu */}
       <ThkqPeriodicStudentDetailModal

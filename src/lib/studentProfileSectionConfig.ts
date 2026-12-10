@@ -1,5 +1,6 @@
 export interface ProfileSectionVisibility {
   parentPortalUnlocked?: boolean;  // MỞ / KHÓA HỒ SƠ HỌC SINH ĐỐI VỚI PHỤ HUYNH
+  fiveValuesPortrait?: boolean;    // TẦNG 6: CHÂN DUNG 5 GIÁ TRỊ & KHO MINH CHỨNG
   advisoryGoals: boolean;          // CỐ VẤN HỌC TẬP & NHẬT KÝ THEO DÕI MỤC TIÊU
   moetPeriodicGrades: boolean;     // I. KẾT QUẢ HỌC TẬP VĂN HÓA (MOET) - 1. Điểm kiểm tra định kỳ (KSĐN, GK1, CK1, GK2, CK2)
   moetTermGrades: boolean;         // I. KẾT QUẢ HỌC TẬP VĂN HÓA (MOET) - 2. Bảng điểm Học tập tổng kết (CK1, CK2, Cả năm)
@@ -16,6 +17,7 @@ export interface ProfileSectionVisibility {
 
 export const DEFAULT_PROFILE_SECTIONS: ProfileSectionVisibility = {
   parentPortalUnlocked: false,
+  fiveValuesPortrait: true,
   advisoryGoals: true,
   moetPeriodicGrades: true,
   moetTermGrades: true,
@@ -37,6 +39,13 @@ export const SECTION_DEFINITIONS: Array<{
   description: string;
   category: string;
 }> = [
+  {
+    key: "fiveValuesPortrait",
+    label: "CHÂN DUNG 5 GIÁ TRỊ & KHO MINH CHỨNG (TẦNG 6)",
+    shortLabel: "Chân dung 5 giá trị & Minh chứng",
+    description: "Thẻ 5 giá trị cốt lõi (Chính trực, Trách nhiệm, Tự chủ, Đổi mới, Thấu cảm), nhận xét học kỳ và xếp mức chân dung cuối cấp từ kho minh chứng",
+    category: "Chân dung & Minh chứng",
+  },
   {
     key: "advisoryGoals",
     label: "CỐ VẤN HỌC TẬP & NHẬT KÝ THEO DÕI MỤC TIÊU",

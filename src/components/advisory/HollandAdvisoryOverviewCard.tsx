@@ -16,6 +16,7 @@ import {
   BookOpen
 } from "lucide-react"
 import { RIASEC_PROFILES, type RiasecCode } from "@/lib/advisory/holland-skl-psych"
+import { DateInput } from "@/components/ui/date-input"
 
 interface HollandAdvisoryOverviewCardProps {
   studentId: string
@@ -422,8 +423,7 @@ export default function HollandAdvisoryOverviewCard({
                 <label className="block text-[11px] font-semibold text-slate-700 mb-1">
                   Ngày hẹn gặp 1:1 (nếu có):
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   value={scheduledDate}
                   onChange={e => setScheduledDate(e.target.value)}
                   className="raw-input w-full h-9 px-2.5 rounded-lg bg-white border border-slate-300 text-xs"

@@ -9,8 +9,14 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    ".next-chunk-cache/**",
     "out/**",
     "build/**",
+    "scratch/**",
+    "scratch_*.ts",
+    "scratch_*.js",
+    "scripts/**",
+    "data-backups/**",
     "next-env.d.ts",
   ]),
 ]);

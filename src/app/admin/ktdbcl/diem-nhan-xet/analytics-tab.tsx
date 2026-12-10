@@ -1398,7 +1398,7 @@ export function GradeAnalyticsTab({
                   Cam kết Tâm lý
                 </span>
                 <span className="flex h-2.5 w-2.5 relative">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                  <span className=" absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-600"></span>
                 </span>
               </div>
@@ -2162,7 +2162,7 @@ function BenchmarkConfigModal({
                     max="10"
                     value={thptScore}
                     onChange={e => setThptScore(parseFloat(e.target.value) || 6.0)}
-                    className="w-20 bg-white border border-teal-200 rounded-lg px-2.5 py-1 font-black text-slate-800 text-center outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-20 bg-white border border-teal-200 rounded-lg px-2.5 py-1 font-black text-slate-800 text-center outline-none focus:ring-2 focus:ring-teal-500"
                   />
                   <span className="font-bold text-slate-600">điểm</span>
                 </div>

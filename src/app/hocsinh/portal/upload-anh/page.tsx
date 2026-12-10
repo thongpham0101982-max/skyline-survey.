@@ -4,6 +4,7 @@ import {
   GraduationCap, UserCheck, Camera, Upload, CheckCircle2, 
   AlertCircle, Calendar, ArrowLeft, Loader2, Sparkles, RefreshCw 
 } from "lucide-react"
+import { DateInput } from "@/components/ui/date-input"
 
 export default function StudentPhotoPortalPage() {
   const [portalStatus, setPortalStatus] = useState<{ isOpen: boolean; checked: boolean; errorMsg: string }>({
@@ -156,7 +157,7 @@ export default function StudentPhotoPortalPage() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-slate-50">
         <Loader2 className="w-12 h-12 text-[#48BFE3] animate-spin mb-4" />
-        <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">Đang kiểm tra kết nối cổng...</p>
+        <p className="text-slate-500 font-bold text-xs">Đang kiểm tra kết nối cổng...</p>
       </div>
     )
   }
@@ -172,7 +173,7 @@ export default function StudentPhotoPortalPage() {
           <p className="text-slate-500 text-sm font-semibold leading-relaxed">
             {portalStatus.errorMsg || "Cổng thu nhận ảnh hồ sơ học sinh hiện đang đóng hoặc chưa được kích hoạt từ phía Nhà trường."}
           </p>
-          <div className="pt-2 text-xs font-bold text-slate-400 uppercase tracking-widest">
+          <div className="pt-2 text-xs font-bold text-slate-400">
             Skyline Education Group
           </div>
         </div>
@@ -217,7 +218,7 @@ export default function StudentPhotoPortalPage() {
 
               <form onSubmit={handleVerify} className="space-y-5">
                 <div className="space-y-2">
-                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Mã học sinh (Mã HS)</label>
+                  <label className="block text-[10px] font-black text-slate-400 ml-1">Mã học sinh (Mã HS)</label>
                   <div className="relative">
                     <input 
                       type="text" 
@@ -230,13 +231,12 @@ export default function StudentPhotoPortalPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Ngày sinh</label>
+                  <label className="block text-[10px] font-black text-slate-400 ml-1">Ngày sinh</label>
                   <div className="relative">
                     <div className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none">
                       <Calendar className="w-5 h-5" />
                     </div>
-                    <input 
-                      type="date" 
+                    <DateInput 
                       value={dateOfBirth} 
                       onChange={e => setDateOfBirth(e.target.value)}
                       className="w-full rounded-2xl pl-14 pr-5 py-4 bg-slate-50 border-2 border-transparent focus:bg-white focus:border-[#48BFE3] text-base font-extrabold text-slate-800 outline-none transition-all" 
@@ -275,7 +275,7 @@ export default function StudentPhotoPortalPage() {
               </button>
 
               <div className="bg-slate-50 p-5 rounded-2xl border border-slate-100 space-y-2">
-                <span className="text-[9px] text-[#48BFE3] font-black uppercase tracking-widest block">Thông tin học sinh</span>
+                <span className="text-[9px] text-[#48BFE3] font-black block">Thông tin học sinh</span>
                 <h3 className="text-lg font-black text-slate-800 leading-tight">{studentInfo.studentName}</h3>
                 <div className="grid grid-cols-2 gap-2 text-xs font-bold text-slate-500 pt-1">
                   <div>Lớp: <span className="text-slate-800">{studentInfo.className}</span></div>

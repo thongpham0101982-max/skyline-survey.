@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
   FileText,
@@ -13,7 +13,13 @@ import {
   Award,
   Loader2,
 } from 'lucide-react';
-import { EXAM_FAMILY_META, EXAM_TYPE_META, ExamFamilyCode } from '@/lib/intl-exams/ruleEngine';
+import {
+  EXAM_FAMILY_META,
+  EXAM_TYPE_META,
+  ExamFamilyCode,
+  ExamTypeCode,
+  hasSavedCertificateDocument,
+} from '@/lib/intl-exams/ruleEngine';
 
 interface Props {
   isOpen: boolean;
@@ -29,7 +35,11 @@ interface Props {
   defaultSemester?: string;
   defaultMonth?: string;
   defaultCampus?: string;
+  defaultGrade?: string;
+  defaultClass?: string;
   defaultExamFamily?: string;
+  defaultExamType?: string;
+  defaultNeedsReviewOnly?: boolean;
 }
 
 export default function IntlExamPdfReportModal({
@@ -37,17 +47,23 @@ export default function IntlExamPdfReportModal({
   onClose,
   allResults = [],
   filterOptions = { academicYears: [], campuses: [], grades: [], classes: [] },
-  defaultAcademicYear = '2026-2027',
+  defaultAcademicYear = '',
   defaultSemester = 'HK1',
   defaultMonth = String(new Date().getMonth() + 1),
   defaultCampus = 'ALL',
+  defaultGrade = 'ALL',
+  defaultClass = 'ALL',
   defaultExamFamily = 'ALL',
+  defaultExamType = 'ALL',
+  defaultNeedsReviewOnly = false,
 }: Props) {
   const printAreaRef = useRef<HTMLDivElement>(null);
 
   const [periodMode, setPeriodMode] = useState<'MONTHLY' | 'SEMESTER' | 'YEARLY'>('YEARLY');
   const [selectedYear, setSelectedYear] = useState<string>(
-    defaultAcademicYear !== 'ALL' ? defaultAcademicYear : filterOptions?.academicYears?.[0] || '2026-2027'
+    defaultAcademicYear && defaultAcademicYear !== 'ALL'
+      ? defaultAcademicYear
+      : filterOptions?.academicYears?.[0] || ''
   );
   const [selectedSemester, setSelectedSemester] = useState<'HK1' | 'HK2' | 'SUMMER'>(
     defaultSemester === 'HK1' || defaultSemester === 'HK2' || defaultSemester === 'SUMMER'
@@ -58,9 +74,54 @@ export default function IntlExamPdfReportModal({
     defaultMonth !== 'ALL' ? defaultMonth : String(new Date().getMonth() + 1)
   );
   const [selectedCampus, setSelectedCampus] = useState<string>(defaultCampus || 'ALL');
-  const [selectedGrade, setSelectedGrade] = useState<string>('ALL');
-  const [selectedClass, setSelectedClass] = useState<string>('ALL');
+  const [selectedGrade, setSelectedGrade] = useState<string>(defaultGrade || 'ALL');
+  const [selectedClass, setSelectedClass] = useState<string>(defaultClass || 'ALL');
   const [selectedFamily, setSelectedFamily] = useState<string>(defaultExamFamily || 'ALL');
+  const [selectedExamType, setSelectedExamType] = useState<string>(defaultExamType || 'ALL');
+  const [selectedNeedsReviewOnly, setSelectedNeedsReviewOnly] = useState<boolean>(
+    Boolean(defaultNeedsReviewOnly)
+  );
+
+  // Sync modal filters with workspace filters every time the modal opens
+  useEffect(() => {
+    if (!isOpen) return;
+    setSelectedYear(
+      defaultAcademicYear && defaultAcademicYear !== 'ALL'
+        ? defaultAcademicYear
+        : filterOptions?.academicYears?.[0] || 'ALL'
+    );
+    if (defaultMonth && defaultMonth !== 'ALL') {
+      setPeriodMode('MONTHLY');
+      setSelectedMonth(defaultMonth);
+    } else if (
+      defaultSemester === 'HK1' ||
+      defaultSemester === 'HK2' ||
+      defaultSemester === 'SUMMER'
+    ) {
+      setPeriodMode('SEMESTER');
+      setSelectedSemester(defaultSemester);
+    } else {
+      setPeriodMode('YEARLY');
+    }
+    setSelectedCampus(defaultCampus || 'ALL');
+    setSelectedGrade(defaultGrade || 'ALL');
+    setSelectedClass(defaultClass || 'ALL');
+    setSelectedFamily(defaultExamFamily || 'ALL');
+    setSelectedExamType(defaultExamType || 'ALL');
+    setSelectedNeedsReviewOnly(Boolean(defaultNeedsReviewOnly));
+  }, [
+    isOpen,
+    defaultAcademicYear,
+    defaultSemester,
+    defaultMonth,
+    defaultCampus,
+    defaultGrade,
+    defaultClass,
+    defaultExamFamily,
+    defaultExamType,
+    defaultNeedsReviewOnly,
+    filterOptions?.academicYears,
+  ]);
 
   // Sections toggle
   const [showOverview, setShowOverview] = useState(true);
@@ -93,6 +154,12 @@ export default function IntlExamPdfReportModal({
       if (selectedFamily !== 'ALL' && r.examFamily !== selectedFamily) {
         return false;
       }
+      if (selectedExamType !== 'ALL' && r.examType !== selectedExamType) {
+        return false;
+      }
+      if (selectedNeedsReviewOnly && !r.needsReview) {
+        return false;
+      }
       return true;
     });
   }, [
@@ -105,6 +172,8 @@ export default function IntlExamPdfReportModal({
     selectedGrade,
     selectedClass,
     selectedFamily,
+    selectedExamType,
+    selectedNeedsReviewOnly,
   ]);
 
   // Compute summary metrics for the report
@@ -118,7 +187,11 @@ export default function IntlExamPdfReportModal({
       (acc, r) => acc + (r.skillResults ? r.skillResults.length : 0),
       0
     );
-    const awardedCerts = completed.filter((r) => r.camAwardedCertificate !== false).length;
+    const awardedCerts = completed.filter((r) =>
+      r.hasSavedCertificate !== undefined
+        ? Boolean(r.hasSavedCertificate)
+        : hasSavedCertificateDocument(r.certificate, r.sittingStatus)
+    ).length;
 
     // 1. YLE
     const yleRows = completed.filter((r) => r.examFamily === 'CAMBRIDGE_YLE');
@@ -131,9 +204,9 @@ export default function IntlExamPdfReportModal({
         ? (yleRows.reduce((a, r) => a + (r.yleTotalShields ?? 0), 0) / yleRows.length).toFixed(2)
         : '0.00';
 
-    // 2. KET / PET
-    const ketRows = completed.filter((r) => r.examType === 'KET');
-    const petRows = completed.filter((r) => r.examType === 'PET');
+    // 2. KET / PET (exclude needsReview from valid target-rate denominator)
+    const ketRows = completed.filter((r) => r.examType === 'KET' && !r.needsReview);
+    const petRows = completed.filter((r) => r.examType === 'PET' && !r.needsReview);
     const ketTarget = ketRows.filter((r) => r.camMeetsTargetLevel).length;
     const petTarget = petRows.filter((r) => r.camMeetsTargetLevel).length;
 
@@ -216,12 +289,19 @@ export default function IntlExamPdfReportModal({
         } - NĂM HỌC ${selectedYear === 'ALL' ? 'TẤT CẢ' : selectedYear}`
       : `NĂM HỌC ${selectedYear === 'ALL' ? 'TẤT CẢ CÁC NĂM' : selectedYear}`;
 
+  const examScopeSuffix =
+    selectedExamType !== 'ALL'
+      ? `_${selectedExamType}`
+      : selectedFamily !== 'ALL'
+      ? `_${selectedFamily}`
+      : '';
+
   const fileSlug =
     periodMode === 'MONTHLY'
-      ? `BaoCao_KhaoThiQuocTe_Thang_${selectedMonth}_${selectedYear}.pdf`
+      ? `BaoCao_KhaoThiQuocTe${examScopeSuffix}_Thang_${selectedMonth}_${selectedYear}.pdf`
       : periodMode === 'SEMESTER'
-      ? `BaoCao_KhaoThiQuocTe_${selectedSemester}_${selectedYear}.pdf`
-      : `BaoCao_KhaoThiQuocTe_NamHoc_${selectedYear}.pdf`;
+      ? `BaoCao_KhaoThiQuocTe${examScopeSuffix}_${selectedSemester}_${selectedYear}.pdf`
+      : `BaoCao_KhaoThiQuocTe${examScopeSuffix}_NamHoc_${selectedYear}.pdf`;
 
   const buildStandaloneReportHtml = () => {
     const contentEl = printAreaRef.current;
@@ -568,7 +648,10 @@ export default function IntlExamPdfReportModal({
               </label>
               <select
                 value={selectedFamily}
-                onChange={(e) => setSelectedFamily(e.target.value)}
+                onChange={(e) => {
+                  setSelectedFamily(e.target.value);
+                  setSelectedExamType('ALL');
+                }}
                 className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-slate-50"
               >
                 <option value="ALL">Tất cả 5 nhóm kỳ thi</option>
@@ -577,6 +660,33 @@ export default function IntlExamPdfReportModal({
                     {EXAM_FAMILY_META[f].shortLabel}
                   </option>
                 ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                Bài thi cụ thể
+              </label>
+              <select
+                value={selectedExamType}
+                onChange={(e) => {
+                  const nextType = e.target.value;
+                  setSelectedExamType(nextType);
+                  if (nextType !== 'ALL') {
+                    const meta = EXAM_TYPE_META[nextType as ExamTypeCode];
+                    if (meta) setSelectedFamily(meta.family);
+                  }
+                }}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-slate-50"
+              >
+                <option value="ALL">Tất cả bài thi</option>
+                {Object.values(EXAM_TYPE_META)
+                  .filter((t) => selectedFamily === 'ALL' || t.family === selectedFamily)
+                  .map((t) => (
+                    <option key={t.code} value={t.code}>
+                      {t.shortLabel}
+                    </option>
+                  ))}
               </select>
             </div>
           </div>

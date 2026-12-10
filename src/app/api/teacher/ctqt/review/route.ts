@@ -30,7 +30,11 @@ export async function GET(req: Request) {
     const academicYearId = searchParams.get("academicYearId") || "";
     const semester = parseInt(searchParams.get("semester") || "1", 10);
 
-    const delegWhere = isSuperAdmin ? {} : { delegatedTeacherId: teacher?.id };
+    // Không có hồ sơ giáo viên => không có phân công rà soát (tránh where rỗng trả về toàn bộ dữ liệu)
+    if (!isSuperAdmin && !teacher) {
+      return NextResponse.json({ success: true, data: [] });
+    }
+    const delegWhere = isSuperAdmin ? {} : { delegatedTeacherId: teacher!.id };
 
     const assignedToReview = await prisma.ctqtTeachingAssignment.findMany({
       where: {
@@ -59,17 +63,39 @@ export async function POST(req: Request) {
     }
 
     const userId = (session?.user as any)?.id;
+    const userRole = ((session?.user as any)?.role || "").toUpperCase();
+    const isSuperAdmin = userRole === "ADMIN" || userRole === "SUPER_ADMIN";
     let reviewerName = session?.user?.name || "GVTA Rà soát";
-    if (userId) {
-      const t = await prisma.teacher.findUnique({ where: { userId } });
-      if (t) reviewerName = t.teacherName;
-    }
+    const reviewerTeacher = userId ? await prisma.teacher.findUnique({ where: { userId } }) : null;
+    if (reviewerTeacher) reviewerName = reviewerTeacher.teacherName;
 
     const body = await req.json();
     const { action, classId, subjectCode, academicYearId, semester, reviewerNote, entries } = body;
 
     if (!classId || !subjectCode || !academicYearId || !semester) {
       return NextResponse.json({ success: false, error: "Thiếu thông tin bắt buộc" }, { status: 400 });
+    }
+
+    // Chỉ GVTA được ủy quyền rà soát của đúng phân công (hoặc quản trị) mới được sửa/duyệt
+    if (!isSuperAdmin) {
+      const delegated = reviewerTeacher
+        ? await prisma.ctqtTeachingAssignment.findFirst({
+            where: {
+              classId,
+              subjectCode,
+              academicYearId,
+              semester: parseInt(String(semester), 10),
+              delegatedTeacherId: reviewerTeacher.id,
+            },
+            select: { id: true },
+          })
+        : null;
+      if (!delegated) {
+        return NextResponse.json(
+          { success: false, error: "Bạn không được ủy quyền rà soát lớp/môn này" },
+          { status: 403 }
+        );
+      }
     }
 
     // 1. If entries (edited comments or translations) are supplied, update them

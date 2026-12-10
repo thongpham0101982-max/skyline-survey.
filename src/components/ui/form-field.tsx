@@ -35,7 +35,7 @@ export function FormField({
       )}
       <div className="relative">{children}</div>
       {error ? (
-        <p className="text-[11px] font-medium text-rose-600 animate-in fade-in-50 leading-tight">
+        <p role="alert" className="text-[11px] font-medium text-rose-600 animate-in fade-in-50 leading-tight">
           {error}
         </p>
       ) : helpText ? (

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
 import { formatStandardBatchName } from "@/lib/batchNaming"
+import { assertActiveUsers } from "@/lib/active-teacher-guard"
 
 export async function GET(req: Request) {
   try {
@@ -232,6 +233,14 @@ export async function POST(req: Request) {
       )
     }
 
+    if (Array.isArray(examinerUserIds) && examinerUserIds.length > 0) {
+      const ids = examinerUserIds.map((e: any) => (typeof e === "string" ? e : e?.userId))
+      const activeCheck = await assertActiveUsers(ids)
+      if (!activeCheck.ok) {
+        return NextResponse.json({ error: activeCheck.error }, { status: 400 })
+      }
+    }
+
     // Auto-generate sessionCode if missing
     let finalCode = sessionCode
     if (!finalCode) {
@@ -422,6 +431,13 @@ export async function PUT(req: Request) {
 
       // Replace examiners if provided
       if (Array.isArray(examiners)) {
+        if (examiners.length > 0) {
+          const ids = examiners.map((e: any) => (typeof e === "string" ? e : e?.userId))
+          const activeCheck = await assertActiveUsers(ids)
+          if (!activeCheck.ok) {
+            throw new Error(activeCheck.error)
+          }
+        }
         await tx.inputAssessmentSessionExaminer.deleteMany({
           where: { sessionId: id }
         })
@@ -467,6 +483,15 @@ export async function PUT(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
+    const authSession = await auth()
+    if (!authSession?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+    const role = String((authSession.user as any)?.role || "").toUpperCase().trim()
+    if (["PARENT", "STUDENT"].includes(role)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
+
     const { searchParams } = new URL(req.url)
     const id = searchParams.get("id")
 

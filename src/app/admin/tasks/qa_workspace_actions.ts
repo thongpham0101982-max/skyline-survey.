@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
 import { revalidatePath } from "next/cache"
 import { getOperationalScope } from "@/lib/session"
+import { assertActiveUsers } from "@/lib/active-teacher-guard"
 import {
   appendQaTaskAuditLog,
   ensureQaWorkspaceSchema,
@@ -249,6 +250,14 @@ export async function createQaWorkspaceTask(input: CreateQaTaskInput) {
       new Set((input.collaboratorUserIds || []).filter(Boolean))
     )
 
+    const activeUserCheck = await assertActiveUsers([
+      ...targetPrimaryUserIds,
+      ...collaboratorIds,
+    ])
+    if (!activeUserCheck.ok) {
+      return { success: false, error: activeUserCheck.error }
+    }
+
     // Giải quyết tên người phối hợp
     let collaboratorsStr = input.collaboratorsText || null
     if (!collaboratorsStr && collaboratorIds.length > 0) {
@@ -484,6 +493,7 @@ export async function createQaWorkspaceTask(input: CreateQaTaskInput) {
       success: true,
       createdCount: createdTasks.length,
       primaryTaskId: createdTasks[0]?.id || null,
+      createdTaskIds: createdTasks.map((t) => t.id),
       batchCode,
       emailsSentCount: totalEmailsSent,
       emailRecipients: Array.from(allEmailRecipients),
@@ -619,6 +629,16 @@ export async function updateQaWorkspaceTask(
       input.assignedToUserId !== undefined ? input.assignedToUserId : existingTask.assignedToUserId
     const newEndDate = input.endDate ? new Date(input.endDate) : existingTask.endDate
     const assigneeChanged = existingTask.assignedToUserId !== newAssigneeId
+
+    const usersToValidate: Array<string | null | undefined> = []
+    if (assigneeChanged && newAssigneeId) usersToValidate.push(newAssigneeId)
+    if (input.collaboratorUserIds !== undefined) usersToValidate.push(...nextCollaboratorIds)
+    if (usersToValidate.length > 0) {
+      const activeUserCheck = await assertActiveUsers(usersToValidate)
+      if (!activeUserCheck.ok) {
+        return { success: false, error: activeUserCheck.error }
+      }
+    }
     const draftPublished =
       currentMeta.workflowStatus === "DRAFT" && nextWorkflowStatus === "ASSIGNED"
 
@@ -1633,6 +1653,12 @@ export async function triggerApprovedRecurringTasks() {
         },
       })
       if (!templateTask || !templateTask.assignedToUserId) continue
+
+      const assigneeActive = await assertActiveUsers([templateTask.assignedToUserId])
+      if (!assigneeActive.ok) {
+        skippedCount++
+        continue
+      }
 
       const tplKey = `${templateTask.title.trim().toLowerCase().slice(0, 40)}_${templateTask.assignedToUserId}`
       const periodInstanceKey = buildRecurrenceInstanceKey(tplKey, rule, now)

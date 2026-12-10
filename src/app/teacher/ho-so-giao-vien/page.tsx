@@ -32,7 +32,7 @@ export default async function TeacherSelfPortfolioPage() {
             href="/admin/ho-so-giao-vien"
             className="inline-flex px-4 py-2 rounded-xl bg-[#003B3A] text-white text-xs font-semibold"
           >
-            Mở danh sách Hồ sơ giáo viên
+            Mở danh sách Hồ sơ năng lực Giáo viên
           </Link>
         )}
       </div>
@@ -47,7 +47,7 @@ export default async function TeacherSelfPortfolioPage() {
             href="/admin/ho-so-giao-vien"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1] text-[#00736E] hover:bg-[#CCFBF1]/60 text-xs font-semibold transition-colors"
           >
-            Xem danh sách Hồ sơ giáo viên thuộc phạm vi quản lý →
+            Xem danh sách Hồ sơ năng lực Giáo viên thuộc phạm vi quản lý →
           </Link>
         </div>
       )}

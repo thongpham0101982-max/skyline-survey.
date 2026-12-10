@@ -115,6 +115,35 @@ describe("resolveEmailCampusBranding", () => {
       "Giáo vụ cơ sở Sky-Line International trân trọng thông báo"
     );
   });
+
+  it("labels KT&DBCL / Khao thi senders as Ban KT&DBCL instead of Giao vu co so", () => {
+    const branding = resolveEmailCampusBranding(
+      {
+        primaryCampus: null,
+        allowedCampuses: [],
+        senderEmail: "vypnk@skylineschool.edu.vn",
+        isSystemWide: true,
+        role: "KT_DBCL",
+        departmentName: "Ban KT&ĐBCL",
+      },
+      {
+        campusId: "c5",
+        name: "CS5 _ KSL _ Đợt 108 _ KSĐV _ 30/11/2026",
+        campus: {
+          id: "c5",
+          campusCode: "CS5",
+          campusName: "CS5",
+        },
+      },
+      "Khảo sát lẻ"
+    );
+
+    expect(branding.subjectPrefix).toBe("[SSM - CS5]");
+    expect(branding.senderUnitLabel).toBe("Ban KT&ĐBCL");
+    expect(branding.announcerPhrase).toBe("Ban KT&ĐBCL trân trọng thông báo");
+    expect(branding.fromDisplayName).toBe("SSM - Ban KT&ĐBCL");
+    expect(branding.footerDeptLabel).toBe("BAN KT&ĐBCL • HỆ THỐNG SSM SKY-LINE");
+  });
 });
 
 describe("isBatchAllowedForSender", () => {

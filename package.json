@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "prisma generate && next build",
-    "start": "next start",
+    "start": "node --max-old-space-size=2048 server.js",
     "lint": "eslint",
     "test": "vitest run",
     "postinstall": "node scripts/patch-html2canvas.cjs",
@@ -34,6 +34,7 @@
     "next": "16.2.2",
     "next-auth": "^5.0.0-beta.30",
     "nodemailer": "^8.0.7",
+    "pptxgenjs": "^4.0.1",
     "puppeteer": "^24.43.1",
     "qrcode": "^1.5.4",
     "react": "19.2.4",

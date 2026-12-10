@@ -46,6 +46,7 @@ import {
 import { AchievementDetailDrawer } from "./AchievementDetailDrawer"
 import { AchievementImportModal } from "./AchievementImportModal"
 import { TtcmEmailNotifyModal } from "./TtcmEmailNotifyModal"
+import { EmptyState } from "@/components/ui/EmptyState"
 
 interface TeacherAchievementsWorkspaceProps {
   profileBasePath?: string
@@ -73,11 +74,11 @@ export function TeacherAchievementsWorkspace({
   const [metaError, setMetaError] = useState<string | null>(null)
   const [forbidden, setForbidden] = useState(false)
 
-  // Filters
-  const [academicYearId, setAcademicYearId] = useState<string>("")
-  const [campusId, setCampusId] = useState<string>("ALL")
+  // Filters (Blank-First)
+  const [academicYearId, setAcademicYearId] = useState<string>(() => searchParams?.get("yearId") || "")
+  const [campusId, setCampusId] = useState<string>("")
   const [departmentId, setDepartmentId] = useState<string>(
-    () => searchParams?.get("departmentId") || "ALL"
+    () => searchParams?.get("departmentId") || ""
   )
   const [activeTab, setActiveTab] = useState<"ALL" | TeacherAchievementGroup>("ALL")
   const [statusFilter, setStatusFilter] = useState<"ALL" | TeacherAchievementStatus>("ALL")
@@ -148,11 +149,10 @@ export function TeacherAchievementsWorkspace({
         teachers: json.teachers || [],
         competencies: json.competencies || [],
       })
-      const savedYear =
-        searchParams?.get("yearId") ||
-        (typeof window !== "undefined" ? localStorage.getItem("selectedAcademicYear") || "" : "")
-      const validSaved = (json.academicYears || []).some((y: any) => y.id === savedYear)
-      setAcademicYearId(validSaved ? savedYear : json.activeAcademicYearId || "")
+      const urlYear = searchParams?.get("yearId") || ""
+      if (urlYear && (json.academicYears || []).some((y: any) => y.id === urlYear)) {
+        setAcademicYearId(urlYear)
+      }
     } catch (err: any) {
       setMetaError(err?.message || "Lỗi tải dữ liệu khởi tạo.")
     } finally {
@@ -164,11 +164,25 @@ export function TeacherAchievementsWorkspace({
     loadMetadata()
   }, [loadMetadata])
 
+  const hasSelectedFilter = Boolean(
+    academicYearId ||
+      campusId ||
+      departmentId ||
+      activeTab !== "ALL" ||
+      statusFilter !== "ALL" ||
+      achievementTypeFilter !== "ALL" ||
+      levelFilter !== "ALL" ||
+      recognizingUnitFilter.trim() ||
+      competencyFilter !== "ALL" ||
+      importBatchFilter?.id ||
+      debouncedSearch.trim()
+  )
+
   const buildQueryParams = useCallback(() => {
     const qs = new URLSearchParams()
-    if (academicYearId) qs.set("academicYearId", academicYearId)
-    if (campusId !== "ALL") qs.set("campusId", campusId)
-    if (departmentId !== "ALL") qs.set("departmentId", departmentId)
+    if (academicYearId && academicYearId !== "ALL") qs.set("academicYearId", academicYearId)
+    if (campusId && campusId !== "ALL") qs.set("campusId", campusId)
+    if (departmentId && departmentId !== "ALL") qs.set("departmentId", departmentId)
     if (activeTab !== "ALL") qs.set("groupType", activeTab)
     if (statusFilter !== "ALL") qs.set("status", statusFilter)
     if (achievementTypeFilter !== "ALL") qs.set("achievementType", achievementTypeFilter)
@@ -200,7 +214,13 @@ export function TeacherAchievementsWorkspace({
   ])
 
   const fetchList = useCallback(async () => {
-    if (!metadata) return
+    if (!metadata || !hasSelectedFilter) {
+      setItems([])
+      setTotal(0)
+      setKpis(DEFAULT_KPIS)
+      setLoadingList(false)
+      return
+    }
     setLoadingList(true)
     setListError(null)
     try {
@@ -217,7 +237,7 @@ export function TeacherAchievementsWorkspace({
     } finally {
       setLoadingList(false)
     }
-  }, [metadata, buildQueryParams])
+  }, [metadata, hasSelectedFilter, buildQueryParams])
 
   useEffect(() => {
     fetchList()
@@ -274,8 +294,9 @@ export function TeacherAchievementsWorkspace({
   )
 
   const hasActiveFilters =
-    campusId !== "ALL" ||
-    departmentId !== "ALL" ||
+    Boolean(academicYearId) ||
+    Boolean(campusId) ||
+    Boolean(departmentId) ||
     statusFilter !== "ALL" ||
     achievementTypeFilter !== "ALL" ||
     levelFilter !== "ALL" ||
@@ -285,8 +306,10 @@ export function TeacherAchievementsWorkspace({
     searchText.trim() !== ""
 
   const clearFilters = () => {
-    setCampusId("ALL")
-    setDepartmentId("ALL")
+    setAcademicYearId("")
+    setCampusId("")
+    setDepartmentId("")
+    setActiveTab("ALL")
     setStatusFilter("ALL")
     setAchievementTypeFilter("ALL")
     setLevelFilter("ALL")
@@ -584,6 +607,7 @@ export function TeacherAchievementsWorkspace({
               }}
               className="w-full h-9 px-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs text-slate-800"
             >
+              <option value="">-- Chọn năm học --</option>
               <option value="ALL">Tất cả năm học</option>
               {metadata.academicYears.map((y) => (
                 <option key={y.id} value={y.id}>
@@ -606,6 +630,7 @@ export function TeacherAchievementsWorkspace({
               }}
               className="w-full h-9 px-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs text-slate-800"
             >
+              <option value="">-- Chọn cơ sở --</option>
               <option value="ALL">Tất cả cơ sở</option>
               {metadata.campuses.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -628,6 +653,7 @@ export function TeacherAchievementsWorkspace({
               }}
               className="w-full h-9 px-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs text-slate-800"
             >
+              <option value="">-- Chọn tổ chuyên môn --</option>
               <option value="ALL">Tất cả tổ chuyên môn</option>
               {metadata.departments.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -805,6 +831,12 @@ export function TeacherAchievementsWorkspace({
       </div>
 
       {/* Main Academic Ledger Table */}
+      {!hasSelectedFilter ? (
+        <EmptyState
+          variant="filter-required"
+          description="Vui lòng chọn Năm học, Cơ sở, Tổ chuyên môn hoặc nhập từ khóa tìm kiếm để xem danh sách thành tích giáo viên."
+        />
+      ) : (
       <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
         {listError && (
           <div className="p-4 bg-rose-50 border-b border-rose-200 text-xs text-rose-800 flex items-center justify-between">
@@ -1028,6 +1060,7 @@ export function TeacherAchievementsWorkspace({
           </div>
         </div>
       </div>
+      )}
 
       {/* Form Modal */}
       <AchievementFormModal

@@ -1,9 +1,18 @@
 import { describe, it, expect } from "vitest"
 import {
+  DEFAULT_PRESCHOOL_LETTER_TEMPLATES,
   PRESCHOOL_FORM_REGISTRY,
+  PRESCHOOL_SYSTEM_OPTIONS,
   PRESCHOOL_WORKFLOW_STATUSES,
   addBusinessDays,
   evaluatePreApprovalGate,
+  getEvaluationFormsBySystem,
+  isPreschoolHeightCriterion,
+  isPreschoolPhysicalCriterion,
+  isPreschoolWeightCriterion,
+  normalizePreschoolSystem,
+  parsePreschoolPhysicalNote,
+  renderPreschoolLetterTemplate,
   resolvePreschoolAdmissionResult,
   sanitizeRoundForViewer,
   suggestPreschoolForm,
@@ -94,17 +103,64 @@ describe("Quy trình Khảo sát đầu vào Mầm non 2026 (B1–B13)", () => {
     expect(res.boundaryReason).toContain("36 tháng")
   })
 
-  it("enforces minimum 2 business days (skipping weekends) for B7B follow-up scheduling", () => {
-    // Friday 2026-11-20 + 2 business days -> Tuesday 2026-11-24
-    const friday = new Date("2026-11-20T09:00:00Z")
-    const earliest = addBusinessDays(friday, 2)
-    expect(earliest.getDay()).toBe(2) // Tuesday
+  it("calculates Sky-Line business days (Mon-Sat) and allows Monday follow-up for Saturday surveys (B7B)", () => {
+    // Friday 2026-11-20 + 2 business days (Sat=1, skip Sun, Mon=2) -> Monday 2026-11-23
+    const friday = new Date(2026, 10, 20, 9, 0, 0)
+    const earliestFromFri = addBusinessDays(friday, 2)
+    expect(earliestFromFri.getDay()).toBe(1) // Monday
 
-    const tooEarly = validateFollowUpBusinessDays(friday, new Date("2026-11-23T09:00:00Z"), 2)
-    expect(tooEarly.valid).toBe(false)
+    // Earlier than earliest -> soft warning instead of hard block
+    const earlyCheck = validateFollowUpBusinessDays(friday, new Date(2026, 10, 21, 9, 0, 0), 2)
+    expect(earlyCheck.valid).toBe(false)
+    expect(earlyCheck.isSoftWarning).toBe(true)
 
-    const validDate = validateFollowUpBusinessDays(friday, new Date("2026-11-24T09:00:00Z"), 2)
-    expect(validDate.valid).toBe(true)
+    // Saturday survey 2026-11-21 -> Monday 2026-11-23 is valid (not overdue/blocked)
+    const saturday = new Date(2026, 10, 21, 9, 0, 0)
+    const satToMon = validateFollowUpBusinessDays(saturday, new Date(2026, 10, 23, 8, 30, 0), 2)
+    expect(satToMon.isSaturdaySurvey).toBe(true)
+    expect(satToMon.valid).toBe(true)
+    expect(satToMon.isSoftWarning).toBe(false)
+  })
+
+  it("normalizes preschool systems (Hệ S & Hệ Global including GLOBA typo) and renders letter templates", () => {
+    expect(PRESCHOOL_SYSTEM_OPTIONS.map((s) => s.code)).toEqual(["HE_S", "HE_GLOBAL"])
+    expect(normalizePreschoolSystem("GLOBA")).toBe("HE_GLOBAL")
+    expect(normalizePreschoolSystem("Hệ Global")).toBe("HE_GLOBAL")
+    expect(normalizePreschoolSystem("Hệ S")).toBe("HE_S")
+
+    expect(PRESCHOOL_FORM_REGISTRY["BM.KTĐBCL.08"].title).toContain("PHIẾU KHẢO SÁT ĐẦU VÀO MẦM NON GLOBAL")
+    expect(PRESCHOOL_FORM_REGISTRY["BM.KTĐBCL.01"].title).toContain("PHIẾU KHẢO SÁT ĐẦU VÀO MẦM NON HỆ S")
+    expect(getEvaluationFormsBySystem("HE_S").map((f) => f.code)).toEqual([
+      "BM.KTĐBCL.05",
+      "BM.KTĐBCL.10",
+      "BM.KTĐBCL.11",
+      "BM.KTĐBCL.01",
+      "BM.KTĐBCL.02",
+      "BM.KTĐBCL.03",
+    ])
+    expect(getEvaluationFormsBySystem("HE_GLOBAL").map((f) => f.code)).toEqual([
+      "BM.KTĐBCL.05",
+      "BM.KTĐBCL.10",
+      "BM.KTĐBCL.11",
+      "BM.KTĐBCL.08",
+      "BM.KTĐBCL.06",
+      "BM.KTĐBCL.07",
+    ])
+    // Verify Vietnamese "đ" in "5 đến 6 tuổi" maps accurately to BM.03 (Hệ S) & BM.07 (Hệ Global)
+    expect(suggestPreschoolForm({ grade: "5 đến 6 tuổi", surveySystem: "Hệ S" }).suggestedFormCode).toBe("BM.KTĐBCL.03")
+    expect(suggestPreschoolForm({ grade: "5 đến 6 tuổi", surveySystem: "Hệ Global" }).suggestedFormCode).toBe("BM.KTĐBCL.07")
+    expect(suggestPreschoolForm({ grade: "4 đến 5 tuổi", surveySystem: "Hệ S" }).suggestedFormCode).toBe("BM.KTĐBCL.02")
+    expect(suggestPreschoolForm({ grade: "4 đến 5 tuổi", surveySystem: "Hệ Global" }).suggestedFormCode).toBe("BM.KTĐBCL.06")
+    const rendered = renderPreschoolLetterTemplate(DEFAULT_PRESCHOOL_LETTER_TEMPLATES["BM.KTĐBCL.04"].bodyTemplate, {
+      fullName: "Bé An",
+      grade: "Mẫu giáo Bé",
+      surveySystem: "Hệ Global",
+      academicYear: "2026 - 2027",
+      campusName: "Sky-Line Global",
+    })
+    expect(rendered).toContain("Bé An")
+    expect(rendered).toContain("Hệ Global")
+    expect(rendered).toContain("Sky-Line Global")
   })
 
   it("enforces pre-approval gates for all branches including BM.KTĐBCL.09 + MS Teams", () => {
@@ -124,23 +180,22 @@ describe("Quy trình Khảo sát đầu vào Mầm non 2026 (B1–B13)", () => {
       }).ready
     ).toBe(true)
 
-    // Tâm lý B7A missing MS Teams report -> blocked
+    // Tâm lý B7 missing psychologist result -> blocked
     const psyBlocked = evaluatePreApprovalGate({
       roundType: "PHONG_VAN_TAM_LY",
-      psychologyPayloadJson: "{}",
-      msTeamsReported: false,
+      psychologyPayloadJson: null,
+      psychologistSubmittedAt: null,
       reviewDecision: "DE_XUAT_DAT",
       reviewedAt: new Date().toISOString(),
     })
     expect(psyBlocked.ready).toBe(false)
-    expect(psyBlocked.missing.some((m) => m.includes("MS Teams"))).toBe(true)
+    expect(psyBlocked.missing.some((m) => m.includes("BM.KTĐBCL.09"))).toBe(true)
 
-    // Tâm lý B7A complete -> ready
+    // Tâm lý B7 complete -> ready (MS Teams gate removed per commit d5137c54)
     expect(
       evaluatePreApprovalGate({
         roundType: "PHONG_VAN_TAM_LY",
         psychologyPayloadJson: "{}",
-        msTeamsReported: true,
         reviewDecision: "DE_XUAT_DAT",
         reviewedAt: new Date().toISOString(),
       }).ready
@@ -242,5 +297,53 @@ describe("Quy trình Khảo sát đầu vào Mầm non 2026 (B1–B13)", () => {
     expect(
       resolvePreschoolAdmissionResult({ bghStatus: "DAT_HOC_THU", gdcsStatus: "DAT" })
     ).toBe("Đạt - Học Thử")
+  })
+
+  it("identifies height/weight criteria strictly within Thể chất without matching _01/_02 of other areas", () => {
+    expect(
+      isPreschoolHeightCriterion({ code: "TC_2436_01", name: "Sức khỏe - Chiều cao (cm)", areaCode: "THE_CHAT", areaName: "Thể chất" })
+    ).toBe(true)
+    expect(
+      isPreschoolWeightCriterion({ code: "TC_2436_02", name: "Sức khỏe - Cân nặng (Kg)", areaCode: "THE_CHAT", areaName: "Thể chất" })
+    ).toBe(true)
+    expect(
+      isPreschoolHeightCriterion({ code: "TC_1824_0", name: "Sức khỏe - Chiều cao (cm)", areaCode: "THE_CHAT" })
+    ).toBe(true)
+    expect(
+      isPreschoolWeightCriterion({ code: "TC_1824_1", name: "Sức khỏe - Cân nặng (Kg)", areaCode: "THE_CHAT" })
+    ).toBe(true)
+
+    // Must NOT match _01 / _02 criteria in Nhận thức, Ngôn ngữ, Tình cảm, or Probation
+    expect(
+      isPreschoolPhysicalCriterion({ code: "NT_2436_01", name: "Cảm nhận giác quan nhận biết đặc điểm nổi bật của đối tượng.", areaCode: "NHAN_THUC", areaName: "Nhận thức" })
+    ).toBe(false)
+    expect(
+      isPreschoolPhysicalCriterion({ code: "NT_2436_02", name: "Nói được tên các bộ phận trên cơ thể.", areaCode: "NHAN_THUC", areaName: "Nhận thức" })
+    ).toBe(false)
+    expect(
+      isPreschoolPhysicalCriterion({ code: "NN_2436_01", name: "Thực hiện được nhiệm vụ.", areaCode: "NGON_NGU", areaName: "Ngôn ngữ" })
+    ).toBe(false)
+    expect(
+      isPreschoolPhysicalCriterion({ code: "TC_XH_2436_01", name: "Nói được một vài thông tin về mình (tên, tuổi).", areaCode: "TINH_CAM_XH_TM" })
+    ).toBe(false)
+    expect(
+      isPreschoolPhysicalCriterion({ code: "PR_TC_1218_01", name: "Nhận ra bản thân trong gương", areaCode: "PROB_TINH_CAM_XH" })
+    ).toBe(false)
+
+    expect(parsePreschoolPhysicalNote("94 cm")).toEqual({
+      measureText: "94 cm",
+      numericValue: 94,
+      observationNote: "",
+    })
+    expect(parsePreschoolPhysicalNote("15.5 kg|Phát triển cân đối")).toEqual({
+      measureText: "15.5 kg",
+      numericValue: 15.5,
+      observationNote: "Phát triển cân đối",
+    })
+    expect(parsePreschoolPhysicalNote("|Chỉ có ghi chú")).toEqual({
+      measureText: "",
+      numericValue: null,
+      observationNote: "Chỉ có ghi chú",
+    })
   })
 })

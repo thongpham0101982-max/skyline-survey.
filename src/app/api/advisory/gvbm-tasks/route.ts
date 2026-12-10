@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
+import { assertActiveTeachers } from "@/lib/active-teacher-guard"
 import {
   ensureTriPartyTables,
   appendAdvisoryAuditLog
@@ -291,6 +292,13 @@ export async function POST(req: Request) {
     const effectiveYearId = academicYearId || student.academicYearId || student.class?.academicYearId || ""
     const assignedByTeacherId = caller.teacherId || student.class?.homeroomTeacherId || "CVHT"
     const assignedByTeacherName = caller.actorName || "GVCN / CVHT"
+
+    const activeTeacherCheck = await assertActiveTeachers(
+      taskList.map((item: any) => item?.assignedToTeacherId)
+    )
+    if (!activeTeacherCheck.ok) {
+      return NextResponse.json({ error: activeTeacherCheck.error }, { status: 400 })
+    }
 
     const createdTasks: any[] = []
 

@@ -16,25 +16,25 @@ export const TIMETABLE_NAV_TABS: TimetableNavTab[] = [
   { code: "OVERVIEW", label: "Tổng quan", href: "/admin/thoi-khoa-bieu", group: "SETUP_WORKFLOW" },
   {
     code: "CONFIG",
-    label: "Bước 1. Khung giờ & Quy tắc",
+    label: "1. Khung giờ & Quy tắc",
     href: "/admin/thoi-khoa-bieu/cau-hinh",
     group: "SETUP_WORKFLOW",
   },
   {
     code: "QUOTA",
-    label: "Bước 2. Định mức 40t & Phân công",
+    label: "2. Định mức & Phân công",
     href: "/admin/thoi-khoa-bieu/phan-cong",
     group: "SETUP_WORKFLOW",
   },
   {
     code: "SCHEDULE",
-    label: "Bước 3. Xếp TKB (Kéo thả & Tự động)",
+    label: "3. Xếp lịch TKB",
     href: "/admin/thoi-khoa-bieu/xep-lich",
     group: "SETUP_WORKFLOW",
   },
   {
     code: "PUBLISH",
-    label: "Bước 4. Duyệt & Ban hành",
+    label: "4. Duyệt & Ban hành",
     href: "/admin/thoi-khoa-bieu/ban-hanh",
     group: "SETUP_WORKFLOW",
   },
@@ -127,7 +127,7 @@ export function TimetableShell({
   const activeTab = TIMETABLE_NAV_TABS.find((t) => t.code === activeTabCode)
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-800 space-y-4 pb-10">
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-800 space-y-2.5 pb-8">
       {/* Breadcrumb */}
       <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-slate-500">
         <span>Quản lý đào tạo</span>
@@ -148,20 +148,20 @@ export function TimetableShell({
       </nav>
 
       {/* Compact Academic Ledger Masthead */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#003B3A] px-5 py-4 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#003B3A] px-4 py-2.5 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
         <div>
-          <h1 className="text-base sm:text-lg font-bold text-[#003B3A] tracking-tight">
+          <h1 className="text-base font-bold text-[#003B3A] tracking-tight">
             {title}
           </h1>
           <p className="text-xs text-slate-600 mt-0.5">{subtitle}</p>
         </div>
         {headerActions && (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">{headerActions}</div>
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">{headerActions}</div>
         )}
       </div>
 
-      {/* Segmented Sub-navigation: Quy trình 4 bước lập TKB | Vận hành & Tra cứu */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-1.5 shadow-xs overflow-x-auto">
+      {/* Segmented Sub-navigation */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-1 shadow-xs overflow-x-auto">
         <div className="flex items-center gap-1 min-w-max">
           {TIMETABLE_NAV_TABS.map((tab, idx) => {
             const isCurrent =
@@ -185,7 +185,7 @@ export function TimetableShell({
                 <Link
                   href={dest}
                   onClick={(e) => handleTabNavigate(e, dest)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
                     isCurrent
                       ? "bg-[#003B3A] text-white shadow-xs"
                       : "text-slate-600 hover:text-[#003B3A] hover:bg-[#F8FAFC]"

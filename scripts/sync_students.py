@@ -55,7 +55,7 @@ def parse_excel_and_sync(file_path):
             continue
 
         gender_val = sheet.cell(row=r, column=5).value
-        is_female = str(gender_val).strip() in ["✓", "x", "1", "True"]
+        is_female = str(gender_val or "").strip().lower() in ["✓", "✔", "x", "1", "true", "có", "co", "yes", "nữ", "nu", "f", "female"]
 
         dob_val = sheet.cell(row=r, column=4).value
         dob_str = ""

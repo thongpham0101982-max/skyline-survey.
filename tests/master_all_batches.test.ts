@@ -1,7 +1,6 @@
 
 import { describe, it, expect } from "vitest";
 import { calculateSubjectGap, evaluateNonSubjectGoalProgress } from "../src/lib/advisory/advisoryGapService";
-import { validateExamMatrix, ExamMatrixDefinition } from "../src/lib/testing/examMatrixService";
 
 function assert(condition: boolean, name: string) {
   it(name, () => {
@@ -26,35 +25,6 @@ assert(r3.status === 'CAN_NO_LUC', "Batch01: Status is CAN_NO_LUC");
 
 assert(evaluateNonSubjectGoalProgress('DAT').percent === 100, "Batch01: DAT is 100%");
 assert(evaluateNonSubjectGoalProgress('IN_PROGRESS').percent === 60, "Batch01: IN_PROGRESS is 60%");
-
-// ---------------------------------------------------------
-// SUITE 2: BATCH #02 (IMP-006 Exam Matrix Pre-validation)
-// ---------------------------------------------------------
-const validMatrix: ExamMatrixDefinition = {
-  id: "m_gk1",
-  code: "MT_TOAN_10_GK1",
-  name: "Ma tran GK1 Toan 10",
-  subjectCode: "MAT",
-  subjectName: "Toan",
-  grade: "10",
-  durationMinutes: 90,
-  items: [
-    { id: "i1", topic: "T1", level: "NHAN_BIET", questionCount: 16, pointsPerQuestion: 0.25, totalPoints: 4.0, percentage: 40, availableInBank: 40 },
-    { id: "i2", topic: "T2", level: "THONG_HIEU", questionCount: 12, pointsPerQuestion: 0.25, totalPoints: 3.0, percentage: 30, availableInBank: 30 },
-    { id: "i3", topic: "T3", level: "VAN_DUNG", questionCount: 8, pointsPerQuestion: 0.25, totalPoints: 2.0, percentage: 20, availableInBank: 25 },
-    { id: "i4", topic: "T4", level: "VAN_DUNG_CAO", questionCount: 4, pointsPerQuestion: 0.25, totalPoints: 1.0, percentage: 10, availableInBank: 10 }
-  ]
-};
-
-const mv1 = validateExamMatrix(validMatrix);
-assert(mv1.isValid === true, "Batch02: Matrix valid is true");
-assert(mv1.totalScore === 10.0, "Batch02: Matrix score equals 10.0");
-assert(mv1.scoreDifference === 0, "Batch02: Matrix score diff is 0");
-
-const invalidM = { ...validMatrix, items: validMatrix.items.slice(0, 3) };
-const mv2 = validateExamMatrix(invalidM);
-assert(mv2.isValid === false, "Batch02: Incomplete matrix invalid is false");
-assert(mv2.scoreDifference === 1.0, "Batch02: Score diff detected 1.0");
 
 // ---------------------------------------------------------
 // SUITE 3: BATCH #03 (UI Components: Deadline, Drawer, Popover)

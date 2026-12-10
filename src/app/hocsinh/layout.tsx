@@ -144,7 +144,7 @@ export default function HocSinhLayout({ children }: { children: React.ReactNode 
             labelEn: "Growth & Pride NPS",
             icon: Award,
             iconColor: "text-amber-300",
-            activeClass: "bg-purple-500/35 text-white border border-purple-400/60",
+            activeClass: "bg-teal-500/35 text-white border border-teal-400/60",
             badge:
               reflectionTask?.hasOpenTask && reflectionTask?.reflection?.status !== "SUBMITTED"
                 ? "MỚI"
@@ -157,8 +157,8 @@ export default function HocSinhLayout({ children }: { children: React.ReactNode 
       labelVi: "Thông báo & Liên lạc",
       labelEn: "Notifications",
       icon: Bell,
-      iconColor: "text-purple-300",
-      activeClass: "bg-purple-500/35 text-white border border-purple-400/60"
+      iconColor: "text-teal-300",
+      activeClass: "bg-teal-500/35 text-white border border-teal-400/60"
     },
     {
       href: "/hocsinh/portal/muc-tieu",
@@ -285,7 +285,7 @@ export default function HocSinhLayout({ children }: { children: React.ReactNode 
                   </span>
                 )}
                 {!isCollapsed && item.badge && (
-                  <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-purple-950">
+                  <span className="ml-1.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-black text-teal-950">
                     {item.badge}
                   </span>
                 )}
@@ -439,7 +439,7 @@ export default function HocSinhLayout({ children }: { children: React.ReactNode 
           >
             <div
               className={`p-1.5 rounded-xl transition-all ${
-                pathname.includes("/thong-bao") ? "bg-purple-100 text-[#5B2D8B] shadow-xs" : ""
+                pathname.includes("/thong-bao") ? "bg-teal-100 text-[#5B2D8B] shadow-xs" : ""
               }`}
             >
               <Bell className="w-4 h-4" />
@@ -458,7 +458,7 @@ export default function HocSinhLayout({ children }: { children: React.ReactNode 
             >
               <div
                 className={`p-1.5 rounded-xl transition-all ${
-                  pathname.includes("/reflection") ? "bg-purple-100 text-[#5B2D8B] shadow-xs" : ""
+                  pathname.includes("/reflection") ? "bg-teal-100 text-[#5B2D8B] shadow-xs" : ""
                 }`}
               >
                 <Award className="w-4 h-4" />
@@ -495,7 +495,7 @@ export default function HocSinhLayout({ children }: { children: React.ReactNode 
           >
             <div
               className={`p-1.5 rounded-xl transition-all ${
-                pathname.includes("/khao-sat-holland") ? "bg-purple-100 text-[#5B2D8B] shadow-xs" : ""
+                pathname.includes("/khao-sat-holland") ? "bg-teal-100 text-[#5B2D8B] shadow-xs" : ""
               }`}
             >
               <Sparkles className="w-4 h-4" />

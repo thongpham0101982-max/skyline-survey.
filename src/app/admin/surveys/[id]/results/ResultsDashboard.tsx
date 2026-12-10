@@ -241,7 +241,7 @@ export function ResultsDashboard({ periodId, periodName, periodCode, questions, 
                 <div className="relative z-10">
                    <div className="flex justify-between items-center mb-6">
                       <div className={"p-3 rounded-2xl " + (i === 0 ? 'bg-red-50 text-red-600' : 'bg-slate-100 text-slate-600') + " group-hover:scale-110 transition-transform"}>{k.icon}</div>
-                      <span className="text-[10px] font-black text-slate-300 tracking-widest uppercase">{k.trend}</span>
+                      <span className="text-[10px] font-black text-slate-300">{k.trend}</span>
                    </div>
                    <div className="space-y-1">
                       <h3 className={"text-4xl font-black tracking-tighter " + k.text}>{k.val}</h3>
@@ -276,7 +276,7 @@ export function ResultsDashboard({ periodId, periodName, periodCode, questions, 
                          <div className="w-8 h-8 rounded-xl bg-slate-900 text-white text-[11px] font-black flex items-center justify-center group-hover:bg-red-600 transition-colors">Q{i+1}</div>
                          <div className="max-w-[400px]">
                             <h4 className="text-xs font-black text-slate-800 uppercase leading-tight tracking-tight line-clamp-2">{q.questionText}</h4>
-                            <p className="text-[9px] text-slate-400 font-bold uppercase mt-1 tracking-widest">{q.questionType}</p>
+                            <p className="text-[9px] text-slate-400 font-bold mt-1">{q.questionType}</p>
                          </div>
                       </div>
                       {!q.isOpinion && (
@@ -330,11 +330,11 @@ export function ResultsDashboard({ periodId, periodName, periodCode, questions, 
                                </ResponsiveContainer>
                                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none">
                                   <p className="text-[32px] font-black text-slate-900 tracking-tighter leading-none">{q.rawCount}</p>
-                                  <p className="text-[9px] font-black text-slate-300 uppercase tracking-widest mt-1">Phản hồi</p>
+                                  <p className="text-[9px] font-black text-slate-300 mt-1">Phản hồi</p>
                                </div>
                             </div>
                             <div className="space-y-3">
-                               <p className="text-[10px] font-black text-slate-300 uppercase tracking-widest border-b border-slate-100 pb-3">Phân bổ phản hồi</p>
+                               <p className="text-[10px] font-black text-slate-300 border-b border-slate-100 pb-3">Phân bổ phản hồi</p>
                                {q.chartData.map((item, idx) => (
                                   <div key={idx} className="flex items-center justify-between group/row p-2 hover:bg-slate-50 transition-colors text-xs font-semibold">
                                      <div className="flex items-center gap-3">

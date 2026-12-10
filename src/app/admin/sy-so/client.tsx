@@ -32,7 +32,7 @@ export function MonthlyEnrollmentClient({
   totalStudents,
   isFullAccess
 }: any) {
-  const [selectedYearId, setSelectedYearId] = useState(activeYear?.id || "")
+  const [selectedYearId, setSelectedYearId] = useState("")
   const [selectedCampusId, setSelectedCampusId] = useState("ALL")
   const [snapshots, setSnapshots] = useState(initialSnapshots || [])
   const [isPending, startTransition] = useTransition()
@@ -210,6 +210,7 @@ export function MonthlyEnrollmentClient({
               onChange={(e) => handleFilterChange(e.target.value, selectedCampusId)}
               className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-400"
             >
+              <option value="">-- Chọn năm học --</option>
               {academicYears.map((y: any) => (
                 <option key={y.id} value={y.id}>{y.name} {y.status === 'ACTIVE' ? '(Đang học)' : ''}</option>
               ))}

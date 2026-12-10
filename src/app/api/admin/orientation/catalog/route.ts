@@ -37,6 +37,10 @@ export async function POST(request: Request) {
     if (!session) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
+    const role = String((session.user as any)?.role || "").toUpperCase().trim();
+    if (["PARENT", "STUDENT"].includes(role)) {
+      return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+    }
 
     const body = await request.json();
     const { gradeGroup, grade, category, categoryLabel, questionText, suggestedGuideline, sortOrder } = body;
@@ -71,6 +75,10 @@ export async function PUT(request: Request) {
     const session = await auth();
     if (!session) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+    const role = String((session.user as any)?.role || "").toUpperCase().trim();
+    if (["PARENT", "STUDENT"].includes(role)) {
+      return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
 
     const body = await request.json();
@@ -108,6 +116,10 @@ export async function DELETE(request: Request) {
     const session = await auth();
     if (!session) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+    const role = String((session.user as any)?.role || "").toUpperCase().trim();
+    if (["PARENT", "STUDENT"].includes(role)) {
+      return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
     }
 
     const { searchParams } = new URL(request.url);

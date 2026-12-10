@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { auth } from "@/lib/auth";
+import { staffAuth as auth } from "@/lib/security-guard";
 import { CTQT_LEVEL_CONFIGS, detectCtqtLevel, CORE_COMPETENCIES_DEF, CORE_COMPETENCY_RATINGS } from "@/lib/ctqt/config";
 import puppeteer from "puppeteer";
 

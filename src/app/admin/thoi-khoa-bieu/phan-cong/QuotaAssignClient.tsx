@@ -846,6 +846,21 @@ export function QuotaAssignClient({ initialData }: { initialData: QuotaPageData 
                             GVVN + GVNN
                           </span>
                         )}
+                        {row.assignmentSource === "CTQT_ASSIGNMENT" && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-teal-50 text-[#00736E] border border-teal-200 text-[10px] font-semibold whitespace-nowrap">
+                            CTQT
+                          </span>
+                        )}
+                        {row.assignmentSource === "SPECIAL_ASSIGNMENT" && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-[#F8FAFC] text-[#003B3A] border border-[#E2E8F0] text-[10px] font-semibold whitespace-nowrap">
+                            Môn đặc thù
+                          </span>
+                        )}
+                        {row.assignmentSource === "HOMEROOM" && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-[#F8FAFC] text-slate-600 border border-[#E2E8F0] text-[10px] font-medium whitespace-nowrap">
+                            GVCN
+                          </span>
+                        )}
                       </div>
                       {row.quotaGvvnPeriods !== null &&
                         row.quotaGvvnPeriods !== undefined &&

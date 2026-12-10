@@ -15,6 +15,11 @@ import {
   Loader2,
   UserCheck,
   Award,
+  Search,
+  ChevronDown,
+  ChevronUp,
+  AlertTriangle,
+  FileText,
 } from 'lucide-react';
 import { EXAM_TYPE_META } from '@/lib/intl-exams/ruleEngine';
 import {
@@ -41,6 +46,7 @@ interface Props {
     studentCount?: number;
   }>;
   onAddExamForStudent: (student?: any) => void;
+  onViewExamResult?: (result: any) => void;
   onEditExamResult: (result: any) => void;
   onNotifyResults: (resultIds: string[]) => void;
   onRefresh: () => void;
@@ -51,6 +57,7 @@ export default function SsmStudentRosterManager({
   students,
   ssmClasses = [],
   onAddExamForStudent,
+  onViewExamResult,
   onEditExamResult,
   onNotifyResults,
   onRefresh,
@@ -71,9 +78,13 @@ export default function SsmStudentRosterManager({
   );
 
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
-  const [pageSize, setPageSize] = useState<number>(25);
+  const [pageSize, setPageSize] = useState<number>(10);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [examTypeFilter, setExamTypeFilter] = useState<string>('ALL');
+  const [isCollapsed, setIsCollapsed] = useState<boolean>(false);
+  const [expandedStudentIds, setExpandedStudentIds] = useState<Record<string, boolean>>({});
 
   // Edit Student Info Modal state
   const [editingStudent, setEditingStudent] = useState<any | null>(null);
@@ -82,12 +93,45 @@ export default function SsmStudentRosterManager({
   const [editClassId, setEditClassId] = useState('');
   const [savingStudent, setSavingStudent] = useState(false);
 
-  const totalPages = Math.max(1, Math.ceil(studentsWithResults.length / pageSize));
+  const availableExamTypes = useMemo(() => {
+    const set = new Set<string>();
+    for (const st of studentsWithResults) {
+      for (const er of st.examResults || []) {
+        if (er.examType) set.add(er.examType);
+      }
+    }
+    return Array.from(set);
+  }, [studentsWithResults]);
+
+  const filteredStudents = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return studentsWithResults.filter((st) => {
+      if (examTypeFilter !== 'ALL') {
+        const hasType = (st.examResults || []).some((er: any) => er.examType === examTypeFilter);
+        if (!hasType) return false;
+      }
+      if (!q) return true;
+      const certMatch = (st.examResults || []).some(
+        (er: any) =>
+          String(er.summaryScoreLabel || '').toLowerCase().includes(q) ||
+          String(er.certificate?.certificateNumber || '').toLowerCase().includes(q)
+      );
+      return (
+        String(st.studentName || '').toLowerCase().includes(q) ||
+        String(st.studentCode || '').toLowerCase().includes(q) ||
+        String(st.className || '').toLowerCase().includes(q) ||
+        String(st.campusCode || '').toLowerCase().includes(q) ||
+        certMatch
+      );
+    });
+  }, [studentsWithResults, searchQuery, examTypeFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredStudents.length / pageSize));
   const safePage = Math.min(currentPage, totalPages);
   const pageItems = useMemo(() => {
     const start = (safePage - 1) * pageSize;
-    return studentsWithResults.slice(start, start + pageSize);
-  }, [studentsWithResults, safePage, pageSize]);
+    return filteredStudents.slice(start, start + pageSize);
+  }, [filteredStudents, safePage, pageSize]);
 
   const allOnPageSelected =
     pageItems.length > 0 && pageItems.every((s) => selectedStudentIds.includes(s.id));
@@ -213,33 +257,95 @@ export default function SsmStudentRosterManager({
   );
 
   return (
-    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 shadow-xs space-y-3.5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#008B85]" />
-            <h3 className="text-sm font-extrabold text-slate-900">
+    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-xs space-y-3">
+      {/* Compact Header + Inline Search & Filter Toolbar */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+        <div className="border-l-4 border-[#003B3A] pl-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-bold text-[#003B3A]">
               Danh sách học sinh đã nhập kết quả khảo thí quốc tế
             </h3>
-            <span className="px-2.5 py-0.5 rounded-full bg-[#F0FDFA] text-[#00736E] border border-teal-200 text-xs font-bold tabular-nums">
-              {studentsWithResults.length} học sinh • {totalResultsCount} lượt thi
+            <span className="px-2 py-0.5 rounded-full bg-[#F0FDFA] text-[#00736E] border border-teal-200 text-[11px] font-semibold tabular-nums">
+              {filteredStudents.length !== studentsWithResults.length
+                ? `${filteredStudents.length}/${studentsWithResults.length} HS`
+                : `${studentsWithResults.length} HS`}{' '}
+              · {totalResultsCount} lượt thi
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Chỉ hiển thị học sinh đã có kết quả hoặc chứng chỉ quốc tế theo bộ lọc hiện tại.
+          <p className="text-[11px] text-slate-500">
+            Chỉ hiển thị học sinh đã có kết quả hoặc chứng chỉ quốc tế theo bộ lọc hiện tại
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => onAddExamForStudent(undefined)}
-          className="px-3.5 py-2 rounded-xl bg-[#003B3A] hover:bg-[#004f4d] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs transition shrink-0"
-        >
-          <Plus className="w-3.5 h-3.5 text-[#5EEAD4]" />
-          <span>Thêm kết quả học sinh khác</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+              }}
+              placeholder="Tìm tên, mã HS, lớp..."
+              className="pl-8 pr-2.5 py-1.5 w-44 sm:w-52 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] focus:bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#008B85]"
+            />
+          </div>
+
+          {availableExamTypes.length > 1 && (
+            <select
+              aria-label="Lọc theo kỳ thi"
+              value={examTypeFilter}
+              onChange={(e) => {
+                setExamTypeFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+              className="px-2.5 py-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#008B85] cursor-pointer"
+            >
+              <option value="ALL">Tất cả kỳ thi</option>
+              {availableExamTypes.map((t) => {
+                const meta = EXAM_TYPE_META[t as keyof typeof EXAM_TYPE_META];
+                return (
+                  <option key={t} value={t}>
+                    {meta?.shortLabel || t}
+                  </option>
+                );
+              })}
+            </select>
+          )}
+
+          <button
+            type="button"
+            onClick={() => onAddExamForStudent(undefined)}
+            className="px-3 py-1.5 rounded-xl bg-[#003B3A] hover:bg-[#004f4d] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition cursor-pointer shrink-0"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#5EEAD4]" />
+            <span>Thêm kết quả</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsCollapsed((prev) => !prev)}
+            className="px-2.5 py-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0"
+            title={isCollapsed ? 'Mở rộng bảng danh sách' : 'Thu gọn bảng danh sách'}
+          >
+            {isCollapsed ? (
+              <>
+                <ChevronDown className="w-3.5 h-3.5" />
+                <span>Mở rộng</span>
+              </>
+            ) : (
+              <>
+                <ChevronUp className="w-3.5 h-3.5" />
+                <span>Thu gọn</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
+
+      {!isCollapsed && (
+        <>
 
       {/* Multi-Select Batch Action Toolbar */}
       {selectedStudentIds.length > 0 && (
@@ -306,234 +412,296 @@ export default function SsmStudentRosterManager({
         </div>
       )}
 
-      {/* Sky-Line Academic Ledger Table */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden overflow-x-auto">
-        <table className="w-full text-xs tabular-nums">
-          <thead className="bg-[#003B3A] border-b border-[#003B3A] text-left">
-            <tr className="text-[11px] font-semibold whitespace-nowrap">
-              <th className="py-3 px-3 w-9 text-white">
-                <input
-                  type="checkbox"
-                  checked={allOnPageSelected}
-                  onChange={handleToggleSelectPage}
-                  className="rounded text-[#00A19A] cursor-pointer"
-                  title="Chọn tất cả học sinh trên trang này"
-                />
-              </th>
-              <th className="py-3 px-3 w-12 text-teal-100">STT</th>
-              <th className="py-3 px-3 text-white">Mã HS SSM</th>
-              <th className="py-3 px-3 text-white">Họ và tên học sinh</th>
-              <th className="py-3 px-3 text-teal-100">Lớp • Khối • Cơ sở</th>
-              <th className="py-3 px-3 text-[#5EEAD4]">Kết quả & Chứng chỉ quốc tế đã nhập</th>
-              <th className="py-3 px-3 text-white text-right">Thao tác</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
-            {pageItems.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="py-10 px-4 text-center text-slate-500">
-                  <div className="max-w-md mx-auto space-y-2">
-                    <div className="font-bold text-slate-700">
-                      Chưa có học sinh nào đã nhập kết quả khảo thí quốc tế theo bộ lọc này
-                    </div>
-                    <p className="text-xs text-slate-500">
-                      Nhấn <strong>Nhập kết quả / chứng chỉ mới</strong> để chọn học sinh từ dữ liệu SSM và ghi nhận điểm thi, hoặc điều chỉnh bộ lọc phía trên.
-                    </p>
-                  </div>
-                </td>
+      {/* Sky-Line Academic Ledger Table (Compact, scrollable, sticky header) */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+        <div className="overflow-x-auto max-h-[460px] overflow-y-auto">
+          <table className="w-full text-xs tabular-nums border-collapse">
+            <thead className="bg-[#003B3A] border-b border-[#003B3A] text-left sticky top-0 z-10">
+              <tr className="text-[11px] font-semibold whitespace-nowrap">
+                <th className="py-2.5 px-2.5 w-8 text-white">
+                  <input
+                    type="checkbox"
+                    checked={allOnPageSelected}
+                    onChange={handleToggleSelectPage}
+                    className="rounded text-[#00A19A] cursor-pointer"
+                    title="Chọn tất cả học sinh trên trang này"
+                  />
+                </th>
+                <th className="py-2.5 px-2 w-10 text-teal-100">STT</th>
+                <th className="py-2.5 px-3 text-white min-w-[180px]">Học sinh &amp; Mã HS</th>
+                <th className="py-2.5 px-3 text-teal-100 min-w-[130px]">Lớp · Cơ sở</th>
+                <th className="py-2.5 px-3 text-[#5EEAD4] min-w-[320px]">Kết quả &amp; Chứng chỉ đã nhập</th>
+                <th className="py-2.5 px-3 text-white text-right w-[135px]">Thao tác</th>
               </tr>
-            ) : (
-              pageItems.map((st, idx) => {
-                const stt = (safePage - 1) * pageSize + idx + 1;
-                const isSelected = selectedStudentIds.includes(st.id);
-                const examResults: any[] = st.examResults || [];
-
-                return (
-                  <tr
-                    key={st.id}
-                    className={`transition-colors align-middle ${
-                      isSelected
-                        ? 'bg-[#F0FDFA]/70 hover:bg-[#F0FDFA]'
-                        : 'hover:bg-[#F8FAFC]'
-                    }`}
-                  >
-                    <td className="py-3 px-3 align-middle">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => handleToggleOne(st.id)}
-                        className="rounded text-[#00A19A] cursor-pointer"
-                      />
-                    </td>
-                    <td className="py-3 px-3 align-middle font-semibold text-slate-500">
-                      {stt}
-                    </td>
-                    <td className="py-3 px-3 align-middle whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-800 font-mono font-bold text-[11px] tabular-nums">
-                        <CheckCircle2 className="w-3 h-3 text-[#059669]" />
-                        {st.studentCode}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 align-middle">
-                      <div className="font-extrabold text-slate-900 text-xs">
-                        {st.studentName}
+            </thead>
+            <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
+              {pageItems.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-8 px-4 text-center text-slate-500">
+                    <div className="max-w-md mx-auto space-y-1">
+                      <div className="font-semibold text-slate-700">
+                        Chưa có học sinh nào khớp với bộ lọc hiện tại
                       </div>
-                      {st.dateOfBirth && (
-                        <div className="text-[11px] text-slate-500 tabular-nums">
-                          NS: {new Date(st.dateOfBirth).toLocaleDateString('vi-VN')}
+                      <p className="text-[11px] text-slate-500">
+                        Nhấn <strong>Thêm kết quả</strong> để ghi nhận điểm thi mới hoặc điều chỉnh từ khóa tìm kiếm.
+                      </p>
+                    </div>
+                  </td>
+                </tr>
+              ) : (
+                pageItems.map((st, idx) => {
+                  const stt = (safePage - 1) * pageSize + idx + 1;
+                  const isSelected = selectedStudentIds.includes(st.id);
+                  const allResults: any[] = st.examResults || [];
+                  const isExpanded = Boolean(expandedStudentIds[st.id]);
+                  const visibleResults = isExpanded ? allResults : allResults.slice(0, 1);
+                  const hiddenCount = Math.max(0, allResults.length - visibleResults.length);
+
+                  return (
+                    <tr
+                      key={st.id}
+                      className={`transition-colors align-middle ${
+                        isSelected
+                          ? 'bg-[#F0FDFA]/70 hover:bg-[#F0FDFA]'
+                          : 'hover:bg-[#F8FAFC]'
+                      }`}
+                    >
+                      <td className="py-2 px-2.5 align-middle">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => handleToggleOne(st.id)}
+                          className="rounded text-[#00A19A] cursor-pointer"
+                        />
+                      </td>
+                      <td className="py-2 px-2 align-middle font-medium text-slate-500">
+                        {stt}
+                      </td>
+                      <td
+                        className="py-2 px-3 align-middle"
+                        title={
+                          st.dateOfBirth
+                            ? `Ngày sinh: ${new Date(st.dateOfBirth).toLocaleDateString('vi-VN')}`
+                            : undefined
+                        }
+                      >
+                        <div className="font-bold text-slate-900 text-xs leading-tight">
+                          {st.studentName}
                         </div>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 align-middle whitespace-nowrap">
-                      <div className="font-bold text-slate-800">
-                        Lớp {st.className || '-'} • Khối {st.grade || '-'}
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        {st.campusCode || '-'} • {st.eduSystem || 'Hội nhập'} ({st.academicYearName})
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 align-middle">
-                      <div className="space-y-1.5">
-                        {examResults.map((er: any) => {
-                          const typeMeta =
-                            EXAM_TYPE_META[er.examType as keyof typeof EXAM_TYPE_META];
-                          return (
-                            <div
-                              key={er.id}
-                              className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]"
-                            >
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span
-                                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                                    typeMeta?.badgeColor ||
-                                    'bg-white text-slate-800 border-slate-200'
-                                  }`}
-                                >
-                                  {typeMeta?.shortLabel || er.examType}
-                                </span>
-                                <span className="font-black text-[#003B3A] tabular-nums">
-                                  {er.summaryScoreLabel}
-                                </span>
-                                {er.skillResults && er.skillResults.length > 0 && (
-                                  <span className="text-[11px] text-slate-600 tabular-nums">
-                                    (
-                                    {er.skillResults
-                                      .map(
-                                        (sk: any) => `${sk.componentCode}: ${sk.numericScore}`
-                                      )
-                                      .join(' • ')}
-                                    )
-                                  </span>
-                                )}
-                                {er.certificate?.certificateNumber && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 text-[#059669] border border-emerald-200 text-[10px] font-bold tabular-nums">
-                                    <Award className="w-2.5 h-2.5" />
-                                    {er.certificate.certificateNumber}
-                                  </span>
-                                )}
-                              </div>
+                        <div className="text-[11px] text-slate-500 font-mono tabular-nums mt-0.5 inline-flex items-center gap-1">
+                          <CheckCircle2 className="w-2.5 h-2.5 text-[#059669] shrink-0" />
+                          <span>{st.studentCode}</span>
+                        </div>
+                      </td>
+                      <td className="py-2 px-3 align-middle whitespace-nowrap">
+                        <div className="font-semibold text-slate-800 leading-tight">
+                          {st.className || '-'}
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          {st.campusCode || '-'} · K{st.grade || '-'} · {st.eduSystem || 'Hội nhập'}
+                        </div>
+                      </td>
+                      <td className="py-2 px-3 align-middle">
+                        <div className="space-y-1">
+                          {visibleResults.map((er: any) => {
+                            const typeMeta =
+                              EXAM_TYPE_META[er.examType as keyof typeof EXAM_TYPE_META];
+                            const skillBreakdown =
+                              er.skillResults && er.skillResults.length > 0
+                                ? er.skillResults
+                                    .map((sk: any) => `${sk.componentCode}: ${sk.numericScore}`)
+                                    .join(' · ')
+                                : '';
+                            const summaryAlreadyDetailed = String(er.summaryScoreLabel || '').includes('(');
 
-                              <div className="inline-flex items-center gap-1">
+                            return (
+                              <div
+                                key={er.id}
+                                className={`flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border transition ${
+                                  er.needsReview
+                                    ? 'bg-amber-50/70 border-amber-300'
+                                    : 'bg-[#F8FAFC] border-[#E2E8F0] hover:border-[#008B85]/50'
+                                }`}
+                                title={
+                                  er.needsReview && Array.isArray(er.reviewReasons) && er.reviewReasons.length > 0
+                                    ? er.reviewReasons.join(' | ')
+                                    : skillBreakdown
+                                    ? `Bấm để xem chi tiết phiếu điểm (${skillBreakdown})`
+                                    : 'Bấm để xem chi tiết kết quả, ngày thi và tệp đính kèm'
+                                }
+                              >
                                 <button
                                   type="button"
-                                  onClick={() => onEditExamResult(er)}
-                                  className="px-2 py-0.5 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[10px] font-bold flex items-center gap-1"
-                                  title="Chỉnh sửa kết quả kỳ thi này"
-                                >
-                                  <Edit3 className="w-3 h-3 text-[#008B85]" />
-                                  <span>Sửa</span>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => onNotifyResults([er.id])}
-                                  className="p-1 rounded-md bg-white border border-amber-200 hover:bg-amber-50 text-[#D97706]"
-                                  title="Gửi thông báo kết quả này tới GVCN, Phụ huynh & Học sinh"
-                                >
-                                  <Bell className="w-3 h-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  disabled={busyId === er.id}
                                   onClick={() =>
-                                    handleDeleteSingleExamResult(
-                                      er.id,
-                                      st.studentName,
-                                      typeMeta?.shortLabel || er.examType
-                                    )
+                                    onViewExamResult ? onViewExamResult(er) : onEditExamResult(er)
                                   }
-                                  className="p-1 rounded-md bg-white border border-rose-200 hover:bg-rose-50 text-[#E11D48]"
-                                  title="Xóa kết quả bài thi này"
+                                  className="flex flex-wrap items-center gap-1.5 min-w-0 text-left cursor-pointer group flex-1"
                                 >
-                                  <Trash2 className="w-3 h-3" />
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold border shrink-0 ${
+                                      typeMeta?.badgeColor ||
+                                      'bg-white text-slate-800 border-slate-200'
+                                    }`}
+                                  >
+                                    {typeMeta?.shortLabel || er.examType}
+                                  </span>
+                                  <span className="text-slate-300 font-bold">·</span>
+                                  <span className="font-bold text-[#003B3A] group-hover:text-[#008B85] group-hover:underline text-xs tabular-nums truncate">
+                                    {er.summaryScoreLabel}
+                                  </span>
+                                  {er.needsReview && (
+                                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold shrink-0">
+                                      <AlertTriangle className="w-2.5 h-2.5 text-[#D97706]" />
+                                      <span>Cần đối chiếu</span>
+                                    </span>
+                                  )}
+                                  {!er.needsReview &&
+                                    er.examFamily !== 'CAMBRIDGE_MAIN' &&
+                                    !summaryAlreadyDetailed &&
+                                    skillBreakdown && (
+                                      <span className="text-[11px] text-slate-500 tabular-nums hidden xl:inline">
+                                        ({skillBreakdown})
+                                      </span>
+                                    )}
+                                  {er.hasSavedStatement && (
+                                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#F0FDFA] text-[#00736E] border border-teal-200 text-[10px] font-semibold shrink-0">
+                                      <FileText className="w-2.5 h-2.5" />
+                                      <span>Phiếu điểm</span>
+                                    </span>
+                                  )}
+                                  {er.hasSavedCertificate && (
+                                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-50 text-[#059669] border border-emerald-200 text-[10px] font-semibold tabular-nums shrink-0">
+                                      <Award className="w-2.5 h-2.5" />
+                                      <span>
+                                        {er.certificate?.certificateNumber
+                                          ? `CC: ${er.certificate.certificateNumber}`
+                                          : 'Chứng chỉ'}
+                                      </span>
+                                    </span>
+                                  )}
                                 </button>
+
+                                <div className="inline-flex items-center gap-1 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => onEditExamResult(er)}
+                                    className="px-1.5 py-0.5 rounded bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[10px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                    title="Chỉnh sửa kết quả kỳ thi này"
+                                  >
+                                    <Edit3 className="w-2.5 h-2.5 text-[#008B85]" />
+                                    <span>Sửa</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => onNotifyResults([er.id])}
+                                    className="p-1 rounded bg-white border border-amber-200 hover:bg-amber-50 text-[#D97706] cursor-pointer"
+                                    title="Gửi thông báo kết quả này tới GVCN, Phụ huynh & Học sinh"
+                                  >
+                                    <Bell className="w-2.5 h-2.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busyId === er.id}
+                                    onClick={() =>
+                                      handleDeleteSingleExamResult(
+                                        er.id,
+                                        st.studentName,
+                                        typeMeta?.shortLabel || er.examType
+                                      )
+                                    }
+                                    className="p-1 rounded bg-white border border-rose-200 hover:bg-rose-50 text-[#E11D48] cursor-pointer"
+                                    title="Xóa kết quả bài thi này"
+                                  >
+                                    <Trash2 className="w-2.5 h-2.5" />
+                                  </button>
+                                </div>
                               </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 align-middle text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onAddExamForStudent(st)}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#008B85] hover:bg-[#00736E] text-white text-[11px] font-bold inline-flex items-center gap-1 shadow-2xs transition"
-                          title="Thêm bài thi / chứng chỉ quốc tế khác cho học sinh này"
-                        >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>Thêm KQ</span>
-                        </button>
+                            );
+                          })}
 
-                        <button
-                          type="button"
-                          onClick={() => openEditStudentModal(st)}
-                          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1 transition"
-                          title="Cập nhật hồ sơ học sinh"
-                        >
-                          <Edit3 className="w-3.5 h-3.5 text-slate-600" />
-                          <span>Hồ sơ</span>
-                        </button>
+                          {allResults.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedStudentIds((prev) => ({
+                                  ...prev,
+                                  [st.id]: !prev[st.id],
+                                }))
+                              }
+                              className="text-[11px] font-semibold text-[#00736E] hover:underline cursor-pointer"
+                            >
+                              {isExpanded
+                                ? 'Thu gọn bớt lượt thi'
+                                : `+${hiddenCount} lượt thi khác (bấm để xem)`}
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-2 px-3 align-middle text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => onAddExamForStudent(st)}
+                            className="px-2 py-1 rounded-lg bg-[#008B85] hover:bg-[#00736E] text-white text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer"
+                            title="Thêm bài thi / chứng chỉ quốc tế khác cho học sinh này"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>KQ</span>
+                          </button>
 
-                        <button
-                          type="button"
-                          disabled={busyId === st.id}
-                          onClick={() => handleDeleteStudentResults(st)}
-                          className="p-1.5 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-[#E11D48] text-[11px] font-bold inline-flex items-center transition"
-                          title="Xóa kết quả thi của học sinh này"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+                          <button
+                            type="button"
+                            onClick={() => openEditStudentModal(st)}
+                            className="px-2 py-1 rounded-lg border border-[#E2E8F0] bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-semibold inline-flex items-center gap-1 transition cursor-pointer"
+                            title="Cập nhật hồ sơ học sinh"
+                          >
+                            <Edit3 className="w-3 h-3 text-slate-600" />
+                            <span>Hồ sơ</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={busyId === st.id}
+                            onClick={() => handleDeleteStudentResults(st)}
+                            className="p-1 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 text-[#E11D48] inline-flex items-center transition cursor-pointer"
+                            title="Xóa kết quả thi của học sinh này"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      {/* Pagination Footer (Only shown when > 1 page or > 25 items) */}
-      {studentsWithResults.length > 0 && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 text-xs text-slate-600 tabular-nums">
-          <div className="flex items-center gap-2">
+      {/* Pagination Footer */}
+      {filteredStudents.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-0.5 text-xs text-slate-600 tabular-nums">
+          <div className="flex flex-wrap items-center gap-2">
             <span>
               Hiển thị <strong>{pageItems.length}</strong> /{' '}
-              <strong>{studentsWithResults.length}</strong> học sinh đã nhập kết quả (
-              <strong>{totalResultsCount}</strong> lượt thi)
+              <strong>{filteredStudents.length}</strong> HS
+              {filteredStudents.length !== studentsWithResults.length
+                ? ` (lọc từ ${studentsWithResults.length} HS)`
+                : ''}
             </span>
-            {studentsWithResults.length > 25 && (
+            {filteredStudents.length > 10 && (
               <select
                 value={pageSize}
                 onChange={(e) => {
                   setPageSize(Number(e.target.value));
                   setCurrentPage(1);
                 }}
-                className="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 font-bold text-xs"
+                className="px-2 py-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] font-semibold text-xs cursor-pointer"
               >
-                <option value={25}>25 HS / trang</option>
+                <option value={10}>10 HS / trang</option>
+                <option value={20}>20 HS / trang</option>
                 <option value={50}>50 HS / trang</option>
-                <option value={100}>100 HS / trang</option>
               </select>
             )}
           </div>
@@ -564,6 +732,8 @@ export default function SsmStudentRosterManager({
             </div>
           )}
         </div>
+      )}
+        </>
       )}
 
       {/* Edit Student Info Modal */}
@@ -615,7 +785,7 @@ export default function SsmStudentRosterManager({
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Lớp & Cơ sở SSM ({editingStudent.academicYearName || '2026-2027'})
+                  Lớp & Cơ sở SSM ({editingStudent.academicYearName || ssmClasses[0]?.academicYearName || 'Năm học hiện tại'})
                 </label>
                 <select
                   value={editClassId}

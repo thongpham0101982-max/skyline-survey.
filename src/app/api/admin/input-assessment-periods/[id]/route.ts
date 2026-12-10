@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { requireAdminOrLeadershipSession, writeSecurityAuditLog } from "@/lib/security-guard"
+import { assertActiveUsers } from "@/lib/active-teacher-guard"
 
 export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -11,6 +12,12 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     const { id } = await params
     const body = await request.json()
     const { code, name, academicYearId, campusId, assignedUserId, startDate, endDate, description, status } = body
+    if (assignedUserId) {
+      const activeCheck = await assertActiveUsers([assignedUserId])
+      if (!activeCheck.ok) {
+        return NextResponse.json({ error: activeCheck.error }, { status: 400 })
+      }
+    }
     const period = await (prisma as any).inputAssessmentPeriod.update({
       where: { id },
       data: {
@@ -38,6 +45,12 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
     const { id } = await params
     const body = await request.json()
+    if (body?.assignedUserId) {
+      const activeCheck = await assertActiveUsers([body.assignedUserId])
+      if (!activeCheck.ok) {
+        return NextResponse.json({ error: activeCheck.error }, { status: 400 })
+      }
+    }
     const period = await (prisma as any).inputAssessmentPeriod.update({
       where: { id },
       data: body

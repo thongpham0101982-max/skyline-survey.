@@ -1,6 +1,6 @@
 "use client"
 // src/app/admin/experiential-activities/components/AdminExperientialList.tsx
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import toast from "react-hot-toast";
 import * as XLSX from "xlsx";
@@ -12,7 +12,6 @@ export default function AdminExperientialList() {
   const pathname = usePathname() || "";
   const basePath = pathname.startsWith("/admin") ? "/admin/experiential-activities" : "/teacher/experiential-activities";
   const [rawActivities, setRawActivities] = useState<any[]>([]);
-  const [activities, setActivities] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [academicYears, setAcademicYears] = useState<any[]>([]);
   const [campuses, setCampuses] = useState<any[]>([]);
@@ -34,8 +33,6 @@ export default function AdminExperientialList() {
     ]).then(([years, camps]) => {
       if (Array.isArray(years) && years.length) {
         setAcademicYears(years);
-        const active = years.find(y => y.status === "ACTIVE" && !y.isOff) || years[0];
-        setSelectedYearId(active?.id || "");
       }
       if (Array.isArray(camps)) setCampuses(camps);
     });
@@ -49,54 +46,56 @@ export default function AdminExperientialList() {
       .then(data => {
         const fullList = Array.isArray(data) ? data : [];
         setRawActivities(fullList);
-        let filtered = fullList;
-        // role scope
-        if (roleScope === "GVBM") {
-          filtered = filtered.filter(a => a.isGVBM || (a.hasTcmOrSubject && (a.isGVCN || a.isMyCreated || a.canManage || a.isAssignedToMe)));
-        } else if (roleScope === "GVCN") {
-          filtered = filtered.filter(a => a.isGVCN || a.isMyCreated || a.canManage);
-        } else if (roleScope === "MY_CREATED") {
-          filtered = filtered.filter(a => a.isMyCreated);
-        }
-        if (selectedCampusId !== "ALL") {
-          filtered = filtered.filter(a => a.campusId === selectedCampusId || a.campusCode === selectedCampusId || (a.assignedClasses && a.assignedClasses.some(c => c.campusId === selectedCampusId || c.campusCode === selectedCampusId)));
-        }
-        if (selectedLevel !== "ALL") {
-          filtered = filtered.filter(a => a.educationLevel === selectedLevel || (a.assignedClasses && a.assignedClasses.some(c => c.level === selectedLevel)));
-        }
-        if (selectedGrade !== "ALL") {
-          filtered = filtered.filter(a => (a.grades && a.grades.includes(selectedGrade)) || (a.assignedClasses && a.assignedClasses.some(c => c.grade === selectedGrade)));
-        }
-        if (selectedStrand !== "ALL") {
-          filtered = filtered.filter(a => a.strand === selectedStrand);
-        }
-        if (statusFilter !== "ALL") {
-          filtered = filtered.filter(a => a.status === statusFilter);
-        }
-        if (search.trim()) {
-          const q = search.toLowerCase().trim();
-          filtered = filtered.filter(a =>
-            (a.name && a.name.toLowerCase().includes(q)) ||
-            (a.code && a.code.toLowerCase().includes(q)) ||
-            (a.activityTypeName && a.activityTypeName.toLowerCase().includes(q)) ||
-            (a.subjectName && a.subjectName.toLowerCase().includes(q)) ||
-            (a.location && a.location.toLowerCase().includes(q))
-          );
-        }
-        setActivities(filtered);
         setLoading(false);
       })
-      .catch(() => { setRawActivities([]); setActivities([]); setLoading(false); });
-  }, [selectedYearId, selectedCampusId, selectedLevel, selectedGrade, selectedStrand, statusFilter, roleScope, search]);
+      .catch(() => { setRawActivities([]); setLoading(false); });
+  }, [selectedYearId]);
 
   useEffect(() => { loadActivities(); }, [loadActivities]);
+
+  const activities = useMemo(() => {
+    let filtered = rawActivities;
+    if (roleScope === "GVBM") {
+      filtered = filtered.filter(a => a.isGVBM || (a.hasTcmOrSubject && (a.isGVCN || a.isMyCreated || a.canManage || a.isAssignedToMe)));
+    } else if (roleScope === "GVCN") {
+      filtered = filtered.filter(a => a.isGVCN || a.isMyCreated || a.canManage);
+    } else if (roleScope === "MY_CREATED") {
+      filtered = filtered.filter(a => a.isMyCreated);
+    }
+    if (selectedCampusId !== "ALL") {
+      filtered = filtered.filter(a => a.campusId === selectedCampusId || a.campusCode === selectedCampusId || (a.assignedClasses && a.assignedClasses.some((c: any) => c.campusId === selectedCampusId || c.campusCode === selectedCampusId)));
+    }
+    if (selectedLevel !== "ALL") {
+      filtered = filtered.filter(a => a.educationLevel === selectedLevel || (a.assignedClasses && a.assignedClasses.some((c: any) => c.level === selectedLevel)));
+    }
+    if (selectedGrade !== "ALL") {
+      filtered = filtered.filter(a => (a.grades && a.grades.includes(selectedGrade)) || (a.assignedClasses && a.assignedClasses.some((c: any) => c.grade === selectedGrade)));
+    }
+    if (selectedStrand !== "ALL") {
+      filtered = filtered.filter(a => a.strand === selectedStrand);
+    }
+    if (statusFilter !== "ALL") {
+      filtered = filtered.filter(a => a.status === statusFilter);
+    }
+    if (search.trim()) {
+      const q = search.toLowerCase().trim();
+      filtered = filtered.filter(a =>
+        (a.name && a.name.toLowerCase().includes(q)) ||
+        (a.code && a.code.toLowerCase().includes(q)) ||
+        (a.activityTypeName && a.activityTypeName.toLowerCase().includes(q)) ||
+        (a.subjectName && a.subjectName.toLowerCase().includes(q)) ||
+        (a.location && a.location.toLowerCase().includes(q))
+      );
+    }
+    return filtered;
+  }, [rawActivities, selectedCampusId, selectedLevel, selectedGrade, selectedStrand, statusFilter, roleScope, search]);
 
   const handleDelete = async (e: any, id: string) => {
     e.stopPropagation();
     if (!confirm("Bạn có chắc muốn xóa hoạt động?")) return;
     try {
       const res = await fetch(`/api/experiential-activities/${id}`, { method: "DELETE" });
-      if (res.ok) { setActivities(prev => prev.filter(a => a.id !== id)); toast.success("Xóa thành công"); }
+      if (res.ok) { setRawActivities(prev => prev.filter(a => a.id !== id)); toast.success("Xóa thành công"); }
       else { const err = await res.json(); toast.error(err.error || "Lỗi xóa"); }
     } catch { toast.error("Lỗi kết nối"); }
   };
@@ -125,7 +124,11 @@ export default function AdminExperientialList() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: locked ? "UNLOCK" : "LOCK" })
       });
-      if (res.ok) { toast.success(`${verb} thành công`); loadActivities(); } else toast.error("Lỗi cập nhật");
+      if (res.ok) {
+        const nextStatus = locked ? "OPEN" : "LOCKED";
+        setRawActivities(prev => prev.map(a => a.id === act.id ? { ...a, status: nextStatus } : a));
+        toast.success(`${verb} thành công`);
+      } else toast.error("Lỗi cập nhật");
     } catch { toast.error("Lỗi kết nối"); }
   };
 
@@ -222,7 +225,7 @@ export default function AdminExperientialList() {
             </div>
             <div className="flex items-center gap-3 shrink-0 flex-wrap">
               <button onClick={handleExportExcel} className="px-4 py-3 bg-white hover:bg-slate-50 text-slate-700 text-xs font-black rounded-2xl border border-slate-200/80 shadow-2xs transition-all">Xuất Excel</button>
-              <button onClick={() => router.push('/admin/experiential-activities/catalogs')} className="px-6 py-3 bg-gradient-to-r from-blue-700 via-indigo-600 to-[#00A19A] hover:from-blue-800 hover:to-emerald-600 text-white text-xs sm:text-sm font-black rounded-2xl shadow-lg shadow-blue-500/25 transition-all flex items-center gap-2.5 group transform active:scale-95 cursor-pointer" title="Đẩy Hoạt Động Xuống Cơ Sở & Gán Lớp Tiếp Nhận">
+              <button onClick={() => router.push('/admin/experiential-activities/catalogs')} className="px-6 py-3 bg-gradient-to-r from-blue-700 via-teal-600 to-[#00A19A] hover:from-blue-800 hover:to-emerald-600 text-white text-xs sm:text-sm font-black rounded-2xl shadow-lg shadow-blue-500/25 transition-all flex items-center gap-2.5 group transform active:scale-95 cursor-pointer" title="Đẩy Hoạt Động Xuống Cơ Sở & Gán Lớp Tiếp Nhận">
                 Đẩy Hoạt Động Xuống Cơ Sở
               </button>
             </div>

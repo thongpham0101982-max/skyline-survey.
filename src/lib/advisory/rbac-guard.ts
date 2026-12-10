@@ -2,6 +2,10 @@ import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
 import { getStudentSession } from "@/lib/student-session"
 import { PrivacyTier } from "./triparty-sync"
+import {
+  ensureCareerGuidanceAssignmentTable,
+  isPsychologyDepartmentTeacher
+} from "./career-guidance-assignments"
 
 export type AdvisoryActorRole =
   | "ADMIN"
@@ -131,6 +135,24 @@ export async function resolveTeacherAssignedClassIds(
     ])
     tcaList.forEach(item => item.classId && matchedIds.add(item.classId))
     taList.forEach(item => item.classId && matchedIds.add(item.classId))
+
+    // Also include classes assigned via CareerGuidanceAssignment (GV phụ trách hướng nghiệp)
+    try {
+      await ensureCareerGuidanceAssignmentTable()
+      const cgaRows = academicYearId
+        ? await prisma.$queryRawUnsafe<any[]>(
+            `SELECT "classId" FROM "CareerGuidanceAssignment"
+             WHERE "teacherId" = ? AND "academicYearId" = ? AND "status" = 'ACTIVE' AND "classId" IS NOT NULL`,
+            teacher.id,
+            academicYearId
+          )
+        : await prisma.$queryRawUnsafe<any[]>(
+            `SELECT "classId" FROM "CareerGuidanceAssignment"
+             WHERE "teacherId" = ? AND "status" = 'ACTIVE' AND "classId" IS NOT NULL`,
+            teacher.id
+          )
+      ;(cgaRows || []).forEach(r => r?.classId && matchedIds.add(String(r.classId)))
+    } catch {}
   }
 
   return Array.from(matchedIds)
@@ -356,10 +378,22 @@ export async function verifyStudentRelationship(
     }
   }
 
-  // 4. TEACHER / CVHT (Relationship check via Class, Homeroom, Subject, or Support Assignment)
+  // 4. TEACHER / CVHT / COUNSELOR (Relationship check via Class, Homeroom, Subject, Support, Career Assignment, or TLHN Dept)
   if (caller.actorRole === "TEACHER") {
     const teacher = await prisma.teacher
-      .findUnique({ where: { userId: caller.userId } })
+      .findUnique({
+        where: { userId: caller.userId },
+        include: {
+          departmentRel: { select: { name: true, code: true } },
+          departmentAssignments: {
+            include: { department: { select: { name: true, code: true } } }
+          },
+          mainSubjectRel: { select: { subjectName: true, subjectCode: true } },
+          TeachingAssignment: {
+            include: { subject: { select: { subjectName: true, subjectCode: true } } }
+          }
+        }
+      })
       .catch(() => null)
 
     if (!teacher) {
@@ -368,6 +402,11 @@ export async function verifyStudentRelationship(
         reason: "Không tìm thấy hồ sơ Giáo viên/CVHT tương ứng.",
         allStudentIds
       }
+    }
+
+    // 4.0. Psychology / Career Guidance Department (GV Tâm lý / Tổ TLHN)
+    if (isPsychologyDepartmentTeacher(teacher)) {
+      return { allowed: true, student, allStudentIds }
     }
 
     const candidateTokens = [teacher.id, teacher.userId, teacher.teacherCode]
@@ -410,6 +449,27 @@ export async function verifyStudentRelationship(
         return { allowed: true, student, allStudentIds }
       }
     }
+
+    // 4d. Check CareerGuidanceAssignment (GV được phân công phụ trách hướng nghiệp lớp hoặc học sinh)
+    try {
+      await ensureCareerGuidanceAssignmentTable()
+      const placeholders = allStudentIds.map(() => "?").join(", ")
+      const cgaMatch = await prisma.$queryRawUnsafe<any[]>(
+        `SELECT "id" FROM "CareerGuidanceAssignment"
+         WHERE "teacherId" = ? AND "status" = 'ACTIVE'
+           AND (
+             ("scopeType" = 'CLASS' AND "classId" = ?)
+             OR ("scopeType" = 'STUDENT' AND "studentId" IN (${placeholders}))
+           )
+         LIMIT 1`,
+        teacher.id,
+        student.classId || "__NONE__",
+        ...allStudentIds
+      )
+      if (cgaMatch && cgaMatch.length > 0) {
+        return { allowed: true, student, allStudentIds }
+      }
+    } catch {}
 
     return {
       allowed: false,

@@ -17,6 +17,7 @@ import {
 } from "@/lib/advisory/skl-psych-suite"
 import { calculateHollandResult, SKL_PSYCH_VERSION } from "@/lib/advisory/holland-skl-psych"
 import { fetchCareerIntensiveGuidanceForStudents } from "@/lib/advisory/career-intensive-sync"
+import { syncStudentHollandToAssignedCareerTeachers } from "@/lib/advisory/career-guidance-assignments"
 
 export const dynamic = "force-dynamic"
 
@@ -696,6 +697,9 @@ export async function GET(req: Request) {
       if (!rel.allowed) {
         return jsonResponse({ error: rel.reason || "Không có quyền xem bài khảo sát này" }, 403)
       }
+      if (caller.actorRole === "PARENT" && Number(row.isPublishedToParent ?? 0) !== 1) {
+        return jsonResponse({ error: "Kết quả khảo sát tâm lý này chưa được công bố cho Phụ huynh" }, 403)
+      }
       return jsonResponse({
         success: true,
         assessment: hydratePsychRow(row, caller.actorRole)
@@ -737,7 +741,12 @@ export async function GET(req: Request) {
       rel.student.studentCode || ""
     )
 
-    const hydrated = rows
+    const visibleRows =
+      caller.actorRole === "PARENT"
+        ? rows.filter((r) => Number(r.isPublishedToParent ?? 0) === 1)
+        : rows
+
+    const hydrated = visibleRows
       .map(r => hydratePsychRow(r, caller.actorRole))
       .filter(Boolean) as any[]
 
@@ -1061,6 +1070,16 @@ export async function POST(req: Request) {
         nowIso,
         nowIso
       )
+
+      await syncStudentHollandToAssignedCareerTeachers({
+        studentId: student.id,
+        studentName: student.studentName,
+        studentCode: student.studentCode || "",
+        classId: student.classId,
+        className: student.class?.className || "",
+        academicYearId,
+        hollandCode: hr.hollandCode
+      })
     }
 
     await appendAdvisoryAuditLog({
@@ -1166,19 +1185,22 @@ export async function PATCH(req: Request) {
         ? Array.from(new Set(linkedGoalIds))
         : currentGoalIds
 
-      if (createSmartGoal && createSmartGoal.goalContent) {
+      if (createSmartGoal && (createSmartGoal.targetText || createSmartGoal.goalContent)) {
+        const goalText = String(createSmartGoal.targetText || createSmartGoal.goalContent).trim()
+        const gradeNum = Number(existing.gradeLevel || 10)
+        const gradeLabel = `K${Number.isFinite(gradeNum) && gradeNum >= 1 && gradeNum <= 12 ? gradeNum : 10}`
         const newGoal = await prisma.studentGoal.create({
           data: {
             studentId: student.id,
             academicYearId: existing.academicYearId || "",
+            gradeLevel: gradeLabel,
             category: createSmartGoal.category || "DINH_HUONG",
-            goalContent: createSmartGoal.goalContent,
-            actionPlan:
+            targetText: goalText,
+            smartSpecific:
               createSmartGoal.actionPlan ||
               `Liên kết từ kết quả khảo sát ${existing.testCode} (${existing.primaryResultCode})`,
-            supportNeeded:
+            teacherSupportRequest:
               createSmartGoal.supportNeeded || "Mong muốn GVCN/CVHT định hướng lộ trình phù hợp.",
-            deadline: createSmartGoal.deadline || "Học kỳ này",
             status: "IN_PROGRESS"
           }
         })

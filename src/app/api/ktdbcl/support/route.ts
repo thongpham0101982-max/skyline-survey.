@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
 import { sendEmail } from "@/lib/mail"
+import { assertActiveTeachers, getActiveTeacherIdSet } from "@/lib/active-teacher-guard"
 
 export const dynamic = "force-dynamic"
 
@@ -1247,7 +1248,7 @@ export async function POST(req: Request) {
               class: {
                 include: {
                   teachers: {
-                    include: { teacher: { include: { user: true } } }
+                    include: { teacher: { include: { user: { select: { email: true } } } } }
                   }
                 }
               }
@@ -1267,6 +1268,25 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: "Không tìm thấy học sinh phù hợp để gửi thông báo" }, { status: 400 })
       }
 
+      // Batch-fetch all homeroomTeacherIds in 1 query (eliminates N+1)
+      const hrTeacherIds = Array.from(
+        new Set(
+          targets
+            .map((t: any) => t.student?.class?.homeroomTeacherId)
+            .filter((id: any): id is string => Boolean(id))
+        )
+      )
+      const hrTeacherMap = new Map<string, { teacherName: string; email: string | null; user: { email: string | null } | null }>()
+      if (hrTeacherIds.length > 0) {
+        const hrTeachers = await prisma.teacher.findMany({
+          where: { id: { in: hrTeacherIds } },
+          select: { id: true, teacherName: true, email: true, user: { select: { email: true } } }
+        })
+        for (const ht of hrTeachers) {
+          hrTeacherMap.set(ht.id, ht)
+        }
+      }
+
       // Group targets by Class / GVCN
       const classMap = new Map()
 
@@ -1280,10 +1300,7 @@ export async function POST(req: Request) {
         if (t.student?.class) {
           const homeroomTeacherId = t.student.class.homeroomTeacherId
           if (homeroomTeacherId) {
-            const hTeacher = await prisma.teacher.findUnique({
-              where: { id: homeroomTeacherId },
-              include: { user: true }
-            })
+            const hTeacher = hrTeacherMap.get(homeroomTeacherId)
             if (hTeacher) {
               gvcnName = hTeacher.teacherName
               gvcnEmail = hTeacher.email || hTeacher.user?.email || ""
@@ -2044,6 +2061,10 @@ export async function POST(req: Request) {
       if (!teacherId || !targetId) {
         return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
       }
+      const activeCheck = await assertActiveTeachers([teacherId])
+      if (!activeCheck.ok) {
+        return NextResponse.json({ error: activeCheck.error }, { status: 400 })
+      }
 
       if (id) {
         const updated = await prisma.learningSupportAssignment.update({
@@ -2097,7 +2118,8 @@ export async function POST(req: Request) {
                   where: {
                     classId: target.student.classId,
                     subjectId: psychSubject.id,
-                    academicYearId: target.academicYearId
+                    academicYearId: target.academicYearId,
+                    teacher: { status: "ACTIVE" }
                   }
                 });
 
@@ -2113,15 +2135,18 @@ export async function POST(req: Request) {
                 }
               }
             } else if (target.createdById) {
-              // Academic support: auto-assign to proposing teacher
-              txOperations.push(prisma.learningSupportAssignment.create({
-                data: {
-                  teacherId: target.createdById,
-                  targetId: target.id,
-                  academicYearId: target.academicYearId,
-                  notes: "Tự động phân công cho giáo viên đề xuất"
-                }
-              }));
+              // Academic support: auto-assign to proposing teacher (only if still ACTIVE)
+              const activeSet = await getActiveTeacherIdSet([target.createdById]);
+              if (activeSet.has(target.createdById)) {
+                txOperations.push(prisma.learningSupportAssignment.create({
+                  data: {
+                    teacherId: target.createdById,
+                    targetId: target.id,
+                    academicYearId: target.academicYearId,
+                    notes: "Tự động phân công cho giáo viên đề xuất"
+                  }
+                }));
+              }
             }
           }
           

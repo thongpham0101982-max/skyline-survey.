@@ -1,11 +1,13 @@
 "use client"
 
-import React, { Suspense, useCallback, useEffect, useState } from "react"
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
 import toast from "react-hot-toast"
 import {
   AlertTriangle,
   BarChart3,
+  CheckCircle2,
+  Database,
   Lock,
   Plus,
   RefreshCw,
@@ -17,13 +19,25 @@ import type {
   WorkHubKpiDirection,
   WorkHubKpiEvaluationResult,
   WorkHubKpiFormulaType,
+  WorkHubKpiPeriodTargets,
   WorkHubKpiTargetScope,
 } from "@/lib/workhub/types"
+import type { KtdbclPositionMeta } from "@/lib/workhub/ktdbclKpiCatalog2627"
+import { DateInput } from "@/components/ui/date-input"
 
 const DIRECTION_VI: Record<string, string> = {
-  HIGHER_IS_BETTER: "Càng cao càng tốt",
-  LOWER_IS_BETTER: "Càng thấp càng tốt",
+  HIGHER_IS_BETTER: "Càng cao càng tốt (Tăng)",
+  LOWER_IS_BETTER: "Càng thấp càng tốt (Giảm)",
   WITHIN_RANGE: "Đạt trong khoảng",
+}
+
+const FORMULA_VI: Record<string, string> = {
+  ON_TIME_TASK_RATE: "Tự động • Tỷ lệ CV đúng hạn",
+  ACCEPTED_TASK_RATE: "Tự động • Tỷ lệ CV nghiệm thu",
+  ON_TIME_REPORT_RATE: "Tự động • Tỷ lệ báo cáo tuần",
+  DELIVERABLE_PASS_RATE: "Tự động • Tỷ lệ sản phẩm đạt",
+  CONFIRMED_OUTPUT_COUNT: "Tự động • Đếm sản phẩm",
+  MANUAL_METRIC: "Đối soát minh chứng / Nhập tay",
 }
 
 const BAND_META: Record<string, { label: string; cls: string }> = {
@@ -36,79 +50,25 @@ const BAND_META: Record<string, { label: string; cls: string }> = {
   },
 }
 
-const KPI_PRESET_TEMPLATES: Array<{
-  kpiCode: string
-  name: string
-  purpose: string
+type EvalPeriodMode = "DOT_1" | "DOT_2" | "DOT_HE" | "MONTHLY"
+
+function formatSlot(
+  slot: { target: number | null; weight: number | null } | undefined,
   unit: string
-  formulaType: WorkHubKpiFormulaType
-  direction: WorkHubKpiDirection
-  targetValue: number
-  passThreshold: number
-  warningThreshold: number
-  failThreshold: number
-}> = [
-  {
-    kpiCode: "KPI-QA-OTR",
-    name: "Tỷ lệ công việc hoàn thành đúng hạn",
-    purpose: "Đo lường mức độ đảm bảo tiến độ cam kết của các đầu việc được giao trong kỳ",
-    unit: "%",
-    formulaType: "ON_TIME_TASK_RATE",
-    direction: "HIGHER_IS_BETTER",
-    targetValue: 85,
-    passThreshold: 85,
-    warningThreshold: 70,
-    failThreshold: 50,
-  },
-  {
-    kpiCode: "KPI-QA-ACR",
-    name: "Tỷ lệ công việc được nghiệm thu",
-    purpose: "Đo tỷ lệ đầu việc gửi duyệt/đến hạn được cấp thẩm quyền nghiệm thu hoàn thành",
-    unit: "%",
-    formulaType: "ACCEPTED_TASK_RATE",
-    direction: "HIGHER_IS_BETTER",
-    targetValue: 90,
-    passThreshold: 85,
-    warningThreshold: 70,
-    failThreshold: 50,
-  },
-  {
-    kpiCode: "KPI-QA-RPR",
-    name: "Tỷ lệ báo cáo tuần gửi đầy đủ",
-    purpose: "Đánh giá kỷ luật nộp Báo cáo công việc hàng tuần đúng hạn của cá nhân / nhóm Ban KT&ĐBCL",
-    unit: "%",
-    formulaType: "ON_TIME_REPORT_RATE",
-    direction: "HIGHER_IS_BETTER",
-    targetValue: 100,
-    passThreshold: 90,
-    warningThreshold: 75,
-    failThreshold: 50,
-  },
-  {
-    kpiCode: "KPI-QA-DPR",
-    name: "Tỷ lệ sản phẩm đáp ứng tiêu chí nghiệm thu",
-    purpose: "Đo lường chất lượng đầu ra thực chất theo tiêu chí nghiệm thu chuyên môn",
-    unit: "%",
-    formulaType: "DELIVERABLE_PASS_RATE",
-    direction: "HIGHER_IS_BETTER",
-    targetValue: 90,
-    passThreshold: 85,
-    warningThreshold: 70,
-    failThreshold: 50,
-  },
-  {
-    kpiCode: "KPI-QA-OUT",
-    name: "Số lượng sản phẩm chuyên môn đã xác nhận",
-    purpose: "Ghi nhận số lượng sản phẩm khảo thí / ĐBCL hoàn chỉnh được xác nhận đạt chuẩn (không chia mẫu số)",
-    unit: "sản phẩm",
-    formulaType: "CONFIRMED_OUTPUT_COUNT",
-    direction: "HIGHER_IS_BETTER",
-    targetValue: 5,
-    passThreshold: 5,
-    warningThreshold: 3,
-    failThreshold: 1,
-  },
-]
+) {
+  if (!slot || slot.target === null || slot.target === undefined) {
+    return { targetText: "—", weightText: "" }
+  }
+  const tVal =
+    unit === "%"
+      ? `${slot.target}%`
+      : unit === "follower"
+      ? `${slot.target.toLocaleString("vi-VN")}`
+      : `${slot.target} ${unit}`
+  const wText =
+    slot.weight !== null && slot.weight !== undefined ? `Tỷ trọng ${slot.weight}%` : ""
+  return { targetText: tVal, weightText: wText }
+}
 
 function WorkHubKpisInner() {
   const searchParams = useSearchParams()
@@ -120,13 +80,17 @@ function WorkHubKpisInner() {
   const [targetScope, setTargetScope] = useState<WorkHubKpiTargetScope>(
     () => (searchParams?.get("targetScope") as WorkHubKpiTargetScope) || "INDIVIDUAL"
   )
+  const [evalPositionKey, setEvalPositionKey] = useState<string>("NV_KT_PT")
+  const [defPositionFilter, setDefPositionFilter] = useState<string>("ALL")
   const [targetEntityId, setTargetEntityId] = useState<string>(
     () => searchParams?.get("targetEntityId") || ""
   )
+  const [periodMode, setPeriodMode] = useState<EvalPeriodMode>("DOT_1")
   const [month, setMonth] = useState<number>(now.getMonth() + 1)
   const [year, setYear] = useState<number>(now.getFullYear())
 
   const [loading, setLoading] = useState<boolean>(true)
+  const [seeding, setSeeding] = useState<boolean>(false)
   const [data, setData] = useState<any | null>(null)
 
   const [inspectItem, setInspectItem] = useState<WorkHubKpiEvaluationResult | null>(null)
@@ -134,7 +98,7 @@ function WorkHubKpisInner() {
   const [manualValue, setManualValue] = useState<string>("")
   const [manualEvidence, setManualEvidence] = useState<string>("")
 
-  // KPI Definition Builder Modal State (consolidated from former Settings screen)
+  // KPI Definition Builder Modal State
   const [showKpiModal, setShowKpiModal] = useState<boolean>(false)
   const [editingKpi, setEditingKpi] = useState<WorkHubKpiDefinitionRecord | null>(null)
   const [kpiCode, setKpiCode] = useState("")
@@ -142,28 +106,41 @@ function WorkHubKpisInner() {
   const [kpiPurpose, setKpiPurpose] = useState("")
   const [kpiUnit, setKpiUnit] = useState("%")
   const [kpiScope, setKpiScope] = useState<WorkHubKpiTargetScope>("INDIVIDUAL")
-  const [kpiFormula, setKpiFormula] = useState<WorkHubKpiFormulaType>("ON_TIME_TASK_RATE")
+  const [kpiPositionKey, setKpiPositionKey] = useState<string>("NV_KT_PT")
+  const [kpiGradeGroup, setKpiGradeGroup] = useState<string>("SKL04.3 trở xuống")
+  const [kpiEvaluatorNote, setKpiEvaluatorNote] = useState<string>("")
+  const [kpiRaciNote, setKpiRaciNote] = useState<string>("")
+  const [kpiFormula, setKpiFormula] = useState<WorkHubKpiFormulaType>("MANUAL_METRIC")
   const [kpiDirection, setKpiDirection] = useState<WorkHubKpiDirection>("HIGHER_IS_BETTER")
-  const [kpiTarget, setKpiTarget] = useState<number>(85)
-  const [kpiPass, setKpiPass] = useState<number>(85)
-  const [kpiWarn, setKpiWarn] = useState<number>(70)
-  const [kpiFail, setKpiFail] = useState<number>(50)
+  const [kpiTarget, setKpiTarget] = useState<number>(95)
+  const [kpiPass, setKpiPass] = useState<number>(95)
+  const [kpiWarn, setKpiWarn] = useState<number>(85)
+  const [kpiFail, setKpiFail] = useState<number>(70)
   const [kpiRangeMin, setKpiRangeMin] = useState<string>("5")
   const [kpiRangeMax, setKpiRangeMax] = useState<string>("15")
-  const [kpiWeight, setKpiWeight] = useState<string>("")
+  const [kpiWeight, setKpiWeight] = useState<string>("15")
   const [kpiCap, setKpiCap] = useState<number>(100)
-  const [kpiEffectiveFrom, setKpiEffectiveFrom] = useState<string>(
-    `${new Date().getFullYear()}-01-01`
-  )
+  const [kpiEffectiveFrom, setKpiEffectiveFrom] = useState<string>("2026-09-01")
   const [kpiChangeReason, setKpiChangeReason] = useState<string>("")
+  // Per-period targets in modal
+  const [dot1Target, setDot1Target] = useState<string>("95")
+  const [dot1Weight, setDot1Weight] = useState<string>("15")
+  const [dot2Target, setDot2Target] = useState<string>("95")
+  const [dot2Weight, setDot2Weight] = useState<string>("15")
+  const [dotHeTarget, setDotHeTarget] = useState<string>("")
+  const [dotHeWeight, setDotHeWeight] = useState<string>("")
 
   const loadKpis = useCallback(async () => {
     setLoading(true)
     try {
+      const activePosKey =
+        targetScope === "DEPARTMENT" ? "BAN_KT_DBCL" : evalPositionKey || "ALL"
       const qs = new URLSearchParams({
         resource: "kpis",
         targetScope,
+        positionKey: activePosKey,
         targetEntityId,
+        periodMode,
         month: String(month),
         year: String(year),
       })
@@ -183,18 +160,47 @@ function WorkHubKpisInner() {
     } finally {
       setLoading(false)
     }
-  }, [targetScope, targetEntityId, month, year])
+  }, [targetScope, evalPositionKey, targetEntityId, periodMode, month, year])
 
   useEffect(() => {
     loadKpis()
   }, [loadKpis])
 
+  const handleSeedOfficialCatalog = async () => {
+    setSeeding(true)
+    try {
+      const res = await fetch("/api/workhub", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "SEED_KTDBCL_KPI_CATALOG",
+          payload: {},
+        }),
+      })
+      const json = await res.json()
+      if (json.success) {
+        toast.success(
+          `Đã đồng bộ bộ KPI chuẩn 2026–2027: thêm mới ${json.created} chỉ số (bỏ qua ${json.skipped} chỉ số đã có).`
+        )
+        await loadKpis()
+      } else {
+        toast.error(json.error || "Không thể đồng bộ bộ KPI chuẩn")
+      }
+    } finally {
+      setSeeding(false)
+    }
+  }
+
   const handleSaveManualOrConfirm = async (
     kpi: WorkHubKpiEvaluationResult,
     mode: "SAVE_MANUAL_VALUE" | "CONFIRM_RESULT"
   ) => {
-    const periodStart = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0)).toISOString()
-    const periodEnd = new Date(Date.UTC(year, month, 0, 23, 59, 59)).toISOString()
+    const periodStart =
+      data?.periodMeta?.periodStart ||
+      new Date(Date.UTC(year, month - 1, 1, 0, 0, 0)).toISOString()
+    const periodEnd =
+      data?.periodMeta?.periodEnd ||
+      new Date(Date.UTC(year, month, 0, 23, 59, 59)).toISOString()
 
     const res = await fetch("/api/workhub", {
       method: "POST",
@@ -229,19 +235,36 @@ function WorkHubKpisInner() {
     }
   }
 
-  const applyPreset = (preset: (typeof KPI_PRESET_TEMPLATES)[number]) => {
+  const positions: KtdbclPositionMeta[] = useMemo(() => data?.positions || [], [data])
+
+  const openCreateKpi = () => {
+    const selectedPos = positions.find((p) => p.positionKey === defPositionFilter)
     setEditingKpi(null)
-    setKpiCode(preset.kpiCode)
-    setKpiName(preset.name)
-    setKpiPurpose(preset.purpose)
-    setKpiUnit(preset.unit)
-    setKpiFormula(preset.formulaType)
-    setKpiDirection(preset.direction)
-    setKpiTarget(preset.targetValue)
-    setKpiPass(preset.passThreshold)
-    setKpiWarn(preset.warningThreshold)
-    setKpiFail(preset.failThreshold)
-    setKpiWeight("")
+    setKpiCode("")
+    setKpiName("")
+    setKpiPurpose("")
+    setKpiUnit("%")
+    setKpiScope(selectedPos?.targetScope || "INDIVIDUAL")
+    setKpiPositionKey(selectedPos?.positionKey || "NV_KT_PT")
+    setKpiGradeGroup(selectedPos?.gradeGroup || "SKL04.3 trở xuống")
+    setKpiEvaluatorNote(selectedPos?.evaluatorNote || "")
+    setKpiRaciNote("")
+    setKpiFormula("MANUAL_METRIC")
+    setKpiDirection("HIGHER_IS_BETTER")
+    setKpiTarget(95)
+    setKpiPass(95)
+    setKpiWarn(85)
+    setKpiFail(70)
+    setKpiWeight("10")
+    setKpiCap(100)
+    setKpiEffectiveFrom("2026-09-01")
+    setDot1Target("95")
+    setDot1Weight("10")
+    setDot2Target("95")
+    setDot2Weight("10")
+    setDotHeTarget("")
+    setDotHeWeight("")
+    setKpiChangeReason("")
     setShowKpiModal(true)
   }
 
@@ -252,6 +275,10 @@ function WorkHubKpisInner() {
     setKpiPurpose(def.purpose)
     setKpiUnit(def.unit)
     setKpiScope(def.targetScope)
+    setKpiPositionKey(def.positionKey || "")
+    setKpiGradeGroup(def.gradeGroup || "")
+    setKpiEvaluatorNote(def.evaluatorNote || "")
+    setKpiRaciNote(def.raciNote || "")
     setKpiFormula(def.formulaType)
     setKpiDirection(def.direction)
     setKpiTarget(def.targetValue)
@@ -263,12 +290,50 @@ function WorkHubKpisInner() {
     setKpiWeight(def.weight !== null ? String(def.weight) : "")
     setKpiCap(def.capScorePercent)
     setKpiEffectiveFrom(def.effectiveFrom.slice(0, 10))
+    setDot1Target(
+      def.periodTargets?.dot1?.target !== null && def.periodTargets?.dot1?.target !== undefined
+        ? String(def.periodTargets.dot1.target)
+        : ""
+    )
+    setDot1Weight(
+      def.periodTargets?.dot1?.weight !== null && def.periodTargets?.dot1?.weight !== undefined
+        ? String(def.periodTargets.dot1.weight)
+        : ""
+    )
+    setDot2Target(
+      def.periodTargets?.dot2?.target !== null && def.periodTargets?.dot2?.target !== undefined
+        ? String(def.periodTargets.dot2.target)
+        : ""
+    )
+    setDot2Weight(
+      def.periodTargets?.dot2?.weight !== null && def.periodTargets?.dot2?.weight !== undefined
+        ? String(def.periodTargets.dot2.weight)
+        : ""
+    )
+    setDotHeTarget(
+      def.periodTargets?.dotHe?.target !== null && def.periodTargets?.dotHe?.target !== undefined
+        ? String(def.periodTargets.dotHe.target)
+        : ""
+    )
+    setDotHeWeight(
+      def.periodTargets?.dotHe?.weight !== null && def.periodTargets?.dotHe?.weight !== undefined
+        ? String(def.periodTargets.dotHe.weight)
+        : ""
+    )
     setKpiChangeReason("")
     setShowKpiModal(true)
   }
 
   const handleSaveKpiDefinition = async (e: React.FormEvent) => {
     e.preventDefault()
+    const posMeta = positions.find((p) => p.positionKey === kpiPositionKey)
+    const parseOptNum = (s: string) => (s.trim() === "" ? null : Number(s))
+    const periodTargets: WorkHubKpiPeriodTargets = {
+      dot1: { target: parseOptNum(dot1Target), weight: parseOptNum(dot1Weight) },
+      dot2: { target: parseOptNum(dot2Target), weight: parseOptNum(dot2Weight) },
+      dotHe: { target: parseOptNum(dotHeTarget), weight: parseOptNum(dotHeWeight) },
+    }
+
     const res = await fetch("/api/workhub", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -281,7 +346,13 @@ function WorkHubKpisInner() {
           purpose: kpiPurpose,
           unit: kpiUnit,
           targetScope: kpiScope,
-          evaluationCycle: "MONTHLY",
+          positionKey: kpiPositionKey || null,
+          positionLabel: posMeta?.positionLabel || (kpiPositionKey || null),
+          gradeGroup: kpiGradeGroup || null,
+          evaluatorNote: kpiEvaluatorNote || null,
+          raciNote: kpiRaciNote || null,
+          periodTargets,
+          evaluationCycle: "SEMESTER",
           effectiveFrom: kpiEffectiveFrom,
           targetValue: kpiTarget,
           direction: kpiDirection,
@@ -320,6 +391,36 @@ function WorkHubKpisInner() {
   const canConfirm =
     actor?.isExecutive || actor?.isDepartmentHead || actor?.isCampusHead
   const canManageDefinitions = Boolean(actor?.canManageKpiDefinitions || canConfirm)
+
+  const filteredDefinitions = useMemo(() => {
+    if (defPositionFilter === "ALL") return definitions
+    return definitions.filter((d) => d.positionKey === defPositionFilter)
+  }, [definitions, defPositionFilter])
+
+  const selectedPositionMeta = useMemo(
+    () => positions.find((p) => p.positionKey === defPositionFilter) || null,
+    [positions, defPositionFilter]
+  )
+
+  const selectedPositionWeightTotals = useMemo(() => {
+    if (!selectedPositionMeta) return null
+    const sumSlot = (slotKey: "dot1" | "dot2" | "dotHe") =>
+      Number(
+        filteredDefinitions
+          .reduce((acc, d) => acc + Number(d.periodTargets?.[slotKey]?.weight || 0), 0)
+          .toFixed(1)
+      )
+    return {
+      dot1: sumSlot("dot1"),
+      dot2: sumSlot("dot2"),
+      dotHe: sumSlot("dotHe"),
+    }
+  }, [filteredDefinitions, selectedPositionMeta])
+
+  const individualPositions = useMemo(
+    () => positions.filter((p) => p.targetScope === "INDIVIDUAL"),
+    [positions]
+  )
 
   return (
     <div className="space-y-4">
@@ -365,15 +466,30 @@ function WorkHubKpisInner() {
               }}
               className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 font-semibold text-[#003B3A]"
             >
-              <option value="INDIVIDUAL">Đối tượng: Cá nhân Ban KT&amp;ĐBCL</option>
-              <option value="DEPARTMENT">Đối tượng: Nhóm chuyên môn / Toàn Ban</option>
+              <option value="INDIVIDUAL">Đối tượng: Cá nhân theo vị trí</option>
+              <option value="DEPARTMENT">Đối tượng: KPI Hệ thống / Toàn Ban (BSC)</option>
             </select>
+
+            {targetScope === "INDIVIDUAL" && (
+              <select
+                value={evalPositionKey}
+                onChange={(e) => setEvalPositionKey(e.target.value)}
+                className="rounded-xl border border-[#E2E8F0] bg-[#F0FDFA] px-3 py-1.5 font-semibold text-[#00736E]"
+              >
+                {individualPositions.map((pos) => (
+                  <option key={pos.positionKey} value={pos.positionKey}>
+                    Vị trí: {pos.positionLabel}
+                  </option>
+                ))}
+                <option value="ALL">Tất cả vị trí cá nhân</option>
+              </select>
+            )}
 
             {targetScope === "INDIVIDUAL" && canConfirm && (
               <select
                 value={targetEntityId}
                 onChange={(e) => setTargetEntityId(e.target.value)}
-                className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 max-w-[200px]"
+                className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 max-w-[190px]"
               >
                 {(data?.users || []).map((u: any) => (
                   <option key={u.id} value={u.id}>
@@ -398,28 +514,43 @@ function WorkHubKpisInner() {
             )}
 
             <select
-              value={month}
-              onChange={(e) => setMonth(Number(e.target.value))}
-              className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5"
+              value={periodMode}
+              onChange={(e) => setPeriodMode(e.target.value as EvalPeriodMode)}
+              className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 font-medium text-slate-800"
             >
-              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                <option key={m} value={m}>
-                  Tháng {m}
-                </option>
-              ))}
+              <option value="DOT_1">Đợt 1 (01/09 – 31/01)</option>
+              <option value="DOT_2">Đợt 2 (01/02 – 31/05)</option>
+              <option value="DOT_HE">Đợt Hè (01/06 – 31/08)</option>
+              <option value="MONTHLY">Theo tháng</option>
             </select>
 
-            <select
-              value={year}
-              onChange={(e) => setYear(Number(e.target.value))}
-              className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5"
-            >
-              {[year - 1, year, year + 1].map((y) => (
-                <option key={y} value={y}>
-                  Năm {y}
-                </option>
-              ))}
-            </select>
+            {periodMode === "MONTHLY" && (
+              <>
+                <select
+                  value={month}
+                  onChange={(e) => setMonth(Number(e.target.value))}
+                  className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5"
+                >
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                    <option key={m} value={m}>
+                      Tháng {m}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={year}
+                  onChange={(e) => setYear(Number(e.target.value))}
+                  className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5"
+                >
+                  {[year - 1, year, year + 1].map((y) => (
+                    <option key={y} value={y}>
+                      Năm {y}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -431,13 +562,13 @@ function WorkHubKpisInner() {
             <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 space-y-2 tabular-nums">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
                 <div>
-                  <span className="text-slate-500">Số chỉ số áp dụng:</span>
+                  <span className="text-slate-500">Số chỉ số áp dụng trong kỳ:</span>
                   <div className="text-base font-bold text-[#003B3A]">
                     {scorecard.configuredKpiCount} chỉ số
                   </div>
                 </div>
                 <div>
-                  <span className="text-slate-500">Tổng trọng số cấu hình:</span>
+                  <span className="text-slate-500">Tổng tỷ trọng cấu hình:</span>
                   <div className="text-base font-bold text-slate-800">
                     {scorecard.weightedKpiCount > 0
                       ? `${scorecard.totalConfiguredWeight}%`
@@ -458,7 +589,7 @@ function WorkHubKpisInner() {
                 </div>
               </div>
 
-              {scorecard.weightValidationWarning && (
+              {scorecard.weightValidationWarning && targetScope === "INDIVIDUAL" && (
                 <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-[#D97706] flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                   {scorecard.weightValidationWarning}
@@ -476,10 +607,10 @@ function WorkHubKpisInner() {
           ) : evaluations.length === 0 ? (
             <div className="bg-white rounded-2xl border border-[#E2E8F0] p-10 text-center space-y-3">
               <p className="text-sm font-bold text-[#003B3A]">
-                Chưa có chỉ số KPI nào được thiết lập cho đối tượng này
+                Chưa có chỉ số KPI nào áp dụng cho đối tượng / kỳ đánh giá này
               </p>
               <p className="text-xs text-slate-500 max-w-lg mx-auto">
-                Bạn có thể khởi tạo nhanh các chỉ số chuẩn của Ban KT&amp;ĐBCL (Tỷ lệ công việc đúng hạn, Tỷ lệ nghiệm thu, Tỷ lệ báo cáo tuần đầy đủ...) tại tab Thiết lập bộ chỉ số KPI.
+                Vui lòng chọn đúng vị trí áp dụng hoặc chuyển sang tab Thiết lập bộ chỉ số KPI để khởi tạo bộ chỉ tiêu chuẩn 2026–2027 của Ban KT&amp;ĐBCL.
               </p>
               {canManageDefinitions && (
                 <button
@@ -488,7 +619,7 @@ function WorkHubKpisInner() {
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#003B3A] text-white"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Thiết lập chỉ số KPI ngay
+                  Mở tab Thiết lập bộ chỉ số KPI
                 </button>
               )}
             </div>
@@ -505,10 +636,10 @@ function WorkHubKpisInner() {
                         Nguồn &amp; Chiều đánh giá
                       </th>
                       <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-teal-100 text-center">
-                        Mục tiêu &amp; Trọng số
+                        Chỉ tiêu &amp; Tỷ trọng kỳ
                       </th>
                       <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-[#5EEAD4] text-center">
-                        Tử / Mẫu &amp; Kết quả thực tế
+                        Kết quả thực tế
                       </th>
                       <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-[#5EEAD4] text-center">
                         Đánh giá ngưỡng
@@ -522,18 +653,21 @@ function WorkHubKpisInner() {
                     {evaluations.map((ev) => {
                       const bMeta = BAND_META[ev.outcomeBand] || BAND_META.INSUFFICIENT_DATA
                       return (
-                        <tr key={ev.kpiId} className="hover:bg-[#F8FAFC] align-middle">
-                          <td className="py-3 px-3 min-w-[230px]">
+                        <tr key={ev.kpiId} className="hover:bg-[#F8FAFC] transition-colors align-middle">
+                          <td className="py-3 px-3 min-w-[260px]">
                             <div className="font-bold text-[#003B3A] flex items-center gap-1.5">
-                              {ev.kpiCode} • {ev.kpiName}
+                              <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#F0FDFA] text-[#00736E] border border-teal-200 text-[10px] font-semibold">
+                                {ev.kpiCode}
+                              </span>
+                              <span>{ev.kpiName}</span>
                               {ev.status === "CONFIRMED" && (
                                 <span title="Đã chốt phiên bản">
-                                  <Lock className="w-3 h-3 text-[#059669]" />
+                                  <Lock className="w-3 h-3 text-[#059669] shrink-0" />
                                 </span>
                               )}
                             </div>
                             <div className="text-[11px] text-slate-500 mt-0.5">
-                              Phiên bản công thức v{ev.kpiVersion} • {ev.purpose}
+                              {ev.raciNote || ev.purpose}
                             </div>
                           </td>
                           <td className="py-3 px-3 whitespace-nowrap">
@@ -544,7 +678,7 @@ function WorkHubKpisInner() {
                                   : "bg-amber-50 text-[#D97706] border-amber-200"
                               }`}
                             >
-                              {ev.dataSourceType === "AUTO" ? "Tự động từ nguồn" : "Số liệu nhập tay"}
+                              {ev.dataSourceType === "AUTO" ? "Tự động từ nguồn" : "Nhập tay có minh chứng"}
                             </span>
                             <div className="text-[11px] text-slate-500 mt-1">
                               {DIRECTION_VI[ev.direction] || ev.direction}
@@ -552,15 +686,15 @@ function WorkHubKpisInner() {
                           </td>
                           <td className="py-3 px-3 text-center whitespace-nowrap">
                             <div className="font-semibold text-slate-800">
-                              {ev.direction === "WITHIN_RANGE"
-                                ? `[${ev.formulaConfig.rangeMin ?? ev.passThreshold} – ${
-                                    ev.formulaConfig.rangeMax ?? ev.warningThreshold
-                                  }] ${ev.unit}`
-                                : `${ev.targetValue}${ev.unit === "%" ? "%" : ` ${ev.unit}`}`}
+                              {ev.direction === "LOWER_IS_BETTER" ? "≤ " : ""}
+                              {ev.unit === "follower"
+                                ? ev.targetValue.toLocaleString("vi-VN")
+                                : ev.targetValue}
+                              {ev.unit === "%" ? "%" : ` ${ev.unit}`}
                             </div>
                             <div className="text-[11px] text-slate-500">
                               {ev.weight
-                                ? `Trọng số: ${ev.weight}% (Trần ${ev.capScorePercent}%)`
+                                ? `Tỷ trọng: ${ev.weight}% (Trần ${ev.capScorePercent}%)`
                                 : "Theo dõi độc lập"}
                             </div>
                           </td>
@@ -588,9 +722,9 @@ function WorkHubKpisInner() {
                             <button
                               type="button"
                               onClick={() => setInspectItem(ev)}
-                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F8FAFC] text-[#003B3A] border border-[#E2E8F0]"
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F8FAFC] text-[#003B3A] border border-[#E2E8F0] hover:border-[#00A19A]"
                             >
-                              Công thức &amp; Nguồn
+                              Công thức &amp; RACI
                             </button>
 
                             {ev.dataSourceType === "MANUAL" && ev.status !== "CONFIRMED" && (
@@ -636,62 +770,136 @@ function WorkHubKpisInner() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="border-l-4 border-[#003B3A] pl-3">
               <h2 className="text-sm font-bold text-[#003B3A]">
-                Thiết lập bộ chỉ số KPI Ban KT&amp;ĐBCL (Có quản lý phiên bản)
+                Thiết lập bộ chỉ số KPI theo từng vị trí – Ban KT&amp;ĐBCL (Năm học 2026–2027)
               </h2>
               <p className="text-xs text-slate-500">
-                Mọi điều chỉnh mục tiêu, công thức hoặc trọng số sẽ tăng số phiên bản để giữ nguyên kết quả các kỳ đã chốt
+                Mọi điều chỉnh mục tiêu, công thức hoặc tỷ trọng sẽ tạo phiên bản mới để giữ nguyên kết quả các kỳ đã chốt
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setEditingKpi(null)
-                setKpiCode("")
-                setKpiName("")
-                setKpiPurpose("")
-                setShowKpiModal(true)
-              }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#003B3A] text-white"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Thêm chỉ số KPI tùy chỉnh
-            </button>
-          </div>
-
-          <div className="space-y-2">
-            <span className="text-[11px] font-semibold text-slate-500">
-              Khởi tạo nhanh từ 5 mẫu chỉ số chuẩn của Ban KT&amp;ĐBCL:
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {KPI_PRESET_TEMPLATES.map((tpl) => (
+            <div className="flex flex-wrap items-center gap-2">
+              {definitions.length < 61 && (
                 <button
-                  key={tpl.kpiCode}
                   type="button"
-                  onClick={() => applyPreset(tpl)}
-                  className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#F0FDFA] text-[#00736E] border border-teal-200 hover:bg-teal-100"
+                  disabled={seeding}
+                  onClick={handleSeedOfficialCatalog}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#F0FDFA] text-[#00736E] border border-teal-200 hover:bg-teal-100 disabled:opacity-50"
                 >
-                  + {tpl.name}
+                  <Database className="w-3.5 h-3.5" />
+                  {seeding ? "Đang đồng bộ..." : "Đồng bộ bộ 61 KPI chuẩn 2026–2027"}
                 </button>
-              ))}
+              )}
+              <button
+                type="button"
+                onClick={openCreateKpi}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#003B3A] text-white"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Thêm chỉ số KPI tùy chỉnh
+              </button>
             </div>
           </div>
 
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
+          {/* Bộ lọc theo Vị trí công việc */}
+          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setDefPositionFilter("ALL")}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors tabular-nums ${
+                defPositionFilter === "ALL"
+                  ? "bg-[#003B3A] text-white"
+                  : "bg-[#F8FAFC] text-slate-700 border border-[#E2E8F0] hover:border-[#00A19A]"
+              }`}
+            >
+              Tất cả ({definitions.length})
+            </button>
+            {positions.map((pos) => {
+              const count = definitions.filter((d) => d.positionKey === pos.positionKey).length
+              const active = defPositionFilter === pos.positionKey
+              return (
+                <button
+                  key={pos.positionKey}
+                  type="button"
+                  onClick={() => setDefPositionFilter(pos.positionKey)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors tabular-nums ${
+                    active
+                      ? "bg-[#003B3A] text-white"
+                      : "bg-[#F8FAFC] text-slate-700 border border-[#E2E8F0] hover:border-[#00A19A]"
+                  }`}
+                >
+                  {pos.shortLabel} ({count})
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Dải thông tin chuẩn vị trí đang chọn */}
+          {selectedPositionMeta && selectedPositionWeightTotals && (
+            <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs tabular-nums">
+              <div className="space-y-0.5">
+                <div className="font-bold text-[#003B3A]">
+                  {selectedPositionMeta.positionLabel}{" "}
+                  <span className="font-normal text-slate-500">
+                    • Nhóm ngạch: {selectedPositionMeta.gradeGroup}
+                  </span>
+                </div>
+                <div className="text-[11px] text-slate-600">
+                  Người đánh giá: {selectedPositionMeta.evaluatorNote}
+                </div>
+              </div>
+              {selectedPositionMeta.targetScope === "INDIVIDUAL" ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      ["Đợt 1", selectedPositionWeightTotals.dot1],
+                      ["Đợt 2", selectedPositionWeightTotals.dot2],
+                      ["Đợt Hè", selectedPositionWeightTotals.dotHe],
+                    ] as const
+                  ).map(([lbl, total]) => (
+                    <span
+                      key={lbl}
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                        Math.abs(total - 100) <= 0.1
+                          ? "bg-emerald-50 text-[#059669] border-emerald-200"
+                          : "bg-amber-50 text-[#D97706] border-amber-200"
+                      }`}
+                    >
+                      {Math.abs(total - 100) <= 0.1 && <CheckCircle2 className="w-3 h-3" />}
+                      {lbl}: {total}%
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-[11px] text-slate-600">
+                  Tổng trọng số hệ thống (BSC):{" "}
+                  <strong className="text-[#003B3A]">25%</strong> (13 chỉ số giao cho Ban KT&amp;ĐBCL)
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Bảng danh mục chỉ số KPI */}
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-[#003B3A] border-b border-[#003B3A]">
                     <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-white">
-                      Mã &amp; Tên KPI
+                      Mã &amp; Tên chỉ số KPI
                     </th>
                     <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-teal-100">
-                      Phạm vi áp dụng
+                      Vị trí áp dụng
                     </th>
                     <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-teal-100">
-                      Công thức &amp; Chiều đánh giá
+                      Công thức &amp; Chiều
                     </th>
                     <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-[#5EEAD4] text-center">
-                      Mục tiêu / Ngưỡng Đạt
+                      Đợt 1 (01/09–31/01)
+                    </th>
+                    <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-[#5EEAD4] text-center">
+                      Đợt 2 (01/02–31/05)
+                    </th>
+                    <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-[#5EEAD4] text-center">
+                      Đợt Hè (01/06–31/08)
                     </th>
                     <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-teal-100 text-center">
                       Phiên bản
@@ -702,55 +910,92 @@ function WorkHubKpisInner() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
-                  {definitions.length === 0 ? (
+                  {filteredDefinitions.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-8 px-4 text-center text-slate-500">
-                        Chưa có chỉ số KPI nào được khai báo. Nhấn vào một mẫu gợi ý phía trên để khởi tạo nhanh.
+                      <td colSpan={8} className="py-8 px-4 text-center text-slate-500">
+                        Chưa có chỉ số KPI nào được khai báo cho vị trí này. Nhấn &quot;Đồng bộ bộ 61 KPI chuẩn 2026–2027&quot; hoặc thêm chỉ số mới.
                       </td>
                     </tr>
                   ) : (
-                    definitions.map((def) => (
-                      <tr key={def.id} className="hover:bg-[#F8FAFC] align-middle">
-                        <td className="py-3 px-3">
-                          <div className="font-bold text-[#003B3A]">
-                            {def.kpiCode} • {def.name}
-                          </div>
-                          <div className="text-[11px] text-slate-500">{def.purpose}</div>
-                        </td>
-                        <td className="py-3 px-3 whitespace-nowrap">
-                          {def.targetScope === "INDIVIDUAL"
-                            ? "Cá nhân thành viên"
-                            : "Nhóm chuyên môn / Toàn Ban"}
-                        </td>
-                        <td className="py-3 px-3">
-                          <div className="font-semibold text-slate-700">{def.formulaType}</div>
-                          <div className="text-[11px] text-slate-500">{DIRECTION_VI[def.direction]}</div>
-                        </td>
-                        <td className="py-3 px-3 text-center whitespace-nowrap">
-                          <span className="font-bold text-[#00736E]">
-                            {def.targetValue} {def.unit}
-                          </span>{" "}
-                          (Đạt: {def.passThreshold})
-                          {def.weight !== null && (
-                            <div className="text-[11px] text-slate-500">Trọng số: {def.weight}%</div>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 text-center">
-                          <span className="px-2 py-0.5 rounded-md bg-slate-100 font-semibold">
-                            v{def.currentVersion}
-                          </span>
-                        </td>
-                        <td className="py-3 px-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => openEditKpi(def)}
-                            className="px-3 py-1 rounded-lg text-[11px] font-semibold bg-[#F8FAFC] border border-[#E2E8F0] text-[#003B3A]"
-                          >
-                            Điều chỉnh (Tạo v{def.currentVersion + 1})
-                          </button>
-                        </td>
-                      </tr>
-                    ))
+                    filteredDefinitions.map((def) => {
+                      const d1 = formatSlot(def.periodTargets?.dot1, def.unit)
+                      const d2 = formatSlot(def.periodTargets?.dot2, def.unit)
+                      const dHe = formatSlot(def.periodTargets?.dotHe, def.unit)
+                      return (
+                        <tr key={def.id} className="hover:bg-[#F8FAFC] transition-colors align-middle">
+                          <td className="py-3 px-3 min-w-[260px]">
+                            <div className="font-bold text-[#003B3A] flex items-center gap-1.5">
+                              <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#F0FDFA] text-[#00736E] border border-teal-200 text-[10px] font-semibold">
+                                {def.kpiCode}
+                              </span>
+                              <span>{def.name}</span>
+                            </div>
+                            <div className="text-[11px] text-slate-500 mt-0.5">{def.purpose}</div>
+                            {def.raciNote && (
+                              <div className="text-[10px] text-[#00736E] mt-0.5">{def.raciNote}</div>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 whitespace-nowrap">
+                            <span className="inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-[#003B3A] border border-slate-200">
+                              {def.positionLabel ||
+                                (def.targetScope === "INDIVIDUAL"
+                                  ? "Cá nhân thành viên"
+                                  : "Toàn Ban")}
+                            </span>
+                            {def.gradeGroup && (
+                              <div className="text-[10px] text-slate-500 mt-0.5">
+                                {def.gradeGroup}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 whitespace-nowrap">
+                            <div className="font-semibold text-slate-700 text-[11px]">
+                              {FORMULA_VI[def.formulaType] || def.formulaType}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {DIRECTION_VI[def.direction] || def.direction}
+                            </div>
+                          </td>
+                          <td className="py-3 px-3 text-center whitespace-nowrap">
+                            <div className="font-bold text-[#003B3A]">{d1.targetText}</div>
+                            {d1.weightText && (
+                              <div className="text-[10px] text-slate-500">{d1.weightText}</div>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 text-center whitespace-nowrap">
+                            <div className="font-bold text-[#003B3A]">{d2.targetText}</div>
+                            {d2.weightText && (
+                              <div className="text-[10px] text-slate-500">{d2.weightText}</div>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 text-center whitespace-nowrap">
+                            <div className="font-bold text-[#003B3A]">{dHe.targetText}</div>
+                            {dHe.weightText && (
+                              <div className="text-[10px] text-slate-500">{dHe.weightText}</div>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 text-center whitespace-nowrap">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 font-semibold">
+                              v{def.currentVersion}
+                            </span>
+                            {def.capScorePercent > 100 && (
+                              <div className="text-[10px] text-[#059669] mt-0.5">
+                                Trần {def.capScorePercent}%
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => openEditKpi(def)}
+                              className="px-3 py-1 rounded-lg text-[11px] font-semibold bg-[#F8FAFC] border border-[#E2E8F0] text-[#003B3A] hover:border-[#00A19A]"
+                            >
+                              Điều chỉnh (v{def.currentVersion + 1})
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })
                   )}
                 </tbody>
               </table>
@@ -765,7 +1010,7 @@ function WorkHubKpisInner() {
           <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl max-w-lg w-full p-5 space-y-3 text-xs tabular-nums">
             <div className="flex items-center justify-between pb-2 border-b border-[#F1F5F9]">
               <h3 className="text-sm font-bold text-[#003B3A]">
-                Chi tiết công thức &amp; nguồn tính: {inspectItem.kpiCode} (v{inspectItem.kpiVersion})
+                Chi tiết công thức &amp; RACI: {inspectItem.kpiCode} (v{inspectItem.kpiVersion})
               </h3>
               <button
                 type="button"
@@ -778,29 +1023,41 @@ function WorkHubKpisInner() {
 
             <div className="rounded-xl bg-[#F0FDFA] border border-teal-200 p-3.5 space-y-1.5">
               <div>
-                <strong>Tử số:</strong> {inspectItem.formulaConfig.numeratorDescription} (Giá trị:{" "}
-                <strong>{inspectItem.numeratorValue ?? "Chưa có"}</strong>)
+                <strong>Tên chỉ số:</strong> {inspectItem.kpiName}
               </div>
               <div>
-                <strong>Mẫu số:</strong> {inspectItem.formulaConfig.denominatorDescription} (Giá trị:{" "}
-                <strong>{inspectItem.denominatorValue ?? "Không áp dụng"}</strong>)
+                <strong>Công thức đo &amp; điều kiện tính:</strong> {inspectItem.purpose}
               </div>
+              {inspectItem.positionLabel && (
+                <div>
+                  <strong>Vị trí áp dụng:</strong> {inspectItem.positionLabel}
+                  {inspectItem.gradeGroup ? ` (${inspectItem.gradeGroup})` : ""}
+                </div>
+              )}
+              {inspectItem.evaluatorNote && (
+                <div>
+                  <strong>Người đánh giá:</strong> {inspectItem.evaluatorNote}
+                </div>
+              )}
+              {inspectItem.raciNote && (
+                <div>
+                  <strong>Căn cứ RACI &amp; nguồn minh chứng:</strong> {inspectItem.raciNote}
+                </div>
+              )}
               <div>
                 <strong>Chiều đánh giá:</strong> {DIRECTION_VI[inspectItem.direction]} • Ngưỡng Đạt:{" "}
-                {inspectItem.passThreshold} • Ngưỡng Cảnh báo: {inspectItem.warningThreshold}
-              </div>
-              <div>
-                <strong>Số bản ghi nguồn cấu thành:</strong> {inspectItem.sourceRecordIds.length} bản ghi
+                {inspectItem.passThreshold} • Ngưỡng Cảnh báo: {inspectItem.warningThreshold} • Trần điểm:{" "}
+                {inspectItem.capScorePercent}%
               </div>
               {inspectItem.manualEvidenceNote && (
                 <div>
-                  <strong>Minh chứng nhập tay:</strong> {inspectItem.manualEvidenceNote}
+                  <strong>Minh chứng đã nhập:</strong> {inspectItem.manualEvidenceNote}
                 </div>
               )}
             </div>
 
             <p className="text-[11px] text-slate-500">
-              Quy tắc hệ thống: Không suy diễn chất lượng nhân sự chỉ từ số lượng đầu việc; khi mẫu số bằng 0 hoặc thiếu dữ liệu nhập tay, hệ thống hiển thị &quot;Chưa đủ dữ liệu&quot;.
+              Quy tắc hệ thống: Không suy diễn chất lượng nhân sự chỉ từ số lượng đầu việc; khi mẫu số bằng 0 hoặc thiếu dữ liệu đối soát, hệ thống hiển thị &quot;Chưa đủ dữ liệu&quot;.
             </p>
           </div>
         </div>
@@ -821,6 +1078,10 @@ function WorkHubKpisInner() {
               >
                 <X className="w-4 h-4" />
               </button>
+            </div>
+
+            <div className="text-[11px] text-slate-600 bg-[#F8FAFC] p-2.5 rounded-xl border border-[#E2E8F0]">
+              {manualInputItem.kpiName}
             </div>
 
             <div>
@@ -844,7 +1105,7 @@ function WorkHubKpisInner() {
                 rows={3}
                 value={manualEvidence}
                 onChange={(e) => setManualEvidence(e.target.value)}
-                placeholder="Ghi rõ biên bản, báo cáo hoặc đường dẫn minh chứng..."
+                placeholder="Ghi rõ biên bản, bảng kiểm RACI, báo cáo SSM hoặc đường dẫn minh chứng..."
                 className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2"
               />
             </div>
@@ -872,7 +1133,7 @@ function WorkHubKpisInner() {
       {/* Modal Thiết lập / Cập nhật Phiên bản Chỉ số KPI */}
       {showKpiModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl max-w-xl w-full p-5 space-y-4 text-xs my-8">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl max-w-2xl w-full p-5 space-y-4 text-xs my-8">
             <div className="flex items-center justify-between pb-3 border-b border-[#F1F5F9]">
               <h3 className="text-base font-bold text-[#003B3A]">
                 {editingKpi
@@ -898,7 +1159,7 @@ function WorkHubKpisInner() {
                     disabled={Boolean(editingKpi)}
                     value={kpiCode}
                     onChange={(e) => setKpiCode(e.target.value)}
-                    placeholder="VD: KPI-QA-OTR"
+                    placeholder="VD: KPI-KTPT-09"
                     className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2"
                   />
                 </div>
@@ -915,9 +1176,11 @@ function WorkHubKpisInner() {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Mục đích đánh giá *</label>
-                <input
-                  type="text"
+                <label className="block font-semibold text-slate-700 mb-1">
+                  Công thức đo &amp; Điều kiện tính *
+                </label>
+                <textarea
+                  rows={2}
                   required
                   value={kpiPurpose}
                   onChange={(e) => setKpiPurpose(e.target.value)}
@@ -927,15 +1190,37 @@ function WorkHubKpisInner() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Đối tượng áp dụng</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Vị trí áp dụng</label>
                   <select
-                    value={kpiScope}
-                    onChange={(e) => setKpiScope(e.target.value as WorkHubKpiTargetScope)}
+                    value={kpiPositionKey}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setKpiPositionKey(val)
+                      const meta = positions.find((p) => p.positionKey === val)
+                      if (meta) {
+                        setKpiScope(meta.targetScope)
+                        setKpiGradeGroup(meta.gradeGroup)
+                        if (!kpiEvaluatorNote) setKpiEvaluatorNote(meta.evaluatorNote)
+                      }
+                    }}
                     className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2"
                   >
-                    <option value="INDIVIDUAL">Cá nhân thành viên</option>
-                    <option value="DEPARTMENT">Nhóm chuyên môn / Toàn Ban</option>
+                    {positions.map((pos) => (
+                      <option key={pos.positionKey} value={pos.positionKey}>
+                        {pos.positionLabel}
+                      </option>
+                    ))}
                   </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Nhóm ngạch</label>
+                  <input
+                    type="text"
+                    value={kpiGradeGroup}
+                    onChange={(e) => setKpiGradeGroup(e.target.value)}
+                    placeholder="SKL04.3 trở xuống"
+                    className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2"
+                  />
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Công thức nguồn</label>
@@ -944,29 +1229,120 @@ function WorkHubKpisInner() {
                     onChange={(e) => setKpiFormula(e.target.value as WorkHubKpiFormulaType)}
                     className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2"
                   >
-                    <option value="ON_TIME_TASK_RATE">Tỷ lệ công việc đúng hạn</option>
-                    <option value="ACCEPTED_TASK_RATE">Tỷ lệ công việc được nghiệm thu</option>
-                    <option value="ON_TIME_REPORT_RATE">Tỷ lệ báo cáo tuần gửi đầy đủ</option>
-                    <option value="DELIVERABLE_PASS_RATE">Tỷ lệ sản phẩm đạt tiêu chí</option>
-                    <option value="CONFIRMED_OUTPUT_COUNT">Số lượng sản phẩm đã xác nhận</option>
-                    <option value="MANUAL_METRIC">Chỉ số nhập tay có minh chứng</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Chiều đánh giá</label>
-                  <select
-                    value={kpiDirection}
-                    onChange={(e) => setKpiDirection(e.target.value as WorkHubKpiDirection)}
-                    className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2"
-                  >
-                    <option value="HIGHER_IS_BETTER">Càng cao càng tốt</option>
-                    <option value="LOWER_IS_BETTER">Càng thấp càng tốt</option>
-                    <option value="WITHIN_RANGE">Đạt trong khoảng [Min – Max]</option>
+                    <option value="MANUAL_METRIC">Đối soát minh chứng / Nhập tay</option>
+                    <option value="ON_TIME_TASK_RATE">Tự động • Tỷ lệ CV đúng hạn</option>
+                    <option value="ACCEPTED_TASK_RATE">Tự động • Tỷ lệ CV nghiệm thu</option>
+                    <option value="ON_TIME_REPORT_RATE">Tự động • Tỷ lệ báo cáo tuần</option>
+                    <option value="DELIVERABLE_PASS_RATE">Tự động • Tỷ lệ sản phẩm đạt</option>
+                    <option value="CONFIRMED_OUTPUT_COUNT">Tự động • Đếm sản phẩm</option>
                   </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Người đánh giá</label>
+                  <input
+                    type="text"
+                    value={kpiEvaluatorNote}
+                    onChange={(e) => setKpiEvaluatorNote(e.target.value)}
+                    placeholder="Cấp 1: ... | Cấp 2: Giám đốc Ban KT&ĐBCL"
+                    className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    Căn cứ RACI &amp; Minh chứng
+                  </label>
+                  <input
+                    type="text"
+                    value={kpiRaciNote}
+                    onChange={(e) => setKpiRaciNote(e.target.value)}
+                    placeholder="RACI 4.1..."
+                    className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2"
+                  />
+                </div>
+              </div>
+
+              {/* Chỉ tiêu & tỷ trọng từng đợt */}
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 space-y-2">
+                <div className="font-semibold text-[#003B3A]">
+                  Chỉ tiêu &amp; Tỷ trọng theo Đợt (để trống nếu không áp dụng —)
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-semibold text-slate-600">
+                      Đợt 1 (01/09–31/01)
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="number"
+                        step="0.1"
+                        placeholder="Chỉ tiêu"
+                        value={dot1Target}
+                        onChange={(e) => setDot1Target(e.target.value)}
+                        className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5"
+                      />
+                      <input
+                        type="number"
+                        step="0.5"
+                        placeholder="Tỷ trọng %"
+                        value={dot1Weight}
+                        onChange={(e) => setDot1Weight(e.target.value)}
+                        className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-semibold text-slate-600">
+                      Đợt 2 (01/02–31/05)
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="number"
+                        step="0.1"
+                        placeholder="Chỉ tiêu"
+                        value={dot2Target}
+                        onChange={(e) => setDot2Target(e.target.value)}
+                        className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5"
+                      />
+                      <input
+                        type="number"
+                        step="0.5"
+                        placeholder="Tỷ trọng %"
+                        value={dot2Weight}
+                        onChange={(e) => setDot2Weight(e.target.value)}
+                        className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="text-[11px] font-semibold text-slate-600">
+                      Đợt Hè (01/06–31/08)
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <input
+                        type="number"
+                        step="0.1"
+                        placeholder="Chỉ tiêu"
+                        value={dotHeTarget}
+                        onChange={(e) => setDotHeTarget(e.target.value)}
+                        className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5"
+                      />
+                      <input
+                        type="number"
+                        step="0.5"
+                        placeholder="Tỷ trọng %"
+                        value={dotHeWeight}
+                        onChange={(e) => setDotHeWeight(e.target.value)}
+                        className="rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Đơn vị đo</label>
                   <input
@@ -977,7 +1353,19 @@ function WorkHubKpisInner() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Mục tiêu</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Chiều đánh giá</label>
+                  <select
+                    value={kpiDirection}
+                    onChange={(e) => setKpiDirection(e.target.value as WorkHubKpiDirection)}
+                    className="w-full rounded-xl border border-[#E2E8F0] px-2.5 py-2"
+                  >
+                    <option value="HIGHER_IS_BETTER">Tăng</option>
+                    <option value="LOWER_IS_BETTER">Giảm</option>
+                    <option value="WITHIN_RANGE">Trong khoảng</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Mục tiêu chuẩn</label>
                   <input
                     type="number"
                     step="0.1"
@@ -987,68 +1375,7 @@ function WorkHubKpisInner() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Ngưỡng Đạt</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={kpiPass}
-                    onChange={(e) => setKpiPass(Number(e.target.value))}
-                    className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Ngưỡng Cảnh báo</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={kpiWarn}
-                    onChange={(e) => setKpiWarn(Number(e.target.value))}
-                    className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2"
-                  />
-                </div>
-              </div>
-
-              {kpiDirection === "WITHIN_RANGE" && (
-                <div className="grid grid-cols-2 gap-3 bg-[#F8FAFC] p-3 rounded-xl border border-[#E2E8F0]">
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Giá trị Min đạt chuẩn</label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={kpiRangeMin}
-                      onChange={(e) => setKpiRangeMin(e.target.value)}
-                      className="w-full rounded-xl border border-[#E2E8F0] px-3 py-1.5"
-                    />
-                  </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Giá trị Max đạt chuẩn</label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      value={kpiRangeMax}
-                      onChange={(e) => setKpiRangeMax(e.target.value)}
-                      className="w-full rounded-xl border border-[#E2E8F0] px-3 py-1.5"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">
-                    Trọng số % (để trống nếu độc lập)
-                  </label>
-                  <input
-                    type="number"
-                    step="1"
-                    value={kpiWeight}
-                    onChange={(e) => setKpiWeight(e.target.value)}
-                    placeholder="VD: 30"
-                    className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Mức trần điểm (%)</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Trần điểm (%)</label>
                   <input
                     type="number"
                     value={kpiCap}
@@ -1057,12 +1384,11 @@ function WorkHubKpisInner() {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Hiệu lực từ ngày</label>
-                  <input
-                    type="date"
+                  <label className="block font-semibold text-slate-700 mb-1">Hiệu lực từ</label>
+                  <DateInput
                     value={kpiEffectiveFrom}
                     onChange={(e) => setKpiEffectiveFrom(e.target.value)}
-                    className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2"
+                    className="w-full rounded-xl border border-[#E2E8F0] px-2.5 py-2"
                   />
                 </div>
               </div>

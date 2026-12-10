@@ -1,11 +1,14 @@
 "use client"
 import { getDefaultAcademicYearClient } from "@/lib/academicYear"
-import { useState, useRef, useEffect } from "react"
-import { Upload, Users, BookOpen, Download, Calendar, Building2, GraduationCap, Layers, Trash2, Edit, X, Save, CheckSquare, Plus, ArrowRightLeft, Copy, ClipboardCheck, Loader2, AlertCircle, CheckCircle2, ChevronDown, RefreshCw } from "lucide-react"
+import { useState, useRef, useEffect, useMemo } from "react"
+import { Upload, Users, BookOpen, Download, Calendar, Building2, GraduationCap, Layers, Trash2, Edit, X, Save, CheckSquare, Plus, ArrowRightLeft, Copy, ClipboardCheck, Loader2, AlertCircle, CheckCircle2, ChevronDown, RefreshCw, UserCheck, Settings2 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import * as xlsx from "xlsx"
 import { importClassesAction, deleteClasses, updateClass, createClassAction, previewClassTransferAction, transferClassesAction, previewStudentCopyAction, copyStudentsAction, previewTeachingAssignmentCopyAction, copyTeachingAssignmentsAction, getClassesByYearAndCampusAction, getStudentsByClassAction, copyStudentsToTargetClassAction } from "./actions"
+import { BulkDemographicsModal } from "./BulkDemographicsModal"
+import { ClassSubjectConfigModal } from "./ClassSubjectConfigModal"
+import { EmptyState } from "@/components/ui/EmptyState"
 
 const K12_LEVELS = [
   { value: "", label: "Tất cả" },
@@ -143,15 +146,20 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
   const router = useRouter()
   const [activeTab, setActiveTab] = useState("k12")
   const [classes, setClasses] = useState(initialClasses)
-  const [selectedYearId, setSelectedYearId] = useState<string>(() => getDefaultAcademicYearClient(academicYears)?.id || "")
-  const [selectedCampus, setSelectedCampus] = useState(defaultCampusId || "")
+  const [selectedYearId, setSelectedYearId] = useState<string>("")
+  const [selectedCampus, setSelectedCampus] = useState("")
   const [selectedLevel, setSelectedLevel] = useState("")
   const [selectedGrade, setSelectedGrade] = useState("")
   const [selectedEduSystem, setSelectedEduSystem] = useState("")
+  const hasSelectedFilter = Boolean(
+    selectedYearId || selectedCampus || selectedLevel || selectedGrade || selectedEduSystem
+  )
+  const [showBulkDemographics, setShowBulkDemographics] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [editModal, setEditModal] = useState<any>(null)
   const [createModal, setCreateModal] = useState<any>(null)
+  const [subjectConfigModal, setSubjectConfigModal] = useState<{ id: string; className: string } | null>(null)
   const [deleting, setDeleting] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [classPage, setClassPage] = useState(1)
@@ -234,16 +242,16 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
   const allEduSystems = selectedYear?.educationSystems || [];
   
   // Filter systems for Preschool/Mầm non (starts with MN or name contains "mầm non")
-  const mnEduSystems = allEduSystems.filter((es: any) => 
+  const mnEduSystems = useMemo(() => allEduSystems.filter((es: any) => 
     (es.code || "").toUpperCase().startsWith("MN") || 
     (es.name || "").toLowerCase().includes("mầm non")
-  );
+  ), [allEduSystems]);
   
   // Filter systems for K-12 (Phổ thông)
-  const baseEduSystems = allEduSystems.filter((es: any) => 
+  const baseEduSystems = useMemo(() => allEduSystems.filter((es: any) => 
     !(es.code || "").toUpperCase().startsWith("MN") && 
     !(es.name || "").toLowerCase().includes("mầm non")
-  );
+  ), [allEduSystems]);
   
   const eduSystems = activeTab === "mam-non" ? mnEduSystems : baseEduSystems;
 
@@ -265,34 +273,38 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
   useEffect(() => { setClasses(initialClasses); setSelectedIds([]) }, [initialClasses])
   useEffect(() => { setClassPage(1) }, [selectedYearId, selectedCampus, selectedLevel, selectedGrade, selectedEduSystem, activeTab])
 
-  let filteredClasses = classes.filter((c: any) => c.academicYearId === selectedYearId)
-  const mnLevelsLowerCase = ["nhà trẻ", "mẫu giáo bé", "mẫu giáo nhỡ", "mẫu giáo lớn", "mầm non"];
-  if (activeTab === "mam-non") {
-    filteredClasses = filteredClasses.filter((c: any) => c.level && mnLevelsLowerCase.includes(c.level.toLowerCase()));
-  } else {
-    filteredClasses = filteredClasses.filter((c: any) => !c.level || !mnLevelsLowerCase.includes(c.level.toLowerCase()));
-  }
-  if (selectedCampus) filteredClasses = filteredClasses.filter((c: any) => c.campusId === selectedCampus)
-  if (selectedLevel) filteredClasses = filteredClasses.filter((c: any) => c.level === selectedLevel)
-  if (selectedGrade) {
+  const filteredClasses = useMemo(() => {
+    if (!hasSelectedFilter) return []
+    let list = selectedYearId ? classes.filter((c: any) => c.academicYearId === selectedYearId) : classes
+    const mnLevelsLowerCase = ["nhà trẻ", "mẫu giáo bé", "mẫu giáo nhỡ", "mẫu giáo lớn", "mầm non"];
     if (activeTab === "mam-non") {
-      if (selectedGrade === "Nhà trẻ") {
-        const babyGrades = ["12 đến 18 tháng", "18 đến 24 tháng", "24 đến 36 tháng", "12 đến 24 tháng", "18 đến 36 tháng", "12 đến 36 tháng", "nhà trẻ"];
-        filteredClasses = filteredClasses.filter((c: any) => c.grade && babyGrades.includes(c.grade.toLowerCase()));
-      } else if (selectedGrade === "Mẫu giáo bé") {
-        filteredClasses = filteredClasses.filter((c: any) => c.grade === "3 đến 4 tuổi" || c.grade === "Mẫu giáo bé");
-      } else if (selectedGrade === "Mẫu giáo nhỡ") {
-        filteredClasses = filteredClasses.filter((c: any) => c.grade === "4 đến 5 tuổi" || c.grade === "Mẫu giáo nhỡ");
-      } else if (selectedGrade === "Mẫu giáo lớn") {
-        filteredClasses = filteredClasses.filter((c: any) => c.grade === "5 đến 6 tuổi" || c.grade === "Mẫu giáo lớn");
-      } else {
-        filteredClasses = filteredClasses.filter((c: any) => c.grade === selectedGrade);
-      }
+      list = list.filter((c: any) => c.level && mnLevelsLowerCase.includes(c.level.toLowerCase()));
     } else {
-      filteredClasses = filteredClasses.filter((c: any) => c.grade === selectedGrade);
+      list = list.filter((c: any) => !c.level || !mnLevelsLowerCase.includes(c.level.toLowerCase()));
     }
-  }
-  if (selectedEduSystem) filteredClasses = filteredClasses.filter((c: any) => c.educationSystem === selectedEduSystem)
+    if (selectedCampus) list = list.filter((c: any) => c.campusId === selectedCampus)
+    if (selectedLevel) list = list.filter((c: any) => c.level === selectedLevel)
+    if (selectedGrade) {
+      if (activeTab === "mam-non") {
+        if (selectedGrade === "Nhà trẻ") {
+          const babyGrades = ["12 đến 18 tháng", "18 đến 24 tháng", "24 đến 36 tháng", "12 đến 24 tháng", "18 đến 36 tháng", "12 đến 36 tháng", "nhà trẻ"];
+          list = list.filter((c: any) => c.grade && babyGrades.includes(c.grade.toLowerCase()));
+        } else if (selectedGrade === "Mẫu giáo bé") {
+          list = list.filter((c: any) => c.grade === "3 đến 4 tuổi" || c.grade === "Mẫu giáo bé");
+        } else if (selectedGrade === "Mẫu giáo nhỡ") {
+          list = list.filter((c: any) => c.grade === "4 đến 5 tuổi" || c.grade === "Mẫu giáo nhỡ");
+        } else if (selectedGrade === "Mẫu giáo lớn") {
+          list = list.filter((c: any) => c.grade === "5 đến 6 tuổi" || c.grade === "Mẫu giáo lớn");
+        } else {
+          list = list.filter((c: any) => c.grade === selectedGrade);
+        }
+      } else {
+        list = list.filter((c: any) => c.grade === selectedGrade);
+      }
+    }
+    if (selectedEduSystem) list = list.filter((c: any) => c.educationSystem === selectedEduSystem)
+    return list
+  }, [classes, selectedYearId, activeTab, selectedCampus, selectedLevel, selectedGrade, selectedEduSystem])
 
   const handleDownloadTemplate = () => {
     const k12Data = [
@@ -572,7 +584,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
           <label className="font-semibold text-slate-700 text-sm">Năm học:</label>
           <select value={selectedYearId} onChange={e => { setSelectedYearId(e.target.value); setSelectedEduSystem("") }}
             className="border rounded-lg p-2 text-sm min-w-[160px] outline-none focus:ring-2 focus:ring-blue-300">
-            {academicYears.length === 0 && <option value="">Chưa có</option>}
+            <option value="">-- Chọn năm học --</option>
             {academicYears.filter((y: any) => !y.isOff).map((y: any) => <option key={y.id} value={y.id}>{y.name}</option>)}
           </select>
         </div>
@@ -580,7 +592,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
           <Building2 className="w-5 h-5 text-[#48BFE3]" />
           <label className="font-semibold text-slate-700 text-sm">Cơ sở:</label>
           <select value={selectedCampus} onChange={e => setSelectedCampus(e.target.value)}
-            className="border rounded-lg p-2 text-sm min-w-[160px] outline-none focus:ring-2 focus:ring-indigo-300">
+            className="border rounded-lg p-2 text-sm min-w-[160px] outline-none focus:ring-2 focus:ring-teal-300">
             <option value="">Tất cả cơ sở</option>
             {campuses.map((cp: any) => <option key={cp.id} value={cp.id}>{cp.campusName}</option>)}
           </select>
@@ -597,7 +609,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
           <BookOpen className="w-5 h-5 text-teal-800" />
           <label className="font-semibold text-slate-700 text-sm">Khối học:</label>
           <select value={selectedGrade} onChange={e => setSelectedGrade(e.target.value)}
-            className="border rounded-lg p-2 text-sm min-w-[120px] outline-none focus:ring-2 focus:ring-indigo-300">
+            className="border rounded-lg p-2 text-sm min-w-[120px] outline-none focus:ring-2 focus:ring-teal-300">
             <option value="">Tất cả</option>
             {getAvailableGrades().map(g => <option key={g} value={g}>{g}</option>)}
           </select>
@@ -607,7 +619,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
           <Layers className="w-5 h-5 text-teal-800" />
           <label className="font-semibold text-slate-700 text-sm">Hệ học:</label>
           <select value={selectedEduSystem} onChange={e => setSelectedEduSystem(e.target.value)}
-            className="border rounded-lg p-2 text-sm min-w-[120px] outline-none focus:ring-2 focus:ring-purple-300">
+            className="border rounded-lg p-2 text-sm min-w-[120px] outline-none focus:ring-2 focus:ring-teal-300">
             <option value="">Tất cả</option>
             {eduSystems.map((es: any) => <option key={es.id} value={es.code}>{es.code} - {es.name}</option>)}
           </select>
@@ -651,6 +663,14 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
             <button onClick={handleOpenCopyAssignModal} className="flex items-center bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-bold py-2 px-3.5 rounded-xl shadow-xs text-xs transition-all active:scale-[0.98]">
               <ClipboardCheck className="w-4 h-4 mr-2" /> Phân công GD
             </button>
+            <button
+              onClick={() => setShowBulkDemographics(true)}
+              disabled={!selectedYearId}
+              className="flex items-center bg-teal-50 hover:bg-teal-100 text-[#003B3A] border border-teal-200 font-bold py-2 px-3.5 rounded-xl shadow-xs text-xs transition-all disabled:opacity-50 active:scale-[0.98]"
+              title="Cập nhật hàng loạt Giới tính / Ngày sinh toàn trường theo Mã HS hoặc Mã VNEdu từ file Excel"
+            >
+              <UserCheck className="w-4 h-4 mr-2 text-[#008B85]" /> Cập nhật GT / Ngày sinh
+            </button>
             <button onClick={handleDownloadTemplate} className="flex items-center text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 font-bold py-2 px-3.5 rounded-xl shadow-2xs text-xs transition-all active:scale-[0.98]">
               <Download className="w-4 h-4 mr-2" /> Tải File Mẫu
             </button>
@@ -664,6 +684,13 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
       </div>
 
       {/* Table */}
+      {!hasSelectedFilter ? (
+        <EmptyState
+          variant="filter-required"
+          description="Vui lòng chọn Năm học, Cơ sở, Bậc học hoặc Khối học trên thanh bộ lọc phía trên để xem danh sách lớp học."
+        />
+      ) : (
+      <>
       <div className="bg-white rounded-xl shadow-sm border overflow-x-auto">
         <table className="w-full text-left text-sm border-collapse">
           <thead className="bg-[#003B3A] sticky top-0 z-10 shadow-[0_1px_0_#CCFBF1] text-white border-b border-[#003B3A]">
@@ -680,12 +707,13 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
               <th className="p-2 font-semibold text-xs border border-white/15">Hệ học</th>
               <th className="p-2 font-semibold text-xs border border-white/15">Sỹ số</th>
               <th className="p-2 font-semibold text-xs border border-white/15">GVCN</th>
+              <th className="p-2 font-semibold text-xs text-center text-[#5EEAD4] border border-white/15">Cấu hình</th>
               <th className="p-2 font-semibold text-xs text-right border border-white/15">Thao tác</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[#E2E8F0]">
             {filteredClasses.length === 0 && (
-              <tr><td colSpan={activeTab === "mam-non" ? 11 : 10} className="p-2 text-center text-slate-400 border border-slate-200">Chưa có lớp học nào trong năm học này.</td></tr>
+              <tr><td colSpan={activeTab === "mam-non" ? 12 : 11} className="p-2 text-center text-slate-400 border border-slate-200">Chưa có lớp học nào trong năm học này.</td></tr>
             )}
             {filteredClasses.slice((classPage - 1) * CLASS_PAGE_SIZE, classPage * CLASS_PAGE_SIZE).map((c: any, i: number) => (
                <tr key={c.id} className={"hover:bg-slate-50 transition-colors " + (selectedIds.includes(c.id) ? "bg-blue-50/50" : "")}>
@@ -734,6 +762,21 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
                     </div>
                   </td>
                  <td className="p-2 p-2 text-slate-700 font-medium border border-slate-200">{c.homeroomTeacher}</td>
+                 <td className="p-2 text-center border border-slate-200 tabular-nums">
+                    <button
+                      type="button"
+                      onClick={() => setSubjectConfigModal({ id: c.id, className: c.className })}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+                        c.configuredSubjectCount > 0
+                          ? "bg-[#F0FDFA] text-[#003B3A] border-[#00A19A]/40 hover:bg-teal-100/80"
+                          : "bg-white text-slate-600 border-slate-200 hover:border-[#00A19A] hover:text-[#003B3A] hover:bg-[#F0FDFA]/60"
+                      }`}
+                      title={`Cấu hình môn học lớp ${c.className}`}
+                    >
+                      <Settings2 className="w-3.5 h-3.5 text-[#008B85]" />
+                      <span>{c.configuredSubjectCount > 0 ? `${c.configuredSubjectCount} môn` : "Cấu hình"}</span>
+                    </button>
+                 </td>
                  <td className="p-2 p-2 text-right space-x-2 border border-slate-200">
                     <button onClick={() => handleOpenEditModal(c)} className="p-1.5 text-blue-500 hover:bg-blue-100 text-xs font-semibold" title="Sửa"><Edit className="w-4 h-4" /></button>
                     <button onClick={() => handleDeleteSingle(c.id)} className="p-1.5 text-red-500 hover:bg-red-100 rounded-lg" title="Xóa"><Trash2 className="w-4 h-4" /></button>
@@ -775,6 +818,8 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
           </div>
         );
       })()}
+      </>
+      )}
 
       {/* Edit Modal */}
       {editModal && (
@@ -793,7 +838,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1">Hệ học</label>
-                  <select value={editModal.educationSystem || ""} onChange={e => setEditModal({...editModal, educationSystem: e.target.value})} className="w-full border rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-purple-500 text-sm">
+                  <select value={editModal.educationSystem || ""} onChange={e => setEditModal({...editModal, educationSystem: e.target.value})} className="w-full border rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-teal-500 text-sm">
                     <option value="">-- Chưa chọn --</option>
                     {eduSystems.map((es: any) => <option key={es.id} value={es.code}>{es.code} - {es.name}</option>)}
                   </select>
@@ -890,7 +935,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
                 </div>
                 <div>
                   <label className="block text-sm font-semibold text-slate-700 mb-1">Hệ học</label>
-                  <select value={createModal.educationSystem || ""} onChange={e => setCreateModal({...createModal, educationSystem: e.target.value})} className="w-full border rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-purple-500 text-sm">
+                  <select value={createModal.educationSystem || ""} onChange={e => setCreateModal({...createModal, educationSystem: e.target.value})} className="w-full border rounded-xl p-2.5 outline-none focus:ring-2 focus:ring-teal-500 text-sm">
                     <option value="">-- Chưa chọn --</option>
                     {eduSystems.map((es: any) => <option key={es.id} value={es.code}>{es.code} - {es.name}</option>)}
                   </select>
@@ -1149,7 +1194,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Năm học</label>
                   <select value={copyStudentSourceYear} onChange={e => { setCopyStudentSourceYear(e.target.value); }}
-                    className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-400/40">
+                    className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-teal-400/40">
                     <option value="">-- Chọn --</option>
                     {academicYears.map((y: any) => <option key={y.id} value={y.id}>{y.name}</option>)}
                   </select>
@@ -1158,7 +1203,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
                 <div>
                   <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Cơ sở</label>
                   <select value={copyStudentSourceCampus} onChange={e => { setCopyStudentSourceCampus(e.target.value); }}
-                    className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-400/40">
+                    className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-teal-400/40">
                     <option value="">-- Chọn --</option>
                     {campuses.map((c: any) => <option key={c.id} value={c.id}>{c.campusName}</option>)}
                   </select>
@@ -1168,7 +1213,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
                   <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Lớp học</label>
                   <select value={copyStudentSourceClass} onChange={e => { setCopyStudentSourceClass(e.target.value); }}
                     disabled={!copyStudentSourceYear || !copyStudentSourceCampus}
-                    className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-400/40 disabled:bg-slate-50">
+                    className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none focus:ring-2 focus:ring-teal-400/40 disabled:bg-slate-50">
                     <option value="">-- Chọn --</option>
                     {copyStudentSourceClasses.map((c: any) => <option key={c.id} value={c.id}>{c.className}</option>)}
                   </select>
@@ -1322,7 +1367,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
               <div>
                 <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Năm học nguồn</label>
                 <select value={copyAssignSourceYear} onChange={e => { setCopyAssignSourceYear(e.target.value); setCopyAssignPreview([]); setCopyAssignResult(null); }}
-                  className="border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-violet-400/40 min-w-[160px]">
+                  className="border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-400/40 min-w-[160px]">
                   <option value="">-- Chọn --</option>
                   {academicYears.map((y: any) => <option key={y.id} value={y.id}>{y.name}</option>)}
                 </select>
@@ -1331,7 +1376,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
               <div>
                 <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">Năm học đích</label>
                 <select value={copyAssignTargetYear} onChange={e => { setCopyAssignTargetYear(e.target.value); setCopyAssignPreview([]); setCopyAssignResult(null); }}
-                  className="border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-violet-400/40 min-w-[160px]">
+                  className="border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-teal-400/40 min-w-[160px]">
                   <option value="">-- Chọn --</option>
                   {academicYears.filter((y: any) => y.id !== copyAssignSourceYear).map((y: any) => <option key={y.id} value={y.id}>{y.name}</option>)}
                 </select>
@@ -1437,6 +1482,30 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
         </div>
       </div>
     )}
+
+      <BulkDemographicsModal
+        isOpen={showBulkDemographics}
+        onClose={() => setShowBulkDemographics(false)}
+        academicYearId={selectedYearId}
+        academicYearName={academicYears?.find((y: any) => y.id === selectedYearId)?.name}
+        onCompleted={() => router.refresh()}
+      />
+
+      {subjectConfigModal && (
+        <ClassSubjectConfigModal
+          classId={subjectConfigModal.id}
+          className={subjectConfigModal.className}
+          onClose={() => setSubjectConfigModal(null)}
+          onSaved={(savedClassId, studiedCount) => {
+            setClasses((prev: any[]) =>
+              prev.map((cls) =>
+                cls.id === savedClassId ? { ...cls, configuredSubjectCount: studiedCount } : cls
+              )
+            )
+            router.refresh()
+          }}
+        />
+      )}
 
     </div>
   )

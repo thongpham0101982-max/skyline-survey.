@@ -15,6 +15,7 @@ import {
 import { GradeUnlockRequestsTab } from "@/app/admin/ktdbcl/diem-nhan-xet/requests-tab"
 import { FeedbackTrackingTab } from "@/app/admin/ktdbcl/diem-nhan-xet/feedback-tracking-tab"
 import EntranceCommitmentReportView from "@/components/ktdbcl/EntranceCommitmentReportView"
+import { EmptyState } from "@/components/ui/EmptyState"
 
 interface Props {
   academicYears: any[]
@@ -49,9 +50,7 @@ function ThongKeBaoCaoInner({
   const router = useRouter()
   const searchParams = useSearchParams()
 
-  const [selectedYearId, setSelectedYearId] = useState(
-    activeYearId || (academicYears[0]?.id || "")
-  )
+  const [selectedYearId, setSelectedYearId] = useState("")
 
   const tabParam = searchParams.get("tab") || "requests"
   const [activeTab, setActiveTab] = useState<"requests" | "feedback" | "entrance-commitment">(
@@ -169,6 +168,7 @@ function ThongKeBaoCaoInner({
                   onChange={(e) => setSelectedYearId(e.target.value)}
                   className="bg-transparent font-semibold text-slate-900 focus:outline-none cursor-pointer tabular-nums"
                 >
+                  <option value="">-- Chọn năm học --</option>
                   {academicYears.map((y) => (
                     <option key={y.id} value={y.id}>
                       {y.name}
@@ -234,7 +234,12 @@ function ThongKeBaoCaoInner({
       </div>
 
       {/* Nội dung Tab */}
-      {activeTab === "requests" ? (
+      {!selectedYearId && activeTab !== "entrance-commitment" ? (
+        <EmptyState
+          variant="filter-required"
+          description="Vui lòng chọn Năm học trên thanh bộ lọc phía trên để xem danh sách yêu cầu mở sổ hoặc phản hồi PHHS."
+        />
+      ) : activeTab === "requests" ? (
         <GradeUnlockRequestsTab
           academicYears={academicYears}
           selectedYearId={selectedYearId}

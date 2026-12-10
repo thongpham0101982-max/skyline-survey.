@@ -16,7 +16,7 @@ export function ImportMappingClient({
   academicYears,
   activeYearId
 }: ImportMappingClientProps) {
-  const [selectedYearId, setSelectedYearId] = useState(activeYearId)
+  const [selectedYearId, setSelectedYearId] = useState("")
   
   // File upload state
   const [parsing, setParsing] = useState(false)
@@ -356,6 +356,7 @@ export function ImportMappingClient({
               onChange={(e) => setSelectedYearId(e.target.value)}
               className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 outline-none focus:border-[#48BFE3]"
             >
+              <option value="">-- Chọn năm học --</option>
               {academicYears.map((y: any) => (
                 <option key={y.id} value={y.id}>{y.name}</option>
               ))}

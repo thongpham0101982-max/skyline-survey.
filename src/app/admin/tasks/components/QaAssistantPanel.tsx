@@ -27,6 +27,7 @@ import {
 } from "lucide-react"
 import type { NlpTaskDraft } from "@/lib/qa-workspace/types"
 import { createQaWorkspaceTask } from "../qa_workspace_actions"
+import { DateInput } from "@/components/ui/date-input"
 
 interface QaAssistantPanelProps {
   isOpen: boolean
@@ -1122,8 +1123,7 @@ export function QaAssistantPanel({
                       <label className="block font-bold text-slate-700 mb-1">
                         Ngày hạn hoàn thành *
                       </label>
-                      <input
-                        type="date"
+                      <DateInput
                         value={draftEndDate}
                         onChange={e => setDraftEndDate(e.target.value)}
                         className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white"

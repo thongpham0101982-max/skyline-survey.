@@ -22,6 +22,8 @@ import type {
   PortfolioSemesterFilter,
   TeacherDirectoryResponse,
 } from "@/lib/teacher-portfolio/types"
+import { EmptyState } from "@/components/ui/EmptyState"
+import { useFilterCatalogs } from "@/hooks/useFilterCatalogs"
 
 interface TeacherDirectoryViewProps {
   initialYearId?: string
@@ -35,32 +37,39 @@ export function TeacherDirectoryView({
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
+  const { academicYears: catalogYears, campuses: catalogCampuses, departments: catalogDepartments } = useFilterCatalogs({ loadDepartments: true })
 
-  const [yearId, setYearId] = useState<string>(
-    () =>
-      searchParams?.get("yearId") ||
-      (typeof window !== "undefined" ? localStorage.getItem("selectedAcademicYear") || "" : "") ||
-      initialYearId
-  )
-  const [campusId, setCampusId] = useState<string>(() => searchParams?.get("campusId") || "ALL")
-  const [level, setLevel] = useState<string>(() => searchParams?.get("level") || "ALL")
-  const [departmentId, setDepartmentId] = useState<string>(() => searchParams?.get("departmentId") || "ALL")
-  const [semester, setSemester] = useState<PortfolioSemesterFilter>(() => {
+  const [yearId, setYearId] = useState<string>(() => searchParams?.get("yearId") || "")
+  const [campusId, setCampusId] = useState<string>(() => searchParams?.get("campusId") || "")
+  const [level, setLevel] = useState<string>(() => searchParams?.get("level") || "")
+  const [departmentId, setDepartmentId] = useState<string>(() => searchParams?.get("departmentId") || "")
+  const [semester, setSemester] = useState<PortfolioSemesterFilter | "">(() => {
     const s = searchParams?.get("semester")
-    return s === "HK1" || s === "HK2" ? s : "ALL"
+    return s === "HK1" || s === "HK2" ? s : ""
   })
-  const [role, setRole] = useState<PortfolioRoleFilter>(() => {
+  const [role, setRole] = useState<PortfolioRoleFilter | "">(() => {
     const r = searchParams?.get("role")
-    return r === "GVCN" || r === "GVBM" || r === "TTCM" || r === "BOTH" ? r : "ALL"
+    return r === "GVCN" || r === "GVBM" || r === "TTCM" || r === "BOTH" ? r : ""
   })
-  const [subjectId, setSubjectId] = useState<string>(() => searchParams?.get("subjectId") || "ALL")
+  const [subjectId, setSubjectId] = useState<string>(() => searchParams?.get("subjectId") || "")
   const [searchInput, setSearchInput] = useState<string>(() => searchParams?.get("search") || "")
   const [debouncedSearch, setDebouncedSearch] = useState<string>(() => searchParams?.get("search") || "")
 
   const [data, setData] = useState<TeacherDirectoryResponse | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
+
+  const hasSelectedFilter = Boolean(
+    yearId ||
+      campusId ||
+      level ||
+      departmentId ||
+      semester ||
+      role ||
+      subjectId ||
+      debouncedSearch.trim()
+  )
 
   // Listen to global AcademicYearSelector changes
   useEffect(() => {
@@ -84,17 +93,22 @@ export function TeacherDirectoryView({
   const buildQueryString = useCallback(() => {
     const qs = new URLSearchParams()
     if (yearId) qs.set("yearId", yearId)
-    if (campusId !== "ALL") qs.set("campusId", campusId)
-    if (level !== "ALL") qs.set("level", level)
-    if (departmentId !== "ALL") qs.set("departmentId", departmentId)
-    if (semester !== "ALL") qs.set("semester", semester)
-    if (role !== "ALL") qs.set("role", role)
-    if (subjectId !== "ALL") qs.set("subjectId", subjectId)
+    if (campusId && campusId !== "ALL") qs.set("campusId", campusId)
+    if (level && level !== "ALL") qs.set("level", level)
+    if (departmentId && departmentId !== "ALL") qs.set("departmentId", departmentId)
+    if (semester && semester !== "ALL") qs.set("semester", semester)
+    if (role && role !== "ALL") qs.set("role", role)
+    if (subjectId && subjectId !== "ALL") qs.set("subjectId", subjectId)
     if (debouncedSearch) qs.set("search", debouncedSearch)
     return qs.toString()
   }, [yearId, campusId, level, departmentId, semester, role, subjectId, debouncedSearch])
 
   const fetchDirectory = useCallback(async () => {
+    if (!hasSelectedFilter) {
+      setData(null)
+      setLoading(false)
+      return
+    }
     setLoading(true)
     setError(null)
     try {
@@ -107,23 +121,12 @@ export function TeacherDirectoryView({
         throw new Error(json?.error || "Không thể tải danh sách hồ sơ giáo viên.")
       }
       setData(json)
-
-      // Sync back auto-cleared filters from server
-      if (json?.appliedFilters) {
-        if (json.appliedFilters.academicYearId && json.appliedFilters.academicYearId !== yearId) {
-          setYearId(json.appliedFilters.academicYearId)
-        }
-        if (json.appliedFilters.campusId !== campusId) setCampusId(json.appliedFilters.campusId)
-        if (json.appliedFilters.level !== level) setLevel(json.appliedFilters.level)
-        if (json.appliedFilters.departmentId !== departmentId) setDepartmentId(json.appliedFilters.departmentId)
-        if (json.appliedFilters.subjectId !== subjectId) setSubjectId(json.appliedFilters.subjectId)
-      }
     } catch (err: any) {
       setError(err?.message || "Đã xảy ra lỗi khi tải dữ liệu.")
     } finally {
       setLoading(false)
     }
-  }, [buildQueryString, yearId, campusId, level, departmentId, subjectId])
+  }, [hasSelectedFilter, buildQueryString])
 
   useEffect(() => {
     fetchDirectory()
@@ -148,22 +151,24 @@ export function TeacherDirectoryView({
   }
 
   const resetFilters = () => {
-    setCampusId("ALL")
-    setLevel("ALL")
-    setDepartmentId("ALL")
-    setSemester("ALL")
-    setRole("ALL")
-    setSubjectId("ALL")
+    setYearId("")
+    setCampusId("")
+    setLevel("")
+    setDepartmentId("")
+    setSemester("")
+    setRole("")
+    setSubjectId("")
     setSearchInput("")
   }
 
   const hasActiveFilters =
-    campusId !== "ALL" ||
-    level !== "ALL" ||
-    departmentId !== "ALL" ||
-    semester !== "ALL" ||
-    role !== "ALL" ||
-    subjectId !== "ALL" ||
+    Boolean(yearId) ||
+    Boolean(campusId) ||
+    Boolean(level) ||
+    Boolean(departmentId) ||
+    Boolean(semester) ||
+    Boolean(role) ||
+    Boolean(subjectId) ||
     Boolean(searchInput.trim())
 
   const currentQueryString = buildQueryString()
@@ -312,7 +317,8 @@ export function TeacherDirectoryView({
               }}
               className="w-full h-9 px-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#00A19A]"
             >
-              {(data?.filterOptions.academicYears || []).map((y) => (
+              <option value="">-- Chọn năm học --</option>
+              {(data?.filterOptions.academicYears?.length ? data.filterOptions.academicYears : catalogYears).map((y) => (
                 <option key={y.id} value={y.id}>
                   {y.name} {y.status === "ACTIVE" ? "(Hiện hành)" : ""}
                 </option>
@@ -328,10 +334,11 @@ export function TeacherDirectoryView({
               onChange={(e) => setCampusId(e.target.value)}
               className="w-full h-9 px-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#00A19A]"
             >
+              <option value="">-- Chọn cơ sở --</option>
               <option value="ALL">Tất cả cơ sở được cấp quyền</option>
-              {(data?.filterOptions.campuses || []).map((c) => (
+              {(data?.filterOptions.campuses?.length ? data.filterOptions.campuses : catalogCampuses).map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.campusCode} — {c.campusName}
+                  {c.campusCode ? `${c.campusCode} — ` : ""}{c.campusName}
                 </option>
               ))}
             </select>
@@ -345,6 +352,7 @@ export function TeacherDirectoryView({
               onChange={(e) => setLevel(e.target.value)}
               className="w-full h-9 px-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#00A19A]"
             >
+              <option value="">-- Chọn bậc học --</option>
               <option value="ALL">Tất cả bậc học</option>
               {(data?.filterOptions.levels || []).map((l) => (
                 <option key={l.code} value={l.code}>
@@ -362,8 +370,9 @@ export function TeacherDirectoryView({
               onChange={(e) => setDepartmentId(e.target.value)}
               className="w-full h-9 px-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#00A19A]"
             >
+              <option value="">-- Chọn tổ chuyên môn --</option>
               <option value="ALL">Tất cả tổ chuyên môn</option>
-              {(data?.filterOptions.departments || []).map((d) => (
+              {(data?.filterOptions.departments?.length ? data.filterOptions.departments : catalogDepartments).map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
                 </option>
@@ -378,9 +387,10 @@ export function TeacherDirectoryView({
             <label className="block text-[11px] font-medium text-slate-600 mb-1">Học kỳ</label>
             <select
               value={semester}
-              onChange={(e) => setSemester(e.target.value as PortfolioSemesterFilter)}
+              onChange={(e) => setSemester(e.target.value as PortfolioSemesterFilter | "")}
               className="w-full h-9 px-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#00A19A]"
             >
+              <option value="">-- Chọn học kỳ --</option>
               <option value="ALL">Cả năm học</option>
               <option value="HK1">Học kỳ I</option>
               <option value="HK2">Học kỳ II</option>
@@ -392,9 +402,10 @@ export function TeacherDirectoryView({
             <label className="block text-[11px] font-medium text-slate-600 mb-1">Vai trò</label>
             <select
               value={role}
-              onChange={(e) => setRole(e.target.value as PortfolioRoleFilter)}
+              onChange={(e) => setRole(e.target.value as PortfolioRoleFilter | "")}
               className="w-full h-9 px-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#00A19A]"
             >
+              <option value="">-- Chọn vai trò --</option>
               <option value="ALL">Tất cả vai trò</option>
               <option value="GVCN">Giáo viên chủ nhiệm (GVCN)</option>
               <option value="GVBM">Giáo viên bộ môn (GVBM)</option>
@@ -411,6 +422,7 @@ export function TeacherDirectoryView({
               onChange={(e) => setSubjectId(e.target.value)}
               className="w-full h-9 px-2.5 rounded-xl border border-[#E2E8F0] bg-white text-xs font-medium text-slate-800 focus:outline-none focus:border-[#00A19A]"
             >
+              <option value="">-- Chọn môn học --</option>
               <option value="ALL">Tất cả môn học</option>
               {(data?.filterOptions.subjects || []).map((s) => (
                 <option key={s.id} value={s.id}>
@@ -458,6 +470,12 @@ export function TeacherDirectoryView({
       )}
 
       {/* Academic Ledger Table */}
+      {!hasSelectedFilter ? (
+        <EmptyState
+          variant="filter-required"
+          description="Vui lòng chọn Năm học, Cơ sở, Tổ chuyên môn hoặc nhập từ khóa tìm kiếm trên bộ lọc phía trên để xem hồ sơ năng lực giáo viên."
+        />
+      ) : (
       <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
@@ -685,6 +703,7 @@ export function TeacherDirectoryView({
           </div>
         )}
       </div>
+      )}
     </div>
   )
 }

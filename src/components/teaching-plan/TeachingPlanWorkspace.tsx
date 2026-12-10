@@ -211,9 +211,6 @@ export function TeachingPlanWorkspace() {
             allowedCampusIds: [],
           },
         })
-        if (!yId && json.defaultAcademicYearId) {
-          setAcademicYearId(json.defaultAcademicYearId)
-        }
       }
     },
     []

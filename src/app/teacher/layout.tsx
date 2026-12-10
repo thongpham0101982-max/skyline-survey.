@@ -15,6 +15,7 @@ import { APP_CATEGORIES, WORKHUB_MODULE_CODES } from "@/config/modules"
 import { isUserAuthorizedForKtdbclWeeklyReports } from "@/lib/qa-workspace/weeklyReportSchema"
 import { getEligibleSkylineJourneyClassMapForTeacher } from "@/lib/skyline-journey/service"
 import { redirect } from "next/navigation"
+import { isPrivilegedGradebookRole } from "@/lib/security-guard"
 
 export default async function TeacherLayout({ children }: { children: React.ReactNode }) {
   let session: any = null;
@@ -32,6 +33,8 @@ export default async function TeacherLayout({ children }: { children: React.Reac
 
   let isGVCN = false; let isTTCM = false
   let isPreschoolTeacher = false
+  // Sổ điểm CTQT: vai trò quản lý sổ điểm hoặc GV có phân công CTQT (GVBM chính / GVTA ủy quyền)
+  let hasCtqtAccess = isPrivilegedGradebookRole(roleCode)
   let assignedSpecialSubjects: string[] = []
   let hasSkylineJourneyAccess = ["ADMIN", "ADMINISTRATOR", "SUPER_ADMIN", "SUPERADMIN", "DIRECTOR", "PRINCIPAL", "VICE_PRINCIPAL", "KT_DBCL", "KTDBCL", "KHAO_THI"].includes(String(roleCode || "").toUpperCase().trim())
   let readableModules: string[] = []
@@ -116,6 +119,7 @@ export default async function TeacherLayout({ children }: { children: React.Reac
           if (!readableModules.includes(code)) readableModules.push(code)
         })
       }
+      if (readableModules.includes("KTDBCL_GRADE_CTQT")) hasCtqtAccess = true
       if (subjectScope?.hasExplicitSubjectAssignment) {
         ;[
           "KTDBCL_GRADE_REMARKS",
@@ -137,8 +141,8 @@ export default async function TeacherLayout({ children }: { children: React.Reac
     }
 
     if (teacher) {
-      // Stage 2: Parallelize teacher-dependent queries (cuts 3 sequential round-trips to 1)
-      const [homeroomClassesCount, specialAssigns, target] = await Promise.all([
+      // Stage 2: Parallelize teacher-dependent queries (cuts 5 sequential round-trips to 1)
+      const [homeroomClassesCount, specialAssigns, target, eligibleJourneyClasses, ctqtAssignmentCount] = await Promise.all([
         prisma.class
           .count({
             where: {
@@ -175,7 +179,16 @@ export default async function TeacherLayout({ children }: { children: React.Reac
               })
               .catch(() => null)
           : Promise.resolve(null),
+        hasSkylineJourneyAccess
+          ? Promise.resolve(null)
+          : getEligibleSkylineJourneyClassMapForTeacher(teacher.id, activeYear?.id).catch(() => null),
+        hasCtqtAccess
+          ? Promise.resolve(0)
+          : prisma.ctqtTeachingAssignment
+              .count({ where: { OR: [{ primaryTeacherId: teacher.id }, { delegatedTeacherId: teacher.id }] } })
+              .catch(() => 0),
       ])
+      if (ctqtAssignmentCount > 0) hasCtqtAccess = true
 
       isGVCN = homeroomClassesCount > 0 || Boolean(teacher.homeroomClass && teacher.homeroomClass.trim())
       const upperRole = (roleCode || "").toUpperCase().trim()
@@ -201,11 +214,7 @@ export default async function TeacherLayout({ children }: { children: React.Reac
         )
       )
 
-      if (!hasSkylineJourneyAccess) {
-        const eligibleJourneyClasses = await getEligibleSkylineJourneyClassMapForTeacher(
-          teacher.id,
-          activeYear?.id
-        ).catch(() => new Map())
+      if (!hasSkylineJourneyAccess && eligibleJourneyClasses) {
         hasSkylineJourneyAccess = eligibleJourneyClasses.size > 0
       }
 
@@ -254,7 +263,7 @@ export default async function TeacherLayout({ children }: { children: React.Reac
 
   return (
     <div className="teacher-layout-wrapper flex min-h-dvh text-xs font-medium text-slate-800 bg-[#F8FAFC]">
-      <Sidebar role="TEACHER" permissionModules={readableModules} actualRole={roleCode} isGVCN={isGVCN} isTTCM={isTTCM} isPreschoolTeacher={isPreschoolTeacher} assignedSpecialSubjects={assignedSpecialSubjects} hasSkylineJourneyAccess={hasSkylineJourneyAccess} />
+      <Sidebar role="TEACHER" permissionModules={readableModules} actualRole={roleCode} isGVCN={isGVCN} isTTCM={isTTCM} isPreschoolTeacher={isPreschoolTeacher} assignedSpecialSubjects={assignedSpecialSubjects} hasSkylineJourneyAccess={hasSkylineJourneyAccess} hasCtqtAccess={hasCtqtAccess} />
       <main className="flex-1 flex flex-col relative min-w-0 overflow-x-hidden md:overflow-x-auto bg-[#F8FAFC]">
         <header className="teacher-layout-header h-14 md:h-16 border-b border-[#E2E8F0] border-t-2 border-t-[#003B3A] bg-white/95 backdrop-blur-md sticky top-0 z-30 flex items-center justify-between px-3 sm:px-6 shrink-0 shadow-xs">
           <div className="flex items-center gap-3">

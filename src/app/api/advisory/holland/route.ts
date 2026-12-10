@@ -296,7 +296,10 @@ export async function GET(req: Request) {
           top3: scoresSummary?.HOLLAND?.top3 || [],
           reportSummary: {
             combinedInterpretation:
-              profileAnalysis?.combinedInterpretation || profileAnalysis?.summary || "",
+              profileAnalysis?.combinedInterpretation ||
+              profileAnalysis?.description ||
+              profileAnalysis?.summary ||
+              "",
             recommendedCareerClusters: Array.isArray(profileAnalysis?.recommendedCareerClusters)
               ? profileAnalysis.recommendedCareerClusters
               : []
@@ -304,8 +307,16 @@ export async function GET(req: Request) {
           studentReflection: p.studentReflection || "",
           advisorReviewNote: p.advisorReviewNote || "",
           advisorName: p.advisorName || "",
-          linkedGoalIds: [],
-          isPublishedToParent: true,
+          linkedGoalIds: (() => {
+            try {
+              return p.linkedGoalIdsJson ? JSON.parse(p.linkedGoalIdsJson) : []
+            } catch {
+              return []
+            }
+          })(),
+          isPublishedToParent: Boolean(p.isPublishedToParent ?? 1),
+          parentAcknowledged: Boolean(p.parentAcknowledged),
+          parentFeedback: p.parentFeedback || "",
           submittedAt: p.submittedAt || p.updatedAt || p.createdAt || null,
           updatedAt: p.updatedAt || null
         }
@@ -955,6 +966,33 @@ export async function PATCH(req: Request) {
         id
       )
 
+      // Mirror advisor review & publish status to StudentPsychAssessment (HOLLAND) so Student portal stays in sync
+      await prisma
+        .$executeRawUnsafe(
+          `UPDATE "StudentPsychAssessment"
+           SET "advisorId" = ?,
+               "advisorName" = ?,
+               "advisorReviewNote" = ?,
+               "consultationRequestStatus" = ?,
+               "consultationScheduledDate" = ?,
+               "isPublishedToParent" = ?,
+               "publishedToParentAt" = ?,
+               "updatedAt" = ?
+           WHERE "testCode" = 'HOLLAND' AND "studentId" = ? AND "status" = 'COMPLETED'`,
+          caller.teacherId || caller.userId,
+          caller.actorName,
+          advisorReviewNote !== undefined ? advisorReviewNote : record.advisorReviewNote || "",
+          nextStatus,
+          consultationScheduledDate !== undefined
+            ? consultationScheduledDate
+            : record.consultationScheduledDate || "",
+          nextPublish,
+          nextPublish ? nowIso : record.publishedToParentAt,
+          nowIso,
+          student.id
+        )
+        .catch(() => {})
+
       // Sync advisor remark to StudentCareerOrientation as reference
       if (advisorReviewNote) {
         try {
@@ -996,6 +1034,22 @@ export async function PATCH(req: Request) {
         nowIso,
         id
       )
+
+      // Mirror parent feedback to StudentPsychAssessment (HOLLAND)
+      await prisma
+        .$executeRawUnsafe(
+          `UPDATE "StudentPsychAssessment"
+           SET "parentAcknowledged" = 1,
+               "parentAcknowledgedAt" = ?,
+               "parentFeedback" = ?,
+               "updatedAt" = ?
+           WHERE "testCode" = 'HOLLAND' AND "studentId" = ? AND "status" = 'COMPLETED'`,
+          nowIso,
+          parentFeedback !== undefined ? parentFeedback : record.parentFeedback || "",
+          nowIso,
+          student.id
+        )
+        .catch(() => {})
 
       await notifyHomeroomTeacher(
         student,

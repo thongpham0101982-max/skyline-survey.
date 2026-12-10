@@ -51,32 +51,42 @@ export function ValidationSummaryPanel({
     <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
       <div
         onClick={() => setExpanded((v) => !v)}
-        className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 cursor-pointer hover:bg-[#F8FAFC] transition-colors"
+        className="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 cursor-pointer hover:bg-[#F8FAFC] transition-colors"
       >
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-xs font-bold text-[#003B3A]">{title}</h3>
           <div className="flex flex-wrap items-center gap-1.5 tabular-nums text-[11px]">
             <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-[#059669] border border-emerald-200 font-semibold">
-              Đạt: {passedCount}
+              Đạt: {passedCount}/10
             </span>
-            <span className="px-2 py-0.5 rounded-md bg-rose-50 text-[#E11D48] border border-rose-200 font-semibold">
+            <span
+              className={`px-2 py-0.5 rounded-md border font-semibold ${
+                violatedCount > 0
+                  ? "bg-rose-50 text-[#E11D48] border-rose-200"
+                  : "bg-slate-50 text-slate-500 border-slate-200"
+              }`}
+            >
               Vi phạm: {violatedCount}
             </span>
-            <span className="px-2 py-0.5 rounded-md bg-amber-50 text-[#D97706] border border-amber-200 font-semibold">
-              Chưa đủ dữ liệu: {insufficientCount}
-            </span>
-            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 font-medium">
-              Không áp dụng: {naCount}
-            </span>
+            {insufficientCount > 0 && (
+              <span className="px-2 py-0.5 rounded-md bg-amber-50 text-[#D97706] border border-amber-200 font-semibold">
+                Chưa đủ dữ liệu: {insufficientCount}
+              </span>
+            )}
+            {naCount > 0 && (
+              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 font-medium">
+                Không áp dụng: {naCount}
+              </span>
+            )}
           </div>
         </div>
 
         <button
           type="button"
-          className="inline-flex items-center gap-1 text-xs font-semibold text-[#008B85] hover:text-[#003B3A]"
+          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#008B85] hover:text-[#003B3A]"
         >
-          <span>{expanded ? "Thu gọn" : "Xem chi tiết quy tắc"}</span>
-          {expanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          <span>{expanded ? "Thu gọn" : "Chi tiết 10 quy tắc"}</span>
+          {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
         </button>
       </div>
 

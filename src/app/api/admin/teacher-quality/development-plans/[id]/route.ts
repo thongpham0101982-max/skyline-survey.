@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/db"
+import { assertActiveTeachers } from "@/lib/active-teacher-guard"
 import { getAdminSession } from "@/lib/session"
 import { resolveCampusQualityScope } from "@/lib/campus-quality/scope"
 import { ensureTeacherQualitySchema } from "@/lib/teacher-quality/schemaEnsure"
@@ -87,6 +88,13 @@ export async function PATCH(
           ? String(body.mentorName).trim()
           : null
         : prev.mentorName
+
+    if (isManager && body.mentorTeacherId !== undefined && mentorTeacherId && mentorTeacherId !== prev.mentorTeacherId) {
+      const activeMentorCheck = await assertActiveTeachers([mentorTeacherId])
+      if (!activeMentorCheck.ok) {
+        return NextResponse.json({ error: activeMentorCheck.error }, { status: 400 })
+      }
+    }
 
     if (mentorTeacherId && !mentorName) {
       const m = await prisma.teacher.findUnique({

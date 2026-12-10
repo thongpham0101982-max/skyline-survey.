@@ -30,6 +30,7 @@ import { ThkqDrilldownModal } from "@/components/ktdbcl/thkq/ThkqDrilldownModal"
 import { GradeAnalyticsTab } from "@/app/admin/ktdbcl/diem-nhan-xet/analytics-tab"
 import { GradeProgressTab } from "@/app/admin/ktdbcl/diem-nhan-xet/progress-tab"
 import { isGradeMatching } from "@/app/admin/ktdbcl/diem-nhan-xet/grade-utils"
+import { EmptyState } from "@/components/ui/EmptyState"
 
 interface Props {
   academicYears: any[]
@@ -130,20 +131,27 @@ function PhanTichThkqClientInner({
     router.push(`/admin/ktdbcl/diem-nhan-xet?${query.toString()}`)
   }
 
-  // States dùng cho Nhóm 2 (Điểm trung bình) và Nhóm 3 (Khoảng điểm)
-  const [selectedYearId, setSelectedYearId] = useState(
-    activeYearId || (academicYears[0]?.id ?? "")
-  )
-  const [selectedPeriod, setSelectedPeriod] = useState("GK1")
-  const [selectedLevel, setSelectedLevel] = useState("TIEU_HOC")
-  const [selectedGrade, setSelectedGrade] = useState("ALL")
-  const [selectedSubjectId, setSelectedSubjectId] = useState(
-    isSubjectScoped && subjects.length === 1 ? subjects[0].id : "ALL"
-  )
-  const [selectedCampusId, setSelectedCampusId] = useState("ALL")
-  const [selectedScoreRange, setSelectedScoreRange] = useState("ALL")
+  // States dùng cho Nhóm 2 (Điểm trung bình) và Nhóm 3 (Khoảng điểm) — Blank-First
+  const [selectedYearId, setSelectedYearId] = useState("")
+  const [selectedPeriod, setSelectedPeriod] = useState("")
+  const [selectedLevel, setSelectedLevel] = useState("")
+  const [selectedGrade, setSelectedGrade] = useState("")
+  const [selectedSubjectId, setSelectedSubjectId] = useState("")
+  const [selectedCampusId, setSelectedCampusId] = useState("")
+  const [selectedScoreRange, setSelectedScoreRange] = useState("")
   const [selectedTargetType, setSelectedTargetType] = useState("ALL")
   const [searchKeyword, setSearchKeyword] = useState("")
+
+  const hasSelectedAnalyticsFilter = Boolean(
+    selectedYearId ||
+      selectedPeriod ||
+      selectedLevel ||
+      selectedGrade ||
+      selectedSubjectId ||
+      selectedCampusId ||
+      selectedScoreRange ||
+      searchKeyword.trim()
+  )
 
   const [loadingAnalytics, setLoadingAnalytics] = useState(false)
   const [analyticsData, setAnalyticsData] = useState<{
@@ -183,17 +191,17 @@ function PhanTichThkqClientInner({
     activeReportId === "score-range-distribution"
 
   const fetchMultiSubjectAnalytics = useCallback(async () => {
-    if (!selectedYearId || !usesMultiSubjectAnalyticsApi) return
+    if (!hasSelectedAnalyticsFilter || !usesMultiSubjectAnalyticsApi) return
     setLoadingAnalytics(true)
     try {
       const params = new URLSearchParams({
-        academicYearId: selectedYearId,
-        evaluationPeriod: selectedPeriod,
-        level: selectedLevel,
-        grade: selectedGrade,
-        subjectId: selectedSubjectId,
-        campusId: selectedCampusId,
-        scoreRange: selectedScoreRange,
+        academicYearId: selectedYearId || activeYearId || (academicYears[0]?.id ?? ""),
+        evaluationPeriod: selectedPeriod || "GK1",
+        level: selectedLevel || "ALL",
+        grade: selectedGrade || "ALL",
+        subjectId: selectedSubjectId || "ALL",
+        campusId: selectedCampusId || "ALL",
+        scoreRange: selectedScoreRange || "ALL",
         targetType: selectedTargetType,
         searchKeyword,
       })
@@ -515,14 +523,23 @@ function PhanTichThkqClientInner({
             onExportExcel={handleExportMultiSubjectExcel}
             hideScoreRangeFilter
           />
-          {analyticsData.charts && (
-            <ThkqComparativeCharts
-              charts={analyticsData.charts}
-              selectedCampusName={selectedCampusName}
-              selectedLevel={selectedLevel}
+          {!hasSelectedAnalyticsFilter ? (
+            <EmptyState
+              variant="filter-required"
+              description="Vui lòng chọn Năm học, Kỳ kiểm tra, Cấp học hoặc Cơ sở trên thanh bộ lọc phía trên để xem thống kê điểm trung bình."
             />
+          ) : (
+            <>
+              {analyticsData.charts && (
+                <ThkqComparativeCharts
+                  charts={analyticsData.charts}
+                  selectedCampusName={selectedCampusName}
+                  selectedLevel={selectedLevel || "ALL"}
+                />
+              )}
+              <ThkqClassStatsTable classStats={analyticsData.classStats} />
+            </>
           )}
-          <ThkqClassStatsTable classStats={analyticsData.classStats} />
         </div>
       )}
 
@@ -560,22 +577,31 @@ function PhanTichThkqClientInner({
             onRefresh={fetchMultiSubjectAnalytics}
             onExportExcel={handleExportMultiSubjectExcel}
           />
-          <ThkqKpiCards
-            kpi={analyticsData.kpi}
-            onSelectKpiFilter={handleKpiFilter}
-            activeFilter={selectedTargetType}
-          />
-          <ThkqHeatmapMatrix
-            heatmap={analyticsData.heatmap}
-            onCellClick={handleCellClick}
-          />
-          <ThkqTargetStudentsTable
-            students={analyticsData.targetStudents}
-            totalCount={analyticsData.totalTargetStudentsCount}
-            countsByGroup={analyticsData.countsByTargetGroup}
-            selectedTargetType={selectedTargetType}
-            setSelectedTargetType={handleSelectTargetType}
-          />
+          {!hasSelectedAnalyticsFilter ? (
+            <EmptyState
+              variant="filter-required"
+              description="Vui lòng chọn Năm học, Kỳ kiểm tra, Cấp học hoặc Ngưỡng điểm trên thanh bộ lọc phía trên để xem phân phối điểm."
+            />
+          ) : (
+            <>
+              <ThkqKpiCards
+                kpi={analyticsData.kpi}
+                onSelectKpiFilter={handleKpiFilter}
+                activeFilter={selectedTargetType}
+              />
+              <ThkqHeatmapMatrix
+                heatmap={analyticsData.heatmap}
+                onCellClick={handleCellClick}
+              />
+              <ThkqTargetStudentsTable
+                students={analyticsData.targetStudents}
+                totalCount={analyticsData.totalTargetStudentsCount}
+                countsByGroup={analyticsData.countsByTargetGroup}
+                selectedTargetType={selectedTargetType}
+                setSelectedTargetType={handleSelectTargetType}
+              />
+            </>
+          )}
           <ThkqDrilldownModal
             isOpen={drilldownModalOpen}
             onClose={() => setDrilldownModalOpen(false)}

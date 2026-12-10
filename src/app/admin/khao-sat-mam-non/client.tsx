@@ -22,6 +22,7 @@ import {
 } from "@/lib/preschool-workflow"
 import { PreschoolIntakeModal } from "./PreschoolIntakeModal"
 import { PreschoolDossierDrawer } from "./PreschoolDossierDrawer"
+import { DateInput } from "@/components/ui/date-input"
 
 export default function PreschoolWorkflowClient() {
   const searchParams = useSearchParams()
@@ -57,6 +58,12 @@ export default function PreschoolWorkflowClient() {
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null)
   const [showDocRules, setShowDocRules] = useState(false)
 
+  const [debouncedSearch, setDebouncedSearch] = useState(search)
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300)
+    return () => clearTimeout(t)
+  }, [search])
+
   const loadData = useCallback(async () => {
     setLoading(true)
     setError(null)
@@ -68,7 +75,7 @@ export default function PreschoolWorkflowClient() {
       if (system !== "ALL") qs.set("system", system)
       if (intakeMode !== "ALL") qs.set("intakeMode", intakeMode)
       if (status !== "ALL") qs.set("status", status)
-      if (search.trim()) qs.set("search", search.trim())
+      if (debouncedSearch.trim()) qs.set("search", debouncedSearch.trim())
 
       const res = await fetch(`/api/preschool-workflow?${qs.toString()}`)
       const data = await res.json()
@@ -81,7 +88,7 @@ export default function PreschoolWorkflowClient() {
     } finally {
       setLoading(false)
     }
-  }, [campus, fromDate, toDate, system, intakeMode, status, search])
+  }, [campus, fromDate, toDate, system, intakeMode, status, debouncedSearch])
 
   useEffect(() => {
     loadData()
@@ -291,15 +298,13 @@ export default function PreschoolWorkflowClient() {
           <option value="HE_S">Hệ S</option>
           <option value="HE_GLOBAL">Hệ Global</option>
         </select>
-        <input
-          type="date"
+        <DateInput
           value={fromDate}
           onChange={(e) => setFromDate(e.target.value)}
           title="Từ ngày"
           className="rounded-xl border border-[#E2E8F0] px-3 py-2 tabular-nums focus:outline-none focus:border-[#00A19A]"
         />
-        <input
-          type="date"
+        <DateInput
           value={toDate}
           onChange={(e) => setToDate(e.target.value)}
           title="Đến ngày"

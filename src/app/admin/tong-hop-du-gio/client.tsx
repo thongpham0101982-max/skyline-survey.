@@ -2657,7 +2657,7 @@ export function AdminTongHopClient({
           {/* 2. 6 Thẻ KPI Thống Kê Tổng Quan Khối GĐCS (Dự giờ & Giảng dạy) */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100">
             <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Tổng GĐCS phụ trách</div>
+              <div className="text-[11px] font-bold text-slate-500">Tổng GĐCS phụ trách</div>
               <div className="text-xl font-black text-slate-900 mt-1 flex items-baseline gap-1">
                 <span>{gdcsOverallStats.totalGdcs}</span>
                 <span className="text-[11px] font-normal text-slate-500">cơ sở</span>
@@ -2668,7 +2668,7 @@ export function AdminTongHopClient({
             </div>
 
             <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Tổng tiết đã dự</div>
+              <div className="text-[11px] font-bold text-slate-500">Tổng tiết đã dự</div>
               <div className="text-xl font-black text-teal-900 mt-1 flex items-baseline gap-1">
                 <span>{gdcsOverallStats.totalAttended}</span>
                 <span className="text-[11px] font-normal text-slate-500">/ {gdcsOverallStats.totalTarget} tiết</span>
@@ -2683,7 +2683,7 @@ export function AdminTongHopClient({
             </div>
 
             <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Tổng tiết dạy GĐCS</div>
+              <div className="text-[11px] font-bold text-slate-500">Tổng tiết dạy GĐCS</div>
               <div className="text-xl font-black text-teal-800 mt-1 flex items-baseline gap-1">
                 <span>{gdcsOverallStats.totalTaught}</span>
                 <span className="text-[11px] font-normal text-slate-500">tiết</span>
@@ -2694,7 +2694,7 @@ export function AdminTongHopClient({
             </div>
 
             <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Tỷ lệ dự chéo cơ sở</div>
+              <div className="text-[11px] font-bold text-slate-500">Tỷ lệ dự chéo cơ sở</div>
               <div className="text-xl font-black text-teal-800 mt-1 flex items-baseline gap-1">
                 <span>{gdcsOverallStats.totalCross}</span>
                 <span className="text-[11px] font-normal text-slate-500">/ {gdcsOverallStats.totalAttended} tiết</span>
@@ -2705,7 +2705,7 @@ export function AdminTongHopClient({
             </div>
 
             <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Đã hoàn thành đánh giá</div>
+              <div className="text-[11px] font-bold text-slate-500">Đã hoàn thành đánh giá</div>
               <div className="text-xl font-black text-emerald-900 mt-1 flex items-baseline gap-1">
                 <span>{gdcsOverallStats.totalEvaluated}</span>
                 <span className="text-[11px] font-normal text-slate-500">tiết</span>
@@ -2716,7 +2716,7 @@ export function AdminTongHopClient({
             </div>
 
             <div className={`rounded-xl p-3 border ${gdcsOverallStats.totalPending > 0 ? "bg-amber-50/70 border-amber-200" : "bg-slate-50 border-slate-200/80"}`}>
-              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-900">Phiếu chờ hoàn tất</div>
+              <div className="text-[11px] font-bold text-amber-900">Phiếu chờ hoàn tất</div>
               <div className="text-xl font-black text-amber-900 mt-1 flex items-baseline gap-1">
                 <span>{gdcsOverallStats.totalPending}</span>
                 <span className="text-[11px] font-normal text-amber-700">phiếu</span>
@@ -2732,7 +2732,7 @@ export function AdminTongHopClient({
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="p-4 bg-slate-50/80 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h4 className="text-xs sm:text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+              <h4 className="text-xs sm:text-sm font-bold text-slate-800 flex items-center gap-2">
                 <span>Bảng theo dõi tiến độ dự giờ 5 Giám đốc Cơ sở</span>
                 <span className="px-2 py-0.5 rounded bg-teal-50 text-[#003B3A] font-bold text-[11px] border border-teal-200">
                   {periodLabel}
@@ -2941,7 +2941,7 @@ export function AdminTongHopClient({
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
                                   <div className="flex items-center gap-2.5 flex-wrap">
                                     <Eye className="w-4 h-4 text-teal-700" />
-                                    <h5 className="text-xs font-bold uppercase text-slate-800 tracking-wider">
+                                    <h5 className="text-xs font-bold text-slate-800">
                                       Chi tiết tiết dự & giảng dạy của GĐCS {gdcs.name} ({badge.label}) - {periodLabel}
                                     </h5>
                                     {/* Tabs chuyển đổi Tiết Dự / Tiết Dạy */}
@@ -3689,7 +3689,7 @@ export function AdminTongHopClient({
         <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 text-[10.5px] font-bold uppercase tracking-wider flex items-center gap-1">
+              <span className="px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 text-[10.5px] font-bold flex items-center gap-1">
                 <Sparkles className="w-3 h-3 text-teal-800" />
                 Báo cáo ĐBCL & Khảo thí
               </span>
@@ -3764,7 +3764,7 @@ export function AdminTongHopClient({
         {/* 2. 4 Thẻ KPI ĐBCL Trọng Yếu */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
           <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-2xs">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center justify-between">
+            <div className="text-[11px] font-semibold text-slate-500 flex items-center justify-between">
               <span>Phiếu đánh giá</span>
               <Award className="w-4 h-4 text-teal-600 stroke-2" />
             </div>
@@ -3777,7 +3777,7 @@ export function AdminTongHopClient({
           </div>
 
           <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-2xs">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center justify-between">
+            <div className="text-[11px] font-semibold text-slate-500 flex items-center justify-between">
               <span>Tỷ lệ Đạt chuẩn ĐBCL</span>
               <CheckCircle2 className="w-4 h-4 text-emerald-600 stroke-2" />
             </div>
@@ -3790,7 +3790,7 @@ export function AdminTongHopClient({
           </div>
 
           <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-2xs">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center justify-between">
+            <div className="text-[11px] font-semibold text-slate-500 flex items-center justify-between">
               <span>Điểm TB Hệ Thống (K-12)</span>
               <TrendingUp className="w-4 h-4 text-teal-800 stroke-2" />
             </div>
@@ -3803,7 +3803,7 @@ export function AdminTongHopClient({
           </div>
 
           <div className="bg-white rounded-xl p-4 border border-slate-200 shadow-2xs">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 flex items-center justify-between">
+            <div className="text-[11px] font-semibold text-slate-500 flex items-center justify-between">
               <span>Tỷ lệ Dự giờ Đột xuất</span>
               <Sparkles className="w-4 h-4 text-amber-500 stroke-2" />
             </div>
@@ -4192,7 +4192,7 @@ export function AdminTongHopClient({
         <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 text-[10.5px] font-bold uppercase tracking-wider">
+              <span className="px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 text-[10.5px] font-bold">
                 Báo cáo quản trị
               </span>
               <span className="text-xs text-slate-500 font-medium">
@@ -4313,7 +4313,7 @@ export function AdminTongHopClient({
         {/* 2. Thẻ KPI Quản Trị (5 Cards tinh gọn) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
+            <div className="text-[11px] font-semibold text-slate-500 tracking-wide">
               {ttcmMatrixRoleFilter === "TBP" ? "Tổng số TBP" : ttcmMatrixRoleFilter === "GDCS" ? "Tổng số GĐCS" : ttcmMatrixRoleFilter === "TTCM" ? "Tổng số TTCM" : "Tổng số Quản lý"}
             </div>
             <div className="text-2xl font-bold text-slate-900 mt-1">
@@ -4325,7 +4325,7 @@ export function AdminTongHopClient({
           </div>
 
           <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
+            <div className="text-[11px] font-semibold text-slate-500 tracking-wide">
               Tổng tiết đã dự
             </div>
             <div className="text-2xl font-bold text-teal-800 mt-1 tabular-nums">
@@ -4346,7 +4346,7 @@ export function AdminTongHopClient({
           </div>
 
           <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
+            <div className="text-[11px] font-semibold text-slate-500 tracking-wide">
               Dự nội bộ cơ sở
             </div>
             <div className="text-2xl font-bold text-emerald-800 mt-1">
@@ -4358,7 +4358,7 @@ export function AdminTongHopClient({
           </div>
 
           <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs">
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
+            <div className="text-[11px] font-semibold text-slate-500 tracking-wide">
               Dự chéo liên cơ sở
             </div>
             <div className="text-2xl font-bold text-sky-800 mt-1">
@@ -4370,7 +4370,7 @@ export function AdminTongHopClient({
           </div>
 
           <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs col-span-2 sm:col-span-1">
-            <div className="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">
+            <div className="text-[11px] font-semibold text-slate-500 tracking-wide">
               Đạt chỉ tiêu dự giờ
             </div>
             <div className="text-2xl font-bold text-slate-900 mt-1">
@@ -5026,10 +5026,10 @@ export function AdminTongHopClient({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-white/10 border border-white/15 text-emerald-200">
+              <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black bg-white/10 border border-white/15 text-emerald-200">
                 SKY-LINE • TRUNG TÂM ĐIỀU HÀNH DỰ GIỜ
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase bg-[#003B3A] text-white border border-teal-400/30">
+              <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black bg-[#003B3A] text-white border border-teal-400/30">
                 👔 QUẢN LÝ CẤP CAO
               </span>
             </div>
@@ -5180,7 +5180,7 @@ export function AdminTongHopClient({
           {/* 2. 4 Thẻ KPI Chuẩn Quản Trị (Phẳng, Nền trắng, Không icon trong số liệu) */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="bg-white rounded-xl p-3.5 border border-slate-200 shadow-2xs">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <div className="text-[11px] font-semibold text-slate-500">
                 Tổng tiết dạy
               </div>
               <div className="text-2xl font-bold text-slate-900 mt-1">
@@ -5192,7 +5192,7 @@ export function AdminTongHopClient({
             </div>
 
             <div className="bg-white rounded-xl p-3.5 border border-slate-200 shadow-2xs">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <div className="text-[11px] font-semibold text-slate-500">
                 Tổng tiết dự
               </div>
               <div className="text-2xl font-bold text-teal-800 mt-1">
@@ -5204,7 +5204,7 @@ export function AdminTongHopClient({
             </div>
 
             <div className="bg-white rounded-xl p-3.5 border border-slate-200 shadow-2xs">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <div className="text-[11px] font-semibold text-slate-500">
                 Tỷ lệ đạt chuẩn
               </div>
               <div className="text-2xl font-bold text-emerald-800 mt-1">
@@ -5216,7 +5216,7 @@ export function AdminTongHopClient({
             </div>
 
             <div className="bg-white rounded-xl p-3.5 border border-slate-200 shadow-2xs">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <div className="text-[11px] font-semibold text-slate-500">
                 Giáo viên trong tổ
               </div>
               <div className="text-2xl font-bold text-slate-900 mt-1">
@@ -5273,7 +5273,7 @@ export function AdminTongHopClient({
                 {/* Department and Month Filters in 1 Row */}
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
-                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider block">Tổ chuyên môn</label>
+                    <label className="text-[11px] font-black text-slate-400 block">Tổ chuyên môn</label>
                     <select
                       value={selectedDeptId}
                       onChange={e => { setSelectedDeptId(e.target.value); setSelectedTeacherId(null); setSearchTeacherQuery(""); }}
@@ -5286,7 +5286,7 @@ export function AdminTongHopClient({
                   </div>
 
                   <div className="space-y-1">
-                    <label className="text-[9px] font-black text-slate-400 uppercase tracking-wider block">Lọc theo tháng</label>
+                    <label className="text-[11px] font-black text-slate-400 block">Lọc theo tháng</label>
                     <select
                       value={selectedMonth}
                       onChange={e => setSelectedMonth(e.target.value)}
@@ -5321,7 +5321,7 @@ export function AdminTongHopClient({
                 {/* Teacher Directory List */}
                 <div className="pt-2 border-t border-slate-100">
                   <div className="flex items-center justify-between pb-2 mb-1.5">
-                    <span className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
+                    <span className="text-[11px] font-black text-slate-700">
                       Danh sách GV ({filteredDeptTeachers.length})
                     </span>
                     <span className="text-[10px] text-slate-400 font-bold">
@@ -5363,7 +5363,7 @@ export function AdminTongHopClient({
                               <div className="flex items-center gap-1.5 text-[11px] text-slate-400 font-mono mt-0.5">
                                 <span>{teacher.teacherCode}</span>
                                 {teacher.position && (
-                                  <span className="px-1 py-0.2 rounded bg-slate-100 text-slate-600 font-sans text-[10px] font-medium uppercase">
+                                  <span className="px-1 py-0.2 rounded bg-slate-100 text-slate-600 font-sans text-[11px] font-medium">
                                     {teacher.position}
                                   </span>
                                 )}
@@ -5409,7 +5409,7 @@ export function AdminTongHopClient({
                           {selectedTeacher.teacherCode}
                         </span>
                         {selectedTeacher.position && (
-                          <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-semibold uppercase">
+                          <span className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-semibold">
                             {selectedTeacher.position}
                           </span>
                         )}
@@ -5530,7 +5530,7 @@ export function AdminTongHopClient({
                 ) : (
                   <div className="bg-white p-8 rounded-3xl border border-slate-200/90 text-center py-12">
                     <User className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-                    <p className="text-xs font-black text-slate-600 uppercase">Vui lòng chọn giáo viên để xem chi tiết</p>
+                    <p className="text-xs font-black text-slate-600">Vui lòng chọn giáo viên để xem chi tiết</p>
                   </div>
                 )
               )}
@@ -5690,7 +5690,7 @@ export function AdminTongHopClient({
                             {/* Evaluations list */}
                             {evals.length > 0 && (
                               <div className="pt-2.5 border-t border-slate-100 space-y-2">
-                                <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                                <h4 className="text-[11px] font-black text-slate-500 flex items-center gap-1.5">
                                   <BookOpen className="w-3.5 h-3.5 text-[#48BFE3]" />
                                   <span>Phiếu đánh giá từ người dự ({evals.length})</span>
                                 </h4>
@@ -5875,7 +5875,7 @@ export function AdminTongHopClient({
                                       Dự giờ chỉ định
                                     </span>
                                   )}
-                                  <span className="px-2 py-0.5 text-[9px] font-black rounded-md uppercase bg-teal-100 text-teal-800 border border-teal-300">
+                                  <span className="px-2 py-0.5 text-[11px] font-black rounded-md bg-teal-100 text-teal-800 border border-teal-300">
                                     {slot.level}
                                   </span>
                                   {slot.grade && (
@@ -5938,7 +5938,7 @@ export function AdminTongHopClient({
                             {/* Evaluation feedback summary */}
                             {evaluation && (
                               <div className="pt-2.5 border-t border-slate-100 space-y-2">
-                                <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+                                <h4 className="text-[11px] font-black text-slate-500 flex items-center gap-1.5">
                                   <BookMarked className="w-3.5 h-3.5 text-[#48BFE3]" />
                                   <span>Phiếu nhận xét & chấm điểm đã nộp</span>
                                 </h4>
@@ -6024,7 +6024,7 @@ export function AdminTongHopClient({
                     <div className="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold uppercase tracking-wider text-slate-800">
+                          <span className="text-xs font-bold text-slate-800">
                             Thống kê tiến độ các tổ chuyên môn theo tháng
                           </span>
                           <span className="px-2 py-0.5 rounded bg-teal-50 text-[#003B3A] font-semibold text-[11px] border border-teal-100">
@@ -6163,7 +6163,7 @@ export function AdminTongHopClient({
                   <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
                     <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50">
                       <div>
-                        <h4 className="text-xs sm:text-sm font-bold text-slate-800 uppercase tracking-wider">
+                        <h4 className="text-xs sm:text-sm font-bold text-slate-800">
                           Chi tiết: Danh sách Giáo viên & Đối chiếu Chỉ tiêu - {selectedDeptName} ({deptTeachers.length} GV)
                         </h4>
                         <p className="text-xs text-slate-500 mt-1">
@@ -6316,13 +6316,13 @@ export function AdminTongHopClient({
                     {competencyData.length === 0 ? (
                       <div className="bg-white p-8 rounded-3xl border border-slate-200/90 text-center py-12">
                         <BarChart3 className="w-10 h-10 stroke-1 text-slate-300 mx-auto mb-2" />
-                        <p className="text-xs font-black text-slate-600 uppercase">Chưa có phiếu dự giờ nào để phân tích năng lực</p>
+                        <p className="text-xs font-black text-slate-600">Chưa có phiếu dự giờ nào để phân tích năng lực</p>
                       </div>
                     ) : (
                       <>
                         <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
                           <div className="md:col-span-5 flex flex-col items-center justify-center p-2">
-                            <span className="text-[11px] font-black text-teal-800 uppercase tracking-wider mb-2">
+                            <span className="text-[11px] font-black text-teal-800 mb-2">
                               Biểu đồ Năng lực
                             </span>
                             <svg width="240" height="240" viewBox="0 0 260 260" className="overflow-visible">
@@ -6349,7 +6349,7 @@ export function AdminTongHopClient({
                           </div>
 
                           <div className="md:col-span-7 space-y-2.5 max-h-[280px] overflow-y-auto pr-1">
-                            <h4 className="text-xs font-black text-slate-600 uppercase tracking-wider pb-1.5 border-b border-slate-100">
+                            <h4 className="text-xs font-black text-slate-600 pb-1.5 border-b border-slate-100">
                               Chi tiết các tiêu chí
                             </h4>
                             {competencyData.map(item => (
@@ -6375,7 +6375,7 @@ export function AdminTongHopClient({
                           <div className="flex items-center justify-between border-b border-amber-200/50 pb-2">
                             <div className="flex items-center gap-2">
                               <Award className="w-4 h-4 text-amber-600" />
-                              <h5 className="font-black text-xs text-amber-950 uppercase tracking-wide">
+                              <h5 className="font-black text-xs text-amber-950 tracking-wide">
                                 Huy hiệu Năng lực Sư phạm Số & Hồ sơ CPD
                               </h5>
                             </div>
@@ -6480,11 +6480,11 @@ export function AdminTongHopClient({
                     {dep.length === 0 ? (
                       <div className="bg-white p-8 rounded-3xl border border-slate-200/90 text-center py-12">
                         <PieChart className="w-10 h-10 stroke-1 text-slate-300 mx-auto mb-2" />
-                        <p className="text-xs font-black text-slate-700 uppercase">Chưa có dữ liệu đánh giá cho Tổ CM</p>
+                        <p className="text-xs font-black text-slate-700">Chưa có dữ liệu đánh giá cho Tổ CM</p>
                       </div>
                     ) : (
                       <div className="bg-white p-5 rounded-3xl border border-slate-200/90 shadow-sm space-y-3">
-                        <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5 pb-2 border-b border-slate-100">
+                        <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5 pb-2 border-b border-slate-100">
                           <Award className="w-4 h-4 text-teal-800" />
                           <span>Hiệu suất Năng lực Giảng dạy Toàn Tổ</span>
                         </h4>
@@ -6543,7 +6543,7 @@ export function AdminTongHopClient({
             <div className="space-y-3.5 overflow-y-auto pr-1 flex-1">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex items-center justify-between">
+                  <label className="text-[11px] font-black text-slate-700 flex items-center justify-between">
                     <span>1. Email TTCM *</span>
                     {deptTTCM && (
                       <span className="text-[9px] text-teal-700 font-bold bg-teal-50 px-1.5 py-0.2 rounded border border-teal-200">
@@ -6561,7 +6561,7 @@ export function AdminTongHopClient({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
+                  <label className="text-[11px] font-black text-slate-700">
                     2. Đồng kính gửi (CC) (Tùy chọn)
                   </label>
                   <input
@@ -6576,7 +6576,7 @@ export function AdminTongHopClient({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
+                  <label className="text-[11px] font-black text-slate-700">
                     3. Kỳ báo cáo
                   </label>
                   <select
@@ -6597,7 +6597,7 @@ export function AdminTongHopClient({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
+                  <label className="text-[11px] font-black text-slate-700">
                     4. Ghi chú thêm (Tùy chọn)
                   </label>
                   <input
@@ -6613,11 +6613,11 @@ export function AdminTongHopClient({
               {/* Live Preview Summary Cards */}
               <div className="p-3 bg-gradient-to-r from-teal-50 to-emerald-50/50 rounded-xl border border-teal-200 grid grid-cols-3 gap-2 text-center">
                 <div>
-                  <span className="text-[9px] text-slate-500 font-bold block uppercase">Tổng Giáo Viên</span>
+                  <span className="text-[11px] text-slate-500 font-bold block">Tổng Giáo Viên</span>
                   <strong className="text-sm font-black text-[#003B3A]">{deptTeachers.length} GV</strong>
                 </div>
                 <div className="border-x border-teal-200/80 px-2">
-                  <span className="text-[9px] text-slate-500 font-bold block uppercase">Tiết Dạy Hoàn Thành</span>
+                  <span className="text-[11px] text-slate-500 font-bold block">Tiết Dạy Hoàn Thành</span>
                   <strong className="text-sm font-black text-emerald-700">{emailPreviewSummary.totalTaught} tiết</strong>
                   {emailPreviewSummary.totalSurpriseTaught > 0 && (
                     <span className="text-[9px] text-amber-800 font-bold block mt-0.5">
@@ -6626,7 +6626,7 @@ export function AdminTongHopClient({
                   )}
                 </div>
                 <div>
-                  <span className="text-[9px] text-slate-500 font-bold block uppercase">Tiết Dự Hoàn Thành</span>
+                  <span className="text-[11px] text-slate-500 font-bold block">Tiết Dự Hoàn Thành</span>
                   <strong className="text-sm font-black text-sky-700">{emailPreviewSummary.totalObserved} lượt</strong>
                   {emailPreviewSummary.totalSurpriseObserved > 0 && (
                     <span className="text-[9px] text-amber-800 font-bold block mt-0.5">
@@ -6639,7 +6639,7 @@ export function AdminTongHopClient({
               {/* Table Preview: Danh sách Giáo viên & Đối chiếu Chỉ tiêu */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                  <label className="text-[11px] font-black text-slate-700 flex items-center gap-1.5">
                     <UserCheck className="w-3.5 h-3.5 text-[#003B3A]" />
                     <span>Nội dung bảng sẽ gửi trong Email ({emailPreviewTeacherMatrix.length} GV)</span>
                   </label>
@@ -6712,7 +6712,7 @@ export function AdminTongHopClient({
 
               {/* Chú thích cách tính Tiết dạy & Tiết dự */}
               <div className="p-3 bg-emerald-50/80 rounded-xl border border-emerald-200 text-[11px] text-emerald-950 space-y-1">
-                <div className="font-bold flex items-center gap-1.5 text-emerald-900 uppercase text-[10.5px]">
+                <div className="font-bold flex items-center gap-1.5 text-emerald-900 text-[10.5px]">
                   <span>Quy định tính Tiết dạy và Tiết dự giờ trong Báo cáo:</span>
                 </div>
                 <ul className="list-disc pl-4 space-y-0.5 text-[10.5px] text-emerald-800">
@@ -6845,7 +6845,7 @@ export function AdminTongHopClient({
               {gdcsEmailMode === "single" ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider block">
+                    <label className="text-[11px] font-black text-slate-700 block">
                       Chọn Giám đốc Cơ sở:
                     </label>
                     <select
@@ -6867,7 +6867,7 @@ export function AdminTongHopClient({
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider block">
+                    <label className="text-[11px] font-black text-slate-700 block">
                       Email người nhận (To): *
                     </label>
                     <input
@@ -6904,7 +6904,7 @@ export function AdminTongHopClient({
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1 sm:col-span-2">
-                    <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider block">
+                    <label className="text-[11px] font-black text-slate-700 block">
                       Email Ban ĐHCM / Ban Giám Hiệu nhận báo cáo (To): *
                     </label>
                     <input
@@ -6921,7 +6921,7 @@ export function AdminTongHopClient({
               {/* Row 2: CC and Month */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
+                  <label className="text-[11px] font-black text-slate-700">
                     Đồng kính gửi (CC) (Tùy chọn)
                   </label>
                   <input
@@ -6934,7 +6934,7 @@ export function AdminTongHopClient({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
+                  <label className="text-[11px] font-black text-slate-700">
                     Kỳ báo cáo
                   </label>
                   <select
@@ -6957,7 +6957,7 @@ export function AdminTongHopClient({
 
               {/* Notes */}
               <div className="space-y-1">
-                <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
+                <label className="text-[11px] font-black text-slate-700">
                   Ghi chú / Nhắc nhở thêm:
                 </label>
                 <textarea
@@ -6974,20 +6974,20 @@ export function AdminTongHopClient({
                 <div className="space-y-2">
                   <div className="p-3 bg-gradient-to-r from-teal-50 to-emerald-50 rounded-xl border border-teal-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                     <div>
-                      <span className="text-[9px] text-slate-500 font-bold uppercase block">Đã tham gia dự</span>
+                      <span className="text-[11px] text-slate-500 font-bold block">Đã tham gia dự</span>
                       <strong className="text-sm font-black text-[#003B3A]">
                         {selectedGdcsForEmail.totalAttended} / {selectedGdcsForEmail.reqObserved} tiết
                       </strong>
                       <span className="text-[9px] text-teal-700 block font-semibold">({selectedGdcsForEmail.progressPct}%)</span>
                     </div>
                     <div>
-                      <span className="text-[9px] text-slate-500 font-bold uppercase block">Số tiết dạy</span>
+                      <span className="text-[11px] text-slate-500 font-bold block">Số tiết dạy</span>
                       <strong className="text-sm font-black text-slate-800">
                         {selectedGdcsForEmail.totalTaught || 0} tiết
                       </strong>
                     </div>
                     <div>
-                      <span className="text-[9px] text-slate-500 font-bold uppercase block">Dự chéo cơ sở</span>
+                      <span className="text-[11px] text-slate-500 font-bold block">Dự chéo cơ sở</span>
                       <strong className="text-sm font-black text-teal-800">
                         {selectedGdcsForEmail.crossCount || 0} tiết
                       </strong>
@@ -6996,7 +6996,7 @@ export function AdminTongHopClient({
                       </span>
                     </div>
                     <div>
-                      <span className="text-[9px] text-slate-500 font-bold uppercase block">Phiếu đánh giá</span>
+                      <span className="text-[11px] text-slate-500 font-bold block">Phiếu đánh giá</span>
                       <strong className={`text-sm font-black ${selectedGdcsForEmail.pendingCount > 0 ? "text-amber-700" : "text-emerald-700"}`}>
                         {selectedGdcsForEmail.evaluatedCount} đã nộp
                       </strong>
@@ -7116,7 +7116,7 @@ export function AdminTongHopClient({
             <div className="space-y-3.5 overflow-y-auto pr-1 flex-1">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
+                  <label className="text-[11px] font-black text-slate-700">
                     1. Email Ban ĐHCM / Người Nhận Chính (To) *
                   </label>
                   <input
@@ -7129,7 +7129,7 @@ export function AdminTongHopClient({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
+                  <label className="text-[11px] font-black text-slate-700">
                     2. Đồng kính gửi (CC) (Tùy chọn)
                   </label>
                   <input
@@ -7144,7 +7144,7 @@ export function AdminTongHopClient({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
+                  <label className="text-[11px] font-black text-slate-700">
                     3. Kỳ báo cáo
                   </label>
                   <select
@@ -7165,7 +7165,7 @@ export function AdminTongHopClient({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider">
+                  <label className="text-[11px] font-black text-slate-700">
                     4. Ghi chú & Lời nhắn bổ sung (Tùy chọn)
                   </label>
                   <input
@@ -7181,7 +7181,7 @@ export function AdminTongHopClient({
               {/* Table Preview: Bảng Thống kê Tiến độ các Tổ Chuyên môn */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                  <label className="text-[11px] font-black text-slate-700 flex items-center gap-1.5">
                     <Award className="w-3.5 h-3.5 text-[#003B3A]" />
                     <span>Nội dung bảng Thống kê Các Tổ CM sẽ gửi ({allDeptsEmailSummary.length} Tổ)</span>
                   </label>
@@ -7247,7 +7247,7 @@ export function AdminTongHopClient({
 
               {/* Chú thích cách tính Tiết dạy & Tiết dự */}
               <div className="p-3 bg-emerald-50/80 rounded-xl border border-emerald-200 text-[11px] text-emerald-950 space-y-1">
-                <div className="font-bold flex items-center gap-1.5 text-emerald-900 uppercase text-[10.5px]">
+                <div className="font-bold flex items-center gap-1.5 text-emerald-900 text-[10.5px]">
                   <span>Quy định tính Tiết dạy và Tiết dự giờ trong Báo cáo:</span>
                 </div>
                 <ul className="list-disc pl-4 space-y-0.5 text-[10.5px] text-emerald-800">
@@ -7316,7 +7316,7 @@ export function AdminTongHopClient({
 
             <div className="space-y-3">
               <div className="space-y-1.5 p-3 bg-slate-50 rounded-xl border border-slate-200">
-                <label className="text-[10px] font-black text-teal-800 uppercase tracking-wider block">
+                <label className="text-[11px] font-black text-teal-800 block">
                   1. Chỉ tiêu Người DỰ giờ
                 </label>
                 <div className="flex flex-wrap gap-1 mb-2">
@@ -7360,7 +7360,7 @@ export function AdminTongHopClient({
               </div>
 
               <div className="space-y-1.5 p-3 bg-slate-50 rounded-xl border border-slate-200">
-                <label className="text-[10px] font-black text-emerald-900 uppercase tracking-wider block">
+                <label className="text-[11px] font-black text-emerald-900 block">
                   2. Chỉ tiêu Người DẠY
                 </label>
                 <div className="flex flex-wrap gap-1 mb-2">
@@ -7432,7 +7432,7 @@ export function AdminTongHopClient({
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-2xl w-full p-5 space-y-4 animate-in fade-in zoom-in-95 duration-200 max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
               <div>
-                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wide">
+                <h3 className="text-sm font-bold text-slate-900 tracking-wide">
                   Cấu hình Tự động gửi Email Báo cáo TTCM
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
@@ -7487,7 +7487,7 @@ export function AdminTongHopClient({
               {/* Information Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  <span className="text-[11px] font-bold text-slate-400 block">
                     Lịch gửi tiếp theo
                   </span>
                   <div className="text-sm font-bold text-slate-800">
@@ -7499,7 +7499,7 @@ export function AdminTongHopClient({
                 </div>
 
                 <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                  <span className="text-[11px] font-bold text-slate-400 block">
                     Kỳ báo cáo
                   </span>
                   <div className="text-sm font-bold text-teal-800">
@@ -7513,7 +7513,7 @@ export function AdminTongHopClient({
 
               {/* Last Run Log */}
               <div className="p-3 bg-white border border-slate-200 rounded-xl space-y-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                <span className="text-[11px] font-bold text-slate-400 block">
                   Nhật ký lần gửi gần nhất
                 </span>
                 <div className="text-xs text-slate-700 font-medium">
@@ -7545,7 +7545,7 @@ export function AdminTongHopClient({
                 return (
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+                      <span className="text-xs font-bold text-slate-700">
                         Danh sách TTCM nhận báo cáo ({previewDepts.length} Tổ)
                       </span>
                       <span className="text-[11px] text-slate-400">

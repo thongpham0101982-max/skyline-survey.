@@ -3,9 +3,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import {
   generateK12ApprovalToken,
+  isK12PassAdmissionResult,
+  notifyK12BatchGdcsResultToStakeholders,
+  notifyK12GdcsResultToStakeholders,
   verifyK12ApprovalToken,
   verifyBatchApprovalToken
 } from "@/lib/k12-approval-service";
+import { buildEntranceLetterDownloadUrl } from "@/lib/entrance-letter-download";
+import {
+  notifyPreschoolGdcsResultToStakeholders,
+  resolvePublicEmailBaseUrl
+} from "@/lib/preschool-approval-service";
 import { executeEntranceWorkflowAction } from "@/lib/entrance-progress/entranceProgressEngine";
 import { isOfficiallyApprovedConclusion } from "@/lib/entrance-progress/constants";
 
@@ -134,8 +142,8 @@ function summarizeScoresHtml(scores: any[], student: any): string {
   return items.length > 0 ? items.join(" ") : "<span style='color:#94A3B8;font-style:italic;'>Chưa ghi nhận điểm chi tiết</span>";
 }
 
-async function resolveApproverDisplayName(email: string): Promise<string> {
-  let approverName = "Giám đốc Cơ sở (Duyệt qua Email)";
+async function resolveApproverDisplayName(email: string, campusHint?: string | null): Promise<string> {
+  let approverName = "";
   if (email && email.includes("@")) {
     try {
       const u = await prisma.user.findFirst({
@@ -163,7 +171,32 @@ async function resolveApproverDisplayName(email: string): Promise<string> {
       }
     } catch {}
   }
-  return approverName;
+
+  // Fallback theo phân quyền GĐCS quản lý Cơ sở (Campus.manager) thay vì ghi chuỗi chung chung
+  if (!approverName && campusHint) {
+    try {
+      const hint = String(campusHint).trim();
+      const shortCode = extractCampusShortLabel(hint);
+      const foundCampus = await (prisma as any).campus.findFirst({
+        where: {
+          OR: [
+            { id: hint },
+            { campusCode: shortCode },
+            { campusCode: hint },
+            { campusName: hint }
+          ]
+        },
+        include: {
+          manager: { select: { fullName: true } }
+        }
+      });
+      if (foundCampus?.manager?.fullName) {
+        approverName = `${foundCampus.manager.fullName} (GĐCS)`;
+      }
+    } catch {}
+  }
+
+  return approverName || "Giám đốc Cơ sở";
 }
 
 function buildUpdatedDirectorNote(
@@ -240,7 +273,17 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const approverName = await resolveApproverDisplayName(email);
+    let batchCampusHint: string | null = null;
+    if (batchId && batchId !== "all") {
+      try {
+        const b = isPreschool
+          ? await (prisma as any).preschoolInputAssessmentBatch.findUnique({ where: { id: batchId }, select: { campusId: true } })
+          : await (prisma as any).inputAssessmentBatch.findUnique({ where: { id: batchId }, select: { campusId: true } });
+        if (b?.campusId) batchCampusHint = b.campusId;
+      } catch {}
+    }
+
+    const approverName = await resolveApproverDisplayName(email, batchCampusHint);
     const whereClause: any = { periodId };
     if (batchId && batchId !== "all") whereClause.batchId = batchId;
 
@@ -354,16 +397,26 @@ export async function POST(req: NextRequest) {
       if (isPreschool) {
         const list = await (prisma as any).preschoolInputAssessmentStudent.findMany({ where: whereClause });
         const targetList = list.filter((s: any) => !s.isAbsent && !s.admissionResult);
+        const approvedAtBatch = new Date();
         for (const st of targetList) {
           await (prisma as any).preschoolInputAssessmentStudent.update({
             where: { id: st.id },
             data: {
               gdcsApprovalStatus: "DAT_MIEN_HOC_THU",
               gdcsApprovalUser: approverName,
-              gdcsApprovalDate: new Date(),
+              gdcsApprovalDate: approvedAtBatch,
               admissionResult: "Đạt - Miễn Học Thử"
             }
           });
+          notifyPreschoolGdcsResultToStakeholders({
+            student: st,
+            outcome: "DAT",
+            admissionResult: "Đạt - Miễn Học Thử",
+            approverName,
+            approvedAt: approvedAtBatch,
+            comment: "Duyệt Đạt - Miễn Học Thử toàn đợt qua Email",
+            baseUrl: resolvePublicEmailBaseUrl(baseUrl),
+          }).catch(() => {});
         }
         return new NextResponse(
           renderPageHtml({
@@ -379,6 +432,7 @@ export async function POST(req: NextRequest) {
       } else {
         const list = await (prisma as any).inputAssessmentStudent.findMany({ where: whereClause });
         const targetList = list.filter((s: any) => !s.isAbsent && !s.admissionResult);
+        const approvedAtBatch = new Date();
         for (const st of targetList) {
           const updatedNote = buildUpdatedDirectorNote(st.directorNote, approverName, st.admissionResult || "", "Đạt", [], "Duyệt Đạt toàn đợt qua Email");
           await (prisma as any).inputAssessmentStudent.update({
@@ -389,6 +443,14 @@ export async function POST(req: NextRequest) {
               directorNote: updatedNote
             }
           });
+        }
+        if (targetList.length > 0) {
+          notifyK12BatchGdcsResultToStakeholders({
+            students: targetList,
+            approverName,
+            approvedAt: approvedAtBatch,
+            baseUrl: resolvePublicEmailBaseUrl(baseUrl),
+          }).catch(() => {});
         }
         return new NextResponse(
           renderPageHtml({
@@ -439,7 +501,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const approverName = await resolveApproverDisplayName(email);
+    const approverName = await resolveApproverDisplayName(
+      email,
+      student.batch?.campus?.id || student.admissionCampus || student.registeredCampus
+    );
     const oldResult = student.admissionResult || "Chưa duyệt";
     const finalNote = buildUpdatedDirectorNote(
       student.directorNote,
@@ -486,6 +551,17 @@ export async function POST(req: NextRequest) {
       where: { studentId },
       include: { subject: true }
     }).catch(() => []);
+
+    // Tự động gửi email thông báo kết quả phê duyệt GĐCS Phổ thông (K-12) kèm nút tải trực tiếp Thư chúc mừng / Bản cam kết
+    notifyK12GdcsResultToStakeholders({
+      student,
+      admissionResult: decision,
+      committedSubjects,
+      approverName,
+      approvedAt: new Date(),
+      comment: customNote.trim() || null,
+      baseUrl: resolvePublicEmailBaseUrl(baseUrl),
+    }).catch(() => {});
 
     return new NextResponse(
       renderStudentSuccessPage({
@@ -914,13 +990,33 @@ function renderStudentSuccessPage(p: {
   const portalUrl = `${baseUrl}/admin/xet-duyet-ket-qua?tab=k12&periodId=${encodeURIComponent(student.periodId || "")}&batchId=${encodeURIComponent(student.batchId || "")}&studentId=${encodeURIComponent(student.id)}`;
   const adjustUrl = `${baseUrl}/api/admin/quick-approve/k12?studentId=${encodeURIComponent(student.id)}&action=${encodeURIComponent(action)}&email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`;
 
-  const isPass = finalResult === "Đạt" || finalResult === "Học thử";
-  const isCommitted = finalResult.includes("cam kết");
-  const badgeStyle = isPass
-    ? "background:#ECFDF5;color:#059669;border:1px solid #A7F3D0;"
+  const isPass = isK12PassAdmissionResult(finalResult);
+  const isCommitted = isPass && (finalResult.toLowerCase().includes("cam kết") || committedSubjects.length > 0);
+  const safePublicBaseUrl = resolvePublicEmailBaseUrl(baseUrl);
+  const studentKeyForDownload = String(student.id || student.studentCode || "").trim();
+  const congratsDownloadUrl =
+    isPass && studentKeyForDownload
+      ? buildEntranceLetterDownloadUrl({
+          originUrl: safePublicBaseUrl,
+          studentId: studentKeyForDownload,
+          docType: "thu_chuc_mung",
+          level: "high",
+        })
+      : "";
+  const commitmentDownloadUrl =
+    isCommitted && studentKeyForDownload
+      ? buildEntranceLetterDownloadUrl({
+          originUrl: safePublicBaseUrl,
+          studentId: studentKeyForDownload,
+          docType: "cam_ket_hoc_tap",
+          level: "high",
+        })
+      : "";
+  const badgeStyle = !isPass
+    ? "background:#FEF2F2;color:#E11D48;border:1px solid #FECACA;"
     : isCommitted
     ? "background:#FFFBEB;color:#D97706;border:1px solid #FDE68A;"
-    : "background:#FEF2F2;color:#E11D48;border:1px solid #FECACA;";
+    : "background:#ECFDF5;color:#059669;border:1px solid #A7F3D0;";
 
   return renderPageHtml({
     title: `Đã phê duyệt: ${student.fullName}`,
@@ -944,26 +1040,28 @@ function renderStudentSuccessPage(p: {
         </thead>
         <tbody>
           <tr>
-            <td class="mono">${student.studentCode || "—"}</td>
-            <td><strong>${student.fullName}</strong></td>
-            <td>${dobStr}</td>
-            <td>${genderStr}</td>
-            <td><strong>Khối ${student.grade || "—"}</strong></td>
-            <td>${student.surveyFormType || student.surveySystem || "—"}</td>
-            <td><span class="campus-badge">${campusLabel}</span></td>
+            <td class="mono">${escapeHtml(student.studentCode || "—")}</td>
+            <td><strong>${escapeHtml(student.fullName || "—")}</strong></td>
+            <td>${escapeHtml(dobStr)}</td>
+            <td>${escapeHtml(genderStr)}</td>
+            <td><strong>Khối ${escapeHtml(student.grade || "—")}</strong></td>
+            <td>${escapeHtml(student.surveyFormType || student.surveySystem || "—")}</td>
+            <td><span class="campus-badge">${escapeHtml(campusLabel)}</span></td>
             <td>${scoresHtml}</td>
             <td>
               <span style="display:inline-block;padding:4px 10px;border-radius:6px;font-weight:700;font-size:12px;${badgeStyle}">
-                ${finalResult === "Đạt" ? "Đạt chuẩn" : finalResult}
+                ${escapeHtml(finalResult === "Đạt" ? "Đạt chuẩn" : finalResult)}
               </span>
-              ${committedSubjects.length > 0 ? `<div style="font-size:11px;color:#D97706;margin-top:4px;font-weight:600;">Môn: ${committedSubjects.join(", ")}</div>` : ""}
-              ${customNote ? `<div style="font-size:11px;color:#475569;margin-top:3px;font-style:italic;">${customNote}</div>` : ""}
+              ${committedSubjects.length > 0 ? `<div style="font-size:11px;color:#D97706;margin-top:4px;font-weight:600;">Môn: ${escapeHtml(committedSubjects.join(", "))}</div>` : ""}
+              ${customNote ? `<div style="font-size:11px;color:#475569;margin-top:3px;font-style:italic;">${escapeHtml(customNote)}</div>` : ""}
             </td>
           </tr>
         </tbody>
       </table>
 
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:20px;">
+        ${congratsDownloadUrl ? `<a href="${escapeHtml(congratsDownloadUrl)}" target="_blank" rel="noopener noreferrer" class="btn-primary" style="margin-top:0;background:#00736E;">⬇ Tải Thư chúc mừng (PDF A4)</a>` : ""}
+        ${commitmentDownloadUrl ? `<a href="${escapeHtml(commitmentDownloadUrl)}" target="_blank" rel="noopener noreferrer" class="btn-secondary" style="margin-top:0;color:#B45309;border-color:#F59E0B;background:#FFFBEB;">⬇ Tải Bản cam kết (PDF A4)</a>` : ""}
         <button type="button" onclick="window.close()" class="btn-primary" style="margin-top:0;border:none;cursor:pointer;">✓ Đã ghi nhận — Đóng cửa sổ</button>
         <a href="${baseUrl}/api/admin/quick-approve/pvdh?studentId=${encodeURIComponent(student.id)}&email=${encodeURIComponent(email)}&token=${generateK12ApprovalToken(String(student.id), "VIEW_PVDH", email)}" target="_blank" class="btn-secondary" style="margin-top:0;">📋 Xem Phiếu PVĐH</a>
         <a href="${adjustUrl}" class="btn-secondary" style="margin-top:0;">✎ Điều chỉnh quyết định / Chọn thêm môn</a>

@@ -325,7 +325,7 @@ export const BUILTIN_NOTIFICATION_TEMPLATES: BuiltInNotificationTemplate[] = [
 <p>Để chuẩn bị tốt nhất cho bài kiểm tra trực tuyến trên hệ thống LMS Sky-Line môn <strong>{{subjectName}}</strong> thuộc kỳ <strong>{{periodName}}</strong>, học sinh lưu ý:</p>
 <ol>
   <li>Đăng nhập tài khoản học sinh trước giờ mở đề ít nhất 10 phút.</li>
-  <li>Kiểm tra kết nối mạng và thiết bị theo đúng quy chế khảo thí số.</li>
+  <li>Kiểm tra kết nối mạng và thiết bị theo đúng quy chế kiểm tra trực tuyến.</li>
   <li>Nhấn vào nút <strong>Mở bài kiểm tra LMS</strong> bên dưới khi đến giờ làm bài.</li>
 </ol>`,
   },

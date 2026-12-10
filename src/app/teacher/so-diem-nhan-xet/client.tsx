@@ -102,7 +102,7 @@ export function DiemNhanXetTeacherClient({
   const paramStudentId = searchParams?.get("studentId") || ""
   const paramPeriod = searchParams?.get("period") || ""
 
-  const [selectedYearId, setSelectedYearId] = useState(activeYearId || (academicYears[0]?.id || ""))
+  const [selectedYearId, setSelectedYearId] = useState("")
   const [assignments, setAssignments] = useState<any[]>(initialAssignments)
   const [classes, setClasses] = useState<any[]>(initialClasses)
   const [subjects, setSubjects] = useState<any[]>(initialSubjects)
@@ -959,6 +959,7 @@ export function DiemNhanXetTeacherClient({
               onChange={(e) => setSelectedYearId(e.target.value)}
               className="bg-white/10 border border-white/20 text-white rounded-xl px-3 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#5EEAD4]"
             >
+              <option value="" className="text-slate-800">-- Chọn năm học --</option>
               {academicYears.map((y) => (
                 <option key={y.id} value={y.id} className="text-slate-800">
                   Năm học: {y.name}

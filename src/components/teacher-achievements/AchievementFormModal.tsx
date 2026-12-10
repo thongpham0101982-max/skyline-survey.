@@ -16,6 +16,8 @@ import {
   X,
 } from "lucide-react"
 import {
+  AI_T2_ACHIEVEMENT_TYPE,
+  AI_T2_DEFAULT_TITLE,
   COACHING_ROLE_OPTIONS,
   SKY_LINE_LEVELS,
   SKY_LINE_SCOPES,
@@ -31,6 +33,7 @@ import {
   type TeacherAssignmentCandidate,
 } from "@/lib/teacher-achievements/types"
 import { normalizeViSearch } from "@/lib/teacher-achievements/utils"
+import { StylizedTierEmblemSvg } from "@/components/teacher-portfolio/TeacherAiTierAvatar"
 
 export interface AchievementFormMetadata {
   scope: TeacherAchievementAccessScope
@@ -383,6 +386,9 @@ export function AchievementFormModal({
             ? "Đã cập nhật bản ghi thành tích."
             : "Đã lưu bản nháp thành tích."
       )
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("ssm:achievement-updated"))
+      }
       onSaved(savedItem)
       onClose()
     } catch (err: any) {
@@ -835,7 +841,15 @@ export function AchievementFormModal({
                   <select
                     id="sl-type"
                     value={achievementType}
-                    onChange={(e) => setAchievementType(e.target.value)}
+                    onChange={(e) => {
+                      const nextType = e.target.value
+                      setAchievementType(nextType)
+                      if (nextType === AI_T2_ACHIEVEMENT_TYPE) {
+                        if (!title.trim()) setTitle(AI_T2_DEFAULT_TITLE)
+                        setRecognitionLevel("Cấp Hệ thống Sky-Line")
+                        setPrimaryCompetencyCode("NL_DOI_MOI_AI")
+                      }
+                    }}
                     className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] bg-white"
                   >
                     {SKY_LINE_TYPES.map((t) => (
@@ -864,6 +878,24 @@ export function AchievementFormModal({
                   </select>
                 </div>
               </div>
+
+              {achievementType === AI_T2_ACHIEVEMENT_TYPE && (
+                <div className="flex items-center gap-3 p-3 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1] text-xs">
+                  <StylizedTierEmblemSvg
+                    tier="T2"
+                    uid="skl-form-preview-t2"
+                    className="w-9 h-9 shrink-0 drop-shadow-xs"
+                  />
+                  <div className="min-w-0">
+                    <div className="font-bold text-[#003B3A]">
+                      Tự động gắn huy hiệu chuẩn công nghệ T2
+                    </div>
+                    <p className="text-[11px] text-[#00736E] mt-0.5 leading-relaxed">
+                      Khi bản ghi này ở trạng thái <strong>Đã xác nhận</strong>, hệ thống sẽ tự động cập nhật biểu tượng <strong>T2</strong> lên ảnh đại diện đăng nhập xuyên suốt và Hồ sơ năng lực của giáo viên.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               <div>
                 <label htmlFor="sl-title" className="block font-semibold text-slate-700 mb-1">

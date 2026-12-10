@@ -20,6 +20,7 @@ export default function PreschoolPsychologyForm({
   isLocked = false,
 }: PreschoolPsychologyFormProps) {
   const psyFormDef = PRESCHOOL_FORM_REGISTRY["BM.KTĐBCL.09"]
+  const [dynamicCriteria, setDynamicCriteria] = useState(psyFormDef.defaultCriteria)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -36,7 +37,25 @@ export default function PreschoolPsychologyForm({
       setLoading(true)
       setError(null)
       try {
-        const res = await fetch(`/api/preschool-workflow/${student.id}`)
+        const [res, tplRes] = await Promise.all([
+          fetch(`/api/preschool-workflow/${student.id}`),
+          fetch(`/api/preschool-form-templates?code=${encodeURIComponent("BM.KTĐBCL.09")}&includeCriteria=1`).catch(() => null),
+        ])
+        if (tplRes && tplRes.ok) {
+          const tplData = await tplRes.json().catch(() => null)
+          const tplCriteria = tplData?.templates?.[0]?.criteria
+          if (!cancelled && Array.isArray(tplCriteria) && tplCriteria.length > 0) {
+            const defaultOpts = psyFormDef.defaultCriteria[0]?.options || []
+            setDynamicCriteria(
+              tplCriteria.map((c: any) => ({
+                code: c.code,
+                area: c.area,
+                name: c.name,
+                options: defaultOpts,
+              }))
+            )
+          }
+        }
         const data = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(data?.error || "Không thể tải hồ sơ khảo sát tâm lý.")
         if (cancelled) return
@@ -80,7 +99,7 @@ export default function PreschoolPsychologyForm({
     setSaving(true)
     setError(null)
     try {
-      const criteriaList = psyFormDef.defaultCriteria.map((c) => ({
+      const criteriaList = dynamicCriteria.map((c) => ({
         code: c.code,
         area: c.area,
         name: c.name,
@@ -187,7 +206,7 @@ export default function PreschoolPsychologyForm({
             <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
               <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-center justify-between">
                 <h3 className="text-sm font-bold text-[#003B3A]">
-                  Nội dung quan sát / phỏng vấn tâm lý ({psyFormDef.defaultCriteria.length} hạng mục)
+                  Nội dung quan sát / phỏng vấn tâm lý ({dynamicCriteria.length} hạng mục)
                 </h3>
                 <span className="text-[11px] text-slate-500">Biểu mẫu chuẩn BM.KTĐBCL.09</span>
               </div>
@@ -202,7 +221,7 @@ export default function PreschoolPsychologyForm({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E8F0] bg-white">
-                    {psyFormDef.defaultCriteria.map((c) => {
+                    {dynamicCriteria.map((c) => {
                       const cur = ratings[c.code] || { result: "", note: "" }
                       return (
                         <tr key={c.code} className="hover:bg-[#F8FAFC]">

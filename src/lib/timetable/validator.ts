@@ -3,6 +3,7 @@ import {
   SHORT_DAY_LABELS,
   timeStringToMinutes,
 } from "./scopeResolver"
+import { areFixedSlotSubjectsEquivalent } from "./quotaReconciler"
 import type {
   QuotaReconcileItem,
   PeriodTimeDef,
@@ -732,10 +733,12 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
       )
       const matchesSubject =
         match &&
-        ((fr.subjectId && match.subjectId === fr.subjectId) ||
-          (fr.subjectName &&
-            String(match.subjectName || "").trim().toUpperCase() ===
-              fr.subjectName.trim().toUpperCase()))
+        areFixedSlotSubjectsEquivalent(
+          fr.subjectId,
+          fr.subjectCode || fr.subjectName,
+          match.subjectId,
+          match.subjectCode || match.subjectName
+        )
 
       if (!matchesSubject) {
         rule7Issues.push({
@@ -841,8 +844,20 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
     input.config.limitsAndPriorities?.maxConsecutivePeriodsPerTeacher || 4
   const maxTeacherPerDay = input.config.limitsAndPriorities?.maxPeriodsPerDayPerTeacher || 7
 
-  // Check subject per class per day
-  const subDayCount = new Map<string, { count: number; clsName: string; subName: string; day: string }>()
+  // Check subject per class per day (adapting ceiling when subject weeklyQuota > maxSubPerDay * workingDays, e.g. Grade 1 Tiếng Việt 12 tiết / 5 ngày = max 3 tiết/ngày)
+  const workingDaysCount = Math.max(1, (input.config.workingDays || []).length || 5)
+  const quotaMaxPerDayMap = new Map<string, number>()
+  for (const q of input.quotaItems || []) {
+    if (q.weeklyQuota > 0) {
+      const neededMinCeiling = Math.ceil(q.weeklyQuota / workingDaysCount)
+      quotaMaxPerDayMap.set(`${q.classId}::${q.subjectId}`, Math.max(maxSubPerDay, neededMinCeiling))
+    }
+  }
+
+  const subDayCount = new Map<
+    string,
+    { count: number; clsId: string; subKey: string; clsName: string; subName: string; day: string }
+  >()
   for (const s of activeSlots) {
     if (!s.subjectId && !s.subjectName) continue
     const subKey = s.subjectId || s.subjectName!
@@ -850,6 +865,8 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
     const weight = String(s.weekType || "ALL").toUpperCase() === "ALL" ? 1 : 0.5
     const cur = subDayCount.get(key) || {
       count: 0,
+      clsId: s.classId,
+      subKey,
       clsName: s.className,
       subName: s.subjectName || subKey,
       day: s.dayOfWeek,
@@ -859,11 +876,12 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
   }
 
   for (const [, v] of subDayCount) {
-    if (v.count > maxSubPerDay) {
+    const allowedMax = quotaMaxPerDayMap.get(`${v.clsId}::${v.subKey}`) ?? maxSubPerDay
+    if (v.count > allowedMax) {
       rule9Issues.push({
         ruleCode: "R09_DAILY_AND_CONSECUTIVE_LIMITS",
         severity: "WARNING",
-        message: `Lớp ${v.clsName}: môn ${v.subName} xếp ${v.count} tiết trong ${SHORT_DAY_LABELS[v.day] || v.day} (vượt ngưỡng khuyến nghị ${maxSubPerDay} tiết/ngày).`,
+        message: `Lớp ${v.clsName}: môn ${v.subName} xếp ${v.count} tiết trong ${SHORT_DAY_LABELS[v.day] || v.day} (vượt ngưỡng khuyến nghị ${allowedMax} tiết/ngày).`,
         className: v.clsName,
         dayOfWeek: v.day,
       })

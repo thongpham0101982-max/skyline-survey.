@@ -143,7 +143,7 @@ export default async function HsDanhSachPage() {
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2">
               <div className="flex items-center gap-2 mb-2">
-                <span className="bg-white/20 text-white/80 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-white/10">Học sinh Skyline</span>
+                <span className="bg-white/20 text-white/80 px-3 py-1 rounded-full text-[10px] font-black border border-white/10">Học sinh Skyline</span>
               </div>
               <h1 className="text-3xl md:text-5xl font-black tracking-tight">{session.studentName}</h1>
               <div className="flex items-center gap-4 flex-wrap text-white/70 font-bold text-sm pt-2">
@@ -156,11 +156,11 @@ export default async function HsDanhSachPage() {
             </div>
             <div className="flex flex-row md:flex-col gap-3">
                <div className="bg-white/10 p-4 rounded-3xl border border-white/10 text-center min-w-[100px]">
-                  <p className="text-[10px] uppercase font-black tracking-widest text-white/50 mb-1">Đang chờ</p>
+                  <p className="text-[10px] font-black text-white/50 mb-1">Đang chờ</p>
                   <p className="text-2xl font-black">{pendingCount}</p>
                </div>
                <div className="bg-white/10 p-4 rounded-3xl border border-white/10 text-center min-w-[100px]">
-                  <p className="text-[10px] uppercase font-black tracking-widest text-white/50 mb-1">Hoàn tất</p>
+                  <p className="text-[10px] font-black text-white/50 mb-1">Hoàn tất</p>
                   <p className="text-2xl font-black">{completedCount}</p>
                </div>
             </div>
@@ -241,7 +241,7 @@ export default async function HsDanhSachPage() {
            
            {/* Completed List */}
            <div className="space-y-4">
-              <h3 className="text-sm font-black text-slate-500 uppercase tracking-widest px-2 flex items-center gap-2">
+              <h3 className="text-sm font-black text-slate-500 px-2 flex items-center gap-2">
                  <CheckCircle className="w-4 h-4 text-emerald-500" /> Đã hoàn tất ({completedCount})
               </h3>
               <div className="space-y-3">
@@ -266,7 +266,7 @@ export default async function HsDanhSachPage() {
 
            {/* Expired List */}
            <div className="space-y-4">
-              <h3 className="text-sm font-black text-slate-500 uppercase tracking-widest px-2 flex items-center gap-2">
+              <h3 className="text-sm font-black text-slate-500 px-2 flex items-center gap-2">
                  <AlertCircle className="w-4 h-4 text-rose-500" /> Đã hết hạn
               </h3>
               <div className="space-y-3">
@@ -308,7 +308,7 @@ export default async function HsDanhSachPage() {
       
       {/* Footer Support */}
       <div className="text-center pt-10">
-         <p className="text-xs font-medium text-slate-400 uppercase tracking-widest">SQMS</p>
+         <p className="text-xs font-medium text-slate-400">SQMS</p>
       </div>
     </div>
   )

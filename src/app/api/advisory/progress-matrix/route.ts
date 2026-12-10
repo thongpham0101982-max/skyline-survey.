@@ -8,6 +8,14 @@ import {
   resolveTeacherAssignedClassIds
 } from "@/lib/advisory/rbac-guard"
 import { matchCategoryKey } from "@/lib/advisory/advisoryWeights"
+import {
+  getAdvisoryDeploymentConfig,
+  normalizeDeployedGradesList
+} from "@/lib/advisory/deployment-config"
+import {
+  evaluateStudentProgressOutcome,
+  resolveGoalProgressOutcome
+} from "@/lib/advisory/progress-outcome"
 
 export const dynamic = "force-dynamic"
 
@@ -66,6 +74,7 @@ export async function GET(req: Request) {
     const rawCampusId = (searchParams.get("campusId") || "ALL").trim()
     const gradeLevel = (searchParams.get("gradeLevel") || "ALL").trim()
     const classId = (searchParams.get("classId") || "ALL").trim()
+    const rawGradesParam = searchParams.get("grades")
 
     // Resolve academicYearId (supports both AcademicYear.id and AcademicYear.name, with active-year fallback)
     let resolvedAcademicYearId = ""
@@ -157,7 +166,30 @@ export async function GET(req: Request) {
         return [] as any[]
       })
 
-    const sortedScopedClasses = [...allScopedClasses].sort((a, b) => {
+    // Resolve deployed grades scope (non-empty ?grades= param takes precedence; otherwise use DB config for Admin/Managers)
+    let activeDeployedGrades: string[] = []
+    const explicitGradesList =
+      rawGradesParam && rawGradesParam.trim()
+        ? normalizeDeployedGradesList(
+            rawGradesParam.split(",").map(s => s.trim()).filter(Boolean)
+          )
+        : []
+    if (explicitGradesList.length > 0) {
+      activeDeployedGrades = explicitGradesList
+    } else if (isManager) {
+      const cfg = await getAdvisoryDeploymentConfig(resolvedAcademicYearId || "DEFAULT").catch(() => null)
+      activeDeployedGrades = cfg?.deployedGrades || []
+    }
+
+    const deployedGradeScopedClasses =
+      activeDeployedGrades.length > 0 && isManager
+        ? allScopedClasses.filter(c => {
+            const gToken = normalizeGradeToken(c.grade, c.className)
+            return activeDeployedGrades.includes(gToken)
+          })
+        : allScopedClasses
+
+    const sortedScopedClasses = [...deployedGradeScopedClasses].sort((a, b) => {
       const gA = parseInt(normalizeGradeToken(a.grade, a.className), 10)
       const gB = parseInt(normalizeGradeToken(b.grade, b.className), 10)
       if (!isNaN(gA) && !isNaN(gB) && gA !== gB) return gA - gB
@@ -388,13 +420,10 @@ export async function GET(req: Request) {
         companionTeacherId: meta?.companionTeacherId || null,
         companionTeacherName: meta?.companionTeacherName || "",
         nextStepNote: meta?.nextStepNote || "",
-        progressOutcome:
-          meta?.progressOutcome ||
-          (g.achievementLevel === "DAT"
-            ? "ACHIEVED"
-            : g.signedByTeacher
-              ? "MAKING_PROGRESS"
-              : "INSUFFICIENT_DATA"),
+        progressOutcome: resolveGoalProgressOutcome({
+          achievementLevel: g.achievementLevel,
+          progressOutcome: meta?.progressOutcome || null
+        }),
         evaluatedByName: meta?.evaluatedByName || "",
         evaluatedTerm: meta?.evaluatedTerm || term,
         progressUpdatedAt: meta?.progressUpdatedAt || g.updatedAt
@@ -531,21 +560,15 @@ export async function GET(req: Request) {
       const termEval = stEvals.find(e => !e.term || e.term === term) || stEvals[0] || null
       const advisorEvaluated = Boolean(termEval || (totalGoals > 0 && confirmedGoals === totalGoals))
 
-      // Column 8: Kết quả tiến bộ (4 trạng thái chuẩn Section IX)
-      let overallProgressOutcome: "INSUFFICIENT_DATA" | "NO_PROGRESS" | "MAKING_PROGRESS" | "ACHIEVED" = "INSUFFICIENT_DATA"
-      if (totalGoals === 0) {
-        overallProgressOutcome = "INSUFFICIENT_DATA"
-      } else if (stGoals.every(g => g.progressOutcome === "ACHIEVED") || (termEval && Number(termEval.goalCompletionLevel) >= 4)) {
-        overallProgressOutcome = "ACHIEVED"
-      } else if (
-        stGoals.some(g => g.progressOutcome === "MAKING_PROGRESS" || g.progressOutcome === "ACHIEVED") ||
-        completedConsults.length > 0 ||
-        (termEval && Number(termEval.goalCompletionLevel) >= 3)
-      ) {
-        overallProgressOutcome = "MAKING_PROGRESS"
-      } else if (stGoals.some(g => g.progressOutcome === "NO_PROGRESS")) {
-        overallProgressOutcome = "NO_PROGRESS"
-      }
+      // Column 8: Kết quả tiến bộ (4 trạng thái chuẩn, dựa trên bằng chứng đánh giá thực tế)
+      const overallProgressOutcome = evaluateStudentProgressOutcome({
+        goals: stGoals.map(g => ({
+          achievementLevel: g.achievementLevel,
+          progressOutcome: g.progressOutcome
+        })),
+        termEvaluations: termEval ? [termEval] : [],
+        term
+      })
 
       // Column 9: Bước tiếp theo (Next Best Action)
       let nextStepLabel = "Theo dõi định kỳ"

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
+import { staffAuth as auth } from "@/lib/security-guard"
 import { prisma } from "@/lib/db"
 
 export const dynamic = "force-dynamic"
@@ -32,7 +32,7 @@ export async function GET(req: Request) {
           parents: {
             include: {
               parent: {
-                include: { user: true }
+                select: { parentName: true, phone: true, user: { select: { fullName: true } } }
               }
             }
           },
@@ -56,11 +56,11 @@ export async function GET(req: Request) {
       }
 
       // Extract parents
-      const firstParent = student.parents?.[0]?.parent?.user
+      const firstParent = student.parents?.[0]?.parent
       const fatherPhone = firstParent?.phone || (student as any)?.parentPhone || ""
       const motherPhone = ""
       const primaryPhone = fatherPhone || (student as any)?.parentPhone || ""
-      const parentName = firstParent?.name || "Phụ huynh"
+      const parentName = firstParent?.parentName || firstParent?.user?.fullName || "Phụ huynh"
 
       // Check academic alerts
       const hasSupport = (student.learningSupportTargets?.length || 0) > 0
@@ -122,7 +122,7 @@ export async function GET(req: Request) {
         parents: {
           include: {
             parent: {
-              include: { user: true }
+              select: { parentName: true, phone: true, user: { select: { fullName: true } } }
             }
           }
         },
@@ -135,9 +135,9 @@ export async function GET(req: Request) {
     })
 
     const formattedList = students.map(s => {
-      const firstParent = s.parents?.[0]?.parent?.user
+      const firstParent = s.parents?.[0]?.parent
       const phone = firstParent?.phone || (s as any)?.parentPhone || ""
-      const parent = firstParent?.name || "Phụ huynh"
+      const parent = firstParent?.parentName || firstParent?.user?.fullName || "Phụ huynh"
       const hasSupport = (s.learningSupportTargets?.length || 0) > 0
 
       return {

@@ -449,7 +449,7 @@ export function CatalogQuickViewDrawer({
                     onClose();
                     onOpenAllocate(item);
                   }}
-                  className="px-4 py-2 bg-gradient-to-r from-blue-700 via-indigo-600 to-[#00A19A] hover:from-blue-800 hover:to-emerald-600 text-white font-bold rounded-xl shadow-md shadow-blue-500/20 transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="px-4 py-2 bg-gradient-to-r from-blue-700 via-teal-600 to-[#00A19A] hover:from-blue-800 hover:to-emerald-600 text-white font-bold rounded-xl shadow-md shadow-blue-500/20 transition-all flex items-center gap-1.5 cursor-pointer"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>{isAllocated ? 'Quản lý Gán Lớp' : 'Đẩy Hoạt Động Xuống Cơ Sở'}</span>

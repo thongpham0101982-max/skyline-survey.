@@ -24,48 +24,132 @@ process.on('unhandledRejection', (reason, promise) => {
 });
 
 // =========================================================================
-// BỘ ĐỆM CHUNK DỰ PHÒNG (ZERO-DOWNTIME CHUNK CACHE)
-// Giữ lại các chunk tĩnh (.js/.css) của phiên bản trước trong .next-chunk-cache
-// để tránh lỗi ChunkLoadError khi trình duyệt đang mở tab cũ hoặc trong lúc đang build
+// BỘ ĐỆM CHUNK DỰ PHÒNG (ZERO-DOWNTIME STATIC & CHUNK SERVING)
+// 1. Lưu trữ đệ quy toàn bộ .next/static/* vào .next-chunk-cache/static/* (giữ 48h)
+// 2. Phục vụ trực tiếp từ đĩa cứng cả file .next/static mới vừa sinh trong lúc build
+//    lẫn file cũ trong .next-chunk-cache (vượt qua manifest tĩnh cũ trong RAM của NextNodeServer)
 // =========================================================================
-const CHUNK_CACHE_DIR = path.join(__dirname, '.next-chunk-cache', 'static', 'chunks');
-const NEXT_CHUNKS_DIR = path.join(__dirname, '.next', 'static', 'chunks');
+const STATIC_CACHE_ROOT = path.resolve(__dirname, '.next-chunk-cache', 'static');
+const NEXT_STATIC_ROOT = path.resolve(__dirname, '.next', 'static');
+
+const STATIC_MIME_MAP = {
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.map': 'application/json; charset=utf-8',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.ttf': 'font/ttf',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+};
+
+function copyDirectoryRecursiveSync(srcDir, destDir) {
+  if (!fs.existsSync(srcDir)) return;
+  fs.mkdirSync(destDir, { recursive: true });
+  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    const srcPath = path.join(srcDir, entry.name);
+    const destPath = path.join(destDir, entry.name);
+    try {
+      if (entry.isDirectory()) {
+        copyDirectoryRecursiveSync(srcPath, destPath);
+      } else if (entry.isFile()) {
+        fs.copyFileSync(srcPath, destPath);
+      }
+    } catch (_) {}
+  }
+}
+
+function pruneOldFilesRecursiveSync(dirPath, now, maxAgeMs) {
+  if (!fs.existsSync(dirPath)) return;
+  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    const fullPath = path.join(dirPath, entry.name);
+    try {
+      if (entry.isDirectory()) {
+        pruneOldFilesRecursiveSync(fullPath, now, maxAgeMs);
+      } else if (entry.isFile()) {
+        const stat = fs.statSync(fullPath);
+        if (now - stat.mtimeMs > maxAgeMs) {
+          fs.unlinkSync(fullPath);
+        }
+      }
+    } catch (_) {}
+  }
+}
 
 function syncChunksWithArchive() {
   try {
-    fs.mkdirSync(CHUNK_CACHE_DIR, { recursive: true });
-
+    fs.mkdirSync(STATIC_CACHE_ROOT, { recursive: true });
     const now = Date.now();
-    const maxAgeMs = 24 * 60 * 60 * 1000; // Giữ chunk trong 24 giờ
+    const maxAgeMs = 48 * 60 * 60 * 1000; // Giữ chunk dự phòng trong 48 giờ
 
-    // 1. Sao lưu các chunk hiện tại từ .next/static/chunks sang .next-chunk-cache/static/chunks
-    if (fs.existsSync(NEXT_CHUNKS_DIR)) {
-      for (const file of fs.readdirSync(NEXT_CHUNKS_DIR)) {
-        const src = path.join(NEXT_CHUNKS_DIR, file);
-        const dest = path.join(CHUNK_CACHE_DIR, file);
-        try {
-          if (fs.statSync(src).isFile()) {
-            fs.copyFileSync(src, dest);
-          }
-        } catch (_) {}
-      }
-    }
-
-    // 2. Dọn chunk quá hạn trong .next-chunk-cache (không ghi ngược vào .next để tránh khóa thư mục trên Windows khi next build)
-    if (fs.existsSync(CHUNK_CACHE_DIR)) {
-      for (const file of fs.readdirSync(CHUNK_CACHE_DIR)) {
-        const archiveFile = path.join(CHUNK_CACHE_DIR, file);
-        try {
-          const stat = fs.statSync(archiveFile);
-          if (!stat.isFile()) continue;
-          if (now - stat.mtimeMs > maxAgeMs) {
-            fs.unlinkSync(archiveFile);
-          }
-        } catch (_) {}
-      }
-    }
+    copyDirectoryRecursiveSync(NEXT_STATIC_ROOT, STATIC_CACHE_ROOT);
+    pruneOldFilesRecursiveSync(STATIC_CACHE_ROOT, now, maxAgeMs);
   } catch (err) {
     console.warn('[Skyline Server] Cảnh báo đồng bộ chunk cache:', err.message);
+  }
+}
+
+function tryServeStaticAssetDirect(req, res, pathname) {
+  if (!pathname.startsWith('/_next/static/')) return false;
+  if (req.method !== 'GET' && req.method !== 'HEAD') return false;
+
+  let decodedSubPath = '';
+  try {
+    decodedSubPath = decodeURIComponent(pathname.slice('/_next/static/'.length));
+  } catch (_) {
+    return false;
+  }
+  if (!decodedSubPath || decodedSubPath.includes('\0')) return false;
+
+  const liveCandidate = path.resolve(NEXT_STATIC_ROOT, decodedSubPath);
+  const archiveCandidate = path.resolve(STATIC_CACHE_ROOT, decodedSubPath);
+
+  // Chặn tuyệt đối path traversal ra ngoài thư mục tĩnh
+  const isSafeLive =
+    liveCandidate.startsWith(NEXT_STATIC_ROOT + path.sep) && fs.existsSync(liveCandidate);
+  const isSafeArchive =
+    archiveCandidate.startsWith(STATIC_CACHE_ROOT + path.sep) && fs.existsSync(archiveCandidate);
+
+  const chosenPath = isSafeLive ? liveCandidate : isSafeArchive ? archiveCandidate : null;
+  if (!chosenPath) {
+    // Đảm bảo nếu chunk đang được ghi dở trong lúc build thì trình duyệt/Cloudflare tuyệt đối không cache lỗi 404
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+    res.setHeader('CDN-Cache-Control', 'no-store');
+    res.setHeader('Cloudflare-CDN-Cache-Control', 'no-store');
+    return false;
+  }
+
+  try {
+    const stat = fs.statSync(chosenPath);
+    if (!stat.isFile()) return false;
+
+    const ext = path.extname(chosenPath).toLowerCase();
+    const contentType = STATIC_MIME_MAP[ext] || 'application/octet-stream';
+    const cacheHeader = isSafeLive
+      ? 'public, max-age=31536000, immutable'
+      : 'public, max-age=3600';
+
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Content-Length': stat.size,
+      'Cache-Control': cacheHeader,
+      'X-Content-Type-Options': 'nosniff',
+    });
+
+    if (req.method === 'HEAD') {
+      res.end();
+    } else {
+      fs.createReadStream(chosenPath).pipe(res);
+    }
+    return true;
+  } catch (_) {
+    return false;
   }
 }
 
@@ -84,27 +168,10 @@ app.prepare().then(() => {
       const parsedUrl = parse(req.url, true);
       const pathname = parsedUrl.pathname || '/';
 
-      // Fallback phục vụ chunk từ .next-chunk-cache nếu đang trong quá trình build lại
-      if (pathname.startsWith('/_next/static/chunks/')) {
-        const chunkFileName = decodeURIComponent(path.basename(pathname));
-        const liveChunkPath = path.join(NEXT_CHUNKS_DIR, chunkFileName);
-        const archiveChunkPath = path.join(CHUNK_CACHE_DIR, chunkFileName);
-
-        if (!fs.existsSync(liveChunkPath) && fs.existsSync(archiveChunkPath)) {
-          const ext = path.extname(chunkFileName).toLowerCase();
-          const contentType =
-            ext === '.css'
-              ? 'text/css; charset=utf-8'
-              : ext === '.js'
-                ? 'application/javascript; charset=utf-8'
-                : 'application/octet-stream';
-          res.writeHead(200, {
-            'Content-Type': contentType,
-            'Cache-Control': 'public, max-age=3600',
-          });
-          fs.createReadStream(archiveChunkPath).pipe(res);
-          return;
-        }
+      // Phục vụ trực tiếp /_next/static/* từ đĩa cứng (.next/static hiện tại hoặc .next-chunk-cache)
+      // Giúp loại bỏ 100% lỗi ChunkLoadError cả khi đang chạy next build ngầm hoặc tab trình duyệt cũ
+      if (tryServeStaticAssetDirect(req, res, pathname)) {
+        return;
       }
 
       // Chống cache HTML & RSC payload trên Trình duyệt / Cloudflare / Proxy cho mọi trang động
@@ -135,8 +202,8 @@ app.prepare().then(() => {
     console.error('Server error:', err);
     process.exit(1);
   })
-  .listen(port, hostname, () => {
-    console.log(`[Skyline Server] Running 24/7 at http://localhost:${port} and http://192.168.10.239:${port}`);
+  .listen({ port, host: '::', ipv6Only: false, exclusive: true }, () => {
+    console.log(`[Skyline Server] Running 24/7 (dual-stack exclusive) at http://localhost:${port} and http://192.168.10.239:${port}`);
     
     // =========================================================================
     // TỰ ĐỘNG TÁI KHỞI ĐỘNG KHI CÓ BẢN BUILD MỚI (CHỐNG VỠ GIAO DIỆN / MẤT CSS)

@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
 import { generateActivityCatalogTemplate } from '@/lib/experiential/excel-parser';
+import { requireApiAccess } from '@/lib/rbac-utils';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  const access = await requireApiAccess({ staffOnly: true });
+  if (!access.ok) return access.response;
+
   try {
     const buffer = generateActivityCatalogTemplate();
     const filename = `Mau_Ke_Hoach_HD_Ngoai_Khoa_${new Date().getFullYear()}.xlsx`;

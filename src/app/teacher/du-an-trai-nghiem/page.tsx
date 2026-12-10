@@ -239,7 +239,7 @@ export default function TeacherProjectsPage() {
           </div>
           <div className="min-w-0">
             <h1 className="text-base font-black text-slate-800 tracking-tight leading-tight truncate">Quản lý: Dự án & Trải nghiệm</h1>
-            <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-widest hidden sm:block">Theo dõi kết quả thực hiện các dự án nghiên cứu học tập và hoạt động trải nghiệm</p>
+            <p className="text-[10px] text-slate-400 font-semibold hidden sm:block">Theo dõi kết quả thực hiện các dự án nghiên cứu học tập và hoạt động trải nghiệm</p>
           </div>
         </div>
       </div>

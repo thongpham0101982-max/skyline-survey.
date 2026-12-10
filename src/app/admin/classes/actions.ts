@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db"
 import { revalidatePath } from "next/cache"
 import { getAdminSession } from "@/lib/session"
 import { normalizePersonName } from "@/lib/nameNormalizer"
+import { assertActiveTeachers, getActiveTeacherIdSet } from "@/lib/active-teacher-guard"
 
 export async function importClassesAction(data: any[]) {
   const session = await getAdminSession();
@@ -87,6 +88,12 @@ export async function updateClass(id: string, data: any) {
   }
 
   try {
+    if (data.homeroomTeacherId) {
+      const hrIds = String(data.homeroomTeacherId).split(",").map((s) => s.trim()).filter(Boolean)
+      const activeCheck = await assertActiveTeachers(hrIds)
+      if (!activeCheck.ok) return { success: false, error: activeCheck.error }
+    }
+
     const currentClass = await prisma.class.findUnique({ where: { id }, select: { academicYearId: true } });
     if (currentClass?.academicYearId) {
       const duplicate = await prisma.class.findFirst({
@@ -136,6 +143,12 @@ export async function createClassAction(data: any) {
   }
 
   try {
+    if (data.homeroomTeacherId) {
+      const hrIds = String(data.homeroomTeacherId).split(",").map((s) => s.trim()).filter(Boolean)
+      const activeCheck = await assertActiveTeachers(hrIds)
+      if (!activeCheck.ok) return { success: false, error: activeCheck.error }
+    }
+
     const duplicate = await prisma.class.findFirst({
       where: {
         className: cleanName,
@@ -270,6 +283,19 @@ export async function transferClassesAction(data: {
       }
     });
 
+    const candidateTeacherIds: string[] = [];
+    for (const sc of sourceClasses) {
+      if (sc.homeroomTeacherId) {
+        candidateTeacherIds.push(...String(sc.homeroomTeacherId).split(",").map((s) => s.trim()).filter(Boolean));
+      }
+      if ((sc as any).teachingAssignments?.length > 0) {
+        for (const ta of (sc as any).teachingAssignments) {
+          if (ta.teacherId) candidateTeacherIds.push(ta.teacherId);
+        }
+      }
+    }
+    const activeTeacherSet = await getActiveTeacherIdSet(candidateTeacherIds);
+
     let created = 0;
     let skipped = 0;
     const errors: string[] = [];
@@ -301,6 +327,10 @@ export async function transferClassesAction(data: {
             if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
           }
 
+          const activeHrIds = sc.homeroomTeacherId
+            ? String(sc.homeroomTeacherId).split(",").map((s) => s.trim()).filter((tid) => tid && activeTeacherSet.has(tid))
+            : [];
+
           const newClass = await prisma.class.create({
             data: {
               classCode: `${prefix}${maxSeq + 1}`,
@@ -310,7 +340,7 @@ export async function transferClassesAction(data: {
               campusId: sc.campusId,
               academicYearId: data.targetYearId,
               educationSystem: sc.educationSystem || "",
-              homeroomTeacherId: sc.homeroomTeacherId || null,
+              homeroomTeacherId: activeHrIds.length > 0 ? activeHrIds.join(",") : null,
               status: "ACTIVE"
             }
           });
@@ -318,9 +348,10 @@ export async function transferClassesAction(data: {
           targetClassId = newClass.id;
         }
 
-        // Copy teaching assignments if requested
+        // Copy teaching assignments if requested (skip inactive/Off teachers)
         if (data.mode === "with_assignments" && (sc as any).teachingAssignments?.length > 0) {
           for (const ta of (sc as any).teachingAssignments) {
+            if (!activeTeacherSet.has(ta.teacherId)) continue;
             await prisma.teachingAssignment.upsert({
               where: {
                 teacherId_classId_subjectId_academicYearId_semester: {
@@ -559,7 +590,7 @@ export async function copyTeachingAssignmentsAction(sourceYearId: string, target
   try {
     const [sourceAssignments, sourceClasses, targetClasses] = await Promise.all([
       prisma.teachingAssignment.findMany({
-        where: { academicYearId: sourceYearId },
+        where: { academicYearId: sourceYearId, teacher: { status: "ACTIVE" } },
         select: { teacherId: true, classId: true, subjectId: true, semester: true }
       }),
       prisma.class.findMany({ where: { academicYearId: sourceYearId }, select: { id: true, className: true, campusId: true } }),

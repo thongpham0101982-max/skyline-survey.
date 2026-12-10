@@ -63,10 +63,15 @@ function getNextLevelSuggestion(examType: string): string {
       return 'IELTS Academic (Mục tiêu Band 6.0 - 6.5+)';
     case 'IELTS':
       return 'Nâng cao Band IELTS mục tiêu 7.0+ / Hồ sơ học bổng Quốc tế';
+    case 'IPRIMARY':
     case 'PEARSON_IPRIMARY':
       return 'Pearson Edexcel International Lower Secondary / Cambridge Checkpoint';
+    case 'ILOWERSECONDARY':
+      return 'Cambridge IGCSE / IELTS Academic';
+    case 'PRIMARY_CHECKPOINT':
     case 'CHECKPOINT_PRIMARY':
       return 'Cambridge Lower Secondary Checkpoint (Stage 9)';
+    case 'LOWER_SECONDARY_CHECKPOINT':
     case 'CHECKPOINT_LOWER_SECONDARY':
       return 'Cambridge IGCSE / IELTS Academic';
     default:
@@ -85,7 +90,7 @@ export async function resolveRecipientsForResults(
       ...(resultIds && resultIds.length > 0 ? { id: { in: resultIds } } : {}),
     },
     include: {
-      skillResults: { orderBy: { displayOrder: 'asc' } },
+      skillResults: { orderBy: { sortOrder: 'asc' } },
       certificate: true,
     },
     orderBy: [{ academicYearText: 'desc' }, { updatedAt: 'desc' }],
@@ -288,6 +293,15 @@ export async function resolveRecipientsForResults(
       )
       .join(' • ');
 
+    const summaryScoreLabel =
+      r.examFamily === 'CAMBRIDGE_YLE'
+        ? `${r.yleTotalShields ?? 0}/15 khiên${r.yleResultCode ? ` (${r.yleResultCode})` : ''}`
+        : r.examFamily === 'CAMBRIDGE_MAIN'
+        ? `${r.camOverallScale ?? '-'} Scale • ${r.camOfficialGrade || ''}${r.camCefrLevel ? ` (${r.camCefrLevel})` : ''}`
+        : r.examFamily === 'IELTS'
+        ? `Band ${r.ieltsOverallBand?.toFixed(1) ?? '-'}${r.ieltsCefrLevel ? ` (${r.ieltsCefrLevel})` : ''}`
+        : skillSummaryText || '-';
+
     previewList.push({
       resultId: r.id,
       studentId: st.id,
@@ -297,7 +311,7 @@ export async function resolveRecipientsForResults(
       campusCode: st.campus?.campusCode || r.campusCodeSnapshot || '',
       examType: r.examType,
       examLabel,
-      summaryScoreLabel: r.summaryScoreLabel || '',
+      summaryScoreLabel,
       skillSummaryText,
       certificateStatus: r.certificate?.certificateStatus || 'RECEIVED_AT_SCHOOL',
       certificateNumber: r.certificate?.certificateNumber || '',

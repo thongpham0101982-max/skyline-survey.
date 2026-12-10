@@ -401,9 +401,6 @@ export interface CreateOrUpdateNotificationInput {
   studentIds?: string[];
   subjectId?: string | null;
   subjectName?: string | null;
-  testingPeriodId?: string | null;
-  testingSubjectExamId?: string | null;
-  testingSessionId?: string | null;
   beforeChangeJson?: Record<string, any> | null;
   afterChangeJson?: Record<string, any> | null;
   deepLink?: string | null;
@@ -548,90 +545,6 @@ async function resolveTargetRecipients(params: {
 }
 
 /**
- * Automatically pulls exam schedule, room, time, format, and LMS link from SSM Digital Testing tables.
- */
-export async function pullExamScheduleMetadata(params: {
-  testingPeriodId?: string | null;
-  testingSubjectExamId?: string | null;
-  testingSessionId?: string | null;
-}) {
-  let period: any = null;
-  let subjectExam: any = null;
-  let session: any = null;
-  let subject: any = null;
-
-  if (params.testingPeriodId) {
-    period = await prisma.testingPeriod
-      .findUnique({ where: { id: params.testingPeriodId } })
-      .catch(() => null);
-  }
-  if (params.testingSubjectExamId) {
-    subjectExam = await prisma.testingSubjectExam
-      .findUnique({ where: { id: params.testingSubjectExamId } })
-      .catch(() => null);
-    if (subjectExam?.subjectId) {
-      subject = await prisma.subject
-        .findUnique({ where: { id: subjectExam.subjectId } })
-        .catch(() => null);
-    }
-    if (!period && subjectExam?.periodId) {
-      period = await prisma.testingPeriod
-        .findUnique({ where: { id: subjectExam.periodId } })
-        .catch(() => null);
-    }
-  }
-  if (params.testingSessionId) {
-    session = await prisma.testingSession
-      .findUnique({ where: { id: params.testingSessionId } })
-      .catch(() => null);
-  } else if (subjectExam?.id) {
-    session = await prisma.testingSession
-      .findFirst({ where: { subjectExamId: subjectExam.id } })
-      .catch(() => null);
-  }
-
-  if (!period && !subjectExam && !session) {
-    return null;
-  }
-
-  const examFormat = subjectExam?.examFormat || "PAPER_OMR";
-  const examFormatLabel =
-    examFormat === "LMS_MOODLE"
-      ? "Trực tuyến trên LMS Sky-Line"
-      : examFormat === "HYBRID"
-      ? "Kết hợp Trắc nghiệm LMS & Tự luận trên giấy"
-      : "Làm bài trên Phiếu trả lời trắc nghiệm OMR / Giấy";
-
-  const lmsUrl =
-    subjectExam?.moodleQuizId || subjectExam?.moodleCmId
-      ? `/hocsinh/portal?lmsQuizId=${subjectExam.moodleQuizId || subjectExam.moodleCmId}`
-      : null;
-
-  return {
-    periodId: period?.id || null,
-    periodCode: period?.code || "",
-    periodName: period?.name || "Kỳ kiểm tra định kỳ",
-    semester: period?.semester || "HK1",
-    examType: period?.examType || "MIDTERM",
-    isMakeup: Boolean(period?.isMakeup),
-    subjectExamId: subjectExam?.id || null,
-    subjectId: subjectExam?.subjectId || subject?.id || null,
-    subjectName: subject?.subjectName || "Môn kiểm tra",
-    gradeLevel: subjectExam?.gradeLevel || period?.gradeLevels || "",
-    durationMinutes: subjectExam?.durationMinutes || 60,
-    examFormat,
-    examFormatLabel,
-    lmsUrl,
-    sessionId: session?.id || null,
-    classId: session?.classId || null,
-    roomName: session?.roomName || "Phòng kiểm tra theo danh sách niêm yết",
-    examDate: session?.examDate ? new Date(session.examDate).toISOString() : period?.startDate ? new Date(period.startDate).toISOString() : null,
-    startTime: session?.startTime || "07:30",
-    endTime: session?.endTime || "08:30",
-  };
-}
-
-/**
  * Creates or updates a notification draft, submits for approval, schedules, or publishes immediately.
  */
 export async function createOrPublishNotification(
@@ -696,18 +609,8 @@ export async function createOrPublishNotification(
     }
   }
 
-  const examMeta = await pullExamScheduleMetadata({
-    testingPeriodId: input.testingPeriodId,
-    testingSubjectExamId: input.testingSubjectExamId,
-    testingSessionId: input.testingSessionId,
-  });
-
   const classIds =
-    input.classIds && input.classIds.length > 0
-      ? input.classIds
-      : examMeta?.classId
-      ? [examMeta.classId]
-      : [];
+    input.classIds && input.classIds.length > 0 ? input.classIds : [];
 
   const priority: NotificationPriorityCode = input.priority || "NORMAL";
 
@@ -772,15 +675,11 @@ export async function createOrPublishNotification(
       senderRole: ctx.role,
       academicYearId: input.academicYearId || null,
       campusId: input.campusId || null,
-      gradeLevels: input.gradeLevels || examMeta?.gradeLevel || null,
+      gradeLevels: input.gradeLevels || null,
       classIdsJson: classIds.length > 0 ? JSON.stringify(classIds) : null,
-      subjectId: input.subjectId || examMeta?.subjectId || null,
-      subjectName: input.subjectName || examMeta?.subjectName || null,
-      testingPeriodId: input.testingPeriodId || examMeta?.periodId || null,
-      testingPeriodName: examMeta?.periodName || null,
-      testingSubjectExamId: input.testingSubjectExamId || examMeta?.subjectExamId || null,
-      testingSessionId: input.testingSessionId || examMeta?.sessionId || null,
-      examScheduleMetaJson: examMeta ? JSON.stringify(examMeta) : null,
+      subjectId: input.subjectId || null,
+      subjectName: input.subjectName || null,
+      examScheduleMetaJson: null,
       beforeChangeJson: input.beforeChangeJson ? JSON.stringify(input.beforeChangeJson) : null,
       afterChangeJson: input.afterChangeJson ? JSON.stringify(input.afterChangeJson) : null,
       deepLink,
@@ -1203,236 +1102,6 @@ export async function transitionNotificationWorkflow(
 }
 
 /**
- * Triggers one of the 6 automated exam notification events with strict idempotency & approved-result guards.
- */
-export async function triggerExamNotificationEvent(
-  ctx: NotificationActorContext,
-  params: {
-    eventType: AutomatedExamEventType;
-    testingPeriodId: string;
-    testingSubjectExamId?: string;
-    testingSessionId?: string;
-    studentId?: string;
-    reminderDaysBefore?: number;
-    beforeChange?: Record<string, any>;
-    afterChange?: Record<string, any>;
-    idempotencyKey?: string;
-  }
-) {
-  await ensureNotificationCenterTables();
-
-  if (!ctx.isKTDBCL && !ctx.isAdmin && !ctx.isSuperAdmin) {
-    throw new NotificationCenterError(
-      "FORBIDDEN_EVENT_TRIGGER",
-      "Chỉ Ban KT&ĐBCL hoặc Quản trị viên mới được kích hoạt sự kiện thông báo khảo thí tự động.",
-      403
-    );
-  }
-
-  const computedIdempotencyKey =
-    params.idempotencyKey ||
-    [
-      params.eventType,
-      params.testingPeriodId,
-      params.testingSubjectExamId || "ALL_EXAMS",
-      params.testingSessionId || "ALL_SESSIONS",
-      params.studentId || "ALL_STUDENTS",
-      params.reminderDaysBefore ? `D${params.reminderDaysBefore}` : "",
-    ]
-      .filter(Boolean)
-      .join("::");
-
-  // Check if event with this idempotencyKey was already processed
-  const existingEvent = await prisma.ssmNotificationEvent.findUnique({
-    where: { idempotencyKey: computedIdempotencyKey },
-  });
-
-  if (existingEvent && existingEvent.status === "PROCESSED" && existingEvent.notificationId) {
-    const existingNotif = await prisma.ssmNotification.findUnique({
-      where: { id: existingEvent.notificationId },
-    });
-    return {
-      deduplicated: true,
-      eventRecord: existingEvent,
-      notification: existingNotif,
-    };
-  }
-
-  const examMeta = await pullExamScheduleMetadata({
-    testingPeriodId: params.testingPeriodId,
-    testingSubjectExamId: params.testingSubjectExamId,
-    testingSessionId: params.testingSessionId,
-  });
-
-  if (!examMeta) {
-    throw new NotificationCenterError(
-      "EXAM_METADATA_NOT_FOUND",
-      "Không tìm thấy dữ liệu Kỳ kiểm tra / Lịch kiểm tra tương ứng.",
-      404
-    );
-  }
-
-  const eventDef = AUTOMATED_EXAM_EVENTS[params.eventType];
-  let title = "";
-  let contentHtml = "";
-  let targetStudentIds: string[] | undefined = params.studentId ? [params.studentId] : undefined;
-  let targetClassIds: string[] = examMeta.classId ? [examMeta.classId] : [];
-  let deepLink = "/parent/thong-bao";
-
-  if (params.eventType === "EVENT_EXAM_RESULT_PUBLISHED") {
-    // Mandatory Security Rule: Do NOT publish results if candidate results are not yet APPROVED!
-    const whereResults: any = {};
-    if (params.testingSubjectExamId) {
-      whereResults.subjectExamId = params.testingSubjectExamId;
-    }
-    const candidateResults = await prisma.testingCandidateResult
-      .findMany({ where: whereResults })
-      .catch(() => []);
-
-    const approvedResults = candidateResults.filter((r: any) => r.approvalStatus === "APPROVED");
-    if (candidateResults.length === 0 || approvedResults.length === 0) {
-      throw new NotificationCenterError(
-        "UNAPPROVED_EXAM_RESULTS",
-        "Không thể công bố kết quả kiểm tra khi bảng điểm chưa được phê duyệt chính thức (approvalStatus != APPROVED).",
-        400
-      );
-    }
-
-    targetStudentIds = approvedResults.map((r: any) => r.studentId);
-    targetClassIds = Array.from(new Set(approvedResults.map((r: any) => r.classId).filter(Boolean)));
-    deepLink = "/parent/grades";
-
-    // Mandatory Privacy Rule: Never include personal score numbers in push notification / summary!
-    title = `[Kết quả Học tập] Đã công bố kết quả môn ${examMeta.subjectName} - ${examMeta.periodName}`;
-    contentHtml = `<p>Kính gửi Quý Phụ huynh và các em Học sinh,</p>
-<p>Kết quả bài kiểm tra môn <strong>${examMeta.subjectName}</strong> thuộc kỳ <strong>${examMeta.periodName}</strong> đã được Ban KT&amp;ĐBCL phê duyệt và công bố chính thức trên hệ thống SSM.</p>
-<p>Vì lý do bảo mật thông tin cá nhân của học sinh, điểm số chi tiết không hiển thị trong nội dung thông báo chung. Quý Phụ huynh vui lòng nhấn nút <strong>Xem bảng điểm cá nhân</strong> bên dưới (đăng nhập tài khoản) để xem điểm số và nhận xét chi tiết của con.</p>`;
-  } else if (params.eventType === "EVENT_EXAM_STUDENT_ABSENT") {
-    // Only send to confirmed absent students in the session roster
-    if (!params.studentId && params.testingSessionId) {
-      const absentRosters = await prisma.testingSessionRoster
-        .findMany({
-          where: {
-            sessionId: params.testingSessionId,
-            attendanceStatus: { in: ["ABSENT", "ABSENT_EXCUSED", "ABSENT_UNEXCUSED"] },
-          },
-        })
-        .catch(() => []);
-      targetStudentIds = absentRosters.map((r: any) => r.studentId);
-    }
-
-    if (!targetStudentIds || targetStudentIds.length === 0) {
-      throw new NotificationCenterError(
-        "NO_ABSENT_STUDENTS",
-        "Không có học sinh vắng kiểm tra được xác nhận trong ca thi này.",
-        400
-      );
-    }
-
-    title = `[Thông báo Khảo thí] Xác nhận học sinh vắng mặt ca kiểm tra môn ${examMeta.subjectName}`;
-    contentHtml = `<p>Kính gửi Quý Phụ huynh,</p>
-<p>Ban KT&amp;ĐBCL thông báo học sinh vắng mặt tại ca kiểm tra môn <strong>${examMeta.subjectName}</strong> (${examMeta.periodName}) lúc <strong>${examMeta.startTime} - ${examMeta.endTime}</strong> tại phòng <strong>${examMeta.roomName}</strong>.</p>
-<p>Quý Phụ huynh vui lòng xác nhận đã nhận thông báo và phối hợp với Giáo viên Chủ nhiệm để hoàn tất thủ tục xin phép / đăng ký kiểm tra bù theo quy chế.</p>`;
-  } else if (params.eventType === "EVENT_EXAM_SCHEDULE_CHANGED") {
-    const beforeStr = params.beforeChange
-      ? `${params.beforeChange.examDate || ""} (${params.beforeChange.startTime || ""} - Phòng ${params.beforeChange.roomName || ""})`
-      : "Lịch trước điều chỉnh";
-    const afterStr = params.afterChange
-      ? `${params.afterChange.examDate || examMeta.examDate || ""} (${params.afterChange.startTime || examMeta.startTime} - Phòng ${params.afterChange.roomName || examMeta.roomName})`
-      : `${examMeta.startTime} - ${examMeta.endTime} tại ${examMeta.roomName}`;
-
-    title = `[KHẨN - Thay đổi Lịch kiểm tra] Điều chỉnh lịch thi môn ${examMeta.subjectName} (${examMeta.periodName})`;
-    contentHtml = `<p>Kính gửi Quý Phụ huynh và Học sinh thuộc diện điều chỉnh lịch kiểm tra,</p>
-<p>Ban KT&amp;ĐBCL thông báo điều chỉnh lịch kiểm tra chính thức môn <strong>${examMeta.subjectName}</strong>:</p>
-<ul>
-  <li><strong>Trước điều chỉnh:</strong> ${beforeStr}</li>
-  <li><strong>Sau điều chỉnh (Chính thức):</strong> ${afterStr}</li>
-  <li><strong>Hình thức:</strong> ${examMeta.examFormatLabel}</li>
-</ul>
-<p>Quý Phụ huynh vui lòng bấm <strong>Xác nhận đã xem</strong> để nhà trường ghi nhận.</p>`;
-  } else if (params.eventType === "EVENT_EXAM_MAKEUP_SCHEDULED") {
-    if (!targetStudentIds && params.testingSessionId) {
-      const makeupRosters = await prisma.testingSessionRoster
-        .findMany({
-          where: {
-            sessionId: params.testingSessionId,
-            needsMakeup: true,
-          },
-        })
-        .catch(() => []);
-      if (makeupRosters.length > 0) {
-        targetStudentIds = makeupRosters.map((r: any) => r.studentId);
-      }
-    }
-    title = `[Lịch kiểm tra bù] Thông báo lịch kiểm tra bổ sung môn ${examMeta.subjectName} (${examMeta.periodName})`;
-    contentHtml = `<p>Kính gửi Quý Phụ huynh và Học sinh,</p>
-<p>Ban KT&amp;ĐBCL thông báo lịch kiểm tra bổ sung / kiểm tra bù môn <strong>${examMeta.subjectName}</strong>:</p>
-<ul>
-  <li><strong>Khung giờ:</strong> ${examMeta.startTime} - ${examMeta.endTime}</li>
-  <li><strong>Phòng thi:</strong> ${examMeta.roomName}</li>
-  <li><strong>Hình thức:</strong> ${examMeta.examFormatLabel}</li>
-</ul>`;
-  } else if (params.eventType === "EVENT_EXAM_REMINDER") {
-    const daysText = params.reminderDaysBefore ? `trước ${params.reminderDaysBefore} ngày` : "sắp diễn ra";
-    title = `[Nhắc lịch Kiểm tra] Kỳ kiểm tra ${examMeta.periodName} - Môn ${examMeta.subjectName} (${daysText})`;
-    contentHtml = `<p>Kính gửi Quý Phụ huynh và các em Học sinh,</p>
-<p>Hệ thống SSM nhắc lịch kiểm tra môn <strong>${examMeta.subjectName}</strong> (${examMeta.periodName}) sẽ diễn ra vào khung giờ <strong>${examMeta.startTime} - ${examMeta.endTime}</strong> tại phòng <strong>${examMeta.roomName}</strong> (${examMeta.examFormatLabel}).</p>`;
-  } else {
-    // EVENT_EXAM_SCHEDULE_PUBLISHED
-    title = `[Thông báo Khảo thí] Lịch kiểm tra chính thức ${examMeta.periodName} - Môn ${examMeta.subjectName}`;
-    contentHtml = `<p>Kính gửi Quý Phụ huynh và các em Học sinh,</p>
-<p>Ban KT&amp;ĐBCL thông báo lịch kiểm tra chính thức kỳ <strong>${examMeta.periodName}</strong>:</p>
-<ul>
-  <li><strong>Môn kiểm tra:</strong> ${examMeta.subjectName}</li>
-  <li><strong>Khung giờ:</strong> ${examMeta.startTime} - ${examMeta.endTime} (${examMeta.durationMinutes} phút)</li>
-  <li><strong>Phòng thi:</strong> ${examMeta.roomName}</li>
-  <li><strong>Hình thức:</strong> ${examMeta.examFormatLabel}</li>
-</ul>`;
-  }
-
-  const createdRes = await createOrPublishNotification(ctx, {
-    category: eventDef.category,
-    subType: eventDef.subType,
-    title,
-    contentHtml,
-    priority: eventDef.defaultPriority,
-    senderUnit: "Ban KT&ĐBCL (Tự động)",
-    testingPeriodId: params.testingPeriodId,
-    testingSubjectExamId: params.testingSubjectExamId,
-    testingSessionId: params.testingSessionId,
-    classIds: targetClassIds,
-    studentIds: targetStudentIds,
-    beforeChangeJson: params.beforeChange || null,
-    afterChangeJson: params.afterChange || null,
-    deepLink,
-    requireAcknowledge: eventDef.requireAcknowledge,
-    allowReply: false,
-    action: "PUBLISH",
-    idempotencyKey: computedIdempotencyKey,
-  });
-
-  const eventRecord = await prisma.ssmNotificationEvent.create({
-    data: {
-      id: crypto.randomUUID(),
-      eventType: params.eventType,
-      idempotencyKey: computedIdempotencyKey,
-      sourceModule: "KHAO_THI_SO",
-      sourceId: params.testingSubjectExamId || params.testingPeriodId,
-      payloadJson: JSON.stringify(params),
-      status: "PROCESSED",
-      notificationId: createdRes.notification.id,
-      triggeredByUserId: ctx.userId,
-    },
-  });
-
-  return {
-    deduplicated: false,
-    eventRecord,
-    notification: createdRes.notification,
-  };
-}
-
-/**
  * Lists notifications for the Parent / Student Inbox (Mobile-first) or Admin / Teacher Management Workspace.
  * Enforces strict anti-IDOR so a parent only sees notifications for their linked children (`studentId`).
  */
@@ -1443,7 +1112,6 @@ export async function listNotificationsForViewer(
     tab?: "ALL" | "EXAM" | "TEACHER" | "ACADEMIC_RESULT" | "UNREAD";
     category?: string;
     studentId?: string;
-    testingPeriodId?: string;
     campusId?: string;
     classId?: string;
     status?: string;
@@ -1594,9 +1262,6 @@ export async function listNotificationsForViewer(
   }
   if (filters.category && filters.category !== "ALL") {
     whereNotif.category = filters.category;
-  }
-  if (filters.testingPeriodId) {
-    whereNotif.testingPeriodId = filters.testingPeriodId;
   }
   if (filters.campusId) {
     whereNotif.campusId = filters.campusId;
@@ -1882,7 +1547,6 @@ export async function getNotificationDashboardMetrics(
     academicYearId?: string;
     campusId?: string;
     classId?: string;
-    testingPeriodId?: string;
     category?: string;
     senderUnit?: string;
     notificationId?: string;
@@ -1905,7 +1569,6 @@ export async function getNotificationDashboardMetrics(
   if (filters.notificationId) whereNotif.id = filters.notificationId;
   if (filters.academicYearId) whereNotif.academicYearId = filters.academicYearId;
   if (filters.campusId) whereNotif.campusId = filters.campusId;
-  if (filters.testingPeriodId) whereNotif.testingPeriodId = filters.testingPeriodId;
   if (filters.category && filters.category !== "ALL") whereNotif.category = filters.category;
   if (filters.senderUnit && filters.senderUnit !== "ALL") whereNotif.senderUnit = filters.senderUnit;
 

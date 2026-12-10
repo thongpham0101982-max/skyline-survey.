@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest"
 import {
+  computeAdvisoryProgressSection,
   computeNpsMetrics,
   computeObservationMonthlyAndGrowth,
   computePortfolioTasksSummary,
   computeQualityProgressMetrics,
   computeSeniorityAsOf,
   evaluateKpiStatusByDirection,
+  extractTeacherAiTierBadge,
   formatNpsSigned,
+  isPreschoolAdvisoryClass,
+  isValidAdvisoryConsultationLog,
   normalizeViSearch,
   summarizePortfolioKpis,
   type RawPortfolioTaskInput,
@@ -416,5 +420,200 @@ describe("Teacher Portfolio — Monthly Observation Stats & Competency Growth", 
 
     const tc1 = res.criteriaProfile.find((c) => c.index === 1)!
     expect(tc1.achievementPercent).toBe(100) // 1.5/1.5 = 100%
+  })
+})
+
+describe("Teacher Portfolio — GVCN Academic Advisory Progress (Tỷ lệ HS tiến bộ sau cố vấn)", () => {
+  it("returns isAssigned=false when teacher has no eligible CVHT homeroom classes", () => {
+    const res = computeAdvisoryProgressSection({
+      classes: [],
+      students: [],
+      deployedGrades: ["12"],
+      appliedTerm: "",
+      appliedTermLabel: "Cả năm 2026-2027",
+      canViewStudentDetails: true,
+      sourceRoute: "/teacher/co-van-hoc-tap",
+    })
+    expect(res.isAssigned).toBe(false)
+    expect(res.progressRateAfterConsultation).toBeNull()
+    expect(res.progressDisplayAfterConsultation).toBe("—")
+  })
+
+  it("excludes preschool classes and non-1:1 grade-exchange logs", () => {
+    expect(isPreschoolAdvisoryClass({ level: "Mầm non", grade: "LA", className: "Lá 1" })).toBe(true)
+    expect(isPreschoolAdvisoryClass({ level: "THPT", grade: "12", className: "12.1_CS1" })).toBe(false)
+    expect(isValidAdvisoryConsultationLog({ notes: "[gradePeriod:GK1] Trao đổi điểm", status: "COMPLETED" })).toBe(false)
+    expect(isValidAdvisoryConsultationLog({ notes: "Trao đổi giữa GVCN và PH", status: "COMPLETED" })).toBe(false)
+    expect(isValidAdvisoryConsultationLog({ notes: "Cố vấn 1:1", status: "DRAFT" })).toBe(false)
+    expect(isValidAdvisoryConsultationLog({ notes: "Cố vấn 1:1 mục tiêu HK1", status: "COMPLETED" })).toBe(true)
+  })
+
+  it("computes accurate consulted progress rate vs overall progress rate with evidence-based outcomes", () => {
+    const res = computeAdvisoryProgressSection({
+      classes: [
+        {
+          classId: "c1",
+          className: "12.1_CS1",
+          campusId: "cp1",
+          campusCode: "CS1",
+          campusName: "Sky-Line CS1",
+          grade: "12",
+          level: "THPT",
+        },
+      ],
+      students: [
+        // s1: Consulted (2 valid sessions + 1 ignored exchange), ACHIEVED via Rubric 4
+        {
+          studentId: "s1",
+          studentCode: "HS001",
+          studentName: "Nguyễn An",
+          classId: "c1",
+          goals: [{ achievementLevel: "DANG_TIEN_TRIEN", progressOutcome: null }],
+          trackingLogs: [],
+          termEvaluations: [{ term: "HK1", goalCompletionLevel: 4 }],
+          consultationLogs: [
+            { meetingDate: "2026-10-10T08:00:00Z", notes: "Cố vấn mục tiêu", status: "COMPLETED" },
+            { meetingDate: "2026-11-05T08:00:00Z", notes: "Rà soát tiến độ", status: "COMPLETED" },
+            { meetingDate: "2026-11-06T08:00:00Z", notes: "[gradePeriod:GK1] điểm", status: "COMPLETED" },
+          ],
+          statusColor: "GREEN",
+        },
+        // s2: Consulted (1 session), MAKING_PROGRESS via explicit goalMeta
+        {
+          studentId: "s2",
+          studentCode: "HS002",
+          studentName: "Trần Bình",
+          classId: "c1",
+          goals: [{ achievementLevel: null, progressOutcome: "MAKING_PROGRESS" }],
+          trackingLogs: [],
+          termEvaluations: [],
+          consultationLogs: [
+            { meetingDate: "2026-10-12T08:00:00Z", notes: "Cố vấn học tập", status: "COMPLETED" },
+          ],
+          statusColor: "YELLOW",
+        },
+        // s3: Consulted (1 session), NO_PROGRESS via Rubric 2
+        {
+          studentId: "s3",
+          studentCode: "HS003",
+          studentName: "Lê Cường",
+          classId: "c1",
+          goals: [{ achievementLevel: "CHUA_DAT", progressOutcome: null }],
+          trackingLogs: [],
+          termEvaluations: [{ term: "HK1", goalCompletionLevel: 2 }],
+          consultationLogs: [
+            { meetingDate: "2026-10-15T08:00:00Z", notes: "Cố vấn 1:1", status: "COMPLETED" },
+          ],
+          statusColor: "RED",
+        },
+        // s4: Consulted (1 session), INSUFFICIENT_DATA (goal exists, no evaluation yet)
+        {
+          studentId: "s4",
+          studentCode: "HS004",
+          studentName: "Phạm Dũng",
+          classId: "c1",
+          goals: [{ achievementLevel: "DANG_TIEN_TRIEN", progressOutcome: null }],
+          trackingLogs: [],
+          termEvaluations: [],
+          consultationLogs: [
+            { meetingDate: "2026-10-20T08:00:00Z", notes: "Buổi 1", status: "COMPLETED" },
+          ],
+          statusColor: "GREEN",
+        },
+        // s5: NOT consulted, ACHIEVED via goalMeta
+        {
+          studentId: "s5",
+          studentCode: "HS005",
+          studentName: "Võ Em",
+          classId: "c1",
+          goals: [{ achievementLevel: "DAT", progressOutcome: "ACHIEVED" }],
+          trackingLogs: [],
+          termEvaluations: [],
+          consultationLogs: [],
+          statusColor: "GREEN",
+        },
+      ],
+      deployedGrades: ["12"],
+      appliedTerm: "HK1",
+      appliedTermLabel: "Học kỳ I",
+      canViewStudentDetails: true,
+      sourceRoute: "/teacher/co-van-hoc-tap",
+    })
+
+    expect(res.isAssigned).toBe(true)
+    expect(res.totalStudents).toBe(5)
+    expect(res.withGoalsCount).toBe(5)
+    expect(res.consultedStudentsCount).toBe(4) // s1, s2, s3, s4
+    expect(res.totalConsultationSessions).toBe(5) // 2 + 1 + 1 + 1 (grade exchange excluded)
+
+    // Consulted cohort: s1 (ACHIEVED), s2 (MAKING_PROGRESS), s3 (NO_PROGRESS), s4 (INSUFFICIENT_DATA)
+    expect(res.consultedEvaluatedCount).toBe(3)
+    expect(res.consultedProgressedCount).toBe(2)
+    expect(res.consultedNoProgressCount).toBe(1)
+    expect(res.consultedInsufficientDataCount).toBe(1)
+    expect(res.progressRateAfterConsultation).toBe(66.7)
+    expect(res.progressDisplayAfterConsultation).toBe("66,7% (2/3 HS)")
+
+    // Overall class cohort: s1, s2, s5 progressed; s3 no progress -> 3/4 = 75%
+    expect(res.evaluatedCount).toBe(4)
+    expect(res.progressedCount).toBe(3)
+    expect(res.overallProgressRate).toBe(75)
+    expect(res.overallProgressDisplay).toBe("75% (3/4 HS)")
+
+    // Student details populated when canViewStudentDetails=true
+    expect(res.rows[0].students).toHaveLength(5)
+  })
+})
+
+describe("Teacher Portfolio — Sky-Line AI Tier Emblem Extraction (T1 / T2 / T3)", () => {
+  it("extracts T2 badge from confirmed Sky-Line AI teacher achievement", () => {
+    const badge = extractTeacherAiTierBadge([
+      {
+        title: "T2 – Nhà giáo dẫn dắt tác động AI",
+        issuingAuthority: "Ban Khảo thí & Đảm bảo chất lượng",
+        recordedDate: "20/11/2026",
+      },
+    ])
+    expect(badge).toEqual({
+      tier: "T2",
+      title: "T2 – Nhà giáo dẫn dắt tác động AI",
+      issuingAuthority: "Ban Khảo thí & Đảm bảo chất lượng",
+      recordedDate: "20/11/2026",
+    })
+  })
+
+  it("recognizes standardized achievementType DANH_HIEU_AI_T2 even with custom title", () => {
+    const badge = extractTeacherAiTierBadge([
+      {
+        achievementType: "DANH_HIEU_AI_T2",
+        title: "Chứng nhận chuyên gia ứng dụng trí tuệ nhân tạo Sky-Line",
+        issuingAuthority: "Ban Khảo thí & ĐBCL",
+      },
+    ])
+    expect(badge?.tier).toBe("T2")
+    expect(badge?.title).toBe("Chứng nhận chuyên gia ứng dụng trí tuệ nhân tạo Sky-Line")
+  })
+
+  it("only returns badge for T2 and returns null for T1, T3, or non-T2 awards", () => {
+    expect(
+      extractTeacherAiTierBadge([{ title: "T1 – Nhà giáo ứng dụng AI" }])
+    ).toBeNull()
+
+    expect(
+      extractTeacherAiTierBadge([{ title: "T3 – Nhà giáo tiên phong AI" }])
+    ).toBeNull()
+
+    const matched = extractTeacherAiTierBadge([
+      { title: "T1 – Nhà giáo ứng dụng AI" },
+      { title: "T2 – Nhà giáo dẫn dắt tác động AI" },
+    ])
+    expect(matched?.tier).toBe("T2")
+
+    expect(
+      extractTeacherAiTierBadge([
+        { title: "Chiến sĩ thi đua cấp Cơ sở" },
+        { title: "Giáo viên dạy giỏi cấp Thành phố" },
+      ])
+    ).toBeNull()
   })
 })

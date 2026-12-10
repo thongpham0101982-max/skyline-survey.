@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useRef } from "react"
 import {
   X,
   Users,
@@ -15,6 +15,15 @@ import {
   Link2,
   Layers,
   AlertCircle,
+  ArrowUp,
+  ArrowDown,
+  Pencil,
+  Check,
+  User,
+  Paperclip,
+  Upload,
+  FileText,
+  Download,
 } from "lucide-react"
 import type {
   AssignmentMode,
@@ -23,9 +32,15 @@ import type {
 } from "@/lib/qa-workspace/types"
 import { DEFAULT_WORKSPACE_CARDS } from "@/lib/qa-workspace/workflowEngine"
 import { createQaWorkspaceTask, updateQaWorkspaceTask } from "../qa_workspace_actions"
+import {
+  addTaskAttachment,
+  deleteTaskAttachment,
+  getTaskDetails,
+} from "../collab_actions"
 import { POSITION_NAME_BY_CODE } from "@/lib/qa-workspace/positionRaciParser"
 import type { PositionCatalogBundle } from "./PositionTasksView"
 import type { PositionTaskTemplateRecord } from "@/lib/qa-workspace/positionRaciSchema"
+import { DateInput } from "@/components/ui/date-input"
 
 interface TaskAssignmentModalProps {
   isOpen: boolean
@@ -115,7 +130,16 @@ export function TaskAssignmentModal({
   // Checklist steps & step dependency
   const [checklistSteps, setChecklistSteps] = useState<ChecklistStepItem[]>([])
   const [newStepTitle, setNewStepTitle] = useState("")
+  const [newStepAssigneeId, setNewStepAssigneeId] = useState("")
+  const [newStepDueDate, setNewStepDueDate] = useState("")
   const [newStepDependsOn, setNewStepDependsOn] = useState("")
+
+  // Inline edit state for a checklist step
+  const [editingStepId, setEditingStepId] = useState<string | null>(null)
+  const [editStepTitle, setEditStepTitle] = useState("")
+  const [editStepAssigneeId, setEditStepAssigneeId] = useState("")
+  const [editStepDueDate, setEditStepDueDate] = useState("")
+  const [editStepDependsOn, setEditStepDependsOn] = useState("")
 
   // Recurrence config
   const [recurrenceFreq, setRecurrenceFreq] = useState<"WEEKLY" | "MONTHLY">("WEEKLY")
@@ -135,6 +159,22 @@ export function TaskAssignmentModal({
 
   const [submitting, setSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  // File attachments (pending uploads + existing attachments when editing)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const [pendingFiles, setPendingFiles] = useState<
+    Array<{
+      tempId: string
+      fileName: string
+      fileData: string
+      fileSize: number
+      contentType: string
+    }>
+  >([])
+  const [existingAttachments, setExistingAttachments] = useState<any[]>([])
+  const [loadingAttachments, setLoadingAttachments] = useState(false)
+  const [isDraggingFile, setIsDraggingFile] = useState(false)
+  const [attachmentError, setAttachmentError] = useState<string | null>(null)
 
   // Position & RACI Template selection state
   const [selectedPositionCode, setSelectedPositionCode] = useState<string>("")
@@ -313,7 +353,19 @@ export function TaskAssignmentModal({
       setDeliverables(meta.deliverables || "")
       setCompletionCriteria(meta.completionCriteria || "")
       setRequiredEvidences(meta.requiredEvidences || "")
-      setChecklistSteps(meta.checklist || meta.checklistJson || [])
+      const rawSteps: ChecklistStepItem[] = Array.isArray(meta.checklist)
+        ? meta.checklist
+        : Array.isArray(meta.checklistJson)
+        ? meta.checklistJson
+        : []
+      setChecklistSteps(
+        [...rawSteps].sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+      )
+      setNewStepTitle("")
+      setNewStepAssigneeId("")
+      setNewStepDueDate("")
+      setNewStepDependsOn("")
+      setEditingStepId(null)
       setAcademicYearId(editingTask.academicYearId || years[0]?.id || "")
       setScopeCampusId(meta.scopeCampusId || "")
       setScopeGradeLevel(meta.scopeGradeLevel || "")
@@ -380,6 +432,36 @@ export function TaskAssignmentModal({
       setCompletionCriteria("")
       setRequiredEvidences("")
       setChecklistSteps([])
+      setNewStepTitle("")
+      setNewStepAssigneeId("")
+      setNewStepDueDate("")
+      setNewStepDependsOn("")
+      setEditingStepId(null)
+    }
+
+    // Reset pending attachments & load existing attachments when editing
+    setPendingFiles([])
+    setAttachmentError(null)
+    setIsDraggingFile(false)
+    if (editingTask?.id) {
+      let cancelled = false
+      setLoadingAttachments(true)
+      getTaskDetails(editingTask.id)
+        .then(res => {
+          if (!cancelled && res?.success && Array.isArray(res.attachments)) {
+            setExistingAttachments(res.attachments)
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setLoadingAttachments(false)
+        })
+      return () => {
+        cancelled = true
+      }
+    } else {
+      setExistingAttachments([])
+      setLoadingAttachments(false)
     }
   }, [isOpen, editingTask, presetDraft, dbCategories, taskGroups, years, todayStr, nextWeekStr])
 
@@ -393,27 +475,213 @@ export function TaskAssignmentModal({
     }
   }, [assignmentMode, taskGroupId, taskGroups, assignedToUserId])
 
+  const staffPool = React.useMemo(() => {
+    const stepAssigneeIds = new Set(
+      checklistSteps.map(s => s.assigneeUserId).filter(Boolean) as string[]
+    )
+    const filtered = allStaffUsers.filter(u => {
+      if (!selectedDeptFilter || selectedDeptFilter === "ALL") return true
+      if (
+        u.id === assignedToUserId ||
+        u.id === reviewerUserId ||
+        multiAssigneeIds.includes(u.id) ||
+        collaboratorUserIds.includes(u.id) ||
+        stepAssigneeIds.has(u.id)
+      ) {
+        return true
+      }
+      const dRel = u?.teacher?.departmentRel
+      const uName = dRel?.name || ""
+      const uCode = dRel?.code || ""
+      const uDiv = dRel?.divisionCode || ""
+      if (
+        selectedDeptFilter === "KT&ĐBCL" ||
+        selectedDeptFilter === "KT-ĐBCL" ||
+        selectedDeptFilter === "KT_DBCL"
+      ) {
+        return (
+          uName === "KT&ĐBCL" ||
+          uCode === "KT-ĐBCL" ||
+          uCode === "KT&ĐBCL" ||
+          uDiv === "BAN_KT_DBCL"
+        )
+      }
+      return (
+        uName === selectedDeptFilter ||
+        uCode === selectedDeptFilter ||
+        uDiv === selectedDeptFilter
+      )
+    })
+    return filtered.length > 0 ? filtered : allStaffUsers
+  }, [
+    allStaffUsers,
+    selectedDeptFilter,
+    assignedToUserId,
+    reviewerUserId,
+    multiAssigneeIds,
+    collaboratorUserIds,
+    checklistSteps,
+  ])
+
   if (!isOpen) return null
+
+  const formatStepDateVi = (iso?: string | null) => {
+    if (!iso) return ""
+    const parts = String(iso).slice(0, 10).split("-")
+    if (parts.length !== 3) return iso
+    return `${parts[2]}/${parts[1]}/${parts[0]}`
+  }
+
+  const resolveStaffName = (uid?: string | null) => {
+    if (!uid) return null
+    return allStaffUsers.find(u => u.id === uid)?.fullName || null
+  }
 
   const handleAddChecklistStep = () => {
     if (!newStepTitle.trim()) return
+    const assigneeId = newStepAssigneeId || null
     const nextStep: ChecklistStepItem = {
       id: `step_${Date.now()}_${checklistSteps.length + 1}`,
       title: newStepTitle.trim(),
+      assigneeUserId: assigneeId,
+      assigneeName: resolveStaffName(assigneeId),
+      dueDate: newStepDueDate || null,
       completed: false,
       dependsOnStepId: newStepDependsOn || null,
+      order: checklistSteps.length + 1,
     }
     setChecklistSteps(prev => [...prev, nextStep])
     setNewStepTitle("")
+    setNewStepAssigneeId("")
+    setNewStepDueDate("")
     setNewStepDependsOn("")
   }
 
   const handleRemoveChecklistStep = (stepId: string) => {
+    if (editingStepId === stepId) setEditingStepId(null)
     setChecklistSteps(prev =>
       prev
         .filter(s => s.id !== stepId)
-        .map(s => (s.dependsOnStepId === stepId ? { ...s, dependsOnStepId: null } : s))
+        .map((s, idx) => ({
+          ...s,
+          order: idx + 1,
+          dependsOnStepId: s.dependsOnStepId === stepId ? null : s.dependsOnStepId,
+        }))
     )
+  }
+
+  const handleMoveChecklistStep = (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction
+    if (targetIdx < 0 || targetIdx >= checklistSteps.length) return
+    setChecklistSteps(prev => {
+      const next = [...prev]
+      const [moved] = next.splice(index, 1)
+      next.splice(targetIdx, 0, moved)
+      return next.map((s, idx) => ({ ...s, order: idx + 1 }))
+    })
+  }
+
+  const startEditingStep = (step: ChecklistStepItem) => {
+    setEditingStepId(step.id)
+    setEditStepTitle(step.title)
+    setEditStepAssigneeId(step.assigneeUserId || "")
+    setEditStepDueDate(step.dueDate ? String(step.dueDate).slice(0, 10) : "")
+    setEditStepDependsOn(step.dependsOnStepId || "")
+  }
+
+  const handleSaveEditStep = () => {
+    if (!editingStepId || !editStepTitle.trim()) return
+    const assigneeId = editStepAssigneeId || null
+    setChecklistSteps(prev =>
+      prev.map((s, idx) =>
+        s.id === editingStepId
+          ? {
+              ...s,
+              title: editStepTitle.trim(),
+              assigneeUserId: assigneeId,
+              assigneeName: resolveStaffName(assigneeId),
+              dueDate: editStepDueDate || null,
+              dependsOnStepId: editStepDependsOn || null,
+              order: idx + 1,
+            }
+          : s
+      )
+    )
+    setEditingStepId(null)
+  }
+
+  const cancelEditStep = () => {
+    setEditingStepId(null)
+  }
+
+  const formatFileSize = (bytes: number) => {
+    if (!bytes || bytes < 1024) return `${bytes || 0} B`
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+  }
+
+  const readFilesToPending = (fileList: FileList | File[]) => {
+    const files = Array.from(fileList || [])
+    if (files.length === 0) return
+    setAttachmentError(null)
+
+    const oversized: string[] = []
+    files.forEach(file => {
+      if (file.size > 4 * 1024 * 1024) {
+        oversized.push(file.name)
+        return
+      }
+      const reader = new FileReader()
+      reader.onload = event => {
+        const base64 = event.target?.result as string
+        if (!base64) return
+        setPendingFiles(prev => [
+          ...prev,
+          {
+            tempId: `att_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            fileName: file.name,
+            fileData: base64,
+            fileSize: file.size,
+            contentType: file.type || "application/octet-stream",
+          },
+        ])
+      }
+      reader.readAsDataURL(file)
+    })
+
+    if (oversized.length > 0) {
+      setAttachmentError(
+        `Các tệp sau vượt quá giới hạn 4MB nên chưa được thêm: ${oversized.join(", ")}`
+      )
+    }
+  }
+
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      readFilesToPending(e.target.files)
+    }
+    if (fileInputRef.current) fileInputRef.current.value = ""
+  }
+
+  const handleDropFiles = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    setIsDraggingFile(false)
+    if (e.dataTransfer?.files?.length) {
+      readFilesToPending(e.dataTransfer.files)
+    }
+  }
+
+  const handleRemovePendingFile = (tempId: string) => {
+    setPendingFiles(prev => prev.filter(f => f.tempId !== tempId))
+  }
+
+  const handleDeleteExistingAttachment = async (attachmentId: string) => {
+    const res = await deleteTaskAttachment(attachmentId)
+    if (res.success) {
+      setExistingAttachments(prev => prev.filter(a => a.id !== attachmentId))
+    } else {
+      setAttachmentError(res.error || "Không thể xóa tệp đính kèm.")
+    }
   }
 
   const toggleMultiAssignee = (uid: string) => {
@@ -466,6 +734,17 @@ export function TaskAssignmentModal({
         category.trim() ||
         (selectedTemplateObj ? `RACI ${selectedTemplateObj.itemCode}` : editingTask?.category || "Khảo thí")
 
+      const normalizedChecklistSteps: ChecklistStepItem[] = checklistSteps.map((s, idx) => ({
+        ...s,
+        order: idx + 1,
+        assigneeUserId: s.assigneeUserId || null,
+        assigneeName: s.assigneeUserId
+          ? s.assigneeName || resolveStaffName(s.assigneeUserId)
+          : null,
+        dueDate: s.dueDate || null,
+        dependsOnStepId: s.dependsOnStepId || null,
+      }))
+
       if (editingTask?.id) {
         const res: any = await updateQaWorkspaceTask(editingTask.id, {
           title,
@@ -483,8 +762,8 @@ export function TaskAssignmentModal({
           deliverables,
           completionCriteria,
           requiredEvidences,
-          checklist: checklistSteps,
-          checklistSteps,
+          checklist: normalizedChecklistSteps,
+          checklistSteps: normalizedChecklistSteps,
           requiresApproval,
           positionCodes: selectedTemplateObj
             ? selectedTemplateObj.rPositions
@@ -526,6 +805,17 @@ export function TaskAssignmentModal({
           return
         }
         emailsSent = res.emailsSentCount || 0
+
+        if (pendingFiles.length > 0) {
+          for (const pf of pendingFiles) {
+            await addTaskAttachment(editingTask.id, {
+              fileName: pf.fileName,
+              fileData: pf.fileData,
+              fileSize: pf.fileSize,
+              contentType: pf.contentType,
+            })
+          }
+        }
       } else {
         const res: any = await createQaWorkspaceTask({
           title,
@@ -546,8 +836,8 @@ export function TaskAssignmentModal({
           deliverables,
           completionCriteria,
           requiredEvidences,
-          checklist: checklistSteps,
-          checklistSteps,
+          checklist: normalizedChecklistSteps,
+          checklistSteps: normalizedChecklistSteps,
           requiresApproval,
           positionCodes: selectedTemplateObj
             ? selectedTemplateObj.rPositions
@@ -608,6 +898,24 @@ export function TaskAssignmentModal({
         }
         emailsSent = res.emailsSentCount || 0
         createdCount = res.createdCount || 1
+
+        if (pendingFiles.length > 0) {
+          const targetTaskIds: string[] = Array.isArray(res.createdTaskIds)
+            ? res.createdTaskIds
+            : res.primaryTaskId
+            ? [res.primaryTaskId]
+            : []
+          for (const tid of targetTaskIds) {
+            for (const pf of pendingFiles) {
+              await addTaskAttachment(tid, {
+                fileName: pf.fileName,
+                fileData: pf.fileData,
+                fileSize: pf.fileSize,
+                contentType: pf.contentType,
+              })
+            }
+          }
+        }
       }
 
       onSuccess({
@@ -993,40 +1301,7 @@ export function TaskAssignmentModal({
               </div>
             </div>
 
-            {(() => {
-              const filteredStaff = allStaffUsers.filter(u => {
-                if (!selectedDeptFilter || selectedDeptFilter === "ALL") return true
-                if (
-                  u.id === assignedToUserId ||
-                  u.id === reviewerUserId ||
-                  multiAssigneeIds.includes(u.id) ||
-                  collaboratorUserIds.includes(u.id)
-                ) {
-                  return true
-                }
-                const dRel = u?.teacher?.departmentRel
-                const uName = dRel?.name || ""
-                const uCode = dRel?.code || ""
-                const uDiv = dRel?.divisionCode || ""
-                if (
-                  selectedDeptFilter === "KT&ĐBCL" ||
-                  selectedDeptFilter === "KT-ĐBCL" ||
-                  selectedDeptFilter === "KT_DBCL"
-                ) {
-                  return (
-                    uName === "KT&ĐBCL" ||
-                    uCode === "KT-ĐBCL" ||
-                    uCode === "KT&ĐBCL" ||
-                    uDiv === "BAN_KT_DBCL"
-                  )
-                }
-                return uName === selectedDeptFilter || uCode === selectedDeptFilter || uDiv === selectedDeptFilter
-              })
-              const staffPool = filteredStaff.length > 0 ? filteredStaff : allStaffUsers
-
-              return (
-                <>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {assignmentMode === "MULTI_INDIVIDUAL" ? (
                       <div className="md:col-span-2">
                         <label className="block text-xs font-bold text-slate-800 mb-1.5">
@@ -1121,9 +1396,6 @@ export function TaskAssignmentModal({
                       })}
                     </div>
                   </div>
-                </>
-              )
-            })()}
 
             {/* Cấu hình lịch định kỳ nếu chọn RECURRING */}
             {assignmentMode === "RECURRING" && (
@@ -1188,8 +1460,7 @@ export function TaskAssignmentModal({
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Ngày bắt đầu <span className="text-rose-600">*</span>
               </label>
-              <input
-                type="date"
+              <DateInput
                 required
                 value={startDate}
                 onChange={e => setStartDate(e.target.value)}
@@ -1200,8 +1471,7 @@ export function TaskAssignmentModal({
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Hạn thực hiện (Bàn giao) <span className="text-rose-600">*</span>
               </label>
-              <input
-                type="date"
+              <DateInput
                 required
                 value={endDate}
                 onChange={e => setEndDate(e.target.value)}
@@ -1212,8 +1482,7 @@ export function TaskAssignmentModal({
               <label className="block text-xs font-bold text-slate-700 mb-1">
                 Hạn duyệt kết quả (Tách chậm duyệt)
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={reviewDueDate}
                 onChange={e => setReviewDueDate(e.target.value)}
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
@@ -1261,79 +1530,422 @@ export function TaskAssignmentModal({
             </div>
           </div>
 
-          {/* Công việc con, Checklist & Phụ thuộc giữa các bước */}
-          <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
-                <CheckSquare className="w-4 h-4 text-teal-800" />
-                Lộ trình thực hiện / Checklist công việc con & Phụ thuộc bước ({checklistSteps.length})
+          {/* Công việc con, Checklist & Lộ trình thực hiện theo từng bước */}
+          <div className="bg-[#F8FAFC] p-4 rounded-xl border border-[#E2E8F0] space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-extrabold text-[#003B3A] flex items-center gap-1.5">
+                <CheckSquare className="w-4 h-4 text-[#008B85]" />
+                <span>
+                  Lộ trình thực hiện / Checklist công việc con & Phụ thuộc bước ({checklistSteps.length})
+                </span>
               </label>
               <span className="text-[11px] text-slate-500">
                 Tiến độ checklist được tách độc lập với đánh giá chất lượng của người duyệt
               </span>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                value={newStepTitle}
-                onChange={e => setNewStepTitle(e.target.value)}
-                placeholder="Nhập tên bước thực hiện / công việc con..."
-                className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-              />
-              <select
-                value={newStepDependsOn}
-                onChange={e => setNewStepDependsOn(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white sm:w-56"
-              >
-                <option value="">-- Không phụ thuộc bước trước --</option>
-                {checklistSteps.map((s, idx) => (
-                  <option key={s.id} value={s.id}>
-                    Phụ thuộc Bước {idx + 1}: {s.title.slice(0, 28)}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={handleAddChecklistStep}
-                className="px-3.5 py-2 rounded-xl bg-teal-500 hover:bg-teal-500 text-white text-xs font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" /> Thêm bước
-              </button>
+            {/* Ô nhập bước mới kèm người phụ trách, hạn bước & phụ thuộc */}
+            <div className="bg-white p-3 rounded-xl border border-[#E2E8F0] space-y-2.5">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={newStepTitle}
+                  onChange={e => setNewStepTitle(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === "Enter") {
+                      e.preventDefault()
+                      handleAddChecklistStep()
+                    }
+                  }}
+                  placeholder="Nhập tên bước thực hiện / công việc con (nhấn Enter để thêm nhanh)..."
+                  className="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white focus:border-[#00A19A] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddChecklistStep}
+                  disabled={!newStepTitle.trim()}
+                  className="px-4 py-2 rounded-xl bg-[#008B85] hover:bg-[#00736E] disabled:opacity-45 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Thêm bước
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Người phụ trách bước
+                  </label>
+                  <select
+                    value={newStepAssigneeId}
+                    onChange={e => setNewStepAssigneeId(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white text-slate-700 focus:border-[#00A19A] focus:outline-none"
+                  >
+                    <option value="">-- Theo người phụ trách chính --</option>
+                    {staffPool.map(u => (
+                      <option key={u.id} value={u.id}>
+                        {u.fullName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Hạn hoàn thành bước
+                  </label>
+                  <DateInput
+                    value={newStepDueDate}
+                    min={startDate || undefined}
+                    max={endDate || undefined}
+                    onChange={e => setNewStepDueDate(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white text-slate-700 tabular-nums focus:border-[#00A19A] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Phụ thuộc bước trước
+                  </label>
+                  <select
+                    value={newStepDependsOn}
+                    onChange={e => setNewStepDependsOn(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white text-slate-700 focus:border-[#00A19A] focus:outline-none"
+                  >
+                    <option value="">-- Không phụ thuộc bước trước --</option>
+                    {checklistSteps.map((s, idx) => (
+                      <option key={s.id} value={s.id}>
+                        Bước {idx + 1}: {s.title.slice(0, 32)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
             </div>
 
+            {/* Danh sách bước dạng Lộ trình (Timeline) trực quan */}
             {checklistSteps.length > 0 && (
-              <div className="space-y-1.5">
+              <div className="relative pl-4 space-y-2 tabular-nums">
+                <div
+                  aria-hidden="true"
+                  className="absolute left-[15px] top-4 bottom-4 w-0.5 bg-[#CCFBF1]"
+                />
                 {checklistSteps.map((step, index) => {
                   const depIdx = checklistSteps.findIndex(
                     s => s.id === step.dependsOnStepId
                   )
+                  const isEditingThis = editingStepId === step.id
+                  const stepAssigneeLabel =
+                    step.assigneeName || resolveStaffName(step.assigneeUserId)
+                  const isAfterTaskEnd = Boolean(
+                    step.dueDate && endDate && String(step.dueDate).slice(0, 10) > endDate
+                  )
+
                   return (
-                    <div
-                      key={step.id}
-                      className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-slate-200 text-xs"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="w-5 h-5 rounded-full bg-teal-50 text-teal-800 font-bold text-[11px] flex items-center justify-center">
-                          {index + 1}
-                        </span>
-                        <span className="font-semibold text-slate-800">{step.title}</span>
-                        {depIdx >= 0 && (
-                          <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold">
-                            Cần hoàn thành Bước {depIdx + 1} trước
-                          </span>
+                    <div key={step.id} className="relative flex items-start gap-3">
+                      <span
+                        className={`relative z-10 mt-2.5 w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ring-4 ring-[#F8FAFC] ${
+                          step.completed
+                            ? "bg-[#059669] text-white"
+                            : "bg-[#003B3A] text-white"
+                        }`}
+                      >
+                        {index + 1}
+                      </span>
+
+                      <div className="flex-1 bg-white px-3.5 py-2.5 rounded-xl border border-[#E2E8F0] hover:border-teal-300 transition-colors">
+                        {isEditingThis ? (
+                          <div className="space-y-2.5">
+                            <input
+                              type="text"
+                              value={editStepTitle}
+                              onChange={e => setEditStepTitle(e.target.value)}
+                              onKeyDown={e => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault()
+                                  handleSaveEditStep()
+                                } else if (e.key === "Escape") {
+                                  cancelEditStep()
+                                }
+                              }}
+                              className="w-full px-2.5 py-1.5 rounded-lg border border-[#00A19A] text-xs font-semibold text-[#003B3A] focus:outline-none"
+                              autoFocus
+                            />
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                              <select
+                                value={editStepAssigneeId}
+                                onChange={e => setEditStepAssigneeId(e.target.value)}
+                                className="px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
+                              >
+                                <option value="">-- Theo người phụ trách chính --</option>
+                                {staffPool.map(u => (
+                                  <option key={u.id} value={u.id}>
+                                    {u.fullName}
+                                  </option>
+                                ))}
+                              </select>
+                              <DateInput
+                                value={editStepDueDate}
+                                min={startDate || undefined}
+                                max={endDate || undefined}
+                                onChange={e => setEditStepDueDate(e.target.value)}
+                                className="px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white tabular-nums"
+                              />
+                              <select
+                                value={editStepDependsOn}
+                                onChange={e => setEditStepDependsOn(e.target.value)}
+                                className="px-2 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
+                              >
+                                <option value="">-- Không phụ thuộc --</option>
+                                {checklistSteps
+                                  .filter(s => s.id !== step.id)
+                                  .map(s => {
+                                    const otherIdx = checklistSteps.findIndex(x => x.id === s.id)
+                                    return (
+                                      <option key={s.id} value={s.id}>
+                                        Bước {otherIdx + 1}: {s.title.slice(0, 28)}
+                                      </option>
+                                    )
+                                  })}
+                              </select>
+                            </div>
+                            <div className="flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={cancelEditStep}
+                                className="px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                              >
+                                Hủy
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleSaveEditStep}
+                                disabled={!editStepTitle.trim()}
+                                className="px-2.5 py-1 rounded-lg bg-[#003B3A] text-white text-[11px] font-bold inline-flex items-center gap-1 hover:bg-[#004D47] disabled:opacity-45 cursor-pointer"
+                              >
+                                <Check className="w-3 h-3" /> Lưu bước
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 space-y-1.5">
+                              <div className="text-xs font-bold text-[#003B3A] leading-snug">
+                                {step.title}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                <span
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border ${
+                                    stepAssigneeLabel
+                                      ? "bg-[#F0FDFA] text-[#00736E] border-[#CCFBF1] font-semibold"
+                                      : "bg-slate-50 text-slate-500 border-slate-200"
+                                  }`}
+                                >
+                                  <User className="w-3 h-3 shrink-0" />
+                                  {stepAssigneeLabel || "Theo người phụ trách chính"}
+                                </span>
+
+                                {step.dueDate && (
+                                  <span
+                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-semibold ${
+                                      isAfterTaskEnd
+                                        ? "bg-amber-50 text-[#D97706] border-amber-200"
+                                        : "bg-slate-50 text-slate-700 border-slate-200"
+                                    }`}
+                                    title={
+                                      isAfterTaskEnd
+                                        ? "Hạn bước đang vượt quá hạn bàn giao chung của nhiệm vụ"
+                                        : undefined
+                                    }
+                                  >
+                                    <Calendar className="w-3 h-3 shrink-0" />
+                                    Hạn: {formatStepDateVi(step.dueDate)}
+                                    {isAfterTaskEnd && " (vượt hạn chung)"}
+                                  </span>
+                                )}
+
+                                {depIdx >= 0 && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
+                                    <Link2 className="w-3 h-3 shrink-0" />
+                                    Cần xong Bước {depIdx + 1} trước
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleMoveChecklistStep(index, -1)}
+                                disabled={index === 0}
+                                title="Di chuyển lên"
+                                className="p-1 rounded-lg text-slate-400 hover:text-[#003B3A] hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                              >
+                                <ArrowUp className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleMoveChecklistStep(index, 1)}
+                                disabled={index === checklistSteps.length - 1}
+                                title="Di chuyển xuống"
+                                className="p-1 rounded-lg text-slate-400 hover:text-[#003B3A] hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                              >
+                                <ArrowDown className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => startEditingStep(step)}
+                                title="Chỉnh sửa bước"
+                                className="p-1 rounded-lg text-slate-400 hover:text-[#008B85] hover:bg-teal-50 cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveChecklistStep(step.id)}
+                                title="Xóa bước"
+                                className="p-1 rounded-lg text-slate-400 hover:text-[#E11D48] hover:bg-rose-50 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </div>
                         )}
                       </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Tài liệu / File đính kèm */}
+          <div className="bg-[#F8FAFC] p-4 rounded-xl border border-[#E2E8F0] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="text-xs font-extrabold text-[#003B3A] flex items-center gap-1.5">
+                <Paperclip className="w-4 h-4 text-[#008B85]" />
+                <span>
+                  Tài liệu / File đính kèm ({existingAttachments.length + pendingFiles.length})
+                </span>
+              </label>
+              <span className="text-[11px] text-slate-500">
+                Hỗ trợ PDF, Word, Excel, PowerPoint, hình ảnh (tối đa 4MB / tệp)
+              </span>
+            </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              onChange={handleFileInputChange}
+              className="hidden"
+            />
+
+            <div
+              onDragOver={e => {
+                e.preventDefault()
+                setIsDraggingFile(true)
+              }}
+              onDragLeave={() => setIsDraggingFile(false)}
+              onDrop={handleDropFiles}
+              onClick={() => fileInputRef.current?.click()}
+              className={`rounded-xl border-2 border-dashed px-4 py-3.5 text-center transition-colors cursor-pointer ${
+                isDraggingFile
+                  ? "border-[#00A19A] bg-[#F0FDFA]"
+                  : "border-teal-200 bg-white hover:border-[#00A19A] hover:bg-[#F0FDFA]/50"
+              }`}
+            >
+              <div className="flex items-center justify-center gap-2 text-xs font-bold text-[#00736E]">
+                <Upload className="w-4 h-4 shrink-0" />
+                <span>Chọn tệp từ máy tính hoặc kéo thả tài liệu vào đây</span>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-1">
+                Có thể chọn nhiều tệp cùng lúc; tệp sẽ được đính kèm ngay khi phát hành phiếu giao việc.
+              </p>
+            </div>
+
+            {attachmentError && (
+              <div className="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-[#E11D48] text-[11px] font-semibold flex items-center gap-1.5">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <span>{attachmentError}</span>
+              </div>
+            )}
+
+            {loadingAttachments && (
+              <div className="text-[11px] text-slate-500 italic">
+                Đang tải danh sách tệp đính kèm hiện có...
+              </div>
+            )}
+
+            {(existingAttachments.length > 0 || pendingFiles.length > 0) && (
+              <div className="space-y-1.5 tabular-nums">
+                {existingAttachments.map(att => (
+                  <div
+                    key={att.id}
+                    className="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-lg border border-[#E2E8F0] text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FileText className="w-4 h-4 text-[#003B3A] shrink-0" />
+                      <span className="font-semibold text-[#003B3A] truncate">
+                        {att.fileName}
+                      </span>
+                      <span className="text-[11px] text-slate-500 shrink-0">
+                        ({formatFileSize(att.fileSize)})
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-[#059669] border border-emerald-200 text-[10px] font-semibold shrink-0">
+                        Đã lưu
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      {att.fileData && (
+                        <a
+                          href={att.fileData}
+                          download={att.fileName}
+                          onClick={e => e.stopPropagation()}
+                          title="Tải xuống"
+                          className="p-1 rounded-lg text-slate-400 hover:text-[#008B85] hover:bg-teal-50"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </a>
+                      )}
                       <button
                         type="button"
-                        onClick={() => handleRemoveChecklistStep(step.id)}
-                        className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                        onClick={() => handleDeleteExistingAttachment(att.id)}
+                        title="Xóa tệp đính kèm"
+                        className="p-1 rounded-lg text-slate-400 hover:text-[#E11D48] hover:bg-rose-50 cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
-                  )
-                })}
+                  </div>
+                ))}
+
+                {pendingFiles.map(pf => (
+                  <div
+                    key={pf.tempId}
+                    className="flex items-center justify-between gap-2 bg-[#F0FDFA]/60 px-3 py-2 rounded-lg border border-[#CCFBF1] text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Paperclip className="w-3.5 h-3.5 text-[#008B85] shrink-0" />
+                      <span className="font-semibold text-[#003B3A] truncate">
+                        {pf.fileName}
+                      </span>
+                      <span className="text-[11px] text-slate-500 shrink-0">
+                        ({formatFileSize(pf.fileSize)})
+                      </span>
+                      <span className="px-1.5 py-0.5 rounded bg-teal-100/70 text-[#00736E] text-[10px] font-semibold shrink-0">
+                        Chờ tải lên
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePendingFile(pf.tempId)}
+                      title="Gỡ tệp"
+                      className="p-1 rounded-lg text-slate-400 hover:text-[#E11D48] hover:bg-rose-50 cursor-pointer shrink-0"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
               </div>
             )}
           </div>

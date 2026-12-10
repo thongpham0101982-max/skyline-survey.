@@ -62,8 +62,6 @@ export async function getRolePermissions(roleCode: string): Promise<any[]> {
     const studentInfoPerm = perms.find((p: any) => p.module === "STUDENT_INFO")
     if (studentInfoPerm && !perms.some((p: any) => p.module === "KET_QUA_KHAO_SAT")) {
       perms.push({ ...studentInfoPerm, module: "KET_QUA_KHAO_SAT" })
-      perms.push({ ...studentInfoPerm, module: "KQKS_K12" })
-      perms.push({ ...studentInfoPerm, module: "KQKS_MAM_NON" })
     }
     const timetablePerm = perms.find((p: any) => p.module === "TIMETABLE")
     if (timetablePerm) {
@@ -157,95 +155,113 @@ export async function getRoleReadableModules(roleCode: string): Promise<string[]
     "BGH MÂM NON",
   ].some((r) => upper === r || upper.includes(r))
 
-  // Chuẩn hóa phân quyền danh mục Khảo sát đầu vào theo 4 nhóm vai trò vận hành
+  // Chuẩn hóa phân quyền danh mục Khảo sát đầu vào theo mô hình 2 lớp (Phạm vi bậc học + 6 chức năng)
   if (isKtdbclEntranceRole(upper)) {
     ;[
+      "KSDV_SCOPE",
+      "KSDV_SCOPE_K12",
+      "KSDV_SCOPE_MAM_NON",
       "DIEU_HANH_KHAO_SAT",
       "STUDENT_INFO",
-      "STUDENT_INFO_K12",
-      "STUDENT_INFO_MAM_NON",
       "PHAN_CONG_KHAO_SAT",
-      "PCKS_K12",
-      "PCKS_MAM_NON",
-      "KET_QUA_KHAO_SAT",
-      "KQKS_K12",
-      "KQKS_MAM_NON",
       "XET_DUYET_KET_QUA",
-      "XDKQ_K12",
-      "XDKQ_MAM_NON",
       "INPUT_ASSESSMENT_REPORTS",
       "CAU_HINH_KHAO_SAT",
-      "CHKS_K12",
-      "CHKS_MAM_NON",
-      "CAU_HINH_FILE_DIEM_KSDV",
       "ADMIN_STUDENT_PROFILES",
     ].forEach((m) => readableModules.add(m))
   } else if (isGiaoVuEntranceRole(upper)) {
     ;[
+      "KSDV_SCOPE",
+      "KSDV_SCOPE_K12",
+      "KSDV_SCOPE_MAM_NON",
       "DIEU_HANH_KHAO_SAT",
       "STUDENT_INFO",
-      "STUDENT_INFO_K12",
-      "STUDENT_INFO_MAM_NON",
       "PHAN_CONG_KHAO_SAT",
-      "PCKS_K12",
-      "PCKS_MAM_NON",
-      "KET_QUA_KHAO_SAT",
-      "KQKS_K12",
-      "KQKS_MAM_NON",
       "XET_DUYET_KET_QUA",
-      "XDKQ_K12",
-      "XDKQ_MAM_NON",
       "INPUT_ASSESSMENT_REPORTS",
     ].forEach((m) => readableModules.add(m))
   } else if (isTuVanEntranceRole(upper)) {
     ;[
+      "KSDV_SCOPE",
+      "KSDV_SCOPE_K12",
+      "KSDV_SCOPE_MAM_NON",
       "DIEU_HANH_KHAO_SAT",
       "STUDENT_INFO",
-      "STUDENT_INFO_K12",
-      "STUDENT_INFO_MAM_NON",
-      "KET_QUA_KHAO_SAT",
-      "KQKS_K12",
-      "KQKS_MAM_NON",
+      "XET_DUYET_KET_QUA",
       "INPUT_ASSESSMENT_REPORTS",
     ].forEach((m) => readableModules.add(m))
   } else if (isGdcsOrBghEntranceRole(upper)) {
     if (isPreschoolBgh) {
       ;[
+        "KSDV_SCOPE",
+        "KSDV_SCOPE_MAM_NON",
         "DIEU_HANH_KHAO_SAT",
         "STUDENT_INFO",
-        "STUDENT_INFO_MAM_NON",
         "PHAN_CONG_KHAO_SAT",
-        "PCKS_MAM_NON",
-        "KET_QUA_KHAO_SAT",
-        "KQKS_MAM_NON",
         "XET_DUYET_KET_QUA",
-        "XDKQ_MAM_NON",
         "INPUT_ASSESSMENT_REPORTS",
       ].forEach((m) => readableModules.add(m))
     } else {
       ;[
+        "KSDV_SCOPE",
+        "KSDV_SCOPE_K12",
+        "KSDV_SCOPE_MAM_NON",
         "DIEU_HANH_KHAO_SAT",
         "STUDENT_INFO",
-        "STUDENT_INFO_K12",
-        "STUDENT_INFO_MAM_NON",
         "PHAN_CONG_KHAO_SAT",
-        "PCKS_K12",
-        "PCKS_MAM_NON",
-        "KET_QUA_KHAO_SAT",
-        "KQKS_K12",
-        "KQKS_MAM_NON",
         "XET_DUYET_KET_QUA",
-        "XDKQ_K12",
-        "XDKQ_MAM_NON",
         "INPUT_ASSESSMENT_REPORTS",
       ].forEach((m) => readableModules.add(m))
     }
   }
 
+  // Tương thích ngược từ các mã phân quyền KSĐV cũ trong DB sang mô hình 2 lớp mới
+  if (
+    readableModules.has("STUDENT_INFO_K12") ||
+    readableModules.has("PHAN_CONG_K12") ||
+    readableModules.has("PHAN_CONG_CHUYEN_HE") ||
+    readableModules.has("INPUT_ASSESSMENTS_REPORTS") ||
+    readableModules.has("INPUT_ASSESSMENTS") ||
+    readableModules.has("CAU_HINH_FILE_DIEM_KSDV")
+  ) {
+    readableModules.add("KSDV_SCOPE")
+    readableModules.add("KSDV_SCOPE_K12")
+  }
+  if (
+    readableModules.has("STUDENT_INFO_MAM_NON") ||
+    readableModules.has("PHAN_CONG_MAM_NON") ||
+    readableModules.has("XET_DUYET_MAM_NON") ||
+    readableModules.has("PRESCHOOL_INPUT_ASSESSMENTS")
+  ) {
+    readableModules.add("KSDV_SCOPE")
+    readableModules.add("KSDV_SCOPE_MAM_NON")
+  }
+  if (readableModules.has("STUDENT_INFO_K12") || readableModules.has("STUDENT_INFO_MAM_NON")) {
+    readableModules.add("STUDENT_INFO")
+  }
+  if (
+    readableModules.has("PHAN_CONG_K12") ||
+    readableModules.has("PHAN_CONG_MAM_NON") ||
+    readableModules.has("PHAN_CONG_CHUYEN_HE")
+  ) {
+    readableModules.add("PHAN_CONG_KHAO_SAT")
+  }
+  if (
+    readableModules.has("INPUT_ASSESSMENTS_REPORTS") ||
+    readableModules.has("XET_DUYET_MAM_NON") ||
+    readableModules.has("KET_QUA_KHAO_SAT")
+  ) {
+    readableModules.add("XET_DUYET_KET_QUA")
+  }
+  if (
+    readableModules.has("CAU_HINH_KHAO_SAT_CHUNG") ||
+    readableModules.has("CAU_HINH_FILE_DIEM_KSDV")
+  ) {
+    readableModules.add("CAU_HINH_KHAO_SAT")
+  }
+
   if (
     readableModules.has("STUDENT_INFO") ||
-    readableModules.has("STUDENT_INFO_K12") ||
-    readableModules.has("STUDENT_INFO_MAM_NON") ||
     readableModules.has("CAU_HINH_KHAO_SAT") ||
     readableModules.has("PHAN_CONG_KHAO_SAT") ||
     readableModules.has("XET_DUYET_KET_QUA") ||
@@ -262,24 +278,6 @@ export async function getRoleReadableModules(roleCode: string): Promise<string[]
     isKtdbclEntranceRole(upper)
   ) {
     readableModules.add("STUDENT_NAME_REQUESTS")
-  }
-
-  if (readableModules.has("STUDENT_INFO_K12")) {
-    readableModules.add("KET_QUA_KHAO_SAT")
-    readableModules.add("KQKS_K12")
-  }
-  if (readableModules.has("STUDENT_INFO_MAM_NON")) {
-    readableModules.add("KET_QUA_KHAO_SAT")
-    readableModules.add("KQKS_MAM_NON")
-  }
-  if (
-    readableModules.has("STUDENT_INFO") &&
-    !readableModules.has("STUDENT_INFO_K12") &&
-    !readableModules.has("STUDENT_INFO_MAM_NON")
-  ) {
-    readableModules.add("KET_QUA_KHAO_SAT")
-    readableModules.add("KQKS_K12")
-    readableModules.add("KQKS_MAM_NON")
   }
 
   // Cho phép Ban KT&ĐBCL, Quản lý Cơ sở, BGH, Giáo vụ và Giáo viên truy cập chức năng In bảng tên Họp PHHS
@@ -299,7 +297,50 @@ export async function getRoleReadableModules(roleCode: string): Promise<string[]
     readableModules.add("KTDBCL_HPH_FEEDBACK")
     readableModules.add("KTDBCL_HPH_MINUTES")
     readableModules.add("KPI_PHAM_CHAT_TU_HAO")
-    readableModules.add("KTDBCL_KTS_NOTIFICATIONS")
+    readableModules.add("DEPARTMENT_TEACHER_QUALITY")
+    readableModules.add("BELOW_STANDARD_PROGRESS_KPI")
+    readableModules.add("STUDENT_REWARDS")
+    readableModules.add("STUDENT_HONORS")
+  }
+
+  // Cho phép Giáo vụ cơ sở và các tài khoản có quyền QL Thành tích / Khen thưởng truy cập phân hệ Khen thưởng & Vinh danh
+  if (
+    isGiaoVuEntranceRole(upper) ||
+    readableModules.has("KTDBCL_EXAMS") ||
+    readableModules.has("STUDENT_REWARDS") ||
+    readableModules.has("STUDENT_HONORS")
+  ) {
+    readableModules.add("STUDENT_REWARDS")
+    readableModules.add("STUDENT_HONORS")
+  }
+
+  // Cho phép Ban KT&ĐBCL, ĐHCM, GĐCS, TTCM/TPCM/TBP và Giáo viên truy cập Chất lượng tổ bộ môn phụ trách
+  // và Thống kê HS dưới chuẩn & Tiến bộ
+  // (phạm vi dữ liệu chi tiết được kiểm soát chặt chẽ tại máy chủ theo vai trò và phân công)
+  if (
+    isKtdbclEntranceRole(upper) ||
+    isGdcsOrBghEntranceRole(upper) ||
+    isGiaoVuEntranceRole(upper) ||
+    readableModules.has("KTDBCL_PHAN_TICH_THKQ") ||
+    readableModules.has("CAMPUS_QUALITY_GOVERNANCE") ||
+    [
+      "TB_DHCM",
+      "BAN_DHCM",
+      "DHCM",
+      "TTCM",
+      "TPCM",
+      "TO_TRUONG",
+      "TBP",
+      "TEACHER",
+      "GV",
+      "GIAO_VIEN",
+      "GVCN",
+      "GVBM",
+      "GVNN",
+    ].some((r) => upper === r || upper.includes(r))
+  ) {
+    readableModules.add("DEPARTMENT_TEACHER_QUALITY")
+    readableModules.add("BELOW_STANDARD_PROGRESS_KPI")
   }
 
   // Cả WorkHub • Quản lý công việc & KPI (WORKHUB_*) và Báo cáo Tuần (WEEKLY_REPORTS)
@@ -353,6 +394,7 @@ export async function getDefaultRouteForRole(roleCode: string): Promise<string |
   // Scan through categories in order
   for (const cat of APP_CATEGORIES) {
     for (const m of cat.modules) {
+      if (m.hiddenInSidebar) continue
       if (m.requiresAdmin && upper !== "ADMIN" && upper !== "SUPER_ADMIN") continue
 
       if (m.subModules && m.subModules.length > 0) {

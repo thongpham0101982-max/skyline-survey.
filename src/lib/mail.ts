@@ -1,4 +1,48 @@
+import fs from "fs";
+import path from "path";
 import nodemailer from "nodemailer";
+
+export const SKYLINE_LOGO_CID = "skyline-logo@ssm";
+let cachedSkylineLogoBuffer: Buffer | null | undefined = undefined;
+
+function getSkylineLogoBuffer(): Buffer | null {
+  if (cachedSkylineLogoBuffer !== undefined) return cachedSkylineLogoBuffer;
+  try {
+    const logoPath = path.join(process.cwd(), "public", "logo.png");
+    if (fs.existsSync(logoPath)) {
+      cachedSkylineLogoBuffer = fs.readFileSync(logoPath);
+      return cachedSkylineLogoBuffer;
+    }
+  } catch (err) {
+    console.warn("[mail.ts] Could not load public/logo.png for inline CID:", err);
+  }
+  cachedSkylineLogoBuffer = null;
+  return null;
+}
+
+export function formatVietnamEmailDateTime(input: Date = new Date()): string {
+  try {
+    const parts = new Intl.DateTimeFormat("vi-VN", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      hour: "2-digit",
+      minute: "2-digit",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour12: false,
+    }).formatToParts(input);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value || "";
+    const hh = get("hour");
+    const mm = get("minute");
+    const dd = get("day");
+    const mo = get("month");
+    const yyyy = get("year");
+    if (hh && mm && dd && mo && yyyy) {
+      return `${hh}:${mm} · ${dd}/${mo}/${yyyy}`;
+    }
+  } catch {}
+  return input.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+}
 
 export interface SendEmailOptions {
   to: string | string[];
@@ -311,7 +355,26 @@ export async function sendEmail({
         .trim()
     : undefined);
 
-  const resolvedHtml = normalizeEmailBrandingHtml(html);
+  let resolvedHtml = normalizeEmailBrandingHtml(html);
+  const resolvedAttachments: any[] = Array.isArray(attachments) ? [...attachments] : [];
+
+  // Embed public/logo.png as an inline CID attachment so Outlook/Exchange never blocks the Sky-Line logo
+  if (resolvedHtml && /https?:\/\/[^"'\s]+\/logo\.png/i.test(resolvedHtml)) {
+    const logoBuffer = getSkylineLogoBuffer();
+    if (logoBuffer) {
+      resolvedHtml = resolvedHtml.replace(/https?:\/\/[^"'\s]+\/logo\.png/gi, `cid:${SKYLINE_LOGO_CID}`);
+      const alreadyHasLogoCid = resolvedAttachments.some((a: any) => a?.cid === SKYLINE_LOGO_CID);
+      if (!alreadyHasLogoCid) {
+        resolvedAttachments.push({
+          filename: "skyline-logo.png",
+          content: logoBuffer,
+          cid: SKYLINE_LOGO_CID,
+          contentType: "image/png",
+          contentDisposition: "inline",
+        });
+      }
+    }
+  }
 
   const mailOptions: any = {
     from: resolvedFrom,
@@ -324,7 +387,7 @@ export async function sendEmail({
   if (resolvedReplyTo) mailOptions.replyTo = resolvedReplyTo;
   if (validCc) mailOptions.cc = validCc;
   if (resolvedBcc && resolvedBcc.length > 0) mailOptions.bcc = resolvedBcc;
-  if (attachments && attachments.length > 0) mailOptions.attachments = attachments;
+  if (resolvedAttachments.length > 0) mailOptions.attachments = resolvedAttachments;
 
   try {
     const info = await transporter.sendMail(mailOptions);

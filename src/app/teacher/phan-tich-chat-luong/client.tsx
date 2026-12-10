@@ -1,4 +1,5 @@
 "use client"
+import { SkylineBannerOverlay } from "@/components/ui/SkylineBannerOverlay"
 
 import { useState, useEffect, useMemo } from "react"
 import {
@@ -46,7 +47,7 @@ export function SubjectAnalyticsClient({
   teacherProfile,
   userRole
 }: Props) {
-  const [selectedYearId, setSelectedYearId] = useState(activeYearId || (academicYears[0]?.id || ""))
+  const [selectedYearId, setSelectedYearId] = useState("")
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>("")
   const [selectedPeriod, setSelectedPeriod] = useState<string>("GK1")
   const [selectedGradeFilter, setSelectedGradeFilter] = useState<string>("ALL")
@@ -159,22 +160,23 @@ export function SubjectAnalyticsClient({
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* Top Header Card */}
-      <div className="bg-gradient-to-r from-[#003B3A] via-[#004D4B] to-[#0A5C59] rounded-2xl p-6 text-white shadow-md">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="relative overflow-hidden bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] rounded-3xl p-6 text-white shadow-xl">
+        <SkylineBannerOverlay />
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-teal-400/20 text-teal-200 border border-teal-400/30">
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="px-3 py-1 rounded-full text-xs font-medium bg-white/10 backdrop-blur-md text-teal-200 border border-white/20">
                 Không gian Giáo viên Bộ môn
               </span>
               <span className="text-teal-200/60">•</span>
-              <span className="text-xs text-teal-100/90 font-medium">
+              <span className="text-xs text-teal-100 font-medium">
                 {teacherProfile?.teacherName || "Giáo viên"}
               </span>
             </div>
-            <h1 className="text-xl md:text-2xl font-black tracking-tight text-white">
-              Phân tích Chất lượng Môn học & Đối sánh Chuyên môn
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+              Phân tích Chất lượng Môn học &amp; Đối sánh Chuyên môn
             </h1>
-            <p className="text-xs text-teal-100/80 mt-1 max-w-2xl">
+            <p className="text-xs md:text-sm text-teal-100 mt-1 max-w-2xl">
               Theo dõi chất lượng học tập theo phân công giảng dạy, đối chuẩn 5 dải phổ điểm Sky-Line K12, đối sánh Khối - Cơ sở và Tổ chuyên môn.
             </p>
           </div>
@@ -210,6 +212,7 @@ export function SubjectAnalyticsClient({
               onChange={(e) => setSelectedYearId(e.target.value)}
               className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-medium focus:outline-hidden focus:ring-2 focus:ring-teal-500 bg-slate-50 text-slate-800"
             >
+              <option value="">-- Chọn năm học --</option>
               {academicYears.map((y) => (
                 <option key={y.id} value={y.id}>
                   {y.name}

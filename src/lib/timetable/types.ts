@@ -190,7 +190,12 @@ export interface QuotaReconcileItem {
   coTeacherId: string | null
   coTeacherCode: string | null
   coTeacherName: string | null
-  assignmentSource: "TEACHING_ASSIGNMENT" | "CTQT_ASSIGNMENT" | "HOMEROOM" | "MISSING"
+  assignmentSource:
+    | "TEACHING_ASSIGNMENT"
+    | "CTQT_ASSIGNMENT"
+    | "SPECIAL_ASSIGNMENT"
+    | "HOMEROOM"
+    | "MISSING"
   status: "OK" | "MISSING_TEACHER" | "UNDER_SCHEDULED" | "OVER_SCHEDULED" | "NO_QUOTA_DEFINED"
   isDualGvvnGvnn?: boolean
   quotaGvvnPeriods?: number | null

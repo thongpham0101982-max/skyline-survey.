@@ -1,8 +1,8 @@
-// @ts-nocheck
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { sanitizeFileName, requireStaffSession, writeSecurityAuditLog } from "@/lib/security-guard";
+import { canAccessStudentPhoto } from "@/lib/student-photo-access";
 import fs from "fs";
 import path from "path";
 
@@ -20,40 +20,46 @@ export async function GET(
       return new NextResponse("Missing studentId or code", { status: 400 });
     }
 
-    // 1. Try direct find by studentId
-    let photo = null;
-    if (studentId) {
-      photo = await prisma.studentPhoto.findUnique({
-        where: { studentId },
-      });
+    // 1. Resolve the target student (by id, then by studentCode) and every record sharing its code
+    const searchTerms = [studentId, codeParam].filter(Boolean);
+    const student = await prisma.student.findFirst({
+      where: {
+        OR: [
+          { id: { in: searchTerms } },
+          { studentCode: { in: searchTerms } },
+        ],
+      },
+      select: { id: true, studentCode: true },
+    });
+    if (!student) {
+      return new NextResponse("Photo not found", { status: 404 });
+    }
+    const allIds = student.studentCode
+      ? Array.from(new Set([
+          student.id,
+          ...(await prisma.student.findMany({
+            where: { studentCode: student.studentCode },
+            select: { id: true },
+          })).map((s) => s.id),
+        ]))
+      : [student.id];
+
+    // 2. Authorize: staff, linked parent, the student themself, or a signed photo-portal token
+    const allowed = await canAccessStudentPhoto(
+      { studentIds: allIds, studentCode: student.studentCode },
+      req.nextUrl.searchParams.get("pt")
+    );
+    if (!allowed) {
+      return new NextResponse("Unauthorized", { status: 401 });
     }
 
-    // 2. If not found, find matching student records by id or studentCode
-    if (!photo) {
-      const searchTerms = [studentId, codeParam].filter(Boolean);
-      const student = await prisma.student.findFirst({
-        where: {
-          OR: [
-            { id: { in: searchTerms } },
-            { studentCode: { in: searchTerms } },
-          ],
-        },
-        select: { id: true, studentCode: true },
+    // 3. Prefer the exact record's photo, else the newest photo across years
+    let photo = await prisma.studentPhoto.findUnique({ where: { studentId: student.id } });
+    if (!photo && allIds.length > 1) {
+      photo = await prisma.studentPhoto.findFirst({
+        where: { studentId: { in: allIds } },
+        orderBy: { updatedAt: "desc" },
       });
-
-      if (student?.studentCode) {
-        // Find ALL student records that share this studentCode across all years/campuses
-        const allStudentsWithCode = await prisma.student.findMany({
-          where: { studentCode: student.studentCode },
-          select: { id: true },
-        });
-        const allIds = Array.from(new Set([student.id, ...allStudentsWithCode.map((s) => s.id)]));
-
-        photo = await prisma.studentPhoto.findFirst({
-          where: { studentId: { in: allIds } },
-          orderBy: { updatedAt: "desc" },
-        });
-      }
     }
 
     // 3. Return photo if found in DB
@@ -81,10 +87,7 @@ export async function GET(
 
     // 4. Fallback: check filesystem uploads
     try {
-      const candidates = [
-        studentId,
-        codeParam,
-      ].filter(Boolean);
+      const candidates = Array.from(new Set([student.id, student.studentCode].filter(Boolean))) as string[];
 
       for (const idOrCode of candidates) {
         const safeCode = sanitizeFileName(idOrCode, "");
@@ -132,6 +135,9 @@ export async function POST(
 
     const reqContentType = req.headers.get("content-type") || "";
 
+    const ALLOWED_PHOTO_MIMES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"]);
+    const MAX_JSON_PHOTO_LEN = 7 * 1024 * 1024; // ~5MB binary in base64
+
     if (reqContentType.includes("multipart/form-data")) {
       const formData = await req.formData();
       const file = formData.get("file") as File;
@@ -139,8 +145,9 @@ export async function POST(
         return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
       }
 
-      if (!file.type.startsWith("image/")) {
-        return NextResponse.json({ error: "Chỉ cho phép tải lên tệp hình ảnh (JPG, PNG, WebP)" }, { status: 400 });
+      const normalizedMime = String(file.type || "").toLowerCase();
+      if (!ALLOWED_PHOTO_MIMES.has(normalizedMime)) {
+        return NextResponse.json({ error: "Chỉ cho phép tải lên tệp hình ảnh (JPG, PNG, WebP, GIF)" }, { status: 400 });
       }
 
       if (file.size > 5 * 1024 * 1024) {
@@ -149,15 +156,22 @@ export async function POST(
 
       const arrayBuffer = await file.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
-      contentType = file.type || "image/jpeg";
+      contentType = normalizedMime === "image/jpg" ? "image/jpeg" : normalizedMime;
       base64Data = `data:${contentType};base64,${buffer.toString("base64")}`;
     } else {
       const body = await req.json();
-      if (!body.photoData) {
+      if (!body.photoData || typeof body.photoData !== "string") {
         return NextResponse.json({ error: "Missing photoData" }, { status: 400 });
       }
+      if (body.photoData.length > MAX_JSON_PHOTO_LEN) {
+        return NextResponse.json({ error: "Dung lượng ảnh vượt quá giới hạn 5MB" }, { status: 400 });
+      }
+      const normalizedMime = String(body.contentType || "image/jpeg").toLowerCase();
+      if (!ALLOWED_PHOTO_MIMES.has(normalizedMime)) {
+        return NextResponse.json({ error: "Định dạng ảnh không được hỗ trợ (chỉ chấp nhận JPG, PNG, WebP, GIF)" }, { status: 400 });
+      }
       base64Data = body.photoData;
-      contentType = body.contentType || "image/jpeg";
+      contentType = normalizedMime === "image/jpg" ? "image/jpeg" : normalizedMime;
     }
 
     // Find student to get studentCode

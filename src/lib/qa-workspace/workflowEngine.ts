@@ -83,9 +83,9 @@ export const DEFAULT_WORKSPACE_CARDS: QaWorkspaceCardConfig[] = [
     title: "Khảo thí",
     subtitle: "Tổ chức kỳ thi, ma trận đề & chuẩn đầu ra",
     description:
-      "Điều hành công tác đề kiểm tra định kỳ, khảo thí số OMR/LMS, kỳ thi học sinh giỏi và chứng chỉ quốc tế Cambridge/IELTS.",
+      "Điều hành công tác đề kiểm tra định kỳ, kỳ thi học sinh giỏi, chứng chỉ quốc tế Cambridge/IELTS và phân tích THKQ.",
     shortDescription:
-      "Điều hành công tác đề kiểm tra định kỳ, khảo thí số OMR/LMS, kỳ thi học sinh giỏi và chứng chỉ quốc tế Cambridge/IELTS.",
+      "Điều hành công tác đề kiểm tra định kỳ, kỳ thi học sinh giỏi, chứng chỉ quốc tế Cambridge/IELTS và phân tích THKQ.",
     badgeText: "Khảo thí & Đề thi",
     gradientClass: "from-teal-700/15 via-teal-600/10 to-sky-500/15",
     gradientFrom: "#E6F4F3",
@@ -95,7 +95,6 @@ export const DEFAULT_WORKSPACE_CARDS: QaWorkspaceCardConfig[] = [
     linkedGroupNames: ["Khảo thí Phổ thông", "Khảo thí Tổng hợp", "Khảo thí TA&CTQT", "Khảo thí"],
     defaultCategory: "Khảo thí & Đề kiểm tra",
     quickLinks: [
-      { label: "Khảo thí Số (OMR & LMS)", href: "/admin/ktdbcl/khao-thi-so" },
       { label: "Khảo thí Quốc tế & Chứng chỉ", href: "/admin/ktdbcl/international-exams" },
       { label: "Quản lý Kỳ thi & Thành tích", href: "/admin/ktdbcl/exams" },
       { label: "Phân tích THKQ", href: "/admin/ktdbcl/phan-tich-thkq" },

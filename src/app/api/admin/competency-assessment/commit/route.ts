@@ -10,6 +10,10 @@ export async function POST(req: NextRequest) {
     const session = await auth();
     const user = session?.user;
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const role = String((user as any)?.role || "").toUpperCase().trim();
+    if (["PARENT", "STUDENT"].includes(role)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
 
     const body = await req.json();
     const { batchId, duplicateAction = "OVERWRITE" } = body;

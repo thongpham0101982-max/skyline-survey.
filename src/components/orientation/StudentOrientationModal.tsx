@@ -62,6 +62,7 @@ import {
   RatingCode,
   EvidenceSource
 } from "@/lib/orientation/criteria-config"
+import { DateInput, DateTimeInput } from "@/components/ui/date-input"
 
 interface StudentOrientationModalProps {
   isOpen: boolean
@@ -1893,8 +1894,7 @@ export function StudentOrientationModal({
             <div className="hidden lg:flex items-center gap-2 bg-[#073330]/80 border border-teal-700/70 rounded-xl px-2.5 py-1 text-[11px]">
               <Calendar className="w-3.5 h-3.5 text-teal-300" />
               <span className="text-teal-100">Ngày PV:</span>
-              <input
-                type="date"
+              <DateInput
                 value={interviewDate}
                 onChange={e => { setInterviewDate(e.target.value); markDirty(); }}
                 className="bg-transparent text-white font-bold text-[11px] focus:outline-none cursor-pointer"
@@ -1994,8 +1994,7 @@ export function StudentOrientationModal({
             {/* Hiển thị Ngày PV trên màn hình nhỏ */}
             <div className="flex lg:hidden items-center gap-2 text-[11px]">
               <span className="text-slate-500 font-semibold">Ngày PV:</span>
-              <input
-                type="date"
+              <DateInput
                 value={interviewDate}
                 onChange={e => { setInterviewDate(e.target.value); markDirty(); }}
                 className="bg-white border border-slate-300 rounded px-1.5 py-0.5 text-[11px] font-bold text-slate-800"
@@ -3561,8 +3560,7 @@ export function StudentOrientationModal({
                             <label className="text-slate-600 font-semibold block mb-1">
                               Thời gian hẹn gặp PHHS (*):
                             </label>
-                            <input
-                              type="datetime-local"
+                            <DateTimeInput
                               value={gdcsParentMeetingTime}
                               onChange={e => { setGdcsParentMeetingTime(e.target.value); markDirty(); }}
                               className="w-full p-2 rounded-lg border border-slate-200 text-slate-800 text-xs outline-none focus:border-teal-500 font-medium tabular-nums"
@@ -3681,8 +3679,7 @@ export function StudentOrientationModal({
                             <label className="text-slate-600 font-semibold block mb-1">
                               Thời gian làm việc / Hội chẩn (*):
                             </label>
-                            <input
-                              type="datetime-local"
+                            <DateTimeInput
                               value={gdcsMeetingTime}
                               onChange={e => { setGdcsMeetingTime(e.target.value); markDirty(); }}
                               className="w-full p-2 rounded-lg border border-slate-200 text-slate-800 text-xs outline-none focus:border-teal-500 font-medium tabular-nums"
@@ -4835,8 +4832,7 @@ export function StudentOrientationModal({
                   <label className="font-bold text-slate-700 block mb-1">
                     Thời gian trao đổi (*):
                   </label>
-                  <input
-                    type="datetime-local"
+                  <DateTimeInput
                     value={fbFormDate}
                     onChange={e => setFbFormDate(e.target.value)}
                     required

@@ -33,7 +33,7 @@ function getGroupDomainIcon(groupName: string) {
     return { Icon: BookOpenCheck, cls: "bg-teal-50 text-[#00736E] border-teal-200" }
   }
   if (n.includes("tổng hợp")) {
-    return { Icon: Layers, cls: "bg-indigo-50 text-indigo-700 border-indigo-200" }
+    return { Icon: Layers, cls: "bg-[#F0FDFA] text-[#003B3A] border-[#99F6E4]" }
   }
   if (n.includes("học sinh")) {
     return { Icon: GraduationCap, cls: "bg-emerald-50 text-[#059669] border-emerald-200" }

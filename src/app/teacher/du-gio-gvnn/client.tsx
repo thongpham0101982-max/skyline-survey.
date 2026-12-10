@@ -40,6 +40,7 @@ import { isSlotBelongsToForeignEsl, isExactWalkthroughForm } from "./utils";
 import { ForeignObservationHistoryTab } from "./components/ForeignObservationHistoryTab";
 import { TRANSLATIONS, SupportedLang } from "./locales/translations";
 import { VietnamFlag, UKFlag } from "@/components/LanguageSwitcher";
+import { DateInput } from "@/components/ui/date-input"
 
 export interface IndicatorConfig {
   id: number;
@@ -1095,7 +1096,7 @@ export function ForeignObservationClient(props: {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-100/70 via-slate-50 to-slate-100/50 pb-28 text-slate-800 font-sans antialiased">
+    <div className="min-h-screen bg-[#F8FAFC] pb-28 text-slate-800 font-sans antialiased">
       {/* Toast Notification */}
       {toast && (
         <div
@@ -1112,117 +1113,122 @@ export function ForeignObservationClient(props: {
         </div>
       )}
 
-      {/* Global Hero Header */}
-      <header className="relative bg-gradient-to-r from-[#002B2A] via-[#003B3A] to-[#0A2540] text-white border-b border-teal-500/20 shadow-xl overflow-hidden">
-        {/* Background ambient lighting effects */}
-        <div className="absolute inset-0 opacity-15 pointer-events-none">
-          <div className="absolute -top-24 -left-24 w-96 h-96 rounded-full bg-teal-400 blur-3xl"></div>
-          <div className="absolute top-1/2 -right-24 w-96 h-96 rounded-full bg-[#003B3A] blur-3xl"></div>
-        </div>
+      {/* Main Content Area (Unified with Sổ điểm & Nhận xét layout) */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-8 space-y-6">
+        {/* Global Hero Header — Unified Sky-Line Campus Gradient Banner (matching Sổ điểm & Nhận xét) */}
+        <header className="group/card relative overflow-hidden bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] rounded-3xl p-6 text-white shadow-xl">
+          {/* Ảnh minh họa trường học Sky-Line khớp khung phải & mờ dần */}
+          <div
+            className="hidden sm:block absolute top-0 right-0 bottom-0 sm:w-[54%] md:w-[48%] z-0 pointer-events-none select-none overflow-hidden"
+            style={{
+              WebkitMaskImage:
+                "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.12) 15%, rgba(0,0,0,0.45) 40%, rgba(0,0,0,0.8) 75%, rgba(0,0,0,0.95) 100%)",
+              maskImage:
+                "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.12) 15%, rgba(0,0,0,0.45) 40%, rgba(0,0,0,0.8) 75%, rgba(0,0,0,0.95) 100%)"
+            }}
+          >
+            <img
+              src="/images/skyline-campus-banner.png"
+              alt="Sky-Line Campus"
+              className="w-full h-full object-cover object-[center_65%] opacity-35 mix-blend-luminosity"
+            />
+          </div>
 
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7 sm:py-9 relative z-10">
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-cyan-300 text-[11px] font-black tracking-wider uppercase border border-cyan-400/30 shadow-xs">
-                  <Globe className="w-3.5 h-3.5 text-cyan-300" />
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-medium text-teal-200">
+                  <Globe className="w-3.5 h-3.5 text-teal-300" />
                   {t.moduleBadge}
                 </span>
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-teal-500/20 text-teal-300 text-[10px] font-extrabold uppercase border border-teal-400/30">
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-medium text-teal-100">
                   {t.officialWalkthroughBadge}
                 </span>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white flex items-center gap-3">
+              <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
                 {t.moduleTitle}
               </h1>
-              <p className="text-teal-100/80 text-xs sm:text-sm font-medium max-w-3xl leading-relaxed">
+              <p className="text-teal-100 text-xs md:text-sm max-w-3xl leading-relaxed">
                 {t.moduleSubtitle}
               </p>
             </div>
 
-            {/* Action Group: Language Switcher & Navigation Tabs */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 self-start lg:self-auto">
-              {/* Language Switcher Toggle */}
-              <div className="flex items-center gap-1 bg-black/40 backdrop-blur-md p-1 rounded-2xl border border-white/10 shadow-inner">
-                <button
-                  type="button"
-                  onClick={() => toggleLang("en")}
-                  className={"flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black transition-all cursor-pointer " +
-                    (lang === "en"
-                      ? "bg-white text-[#003B3A] shadow-md shadow-black/20"
-                      : "text-white/70 hover:text-white hover:bg-white/10")
-                  }
-                  title="Switch to English (Native Standard)"
-                >
-                  <span className="inline-flex shrink-0 overflow-hidden rounded-[2px] border border-black/10 shadow-2xs">
-                    <UKFlag className="w-[18px] h-[12px]" />
-                  </span>
-                  <span>EN</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleLang("vi")}
-                  className={"flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-black transition-all cursor-pointer " +
-                    (lang === "vi"
-                      ? "bg-white text-[#003B3A] shadow-md shadow-black/20"
-                      : "text-white/70 hover:text-white hover:bg-white/10")
-                  }
-                  title="Chuyển sang Tiếng Việt"
-                >
-                  <span className="inline-flex shrink-0 overflow-hidden rounded-[2px] border border-black/10 shadow-2xs">
-                    <VietnamFlag className="w-[18px] h-[12px]" />
-                  </span>
-                  <span>VI</span>
-                </button>
-              </div>
-
-              {/* Navigation Tabs Segment */}
-              <nav aria-label="Walkthrough tabs" className="flex items-center gap-1.5 bg-black/30 backdrop-blur-md p-1.5 rounded-2xl border border-white/10 shadow-inner">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("walkthrough")}
-                  className={"flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer " +
-                    (activeTab === "walkthrough"
-                      ? "bg-white text-[#003B3A] shadow-lg shadow-black/20"
-                      : "text-white/80 hover:text-white hover:bg-white/10")
-                  }
-                >
-                  <Sparkles className="w-4 h-4 text-amber-500" />
-                  <span>{t.tabWalkthrough}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("evaluations")}
-                  className={"flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer " +
-                    (activeTab === "evaluations"
-                      ? "bg-white text-[#003B3A] shadow-lg shadow-black/20"
-                      : "text-white/80 hover:text-white hover:bg-white/10")
-                  }
-                >
-                  <ClipboardList className="w-4 h-4 text-teal-600" />
-                  <span>{t.tabHistory} ({mySlotsCount})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("kpi")}
-                  className={"flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer " +
-                    (activeTab === "kpi"
-                      ? "bg-white text-[#003B3A] shadow-lg shadow-black/20"
-                      : "text-white/80 hover:text-white hover:bg-white/10")
-                  }
-                >
-                  <BarChart3 className="w-4 h-4 text-teal-800" />
-                  <span>{t.tabQuota}</span>
-                </button>
-              </nav>
+            {/* Language Switcher */}
+            <div className="flex items-center gap-1 bg-black/20 backdrop-blur-md p-1 rounded-xl border border-white/15 self-start lg:self-center shrink-0">
+              <button
+                type="button"
+                onClick={() => toggleLang("en")}
+                className={"flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer " +
+                  (lang === "en"
+                    ? "bg-white text-[#003B3A] shadow-sm"
+                    : "text-white/80 hover:text-white hover:bg-white/10")
+                }
+                title="Switch to English (Native Standard)"
+              >
+                <span className="inline-flex shrink-0 overflow-hidden rounded-[2px] border border-black/10">
+                  <UKFlag className="w-[18px] h-[12px]" />
+                </span>
+                <span>EN</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => toggleLang("vi")}
+                className={"flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer " +
+                  (lang === "vi"
+                    ? "bg-white text-[#003B3A] shadow-sm"
+                    : "text-white/80 hover:text-white hover:bg-white/10")
+                }
+                title="Chuyển sang Tiếng Việt"
+              >
+                <span className="inline-flex shrink-0 overflow-hidden rounded-[2px] border border-black/10">
+                  <VietnamFlag className="w-[18px] h-[12px]" />
+                </span>
+                <span>VI</span>
+              </button>
             </div>
           </div>
-        </div>
-      </header>
 
-      {/* Main Content Area */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+          {/* Bottom Glass Navigation Bar inside Banner (matching Sổ điểm & Nhận xét selection bar) */}
+          <nav aria-label="Walkthrough tabs" className="relative z-10 mt-5 flex flex-wrap items-center gap-2 bg-black/20 p-2 rounded-xl backdrop-blur-md border border-white/10">
+            <button
+              type="button"
+              onClick={() => setActiveTab("walkthrough")}
+              className={"flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer " +
+                (activeTab === "walkthrough"
+                  ? "bg-white text-[#003B3A] shadow-sm"
+                  : "text-white/85 hover:text-white hover:bg-white/10")
+              }
+            >
+              <Sparkles className={`w-4 h-4 ${activeTab === "walkthrough" ? "text-[#00A19A]" : "text-teal-200"}`} />
+              <span>{t.tabWalkthrough}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("evaluations")}
+              className={"flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer tabular-nums " +
+                (activeTab === "evaluations"
+                  ? "bg-white text-[#003B3A] shadow-sm"
+                  : "text-white/85 hover:text-white hover:bg-white/10")
+              }
+            >
+              <ClipboardList className={`w-4 h-4 ${activeTab === "evaluations" ? "text-[#00A19A]" : "text-teal-200"}`} />
+              <span>{t.tabHistory} ({mySlotsCount})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("kpi")}
+              className={"flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all cursor-pointer " +
+                (activeTab === "kpi"
+                  ? "bg-white text-[#003B3A] shadow-sm"
+                  : "text-white/85 hover:text-white hover:bg-white/10")
+              }
+            >
+              <BarChart3 className={`w-4 h-4 ${activeTab === "kpi" ? "text-[#00A19A]" : "text-teal-200"}`} />
+              <span>{t.tabQuota}</span>
+            </button>
+          </nav>
+        </header>
         {activeTab === "walkthrough" && (
           <>
             {hasDraftRestored && (
@@ -1260,22 +1266,22 @@ export function ForeignObservationClient(props: {
             )}
 
             {/* CARD 1: Header Form Information */}
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden transition hover:shadow-md">
-              <div className="px-6 py-4 bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-700">
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+              <div className="px-6 py-4 bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#00736E] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#003B3A]">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-teal-500/20 text-cyan-300 flex items-center justify-center font-black text-sm border border-cyan-400/30">
+                  <div className="w-9 h-9 rounded-xl bg-white/15 text-[#5EEAD4] flex items-center justify-center font-bold text-sm border border-white/20">
                     1
                   </div>
                   <div>
-                    <h2 className="font-extrabold text-white text-base tracking-wide">
+                    <h2 className="font-bold text-white text-base">
                       {t.formCardTitle}
                     </h2>
-                    <p className="text-[11px] text-slate-300 font-medium">
+                    <p className="text-xs text-teal-100/90">
                       {t.formCardSubtitle}
                     </p>
                   </div>
                 </div>
-                <span className="px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 text-[10px] font-black uppercase tracking-wider border border-cyan-400/30 self-start sm:self-auto">
+                <span className="px-3 py-1 rounded-full bg-white/10 text-teal-100 text-xs font-semibold border border-white/20 self-start sm:self-auto">
                   {t.formCardBadge}
                 </span>
               </div>
@@ -1376,8 +1382,7 @@ export function ForeignObservationClient(props: {
                       <Calendar className="w-3.5 h-3.5 text-[#003B3A]" />
                       <span>{t.dateLabel}</span>
                     </label>
-                    <input
-                      type="date"
+                    <DateInput
                       value={date}
                       onChange={e => setDate(e.target.value)}
                       className="w-full bg-white border border-slate-300 focus:border-[#003B3A] focus:ring-2 focus:ring-teal-500/20 rounded-xl px-3 py-2 text-xs font-bold text-slate-800 outline-none transition"
@@ -1506,30 +1511,30 @@ export function ForeignObservationClient(props: {
             </div>
 
             {/* CARD 2: Observation Approach & Rating Scale Banner */}
-            <div className="bg-gradient-to-r from-slate-900 via-[#003B3A] to-slate-900 rounded-3xl p-5 sm:p-6 text-white shadow-lg space-y-4 border border-teal-500/20">
-              <div className="p-3.5 bg-teal-500/20 rounded-2xl border border-teal-400/30 text-xs font-black text-teal-200 flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-teal-400/20 text-cyan-300 shrink-0">
+            <div className="bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#00736E] rounded-2xl p-5 sm:p-6 text-white shadow-sm space-y-4 border border-[#003B3A]/20">
+              <div className="p-3.5 bg-white/10 rounded-xl border border-white/15 text-xs font-semibold text-teal-100 flex items-center gap-3">
+                <div className="p-2 rounded-xl bg-white/15 text-[#5EEAD4] shrink-0">
                   <Sparkles className="w-4 h-4" />
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase tracking-wider text-cyan-300 font-black block">
+                  <span className="text-xs text-[#5EEAD4] font-semibold block">
                     {t.approachTitle}
                   </span>
-                  <p className="text-xs font-bold italic text-white mt-0.5">
+                  <p className="text-xs font-medium italic text-white mt-0.5">
                     {t.approachQuote}
                   </p>
                 </div>
               </div>
 
               <div className="space-y-2 pt-1">
-                <div className="text-[11px] font-black uppercase text-cyan-300 tracking-wider">
+                <div className="text-xs font-semibold text-teal-100">
                   {t.ratingScaleTitle}
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                   {RATING_OPTIONS.map(opt => (
-                    <div key={opt.value} className="bg-white/10 rounded-2xl p-3 border border-white/10 text-left hover:bg-white/15 transition">
-                      <span className="font-black text-xs block text-cyan-300">{opt.label}</span>
-                      <span className="text-[11px] text-slate-200 font-medium leading-tight block mt-1">{opt.desc}</span>
+                    <div key={opt.value} className="bg-black/15 rounded-xl p-3 border border-white/15 text-left hover:bg-black/20 transition">
+                      <span className="font-bold text-xs block text-[#5EEAD4]">{opt.label}</span>
+                      <span className="text-[11px] text-teal-50/90 font-medium leading-tight block mt-1">{opt.desc}</span>
                     </div>
                   ))}
                 </div>
@@ -1545,14 +1550,14 @@ export function ForeignObservationClient(props: {
                 return (
                   <div
                     key={sectionKey}
-                    className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden transition hover:shadow-md"
+                    className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden"
                   >
-                    <div className="px-6 py-4 bg-gradient-to-r from-slate-900 to-slate-800 text-white flex items-center justify-between border-b border-slate-700">
+                    <div className="px-6 py-3.5 bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#00736E] text-white flex items-center justify-between border-b border-[#003B3A]">
                       <div className="flex items-center gap-2.5">
-                        <Layers className="w-4 h-4 text-cyan-400" />
-                        <h3 className="font-extrabold text-sm sm:text-base uppercase tracking-wide">{title}</h3>
+                        <Layers className="w-4 h-4 text-[#5EEAD4]" />
+                        <h3 className="font-bold text-sm sm:text-base">{title}</h3>
                       </div>
-                      <span className="text-xs text-cyan-300 font-black bg-white/10 px-2.5 py-0.5 rounded-full border border-white/10">
+                      <span className="text-xs text-teal-100 font-semibold bg-white/10 px-2.5 py-0.5 rounded-full border border-white/15">
                         {sectionIndicators.length} {t.indicatorsCountSuffix}
                       </span>
                     </div>
@@ -1676,17 +1681,17 @@ export function ForeignObservationClient(props: {
             </div>
 
             {/* CARD 4: Section F: Teacher Voice & Curriculum Feedback */}
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden transition hover:shadow-md">
-              <div className="px-6 py-4 bg-gradient-to-r from-teal-950 via-[#003B3A] to-teal-950 text-white flex items-center justify-between border-b border-teal-800">
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+              <div className="px-6 py-3.5 bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#00736E] text-white flex items-center justify-between border-b border-[#003B3A]">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-teal-400/20 text-cyan-300 flex items-center justify-center font-black text-sm border border-cyan-400/30">
+                  <div className="w-9 h-9 rounded-xl bg-white/15 text-[#5EEAD4] flex items-center justify-center font-bold text-sm border border-white/20">
                     F
                   </div>
                   <div>
-                    <h3 className="font-extrabold text-white text-base">
+                    <h3 className="font-bold text-white text-base">
                       {t.teacherVoiceTitle}
                     </h3>
-                    <p className="text-[11px] text-teal-200 font-medium">
+                    <p className="text-xs text-teal-100/90">
                       {t.teacherVoiceSubtitle}
                     </p>
                   </div>
@@ -1749,17 +1754,17 @@ export function ForeignObservationClient(props: {
             </div>
 
             {/* CARD 5: Section G: Observation Summary & Actions */}
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden transition hover:shadow-md">
-              <div className="px-6 py-4 bg-gradient-to-r from-slate-900 via-[#003B3A] to-slate-900 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-700">
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+              <div className="px-6 py-3.5 bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#00736E] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#003B3A]">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center font-black text-sm border border-amber-400/30">
+                  <div className="w-9 h-9 rounded-xl bg-white/15 text-[#5EEAD4] flex items-center justify-center font-bold text-sm border border-white/20">
                     G
                   </div>
                   <div>
-                    <h3 className="font-extrabold text-white text-base">
+                    <h3 className="font-bold text-white text-base">
                       {t.summaryTitle}
                     </h3>
-                    <p className="text-[11px] text-slate-300 font-medium">
+                    <p className="text-xs text-teal-100/90">
                       {t.summarySubtitle}
                     </p>
                   </div>
@@ -1814,7 +1819,7 @@ export function ForeignObservationClient(props: {
                     value={summary.agreedActions}
                     onChange={e => setSummary({ ...summary, agreedActions: e.target.value })}
                     placeholder={t.agreedActionsPlaceholder}
-                    className="w-full bg-teal-50/40 border border-teal-200 focus:border-teal-200 focus:bg-white focus:ring-2 focus:ring-indigo-100 rounded-2xl p-3.5 text-xs text-slate-800 outline-none resize-none transition font-medium"
+                    className="w-full bg-teal-50/40 border border-teal-200 focus:border-teal-200 focus:bg-white focus:ring-2 focus:ring-teal-100 rounded-2xl p-3.5 text-xs text-slate-800 outline-none resize-none transition font-medium"
                   />
                 </div>
               </div>

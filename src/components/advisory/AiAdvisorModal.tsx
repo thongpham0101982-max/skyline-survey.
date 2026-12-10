@@ -22,8 +22,10 @@ import {
   Eye,
   ArrowLeft,
   Clock,
-  Share2
+  Share2,
+  Save
 } from "lucide-react"
+import { DateInput } from "@/components/ui/date-input"
 
 export type AiModalMode =
   | "PROGRESS_ANALYSIS" // 3.2: AI Phân tích học sinh & tiến bộ
@@ -60,6 +62,7 @@ interface AiAdvisorModalProps {
   onApplyGoal?: (goal: any) => void
   onApplyAction?: (actionText: string, deadlineDays?: number) => void
   onApplyRubricComment?: (comment: string, scores?: any) => void
+  onGvbmTaskCreated?: () => void
 }
 
 function getDefaultDueDateStr(days = 5) {
@@ -78,7 +81,8 @@ export default function AiAdvisorModal({
   onApplyQuestion,
   onApplyGoal,
   onApplyAction,
-  onApplyRubricComment
+  onApplyRubricComment,
+  onGvbmTaskCreated
 }: AiAdvisorModalProps) {
   const [currentMode, setCurrentMode] = useState<AiModalMode>(initialMode)
   const [loading, setLoading] = useState(false)
@@ -86,6 +90,10 @@ export default function AiAdvisorModal({
   const [errorMessage, setErrorMessage] = useState<string>("")
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null)
   const [appliedItem, setAppliedItem] = useState<string | null>(null)
+
+  // State chỉnh sửa & lưu trực tiếp dự thảo nhận xét định kỳ (Tab 5)
+  const [editableRubricComment, setEditableRubricComment] = useState("")
+  const [savingRubric, setSavingRubric] = useState(false)
 
   // State quản lý Phân công GVBM & Chi tiết nhiệm vụ (giữ nguyên trạng thái AI Advisor)
   const [gvbmTasks, setGvbmTasks] = useState<any[]>([])
@@ -124,7 +132,11 @@ export default function AiAdvisorModal({
     const cacheKey = `${studentId}_${academicYearId || "all"}_${mode}`
 
     if (!forceRefresh && cacheRef.current[cacheKey]) {
-      setData(cacheRef.current[cacheKey])
+      const cached = cacheRef.current[cacheKey]
+      setData(cached)
+      if (cached?.draftRubricComment) {
+        setEditableRubricComment(cached.draftRubricComment)
+      }
       setLoading(false)
       setErrorMessage("")
       return
@@ -168,6 +180,9 @@ export default function AiAdvisorModal({
         const json = await res.json()
         cacheRef.current[cacheKey] = json
         setData(json)
+        if (json?.draftRubricComment) {
+          setEditableRubricComment(json.draftRubricComment)
+        }
         if (Array.isArray(json.existingGvbmTasks)) {
           setGvbmTasks(json.existingGvbmTasks)
         }
@@ -219,6 +234,42 @@ export default function AiAdvisorModal({
     navigator.clipboard.writeText(text)
     setCopiedIndex(idx)
     setTimeout(() => setCopiedIndex(null), 1500)
+  }
+
+  const handleSaveTermEvaluationDirect = async () => {
+    const commentToSave = (editableRubricComment || data?.draftRubricComment || "").trim()
+    if (!commentToSave || !studentId) return
+    try {
+      setSavingRubric(true)
+      const term = data?.evalTerm || "HK1"
+      const scores = data?.suggestedRubricScores || {}
+      const res = await fetch("/api/advisory/term-evaluations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId,
+          academicYearId,
+          term,
+          goalCompletionLevel: scores.goalCompletionLevel || 3,
+          initiativeLevel: scores.initiativeLevel || 3,
+          participationAttitude: scores.participationAttitude || 3,
+          recommendations: commentToSave
+        })
+      })
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && !json.error) {
+        setToastBanner(`Đã lưu nhận xét tiến bộ định kỳ (${term}) vào hồ sơ Cố vấn học tập!`)
+        setTimeout(() => setToastBanner(""), 4500)
+        setAppliedItem("rubric-saved")
+        setTimeout(() => setAppliedItem(null), 2000)
+      } else {
+        alert(json.error || "Không thể lưu nhận xét định kỳ. Vui lòng thử lại.")
+      }
+    } catch {
+      alert("Lỗi kết nối khi lưu nhận xét định kỳ.")
+    } finally {
+      setSavingRubric(false)
+    }
   }
 
   // Mở form phân công cho 1 hoặc nhiều môn học
@@ -286,13 +337,13 @@ export default function AiAdvisorModal({
       const json = await res.json().catch(() => ({}))
       if (res.ok && json.success) {
         setToastBanner(
-          json.message ||
-            `Đã phân công ${validDrafts.length} GVBM hỗ trợ và đồng bộ sang Sổ Giáo viên!`
+          `Đã phân công ${validDrafts.length} GVBM hỗ trợ — Theo dõi tiến độ & duyệt công bố tại tab 3. Phối hợp GVBM & Tổ TLHN.`
         )
-        setTimeout(() => setToastBanner(""), 4500)
+        setTimeout(() => setToastBanner(""), 5000)
         setSelectedSubjectsForBatch({})
         await loadGvbmTasks()
-        setActiveSubDrawer("TASK_LIST")
+        onGvbmTaskCreated?.()
+        setActiveSubDrawer("NONE")
       } else {
         alert(json.error || "Không thể lưu phân công GVBM.")
       }
@@ -399,18 +450,10 @@ export default function AiAdvisorModal({
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Nút mở nhanh danh sách Nhiệm vụ GVBM mà không mất state đang nhập */}
-            <button
-              type="button"
-              onClick={() =>
-                setActiveSubDrawer(prev => (prev === "TASK_LIST" ? "NONE" : "TASK_LIST"))
-              }
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer border ${
-                activeSubDrawer === "TASK_LIST"
-                  ? "bg-amber-400 text-slate-950 border-amber-300 shadow-xs"
-                  : "bg-white/15 hover:bg-white/25 text-white border-white/20"
-              }`}
-              title="Xem chi tiết các nhiệm vụ GVBM đã giao và phê duyệt gửi PHHS"
+            {/* Chỉ báo tóm tắt số nhiệm vụ GVBM đang phối hợp (quản lý & duyệt tập trung tại tab 3. Phối hợp GVBM & Tổ TLHN) */}
+            <span
+              className="px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 bg-white/15 text-white border border-white/20"
+              title="Quản lý danh sách, theo dõi tiến độ và duyệt công bố GVBM tại tab 3. Phối hợp GVBM & Tổ TLHN"
             >
               <Users className="w-3.5 h-3.5" />
               <span>GVBM phối hợp: {totalAssignedCount}</span>
@@ -419,7 +462,7 @@ export default function AiAdvisorModal({
                   {respondedCount}/{totalAssignedCount} phản hồi
                 </span>
               )}
-            </button>
+            </span>
 
             <button
               type="button"
@@ -578,8 +621,7 @@ export default function AiAdvisorModal({
                         <label className="block text-[11px] font-semibold text-slate-700">
                           2. Thời hạn phản hồi của GVBM *
                         </label>
-                        <input
-                          type="date"
+                        <DateInput
                           value={draft.dueDate}
                           onChange={e =>
                             setDraftAssignments(prev =>
@@ -980,11 +1022,11 @@ export default function AiAdvisorModal({
                     <div className="border border-slate-200/90 rounded-xl overflow-hidden bg-white shadow-2xs">
                       <div className="px-3.5 py-2.5 bg-slate-50 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <span className="font-bold text-slate-800 uppercase text-[11px]">
-                            Xu hướng môn học & Phân công GVBM hỗ trợ
+                          <span className="font-bold text-[#003B3A] text-xs">
+                            Xu hướng môn học & Gợi ý phối hợp GVBM
                           </span>
                           <span className="text-[10px] text-slate-500">
-                            (Tự động kết nối phân công giảng dạy hiện hành)
+                            (Chỉ gợi ý phân công đối với môn cần hỗ trợ &lt; 6.5 đ; quản lý tập trung tại tab 3. Phối hợp GVBM)
                           </span>
                         </div>
 
@@ -999,22 +1041,15 @@ export default function AiAdvisorModal({
                               <span>Phân công {selectedBatchList.length} GVBM đã chọn</span>
                             </button>
                           )}
-                          {totalAssignedCount > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => setActiveSubDrawer("TASK_LIST")}
-                              className="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
-                            >
-                              <Eye className="w-3 h-3" />
-                              <span>Xem & Duyệt ({totalAssignedCount})</span>
-                            </button>
-                          )}
                         </div>
                       </div>
 
                       <div className="divide-y divide-slate-100">
                         {data.progressTrends.map((tr: any, idx: number) => {
-                          const needsSupport = tr.currentScore < 6.5 || tr.status === "Cần hỗ trợ"
+                          const needsSupport =
+                            tr.currentScore < 6.5 ||
+                            tr.status === "Cần hỗ trợ" ||
+                            String(tr.status || "").toLowerCase().includes("giảm")
                           const primaryTeacher =
                             Array.isArray(tr.assignedTeachers) && tr.assignedTeachers[0]
                               ? tr.assignedTeachers[0]
@@ -1032,18 +1067,20 @@ export default function AiAdvisorModal({
                               }`}
                             >
                               <div className="flex items-start gap-2.5">
-                                <input
-                                  type="checkbox"
-                                  checked={Boolean(selectedSubjectsForBatch[tr.subject])}
-                                  onChange={e =>
-                                    setSelectedSubjectsForBatch(prev => ({
-                                      ...prev,
-                                      [tr.subject]: e.target.checked
-                                    }))
-                                  }
-                                  className="mt-1 rounded border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer"
-                                  title="Chọn để phân công nhiều GVBM cùng lúc"
-                                />
+                                {needsSupport && !existingTask && (
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(selectedSubjectsForBatch[tr.subject])}
+                                    onChange={e =>
+                                      setSelectedSubjectsForBatch(prev => ({
+                                        ...prev,
+                                        [tr.subject]: e.target.checked
+                                      }))
+                                    }
+                                    className="mt-1 rounded border-slate-300 text-teal-600 focus:ring-teal-500 cursor-pointer"
+                                    title="Chọn để phân công nhiều GVBM cùng lúc"
+                                  />
+                                )}
                                 <div>
                                   <div className="flex flex-wrap items-center gap-2">
                                     <strong className="text-slate-900 font-bold text-xs">
@@ -1074,10 +1111,8 @@ export default function AiAdvisorModal({
 
                               <div className="flex flex-wrap items-center gap-2 self-end sm:self-center shrink-0">
                                 {existingTask && (
-                                  <button
-                                    type="button"
-                                    onClick={() => setActiveSubDrawer("TASK_LIST")}
-                                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border cursor-pointer ${
+                                  <span
+                                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                                       existingTask.status === "APPROVED_FOR_PARENT" ||
                                       existingTask.status === "PARENT_ACKNOWLEDGED"
                                         ? "bg-emerald-50 text-emerald-700 border-emerald-200"
@@ -1085,15 +1120,16 @@ export default function AiAdvisorModal({
                                         ? "bg-sky-50 text-sky-700 border-sky-200"
                                         : "bg-amber-50 text-amber-800 border-amber-200"
                                     }`}
+                                    title="Xem chi tiết & duyệt công bố tại tab 3. Phối hợp GVBM & Tổ TLHN"
                                   >
                                     {existingTask.status === "PARENT_ACKNOWLEDGED"
-                                      ? "✓ PHHS đã xem"
+                                      ? "PHHS đã xem"
                                       : existingTask.status === "APPROVED_FOR_PARENT"
-                                      ? "🟢 Đã gửi PHHS"
+                                      ? "Đã gửi PHHS"
                                       : existingTask.status === "GVBM_RESPONDED"
-                                      ? "🔵 GVBM đã phản hồi (Chờ duyệt)"
-                                      : "⏳ Đã giao GVBM"}
-                                  </button>
+                                      ? "GVBM đã phản hồi"
+                                      : "Đã giao GVBM"}
+                                  </span>
                                 )}
 
                                 <span
@@ -1108,18 +1144,16 @@ export default function AiAdvisorModal({
                                   {tr.status}
                                 </span>
 
-                                <button
-                                  type="button"
-                                  onClick={() => openAssignDrawerForTrends([tr])}
-                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-all cursor-pointer ${
-                                    needsSupport
-                                      ? "bg-teal-700 hover:bg-teal-800 text-white shadow-2xs"
-                                      : "bg-slate-100 hover:bg-slate-200 text-slate-700"
-                                  }`}
-                                >
-                                  <UserPlus className="w-3 h-3" />
-                                  <span>Phân công GVBM hỗ trợ</span>
-                                </button>
+                                {needsSupport && !existingTask && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openAssignDrawerForTrends([tr])}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-all cursor-pointer bg-[#003B3A] hover:bg-[#00524F] text-white shadow-2xs"
+                                  >
+                                    <UserPlus className="w-3 h-3" />
+                                    <span>Phân công GVBM hỗ trợ</span>
+                                  </button>
+                                )}
                               </div>
                             </div>
                           )
@@ -1295,22 +1329,58 @@ export default function AiAdvisorModal({
               {currentMode === "SUPPORT_SOLUTIONS" && (
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {data.solutionsProposed?.map((sol: any, idx: number) => (
-                      <div
-                        key={idx}
-                        className="p-3 bg-white rounded-xl border border-slate-200/80 space-y-1"
-                      >
-                        <strong className="text-xs font-bold text-slate-900 block">
-                          {sol.solutionName}
-                        </strong>
-                        <p className="text-[11px] text-slate-600">
-                          {sol.format} ({sol.durationWeeks} tuần)
-                        </p>
-                        <div className="p-1.5 bg-teal-50 rounded text-[10px] text-teal-900 font-medium mt-1">
-                          Kỳ vọng: {sol.targetOutcome}
+                    {data.solutionsProposed?.map((sol: any, idx: number) => {
+                      const solSummary = `${sol.solutionName} (${sol.format}, ${sol.durationWeeks} tuần) — Kỳ vọng: ${sol.targetOutcome}`
+                      return (
+                        <div
+                          key={idx}
+                          className="p-3 bg-white rounded-xl border border-slate-200/80 space-y-1.5 flex flex-col justify-between"
+                        >
+                          <div className="space-y-1">
+                            <strong className="text-xs font-bold text-slate-900 block">
+                              {sol.solutionName}
+                            </strong>
+                            <p className="text-[11px] text-slate-600">
+                              {sol.format} ({sol.durationWeeks} tuần)
+                            </p>
+                            <div className="p-1.5 bg-teal-50 rounded text-[10px] text-teal-900 font-medium mt-1">
+                              Kỳ vọng: {sol.targetOutcome}
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
+                            <button
+                              type="button"
+                              onClick={() => handleCopyText(solSummary, 500 + idx)}
+                              className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-semibold flex items-center gap-1 cursor-pointer"
+                            >
+                              {copiedIndex === 500 + idx ? (
+                                <Check className="w-3 h-3 text-emerald-600" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                              <span>Sao chép</span>
+                            </button>
+                            {onApplyAction && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onApplyAction(solSummary, (sol.durationWeeks || 1) * 7)
+                                  setAppliedItem(`sol-${idx}`)
+                                  setTimeout(() => setAppliedItem(null), 1500)
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-[#003B3A] hover:bg-[#00524F] text-white text-[10px] font-semibold flex items-center gap-1 cursor-pointer"
+                              >
+                                {appliedItem === `sol-${idx}` ? (
+                                  <Check className="w-3 h-3" />
+                                ) : (
+                                  "+ Áp dụng vào 1:1"
+                                )}
+                              </button>
+                            )}
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
 
                   {data.postSupportEvaluation && (
@@ -1345,36 +1415,100 @@ export default function AiAdvisorModal({
 
               {/* ----------------- CHẾ ĐỘ 5: TERM_EVALUATION ----------------- */}
               {currentMode === "TERM_EVALUATION" && (
-                <div className="p-3.5 bg-white rounded-xl border border-slate-200 space-y-3">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                    <span className="text-[11px] font-bold text-slate-900 uppercase">
-                      📝 Dự thảo nhận xét tiến bộ định kỳ ({data.evalTerm}):
-                    </span>
-                    {onApplyRubricComment && (
+                <div className="p-4 bg-white rounded-xl border border-[#E2E8F0] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                    <div>
+                      <span className="text-xs font-bold text-[#003B3A] block">
+                        Dự thảo nhận xét tiến bộ định kỳ ({data.evalTerm || "HK1"})
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        Thầy/Cô có thể tham khảo, chỉnh sửa trực tiếp nội dung bên dưới rồi lưu vào hồ sơ định kỳ.
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => {
-                          onApplyRubricComment(
-                            data.draftRubricComment,
-                            data.suggestedRubricScores
+                        onClick={() =>
+                          handleCopyText(
+                            editableRubricComment || data.draftRubricComment || "",
+                            999
                           )
-                          setAppliedItem("rubric")
-                          setTimeout(() => setAppliedItem(null), 1500)
-                        }}
-                        className="px-3 py-1 bg-teal-700 hover:bg-teal-800 text-white rounded-lg text-xs font-semibold cursor-pointer flex items-center gap-1"
+                        }
+                        className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer flex items-center gap-1"
                       >
-                        {appliedItem === "rubric" ? (
-                          <Check className="w-3.5 h-3.5" />
+                        {copiedIndex === 999 ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
                         ) : (
-                          "+ Áp dụng nhận xét"
+                          <Copy className="w-3.5 h-3.5" />
                         )}
+                        <span>Sao chép</span>
                       </button>
-                    )}
+
+                      {onApplyRubricComment && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onApplyRubricComment(
+                              editableRubricComment || data.draftRubricComment || "",
+                              data.suggestedRubricScores
+                            )
+                            setAppliedItem("rubric")
+                            setTimeout(() => setAppliedItem(null), 1500)
+                          }}
+                          className="px-3 py-1.5 bg-[#F0FDFA] hover:bg-[#CCFBF1] text-[#00736E] border border-teal-200 rounded-lg text-xs font-semibold cursor-pointer flex items-center gap-1"
+                        >
+                          {appliedItem === "rubric" ? (
+                            <Check className="w-3.5 h-3.5" />
+                          ) : (
+                            "+ Đưa vào biểu mẫu Rubric"
+                          )}
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        disabled={savingRubric || !(editableRubricComment || data.draftRubricComment)}
+                        onClick={handleSaveTermEvaluationDirect}
+                        className="px-3.5 py-1.5 bg-[#003B3A] hover:bg-[#00524F] disabled:opacity-50 text-white rounded-lg text-xs font-semibold cursor-pointer flex items-center gap-1.5"
+                      >
+                        {appliedItem === "rubric-saved" ? (
+                          <Check className="w-3.5 h-3.5 text-[#5EEAD4]" />
+                        ) : (
+                          <Save className="w-3.5 h-3.5" />
+                        )}
+                        <span>
+                          {savingRubric
+                            ? "Đang lưu..."
+                            : appliedItem === "rubric-saved"
+                            ? "Đã lưu"
+                            : "Lưu nhận xét định kỳ"}
+                        </span>
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="p-3 bg-slate-50 rounded-lg border border-slate-200/80 text-slate-800 text-[11px] leading-relaxed italic">
-                    &ldquo;{data.draftRubricComment}&rdquo;
-                  </div>
+                  <textarea
+                    rows={4}
+                    value={editableRubricComment}
+                    onChange={e => setEditableRubricComment(e.target.value)}
+                    placeholder="Nhập hoặc chỉnh sửa nhận xét tiến bộ định kỳ từ dự thảo của Trợ lý AI..."
+                    className="w-full p-3 bg-[#F8FAFC] focus:bg-white rounded-xl border border-[#E2E8F0] focus:border-[#008B85] focus:outline-none text-slate-800 text-xs leading-relaxed"
+                  />
+
+                  {data.suggestedRubricScores && (
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 tabular-nums">
+                      <span className="font-semibold text-[#003B3A]">Gợi ý điểm Rubric (1–5):</span>
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200">
+                        Hoàn thành mục tiêu: <strong>{data.suggestedRubricScores.goalCompletionLevel ?? 3}/5</strong>
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200">
+                        Chủ động: <strong>{data.suggestedRubricScores.initiativeLevel ?? 3}/5</strong>
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200">
+                        Thái độ tham gia: <strong>{data.suggestedRubricScores.participationAttitude ?? 3}/5</strong>
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
 

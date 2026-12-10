@@ -149,7 +149,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
   const [savingAssignment, setSavingAssignment] = useState(false)
 
   // Common filters
-  const [selectedYearId, setSelectedYearId] = useState(activeYearId || (academicYears[0]?.id || ""))
+  const [selectedYearId, setSelectedYearId] = useState("")
   const [activeTab, setActiveTab] = useState<"config" | "grades" | "term-grades" | "parent-visibility">("config")
 
   // --- TAB 1: Config Form states ---
@@ -2462,6 +2462,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
               onChange={(e) => setSelectedYearId(e.target.value)}
               className="bg-white/10 border border-white/20 text-white rounded-xl px-4 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-400"
             >
+              <option value="" className="text-slate-800">-- Chọn năm học --</option>
               {academicYears.map((y) => (
                 <option key={y.id} value={y.id} className="text-slate-800">
                   Năm học: {y.name}
@@ -4083,7 +4084,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
                           value={formulaCustom}
                           onChange={(e) => setFormulaCustom(e.target.value)}
                           placeholder="Ví dụ: ([col0] * 1 + [col1] * 2) / 3 hoặc [col0] * 0.4 + [col1] * 0.6"
-                          className="w-full font-mono border border-teal-200 rounded-lg px-3 py-2 text-xs font-bold text-teal-800 bg-teal-50/20 focus:ring-2 focus:ring-indigo-500 outline-none"
+                          className="w-full font-mono border border-teal-200 rounded-lg px-3 py-2 text-xs font-bold text-teal-800 bg-teal-50/20 focus:ring-2 focus:ring-teal-500 outline-none"
                         />
                         <div className="text-[11px] text-slate-500 mt-1">
                           Quy ước: <code className="text-teal-800 bg-teal-50 px-1 rounded">[col0]</code> là Cột 1, <code className="text-teal-800 bg-teal-50 px-1 rounded">[col1]</code> là Cột 2...

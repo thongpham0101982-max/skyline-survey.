@@ -78,6 +78,9 @@ export async function PATCH(
     if (body.teacherId && body.teacherId !== existing.teacherId) {
       const teacher = await prisma.teacher.findUnique({ where: { id: body.teacherId } })
       if (!teacher) return apiError("NOT_FOUND", `Giáo viên ID "${body.teacherId}" không tồn tại`, 404, requestId)
+      if (teacher.status !== "ACTIVE") {
+        return apiError("INVALID_STATE", `Không thể phân công giảng dạy cho giáo viên đang ở trạng thái Off (ngừng hoạt động): ${teacher.teacherName} (${teacher.teacherCode})`, 400, requestId)
+      }
       updateData.teacherId = body.teacherId
     }
 

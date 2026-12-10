@@ -52,6 +52,7 @@ export interface AppModuleItem {
   icon: any
   href: string
   requiresAdmin?: boolean
+  hiddenInSidebar?: boolean
   subModules?: AppSubModuleItem[]
 }
 
@@ -351,7 +352,7 @@ export const APP_CATEGORIES: AppCategoryItem[] = [
       { code: "TEACHERS", name: "Quản lý Giáo viên", icon: GraduationCap, href: "/admin/teachers" },
       {
         code: "TEACHER_PORTFOLIO",
-        name: "Hồ sơ giáo viên",
+        name: "Hồ sơ năng lực Giáo viên",
         icon: UserCheck,
         href: "/admin/ho-so-giao-vien",
       },
@@ -428,68 +429,56 @@ export const APP_CATEGORIES: AppCategoryItem[] = [
   },
   {
     id: "ASSESSMENT",
-    name: "Khảo sát đầu vào",
+    name: "Khảo sát định hướng",
     color: "emerald",
     icon: ClipboardList,
     modules: [
       {
-        code: "STUDENT_INFO",
-        name: "1. Lập danh sách & Đợt KS",
-        icon: Users2,
+        code: "KSDV_SCOPE",
+        name: "Phạm vi bậc học KSĐV (Bật K-12 / Mầm non)",
+        icon: Layers,
         href: "/admin/student-info",
+        hiddenInSidebar: true,
         subModules: [
-          { code: "STUDENT_INFO_K12", name: "Phổ thông K-12", href: "/admin/student-info?tab=general" },
-          { code: "STUDENT_INFO_MAM_NON", name: "Mầm non", href: "/admin/student-info?tab=preschool" }
+          { code: "KSDV_SCOPE_K12", name: "Phân hệ Phổ thông (K-12 & Chuyển hệ)", href: "/admin/student-info?tab=general" },
+          { code: "KSDV_SCOPE_MAM_NON", name: "Phân hệ Mầm non", href: "/admin/student-info?tab=preschool" }
         ]
       },
       {
+        code: "STUDENT_INFO",
+        name: "Đợt & Danh sách HS",
+        icon: Users2,
+        href: "/admin/student-info"
+      },
+      {
         code: "DIEU_HANH_KHAO_SAT",
-        name: "2. Bàn giao & Điều hành",
+        name: "Điều hành & Tiến độ",
         icon: Activity,
         href: "/admin/dieu-hanh-khao-sat"
       },
       {
         code: "PHAN_CONG_KHAO_SAT",
-        name: "3. Phân công GV khảo sát",
+        name: "Phân công GV khảo sát",
         icon: UserCheck,
-        href: "/admin/phan-cong-khao-sat",
-        subModules: [
-          { code: "PHAN_CONG_K12", name: "Phân công K-12", href: "/admin/phan-cong-khao-sat?tab=k12" },
-          { code: "PHAN_CONG_MAM_NON", name: "Phân công Mầm non", href: "/admin/phan-cong-khao-sat?tab=preschool" },
-          { code: "PHAN_CONG_CHUYEN_HE", name: "Phân công Chuyển hệ", href: "/admin/phan-cong-khao-sat?tab=transfer" }
-        ]
-      },
-      {
-        code: "KET_QUA_KHAO_SAT",
-        name: "4. Kết quả & Định hướng (K-12)",
-        icon: Award,
-        href: "/admin/ket-qua-khao-sat?tab=general"
+        href: "/admin/phan-cong-khao-sat"
       },
       {
         code: "XET_DUYET_KET_QUA",
-        name: "5. Xét duyệt & Email KQ",
+        name: "Xét duyệt & Kết quả",
         icon: CheckCircle2,
-        href: "/admin/xet-duyet-ket-qua",
-        subModules: [
-          { code: "INPUT_ASSESSMENTS_REPORTS", name: "Xét duyệt K-12", href: "/admin/xet-duyet-ket-qua?tab=k12" },
-          { code: "XET_DUYET_MAM_NON", name: "Xét duyệt Mầm non", href: "/admin/xet-duyet-ket-qua?tab=preschool" }
-        ]
+        href: "/admin/xet-duyet-ket-qua"
       },
       {
         code: "INPUT_ASSESSMENT_REPORTS",
-        name: "6. Thống kê & Báo cáo",
+        name: "Báo cáo & Văn bản",
         icon: BarChart3,
         href: "/admin/input-assessments/reports"
       },
       {
         code: "CAU_HINH_KHAO_SAT",
-        name: "Cấu hình Khảo sát đầu vào",
+        name: "Cấu hình Khảo sát",
         icon: Settings,
-        href: "/admin/cau-hinh-khao-sat",
-        subModules: [
-          { code: "CAU_HINH_KHAO_SAT_CHUNG", name: "Biểu mẫu & Tham số KSĐV", href: "/admin/cau-hinh-khao-sat" },
-          { code: "CAU_HINH_FILE_DIEM_KSDV", name: "Cấu hình file điểm KSĐV", href: "/admin/cau-hinh-file-diem-ksdv" }
-        ]
+        href: "/admin/cau-hinh-khao-sat"
       }
     ]
   },

@@ -37,6 +37,7 @@ import {
   savePositionStaffAssignmentsAction,
   updatePositionTaskTemplateAction,
 } from "../position_raci_actions"
+import { DateInput } from "@/components/ui/date-input"
 
 export interface PositionCatalogBundle {
   positions: KtdbclPositionDef[]
@@ -1420,8 +1421,7 @@ export function PositionTasksView({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Ngày bắt đầu *</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={batchStartDate}
                     onChange={(e) => setBatchStartDate(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0]"
@@ -1429,8 +1429,7 @@ export function PositionTasksView({
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Hạn hoàn thành *</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={batchEndDate}
                     onChange={(e) => setBatchEndDate(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0]"

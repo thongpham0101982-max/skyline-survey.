@@ -38,6 +38,10 @@ export async function GET(req: NextRequest) {
 
     const dispatchedActivities: any[] = [];
 
+    // Pre-parse catalogs & collect all recordIds to batch-fetch in 1 query (eliminates N+1)
+    const parsedEntries: Array<{ c: any; meta: any; targetAllocations: any[] }> = [];
+    const allRecordIds = new Set<string>();
+
     for (const c of catalogs) {
       if (!c.description || !c.description.startsWith('{')) continue;
 
@@ -63,17 +67,29 @@ export async function GET(req: NextRequest) {
 
       if (matchedAllocations.length === 0 && !isManagement) continue;
 
-      for (const alloc of (matchedAllocations.length > 0 ? matchedAllocations : allocatedCampuses)) {
-        // Find existing ActivityRecord if created
-        let record = null;
-        if (alloc.recordId) {
-          record = await prisma.activityRecord.findUnique({
-            where: { id: alloc.recordId },
-            include: {
-              participants: { select: { id: true, studentId: true, evalLevelId: true } }
-            }
-          });
+      const targetAllocations = matchedAllocations.length > 0 ? matchedAllocations : allocatedCampuses;
+      for (const alloc of targetAllocations) {
+        if (alloc.recordId) allRecordIds.add(alloc.recordId);
+      }
+      parsedEntries.push({ c, meta, targetAllocations });
+    }
+
+    const recordMap = new Map<string, any>();
+    if (allRecordIds.size > 0) {
+      const records = await prisma.activityRecord.findMany({
+        where: { id: { in: Array.from(allRecordIds) } },
+        include: {
+          participants: { select: { id: true, studentId: true, evalLevelId: true } }
         }
+      });
+      for (const r of records) {
+        recordMap.set(r.id, r);
+      }
+    }
+
+    for (const { c, meta, targetAllocations } of parsedEntries) {
+      for (const alloc of targetAllocations) {
+        const record = alloc.recordId ? (recordMap.get(alloc.recordId) ?? null) : null;
 
         let recordMeta: any = {};
         if (record?.locationId && record.locationId.startsWith('{')) {

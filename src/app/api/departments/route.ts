@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { getDivisionByCode } from "@/config/divisions";
 import { getAdminSession } from "@/lib/session";
 import { z } from "zod";
+import { assertActiveTeachers } from "@/lib/active-teacher-guard";
 
 async function checkDeptPermission() {
   const session = await getAdminSession();
@@ -117,6 +118,11 @@ export async function POST(req: NextRequest) {
     if (action === "assignDivisionHead" || action === "assignTBP") {
       if (!targetDivisionCode || !teacherId) {
         return NextResponse.json({ error: "Thiếu mã Bộ phận hoặc ID Giáo viên" }, { status: 400 });
+      }
+
+      const activeCheck = await assertActiveTeachers([teacherId]);
+      if (!activeCheck.ok) {
+        return NextResponse.json({ error: activeCheck.error }, { status: 400 });
       }
 
       const pAny = prisma as any;
@@ -304,16 +310,16 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "Thiếu ID để xóa" }, { status: 400 });
     }
 
-    // Unlink teachers referencing these departments
-    await prisma.teacher.updateMany({
-      where: { departmentId: { in: idList } },
-      data: { departmentId: null }
-    });
-
-    // Delete departments (cascade will clean up assignments)
-    await prisma.department.deleteMany({
-      where: { id: { in: idList } }
-    });
+    // Unlink teachers and delete departments atomically
+    await prisma.$transaction([
+      prisma.teacher.updateMany({
+        where: { departmentId: { in: idList } },
+        data: { departmentId: null }
+      }),
+      prisma.department.deleteMany({
+        where: { id: { in: idList } }
+      }),
+    ]);
 
     return NextResponse.json({ success: true });
   } catch (error: any) {

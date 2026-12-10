@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import crypto from "crypto"
 import { prisma } from "@/lib/db"
+import { matchesPreschoolGrade } from "@/lib/preschool"
 import { requireStaffSession } from "@/lib/security-guard"
 import {
   appendPreschoolAuditLog,
@@ -16,15 +17,23 @@ import {
   canViewSensitivePsychology,
   evaluatePreApprovalGate,
   getNormalizedRoles,
+  isPreschoolHeightCriterion,
+  isPreschoolPhysicalCriterion,
+  isPreschoolWeightCriterion,
+  parsePreschoolPhysicalNote,
   sanitizeRoundForViewer,
   suggestPreschoolForm,
   validateFollowUpBusinessDays,
 } from "@/lib/preschool-workflow"
 import {
+  checkPreschoolDevFormCompleteness,
   generatePreschoolB10ApprovalEmailHtml,
   notifyPreschoolBghReviewResultToStakeholders,
   notifyPreschoolGdcsResultToStakeholders,
+  renderPreschoolFormSupplementEmailHtml,
   renderPreschoolPsychologyScreeningEmailHtml,
+  resolvePsychologyDepartmentHeadRecipients,
+  resolveRequestPublicBaseUrl,
 } from "@/lib/preschool-approval-service"
 import { sendEmail } from "@/lib/mail"
 import { executeEntranceWorkflowAction } from "@/lib/entrance-progress/entranceProgressEngine"
@@ -35,6 +44,42 @@ const APPROVER_ROLES = new Set([...ADMIN_OR_KT, "GDCS", "GD_CS", "GĐCS", "GĐ_C
 const GIAOVU_ROLES = new Set([...ADMIN_OR_KT, "GIAO_VU", "GIAOVU", "GIAO_VU_CS", "BGH_MN", "NHOM_TRUONG_MN", "GDCS"])
 const TUVAN_ROLES = new Set([...ADMIN_OR_KT, "TU_VAN", "TU_VAN_TUYEN_SINH", "TUYENSINH", "GIAO_VU", "GIAO_VU_CS"])
 const MEDICAL_ROLES = new Set([...ADMIN_OR_KT, "Y_TE", "BGH_MN", "NHOM_TRUONG_MN", "GDCS"])
+
+function summarizeLegacyDevScores(scoresList: any[]) {
+  let heightCm: number | null = null
+  let weightKg: number | null = null
+  let datCount = 0
+  let khongDatCount = 0
+  let chuaTheHienCount = 0
+  let totalDevScored = 0
+
+  for (const sc of scoresList) {
+    if (isPreschoolHeightCriterion(sc.criteria)) {
+      const { numericValue } = parsePreschoolPhysicalNote(sc.note)
+      if (numericValue != null) heightCm = numericValue
+      continue
+    }
+    if (isPreschoolWeightCriterion(sc.criteria)) {
+      const { numericValue } = parsePreschoolPhysicalNote(sc.note)
+      if (numericValue != null) weightKg = numericValue
+      continue
+    }
+    totalDevScored++
+    if (sc.result === "DAT") datCount++
+    else if (sc.result === "KHONG_DAT") khongDatCount++
+    else chuaTheHienCount++
+  }
+
+  return {
+    heightCm,
+    weightKg,
+    datCount,
+    khongDatCount,
+    chuaTheHienCount,
+    totalDevScored,
+    pctDat: totalDevScored > 0 ? Math.round((datCount / totalDevScored) * 100) : 0,
+  }
+}
 
 function hasAnyRole(roles: string[], allowed: Set<string>): boolean {
   return roles.some((r) => allowed.has(r))
@@ -101,28 +146,16 @@ export async function GET(
     }).catch(() => [])
     const hasLegacyScores = legacyScoresList.length > 0
 
-    // Extract height/weight & counts from PreschoolDevScore for unified B4A & B5/B4B visibility
-    let legacyHeightCm: number | null = null
-    let legacyWeightKg: number | null = null
-    let legacyDatCount = 0
-    let legacyKhongDatCount = 0
-    let legacyChuaTheHienCount = 0
-    for (const sc of legacyScoresList) {
-      const cCode = String(sc.criteria?.code || "").toUpperCase()
-      const cName = String(sc.criteria?.name || "").toLowerCase()
-      if (cCode.endsWith("_01") || cName.includes("chiều cao")) {
-        const rawPart = sc.note?.includes("|") ? sc.note.split("|")[0] : sc.note || ""
-        const num = parseFloat(String(rawPart).replace(/[^\d.]/g, ""))
-        if (!isNaN(num) && num > 0) legacyHeightCm = num
-      } else if (cCode.endsWith("_02") || cName.includes("cân nặng")) {
-        const rawPart = sc.note?.includes("|") ? sc.note.split("|")[0] : sc.note || ""
-        const num = parseFloat(String(rawPart).replace(/[^\d.]/g, ""))
-        if (!isNaN(num) && num > 0) legacyWeightKg = num
-      }
-      if (sc.result === "DAT") legacyDatCount++
-      else if (sc.result === "KHONG_DAT") legacyKhongDatCount++
-      else legacyChuaTheHienCount++
-    }
+    // Extract height/weight & developmental counts (excluding physical measurements) from PreschoolDevScore
+    const {
+      heightCm: legacyHeightCm,
+      weightKg: legacyWeightKg,
+      datCount: legacyDatCount,
+      khongDatCount: legacyKhongDatCount,
+      chuaTheHienCount: legacyChuaTheHienCount,
+      totalDevScored: legacyTotalDevScored,
+      pctDat: legacyPctDat,
+    } = summarizeLegacyDevScores(legacyScoresList)
 
     // Fetch batch/period teacher & medical assignments for this student
     const batchAssignments = studentRaw.periodId
@@ -145,23 +178,17 @@ export async function GET(
       if (ag === "Y_TE_B4A") {
         if (!batchMedicalNames.includes(uName)) batchMedicalNames.push(uName)
       } else {
-        const agLow = ag.toLowerCase()
-        const matched =
-          !normGrade ||
-          agLow === normGrade ||
-          (normGrade.includes("12") && agLow.includes("12")) ||
-          (normGrade.includes("18") && agLow.includes("18")) ||
-          (normGrade.includes("24") && agLow.includes("24")) ||
-          ((normGrade.includes("3") || normGrade.includes("bé")) && (agLow.includes("3") || agLow.includes("bé"))) ||
-          ((normGrade.includes("4") || normGrade.includes("nhỡ")) && (agLow.includes("4") || agLow.includes("nhỡ"))) ||
-          ((normGrade.includes("5") || normGrade.includes("lớn")) && (agLow.includes("5") || agLow.includes("lớn")))
+        const matched = !normGrade || matchesPreschoolGrade(studentRaw.grade, ag, { allowStageShift: false })
         if (matched && !batchTeacherNames.includes(uName)) batchTeacherNames.push(uName)
       }
     }
 
     // Categorized staff directory: GVCN / Mầm non, Tổ Y tế, Tổ Tâm lý (khi cần), Khác
     const rawUsers = await (prisma as any).user.findMany({
-      where: { isActive: true },
+      where: {
+        status: "ACTIVE",
+        OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }],
+      },
       select: {
         id: true,
         fullName: true,
@@ -305,7 +332,7 @@ export async function GET(
         actorName: activeRoundRaw?.assignedTeacherName || batchTeacherNames[0] || "Giáo viên khảo sát",
         actorRole: "TEACHER",
         source: "PORTAL",
-        detailText: `Đã chấm ${legacyScoresList.length} tiêu chí: ${legacyDatCount} Đạt · ${legacyChuaTheHienCount} Chưa thể hiện${legacyKhongDatCount > 0 ? ` · ${legacyKhongDatCount} Không đạt` : ""}${cmtSnippet}`,
+        detailText: `Đã chấm ${legacyTotalDevScored} tiêu chí: ${legacyDatCount} Đạt · ${legacyChuaTheHienCount} Chưa thể hiện${legacyKhongDatCount > 0 ? ` · ${legacyKhongDatCount} Không đạt` : ""}${cmtSnippet}`,
         createdAt: latestScoreTs || new Date().toISOString(),
       })
     }
@@ -473,10 +500,11 @@ export async function GET(
     }
 
     // Fetch active Phiếu đánh giá phát triển criteria matching student's ageGroup so B5/B4B can always render & edit full form
-    let availableDevCriteria: Array<{
+      let availableDevCriteria: Array<{
       criteriaId: string
       criteriaCode: string
       criteriaName: string
+      areaCode: string
       areaName: string
       result: string
       note: string
@@ -515,6 +543,7 @@ export async function GET(
           criteriaId: c.id,
           criteriaCode: c.code || "",
           criteriaName: c.name || "",
+          areaCode: c.area?.code || "",
           areaName: c.area?.name || "",
           result: ex?.result || "",
           note: ex?.note || "",
@@ -528,6 +557,7 @@ export async function GET(
             criteriaId: sc.criteriaId,
             criteriaCode: sc.criteria?.code || "",
             criteriaName: sc.criteria?.name || "",
+            areaCode: sc.criteria?.area?.code || "",
             areaName: sc.criteria?.area?.name || "",
             result: sc.result || "",
             note: sc.note || "",
@@ -551,11 +581,11 @@ export async function GET(
         otherStaff,
       },
       legacyDevSummary: {
-        totalScored: legacyScoresList.length,
+        totalScored: legacyTotalDevScored,
         datCount: legacyDatCount,
         khongDatCount: legacyKhongDatCount,
         chuaTheHienCount: legacyChuaTheHienCount,
-        pctDat: legacyScoresList.length > 0 ? Math.round((legacyDatCount / legacyScoresList.length) * 100) : 0,
+        pctDat: legacyPctDat,
         heightCm: legacyHeightCm,
         weightKg: legacyWeightKg,
         assignedTeachersFromBatch: batchTeacherNames,
@@ -566,6 +596,7 @@ export async function GET(
           criteriaId: sc.criteriaId,
           criteriaCode: sc.criteria?.code || "",
           criteriaName: sc.criteria?.name || "",
+          areaCode: sc.criteria?.area?.code || "",
           areaName: sc.criteria?.area?.name || "",
           result: sc.result || "",
           note: sc.note || "",
@@ -573,12 +604,13 @@ export async function GET(
       },
       stepSignatures: (() => {
         const sigs: Record<string, any> = {}
+        // auditLogs đã sắp xếp mới nhất -> cũ nhất, nên chỉ lấy bản ghi đầu tiên (mới nhất) cho mỗi bước
         for (const lg of auditLogs) {
           if (lg.action !== "SIGN_AND_COMPLETE_STEP") continue
           try {
             const parsed = lg.detailJson ? JSON.parse(lg.detailJson) : {}
             const code = String(parsed.stepCode || "").trim()
-            if (code) {
+            if (code && !sigs[code]) {
               sigs[code] = {
                 stepCode: code,
                 stepLabel: parsed.stepLabel || code,
@@ -625,28 +657,16 @@ export async function PATCH(
     }).catch(() => [])
     const hasLegacyScores = legacyScoresList.length > 0
 
-    // Extract height/weight & counts from PreschoolDevScore for unified B4A & B5/B4B visibility
-    let legacyHeightCm: number | null = null
-    let legacyWeightKg: number | null = null
-    let legacyDatCount = 0
-    let legacyKhongDatCount = 0
-    let legacyChuaTheHienCount = 0
-    for (const sc of legacyScoresList) {
-      const cCode = String(sc.criteria?.code || "").toUpperCase()
-      const cName = String(sc.criteria?.name || "").toLowerCase()
-      if (cCode.endsWith("_01") || cName.includes("chiều cao")) {
-        const rawPart = sc.note?.includes("|") ? sc.note.split("|")[0] : sc.note || ""
-        const num = parseFloat(String(rawPart).replace(/[^\d.]/g, ""))
-        if (!isNaN(num) && num > 0) legacyHeightCm = num
-      } else if (cCode.endsWith("_02") || cName.includes("cân nặng")) {
-        const rawPart = sc.note?.includes("|") ? sc.note.split("|")[0] : sc.note || ""
-        const num = parseFloat(String(rawPart).replace(/[^\d.]/g, ""))
-        if (!isNaN(num) && num > 0) legacyWeightKg = num
-      }
-      if (sc.result === "DAT") legacyDatCount++
-      else if (sc.result === "KHONG_DAT") legacyKhongDatCount++
-      else legacyChuaTheHienCount++
-    }
+    // Extract height/weight & developmental counts (excluding physical measurements) from PreschoolDevScore
+    const {
+      heightCm: legacyHeightCm,
+      weightKg: legacyWeightKg,
+      datCount: legacyDatCount,
+      khongDatCount: legacyKhongDatCount,
+      chuaTheHienCount: legacyChuaTheHienCount,
+      totalDevScored: legacyTotalDevScored,
+      pctDat: legacyPctDat,
+    } = summarizeLegacyDevScores(legacyScoresList)
 
     // Fetch batch/period teacher & medical assignments for this student
     const batchAssignments = studentRaw.periodId
@@ -669,23 +689,17 @@ export async function PATCH(
       if (ag === "Y_TE_B4A") {
         if (!batchMedicalNames.includes(uName)) batchMedicalNames.push(uName)
       } else {
-        const agLow = ag.toLowerCase()
-        const matched =
-          !normGrade ||
-          agLow === normGrade ||
-          (normGrade.includes("12") && agLow.includes("12")) ||
-          (normGrade.includes("18") && agLow.includes("18")) ||
-          (normGrade.includes("24") && agLow.includes("24")) ||
-          ((normGrade.includes("3") || normGrade.includes("bé")) && (agLow.includes("3") || agLow.includes("bé"))) ||
-          ((normGrade.includes("4") || normGrade.includes("nhỡ")) && (agLow.includes("4") || agLow.includes("nhỡ"))) ||
-          ((normGrade.includes("5") || normGrade.includes("lớn")) && (agLow.includes("5") || agLow.includes("lớn")))
+        const matched = !normGrade || matchesPreschoolGrade(studentRaw.grade, ag, { allowStageShift: false })
         if (matched && !batchTeacherNames.includes(uName)) batchTeacherNames.push(uName)
       }
     }
 
     // Categorized staff directory: GVCN / Mầm non, Tổ Y tế, Tổ Tâm lý (khi cần), Khác
     const rawUsers = await (prisma as any).user.findMany({
-      where: { isActive: true },
+      where: {
+        status: "ACTIVE",
+        OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }],
+      },
       select: {
         id: true,
         fullName: true,
@@ -916,28 +930,26 @@ export async function PATCH(
         targetRoundId
       )
 
-      // Đồng bộ Chiều cao & Cân nặng sang PreschoolDevScore (nếu đã có tiêu chí Thể chất tương ứng)
+      // Đồng bộ Chiều cao & Cân nặng sang PreschoolDevScore (chỉ cập nhật đúng tiêu chí thuộc lĩnh vực Thể chất)
       try {
         const existingScores = await (prisma as any).preschoolDevScore.findMany({
           where: { studentId: id },
-          include: { criteria: true },
+          include: { criteria: { include: { area: true } } },
         })
         for (const sc of existingScores) {
-          const cCode = String(sc.criteria?.code || "").toUpperCase()
-          const cName = String(sc.criteria?.name || "").toLowerCase()
-          if (cCode.endsWith("_01") || cName.includes("chiều cao")) {
-            const obs = sc.note?.includes("|") ? sc.note.split("|")[1] : ""
-            const newNote = obs ? `${heightCm} cm|${obs}` : `${heightCm} cm`
+          if (isPreschoolHeightCriterion(sc.criteria)) {
+            const { observationNote } = parsePreschoolPhysicalNote(sc.note)
+            const newNote = observationNote ? `${heightCm} cm|${observationNote}` : `${heightCm} cm`
             await (prisma as any).preschoolDevScore.update({
               where: { id: sc.id },
-              data: { note: newNote, result: sc.result || "DAT" },
+              data: { note: newNote, result: "DAT" },
             })
-          } else if (cCode.endsWith("_02") || cName.includes("cân nặng")) {
-            const obs = sc.note?.includes("|") ? sc.note.split("|")[1] : ""
-            const newNote = obs ? `${weightKg} kg|${obs}` : `${weightKg} kg`
+          } else if (isPreschoolWeightCriterion(sc.criteria)) {
+            const { observationNote } = parsePreschoolPhysicalNote(sc.note)
+            const newNote = observationNote ? `${weightKg} kg|${observationNote}` : `${weightKg} kg`
             await (prisma as any).preschoolDevScore.update({
               where: { id: sc.id },
-              data: { note: newNote, result: sc.result || "DAT" },
+              data: { note: newNote, result: "DAT" },
             })
           }
         }
@@ -1311,8 +1323,9 @@ export async function PATCH(
             decision: reviewDecision,
             approverName: actorName,
             approverEmail: actorUser?.email || null,
+            approvedAt: nowIso,
             comment: reviewComment,
-            baseUrl: req.nextUrl.origin,
+            baseUrl: resolveRequestPublicBaseUrl(req),
           })
         } catch {}
       })()
@@ -1328,7 +1341,7 @@ export async function PATCH(
       const scheduledAt = body.scheduledAt
       const baseDate = activeRound.actualAt || activeRound.scheduledAt || new Date()
       const check = validateFollowUpBusinessDays(baseDate, scheduledAt, 2)
-      if (!check.valid) {
+      if (!check.valid && !check.isSoftWarning) {
         return NextResponse.json(
           { error: check.message, earliestDate: check.earliestDate.toISOString() },
           { status: 400 }
@@ -1387,12 +1400,14 @@ export async function PATCH(
           roundNumber: nextRoundNum,
           scheduledAt: new Date(scheduledAt).toISOString(),
           note: body.note || null,
+          ...(check.isSoftWarning ? { softWarning: check.message } : {}),
         },
       })
 
       return NextResponse.json({
         success: true,
         workflowStatus: "CHO_TRAI_NGHIEM",
+        ...(check.isSoftWarning ? { warning: check.message } : {}),
         roundId: newRoundId,
         roundNumber: nextRoundNum,
       })
@@ -1435,10 +1450,7 @@ export async function PATCH(
         return NextResponse.json({ error: "Vui lòng nhập email Giám đốc Điều hành Cơ sở." }, { status: 400 })
       }
 
-      const baseUrl =
-        process.env.NEXT_PUBLIC_APP_URL ||
-        process.env.NEXTAUTH_URL ||
-        req.nextUrl.origin
+      const baseUrl = resolveRequestPublicBaseUrl(req)
 
       const subject =
         (typeof body.customSubject === "string" && body.customSubject.trim()) ||
@@ -1578,8 +1590,9 @@ export async function PATCH(
         outcome: decision,
         admissionResult,
         approverName: actorName,
+        approvedAt: nowIso,
         comment: gdcsComment,
-        baseUrl: req.nextUrl.origin,
+        baseUrl: resolveRequestPublicBaseUrl(req),
       }).catch(() => {})
 
       try {
@@ -1637,39 +1650,49 @@ export async function PATCH(
       let emailSentAt = student.trialPsychologyEmailSentAt || null
       let nextPsyStatus = student.trialPsychologyStatus || (trialPsychologyScreening ? "PENDING" : null)
 
-      if (trialPsychologyScreening && body.sendPsychologyEmail && trialPsychologistEmail && trialPsychologistEmail.includes("@")) {
-        const host = req.headers.get("host") || "ssm.skylineschool.edu.vn"
-        const protocol = req.headers.get("x-forwarded-proto") || "https"
-        const baseUrl = `${protocol}://${host}`
-        const flaggedNames: string[] = Array.isArray(body.flaggedCriteriaNames) ? body.flaggedCriteriaNames : []
-        const html = renderPreschoolPsychologyScreeningEmailHtml({
-          student: {
-            id: student.id,
-            fullName: student.fullName,
-            studentCode: student.studentCode,
-            grade: student.grade,
-            admissionCampus: student.admissionCampus || student.registeredCampus,
-            probationaryClass,
-            probationaryTeacher,
-            probationaryPeriod,
-          },
-          psychologistId: trialPsychologistId || undefined,
-          psychologistName: trialPsychologistName || trialPsychologistEmail,
-          psychologistEmail: trialPsychologistEmail,
-          flaggedCriteriaNames: flaggedNames,
-          note: String(body.psychologyNote || probationaryComment || ""),
-          assignedByName: actorName,
-          baseUrl,
-        })
-        await sendEmail({
-          to: trialPsychologistEmail,
-          subject: `[Sky-Line SSM] Yêu cầu Sàng lọc tâm lý (Học trải nghiệm Mầm non) — Bé ${student.fullName} (${student.studentCode})`,
-          html,
-          replyTo: "ktdbcl@skylineschool.edu.vn",
-        })
-        emailSent = true
-        emailSentAt = nowIso
-        if (!nextPsyStatus || nextPsyStatus === "NONE") nextPsyStatus = "PENDING"
+      if (trialPsychologyScreening && body.sendPsychologyEmail) {
+        const psyHeads = await resolvePsychologyDepartmentHeadRecipients()
+        const primaryTo =
+          trialPsychologistEmail && trialPsychologistEmail.includes("@")
+            ? trialPsychologistEmail.trim().toLowerCase()
+            : psyHeads.emails[0] || ""
+        const ccList = psyHeads.emails.filter((m) => m && m !== primaryTo)
+
+        if (primaryTo) {
+          const host = req.headers.get("host") || "ssm.skylineschool.edu.vn"
+          const protocol = req.headers.get("x-forwarded-proto") || "https"
+          const baseUrl = `${protocol}://${host}`
+          const flaggedNames: string[] = Array.isArray(body.flaggedCriteriaNames) ? body.flaggedCriteriaNames : []
+          const html = renderPreschoolPsychologyScreeningEmailHtml({
+            student: {
+              id: student.id,
+              fullName: student.fullName,
+              studentCode: student.studentCode,
+              grade: student.grade,
+              admissionCampus: student.admissionCampus || student.registeredCampus,
+              probationaryClass,
+              probationaryTeacher,
+              probationaryPeriod,
+            },
+            psychologistId: trialPsychologistId || undefined,
+            psychologistName: trialPsychologistName || psyHeads.names[0] || primaryTo,
+            psychologistEmail: primaryTo,
+            flaggedCriteriaNames: flaggedNames,
+            note: String(body.psychologyNote || probationaryComment || ""),
+            assignedByName: actorName,
+            baseUrl,
+          })
+          await sendEmail({
+            to: primaryTo,
+            cc: ccList.length > 0 ? ccList : undefined,
+            subject: `[Sky-Line SSM · KHẨN] Yêu cầu Khảo sát Tâm lý ngay (B7A) — Bé ${student.fullName} (${student.studentCode})`,
+            html,
+            replyTo: "ktdbcl@skylineschool.edu.vn",
+          })
+          emailSent = true
+          emailSentAt = nowIso
+          if (!nextPsyStatus || nextPsyStatus === "NONE") nextPsyStatus = "PENDING"
+        }
       }
 
       const nextWfAfterTrial =
@@ -1990,6 +2013,211 @@ export async function PATCH(
       })
 
       return NextResponse.json({ success: true, signature: signaturePayload })
+    }
+
+    if (action === "REQUEST_FORM_SUPPLEMENT") {
+      if (
+        !hasAnyRole(userRoles, REVIEWER_ROLES) &&
+        !hasAnyRole(userRoles, APPROVER_ROLES) &&
+        !hasAnyRole(userRoles, GIAOVU_ROLES)
+      ) {
+        return NextResponse.json(
+          { error: "Chỉ Ban Giám Hiệu Mầm non, GĐCS, Giáo vụ hoặc Quản trị mới có quyền gửi yêu cầu bổ sung phiếu." },
+          { status: 403 }
+        )
+      }
+
+      const missingItems: string[] = Array.isArray(body.missingItems)
+        ? body.missingItems.map((x: any) => String(x || "").trim()).filter(Boolean)
+        : []
+      const note = String(body.note || "").trim()
+      const includeMedical = Boolean(body.includeMedical)
+      const resetBghApproval = Boolean(body.resetBghApproval) && !student.gdcsApprovalStatus
+
+      const completeness = await checkPreschoolDevFormCompleteness(id)
+      const finalMissingItems =
+        missingItems.length > 0
+          ? missingItems
+          : completeness.reason
+            ? [completeness.reason]
+            : ["Hoàn thiện đầy đủ tiêu chí và nhận xét trên phiếu đánh giá phát triển trước khi duyệt."]
+
+      // Thu thập email người nhận: GV khảo sát được phân công, Tổ Y tế (nếu thiếu B4A), và email bổ sung
+      const toSet = new Set<string>()
+      const ccSet = new Set<string>()
+
+      const addEmail = (target: Set<string>, raw: string | null | undefined) => {
+        const clean = String(raw || "").trim().toLowerCase()
+        if (clean && clean.includes("@")) target.add(clean)
+      }
+
+      // 1. Từ PreschoolAssessmentRound
+      const lookupUserIds: string[] = []
+      if (activeRound?.assignedTeacherId) lookupUserIds.push(String(activeRound.assignedTeacherId))
+      if (includeMedical && activeRound?.assignedMedicalId) lookupUserIds.push(String(activeRound.assignedMedicalId))
+      if (lookupUserIds.length > 0) {
+        const assignedUsers = await (prisma as any).user
+          .findMany({
+            where: { id: { in: lookupUserIds } },
+            select: { email: true },
+          })
+          .catch(() => [])
+        for (const u of assignedUsers || []) addEmail(toSet, u?.email)
+      }
+
+      // 2. Từ PreschoolInputAssessmentTeacherAssignment (theo kỳ/đợt/nhóm tuổi)
+      if (student.periodId) {
+        const batchAssignments = await (prisma as any).preschoolInputAssessmentTeacherAssignment
+          .findMany({
+            where: {
+              periodId: student.periodId,
+              OR: student.batchId ? [{ batchId: student.batchId }, { batchId: null }] : [{ batchId: null }],
+            },
+            include: { user: { select: { email: true, fullName: true } } },
+          })
+          .catch(() => [])
+
+        for (const a of batchAssignments || []) {
+          const ag = String(a.grade || "").trim()
+          const email = a.user?.email
+          if (!email) continue
+          if (ag === "Y_TE_B4A") {
+            if (includeMedical) addEmail(toSet, email)
+          } else if (!student.grade || matchesPreschoolGrade(student.grade, ag, { allowStageShift: true })) {
+            addEmail(toSet, email)
+          }
+        }
+      }
+
+      // 3. Email bổ sung từ người dùng nhập
+      const rawExtra = Array.isArray(body.extraEmails)
+        ? body.extraEmails
+        : typeof body.extraEmails === "string"
+          ? body.extraEmails.split(/[,;\s]+/)
+          : []
+      for (const e of rawExtra) addEmail(toSet, e)
+
+      // 4. CC người gửi yêu cầu (nếu có) & Ban KT&ĐBCL
+      let requesterEmail = ""
+      if (ctx.userId) {
+        const reqUser = await prisma.user
+          .findUnique({ where: { id: ctx.userId }, select: { email: true } })
+          .catch(() => null)
+        if (reqUser?.email) {
+          requesterEmail = reqUser.email.trim().toLowerCase()
+          addEmail(ccSet, requesterEmail)
+        }
+      }
+      addEmail(ccSet, "ktdbcl@skylineschool.edu.vn")
+
+      // Nếu chưa tìm thấy GV nào được phân công -> gửi tới CC chính để Giáo vụ/KT&ĐBCL điều phối bổ sung
+      if (toSet.size === 0) {
+        addEmail(toSet, "ktdbcl@skylineschool.edu.vn")
+      }
+      for (const e of toSet) ccSet.delete(e)
+
+      const toList = Array.from(toSet)
+      const ccList = Array.from(ccSet)
+
+      let resetApplied = false
+      if (resetBghApproval && student.bghApprovalStatus) {
+        const commentPrefix = `[Yêu cầu bổ sung phiếu - ${actorName}] `
+        const nextComment = `${commentPrefix}${note || finalMissingItems.join("; ")}`
+        await prisma.$executeRawUnsafe(
+          `UPDATE "PreschoolInputAssessmentStudent"
+           SET "bghApprovalStatus" = NULL,
+               "bghApprovalUser" = NULL,
+               "bghApprovalDate" = NULL,
+               "bghApprovalComment" = ?,
+               "admissionResult" = NULL,
+               "workflowStatus" = 'DANG_DANH_GIA',
+               "updatedAt" = ?
+           WHERE "id" = ?`,
+          nextComment,
+          nowIso,
+          id
+        )
+        if (activeRound?.id) {
+          await prisma.$executeRawUnsafe(
+            `UPDATE "PreschoolAssessmentRound"
+             SET "reviewDecision" = NULL,
+                 "reviewComment" = ?,
+                 "updatedAt" = ?
+             WHERE "id" = ?`,
+            nextComment,
+            nowIso,
+            activeRound.id
+          )
+        }
+        resetApplied = true
+      }
+
+      const baseUrl = resolveRequestPublicBaseUrl(req)
+      const { subject, html } = renderPreschoolFormSupplementEmailHtml({
+        student: {
+          id: student.id,
+          fullName: student.fullName || "Học sinh",
+          studentCode: student.studentCode,
+          grade: student.grade,
+          admissionCampus: student.admissionCampus || student.registeredCampus,
+        },
+        requesterName: actorName,
+        requesterRole: ctx.role || "Cán bộ xét duyệt",
+        missingItems: finalMissingItems,
+        note,
+        scoredCount: completeness.scoredCount,
+        totalRequired: completeness.totalRequired,
+        resetBghApplied: resetApplied,
+        baseUrl,
+      })
+
+      let emailSent = false
+      let emailError: string | null = null
+      try {
+        const mailRes = await sendEmail({
+          to: toList.join(", "),
+          cc: ccList.length > 0 ? ccList.join(", ") : undefined,
+          subject,
+          html,
+          replyTo: requesterEmail || "ktdbcl@skylineschool.edu.vn",
+        })
+        emailSent = Boolean(mailRes?.success)
+        if (!emailSent) emailError = mailRes?.error || "Không gửi được email"
+      } catch (mailErr: any) {
+        emailError = mailErr?.message || "Lỗi gửi email"
+      }
+
+      await appendPreschoolAuditLog({
+        studentId: id,
+        roundId: activeRound?.id || null,
+        action: "REQUEST_FORM_SUPPLEMENT",
+        fromStatus: student.workflowStatus,
+        toStatus: resetApplied ? "DANG_DANH_GIA" : student.workflowStatus,
+        actorId: ctx.userId,
+        actorName,
+        actorRole: ctx.role || "STAFF",
+        detail: {
+          missingItems: finalMissingItems,
+          note,
+          toList,
+          ccList,
+          emailSent,
+          emailError,
+          resetApplied,
+          scoredCount: completeness.scoredCount,
+          totalRequired: completeness.totalRequired,
+        },
+      }).catch(() => {})
+
+      return NextResponse.json({
+        success: true,
+        emailSent,
+        emailError,
+        recipients: toList,
+        ccRecipients: ccList,
+        resetApplied,
+        completeness,
+      })
     }
 
     return NextResponse.json({ error: `Hành động không hợp lệ: ${action}` }, { status: 400 })

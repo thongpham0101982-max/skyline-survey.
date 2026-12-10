@@ -101,6 +101,29 @@ export type PreschoolRoundType =
 
 export type PreschoolSystemType = "HE_S" | "HE_GLOBAL"
 
+export const PRESCHOOL_SYSTEM_OPTIONS: Array<{
+  code: PreschoolSystemType
+  name: string
+  shortLabel: string
+  description: string
+  badgeClass: string
+}> = [
+  {
+    code: "HE_S",
+    name: "Hệ S",
+    shortLabel: "Hệ S",
+    description: "Chương trình Mầm non Sky-Line Hệ S — 6 mẫu phiếu từ 12 tháng đến 6 tuổi (BM.KTĐBCL.05, 10, 11, 01, 02, 03)",
+    badgeClass: "bg-[#003B3A] text-white border-[#003B3A]",
+  },
+  {
+    code: "HE_GLOBAL",
+    name: "Hệ Global",
+    shortLabel: "Hệ Global",
+    description: "Chương trình Mầm non Sky-Line Global — 6 mẫu phiếu (Nhà trẻ dùng chung BM.05, 10, 11 & Mẫu giáo Global BM.08, 06, 07)",
+    badgeClass: "bg-[#00A19A] text-white border-[#00A19A]",
+  },
+]
+
 export interface PreschoolFormCriterionDef {
   code: string
   area: string
@@ -136,7 +159,70 @@ const PSYCHOLOGY_OPTIONS = [
   { key: "CAN_HO_TRO_CHUYEN_SAU", label: "Cần hỗ trợ / đánh giá chuyên sâu" },
 ]
 
-function buildDefaultCriteria(prefix: string, ageLabel: string, isGlobal = false): PreschoolFormCriterionDef[] {
+const GLOBAL_ENGLISH_CRITERIA_BY_CODE: Record<string, PreschoolFormCriterionDef[]> = {
+  "BM.KTĐBCL.08": [
+    {
+      code: "EN_34_01",
+      area: "Tiếng Anh (Hệ Global)",
+      name: "Chào hỏi (quan sát phản ứng của trẻ, chưa cần trẻ trả lời): Hello! / What's your name? / How are you?",
+      options: STANDARD_OPTIONS,
+    },
+    {
+      code: "EN_34_02",
+      area: "Tiếng Anh (Hệ Global)",
+      name: "Listening (HS Nghe - làm theo): Stand up / Sit down / Clap your hands",
+      options: STANDARD_OPTIONS,
+    },
+    {
+      code: "EN_34_03",
+      area: "Tiếng Anh (Hệ Global)",
+      name: "Vocabulary (Từ vựng — dùng 6–8 flashcards, chỉ và đọc lại theo GV): Số đếm 1-10 (numbers); Màu sắc (colors: red, blue, green...); Động vật (Animals: cat, dog). (Đánh giá sự sẵn sàng học trong môi trường tiếng Anh của trẻ)",
+      options: STANDARD_OPTIONS,
+    },
+  ],
+  "BM.KTĐBCL.06": [
+    {
+      code: "EN_45_01",
+      area: "Tiếng Anh (Hệ Global)",
+      name: "Chào hỏi (đạt >50%): Hello! What's your name? / How are you?",
+      options: STANDARD_OPTIONS,
+    },
+    {
+      code: "EN_45_02",
+      area: "Tiếng Anh (Hệ Global)",
+      name: "Listening (Nghe - làm theo, đạt >50%): Stand up / Sit down / Clap your hands",
+      options: STANDARD_OPTIONS,
+    },
+    {
+      code: "EN_45_03",
+      area: "Tiếng Anh (Hệ Global)",
+      name: "Vocabulary (Từ vựng — nhìn tranh trả lời, đạt >50%): Số đếm 1-20 (numbers); 5 Màu sắc (colors); 5 Động vật (Animals); 5 Bộ phận cơ thể (Body Parts)",
+      options: STANDARD_OPTIONS,
+    },
+  ],
+  "BM.KTĐBCL.07": [
+    {
+      code: "EN_56_01",
+      area: "Tiếng Anh (Hệ Global)",
+      name: "Chào hỏi (đạt >50%): Hello! What's your name? / How are you? / How old are you?",
+      options: STANDARD_OPTIONS,
+    },
+    {
+      code: "EN_56_02",
+      area: "Tiếng Anh (Hệ Global)",
+      name: "Listening (Nghe - làm theo, đạt >50%): Stand up / Sit down / Clap your hands",
+      options: STANDARD_OPTIONS,
+    },
+    {
+      code: "EN_56_03",
+      area: "Tiếng Anh (Hệ Global)",
+      name: "Nghe, hiểu và trả lời câu hỏi đơn giản bằng tiếng Anh theo chủ đề (3 câu trả lời/câu hỏi, đạt >50%): What's this? / What do you like? / How many...? (Numbers 1-20) / Màu sắc & hình dạng (Colors & Shapes) / Động vật (Animals) / Bộ phận cơ thể (Body Parts) / Thành viên trong gia đình (Family)",
+      options: STANDARD_OPTIONS,
+    },
+  ],
+}
+
+function buildDefaultCriteria(prefix: string, ageLabel: string, formCodeForGlobal?: string): PreschoolFormCriterionDef[] {
   const base: PreschoolFormCriterionDef[] = [
     {
       code: `${prefix}_TC1`,
@@ -188,21 +274,8 @@ function buildDefaultCriteria(prefix: string, ageLabel: string, isGlobal = false
     },
   ]
 
-  if (isGlobal) {
-    base.push(
-      {
-        code: `${prefix}_EN1`,
-        area: "Tiếp xúc & Phản xạ Tiếng Anh (Hệ Global)",
-        name: `Phản ứng tích cực với khẩu lệnh / bài hát / từ vựng tiếng Anh cơ bản (${ageLabel})`,
-        options: STANDARD_OPTIONS,
-      },
-      {
-        code: `${prefix}_EN2`,
-        area: "Tiếp xúc & Phản xạ Tiếng Anh (Hệ Global)",
-        name: `Mức độ tự tin giao tiếp và lặp lại âm / từ tiếng Anh với giáo viên`,
-        options: STANDARD_OPTIONS,
-      }
-    )
+  if (formCodeForGlobal && GLOBAL_ENGLISH_CRITERIA_BY_CODE[formCodeForGlobal]) {
+    base.push(...GLOBAL_ENGLISH_CRITERIA_BY_CODE[formCodeForGlobal])
   }
 
   return base
@@ -211,9 +284,9 @@ function buildDefaultCriteria(prefix: string, ageLabel: string, isGlobal = false
 export const PRESCHOOL_FORM_REGISTRY: Record<string, PreschoolFormDefinition> = {
   "BM.KTĐBCL.05": {
     code: "BM.KTĐBCL.05",
-    version: "2026.1",
-    title: "Phiếu khảo sát đầu vào Nhà trẻ 12–18 tháng",
-    shortTitle: "Nhà trẻ 12–18 tháng",
+    version: "2026.2",
+    title: "PHIẾU KHẢO SÁT ĐẦU VÀO MẦM NON — Nhà trẻ 12–18 tháng (Hệ S & Global)",
+    shortTitle: "Nhà trẻ 12–18 tháng (Hệ S & Global)",
     category: "NHA_TRE",
     system: "ALL",
     ageGroupLabel: "12 đến 18 tháng",
@@ -225,9 +298,9 @@ export const PRESCHOOL_FORM_REGISTRY: Record<string, PreschoolFormDefinition> = 
   },
   "BM.KTĐBCL.10": {
     code: "BM.KTĐBCL.10",
-    version: "2026.1",
-    title: "Phiếu khảo sát đầu vào Nhà trẻ 18–24 tháng",
-    shortTitle: "Nhà trẻ 18–24 tháng",
+    version: "2026.2",
+    title: "PHIẾU KHẢO SÁT ĐẦU VÀO MẦM NON — Nhà trẻ 18–24 tháng (Hệ S & Global)",
+    shortTitle: "Nhà trẻ 18–24 tháng (Hệ S & Global)",
     category: "NHA_TRE",
     system: "ALL",
     ageGroupLabel: "18 đến 24 tháng",
@@ -239,9 +312,9 @@ export const PRESCHOOL_FORM_REGISTRY: Record<string, PreschoolFormDefinition> = 
   },
   "BM.KTĐBCL.11": {
     code: "BM.KTĐBCL.11",
-    version: "2026.1",
-    title: "Phiếu khảo sát đầu vào Nhà trẻ 24–36 tháng",
-    shortTitle: "Nhà trẻ 24–36 tháng",
+    version: "2026.2",
+    title: "PHIẾU KHẢO SÁT ĐẦU VÀO MẦM NON — Nhà trẻ 24–36 tháng (Hệ S & Global)",
+    shortTitle: "Nhà trẻ 24–36 tháng (Hệ S & Global)",
     category: "NHA_TRE",
     system: "ALL",
     ageGroupLabel: "24 đến 36 tháng",
@@ -253,8 +326,8 @@ export const PRESCHOOL_FORM_REGISTRY: Record<string, PreschoolFormDefinition> = 
   },
   "BM.KTĐBCL.01": {
     code: "BM.KTĐBCL.01",
-    version: "2026.1",
-    title: "Phiếu khảo sát đầu vào Mẫu giáo Bé — Hệ S",
+    version: "2026.2",
+    title: "PHIẾU KHẢO SÁT ĐẦU VÀO MẦM NON HỆ S — Mẫu giáo Bé (3–4 tuổi)",
     shortTitle: "Mẫu giáo Bé (Hệ S)",
     category: "MAU_GIAO_S",
     system: "HE_S",
@@ -267,8 +340,8 @@ export const PRESCHOOL_FORM_REGISTRY: Record<string, PreschoolFormDefinition> = 
   },
   "BM.KTĐBCL.02": {
     code: "BM.KTĐBCL.02",
-    version: "2026.1",
-    title: "Phiếu khảo sát đầu vào Mẫu giáo Nhỡ — Hệ S",
+    version: "2026.2",
+    title: "PHIẾU KHẢO SÁT ĐẦU VÀO MẦM NON HỆ S — Mẫu giáo Nhỡ (4–5 tuổi)",
     shortTitle: "Mẫu giáo Nhỡ (Hệ S)",
     category: "MAU_GIAO_S",
     system: "HE_S",
@@ -281,8 +354,8 @@ export const PRESCHOOL_FORM_REGISTRY: Record<string, PreschoolFormDefinition> = 
   },
   "BM.KTĐBCL.03": {
     code: "BM.KTĐBCL.03",
-    version: "2026.1",
-    title: "Phiếu khảo sát đầu vào Mẫu giáo Lớn — Hệ S",
+    version: "2026.2",
+    title: "PHIẾU KHẢO SÁT ĐẦU VÀO MẦM NON HỆ S — Mẫu giáo Lớn (5–6 tuổi)",
     shortTitle: "Mẫu giáo Lớn (Hệ S)",
     category: "MAU_GIAO_S",
     system: "HE_S",
@@ -295,8 +368,8 @@ export const PRESCHOOL_FORM_REGISTRY: Record<string, PreschoolFormDefinition> = 
   },
   "BM.KTĐBCL.08": {
     code: "BM.KTĐBCL.08",
-    version: "2026.1",
-    title: "Phiếu khảo sát đầu vào Mẫu giáo Bé — Hệ Global",
+    version: "2026.2",
+    title: "PHIẾU KHẢO SÁT ĐẦU VÀO MẦM NON GLOBAL — Mẫu giáo Bé (3–4 tuổi)",
     shortTitle: "Mẫu giáo Bé (Hệ Global)",
     category: "MAU_GIAO_GLOBAL",
     system: "HE_GLOBAL",
@@ -304,13 +377,13 @@ export const PRESCHOOL_FORM_REGISTRY: Record<string, PreschoolFormDefinition> = 
     minMonths: 36,
     maxMonths: 48,
     gradeAliases: ["Mẫu giáo bé", "Mẫu giáo Bé", "3 đến 4 tuổi", "3-4 tuổi", "MGB"],
-    defaultCriteria: buildDefaultCriteria("BM08", "Mẫu giáo Bé Hệ Global", true),
+    defaultCriteria: buildDefaultCriteria("BM08", "Mẫu giáo Bé Hệ Global", "BM.KTĐBCL.08"),
     confirmationNote: "Giáo viên khảo sát (VN/Global) và Nhóm trưởng Mầm non ký xác nhận kết quả.",
   },
   "BM.KTĐBCL.06": {
     code: "BM.KTĐBCL.06",
-    version: "2026.1",
-    title: "Phiếu khảo sát đầu vào Mẫu giáo Nhỡ — Hệ Global",
+    version: "2026.2",
+    title: "PHIẾU KHẢO SÁT ĐẦU VÀO MẦM NON GLOBAL — Mẫu giáo Nhỡ (4–5 tuổi)",
     shortTitle: "Mẫu giáo Nhỡ (Hệ Global)",
     category: "MAU_GIAO_GLOBAL",
     system: "HE_GLOBAL",
@@ -318,13 +391,13 @@ export const PRESCHOOL_FORM_REGISTRY: Record<string, PreschoolFormDefinition> = 
     minMonths: 48,
     maxMonths: 60,
     gradeAliases: ["Mẫu giáo nhỡ", "Mẫu giáo Nhỡ", "4 đến 5 tuổi", "4-5 tuổi", "MGN"],
-    defaultCriteria: buildDefaultCriteria("BM06", "Mẫu giáo Nhỡ Hệ Global", true),
+    defaultCriteria: buildDefaultCriteria("BM06", "Mẫu giáo Nhỡ Hệ Global", "BM.KTĐBCL.06"),
     confirmationNote: "Giáo viên khảo sát (VN/Global) và Nhóm trưởng Mầm non ký xác nhận kết quả.",
   },
   "BM.KTĐBCL.07": {
     code: "BM.KTĐBCL.07",
-    version: "2026.1",
-    title: "Phiếu khảo sát đầu vào Mẫu giáo Lớn — Hệ Global",
+    version: "2026.2",
+    title: "PHIẾU KHẢO SÁT ĐẦU VÀO MẦM NON GLOBAL — Mẫu giáo Lớn (5–6 tuổi)",
     shortTitle: "Mẫu giáo Lớn (Hệ Global)",
     category: "MAU_GIAO_GLOBAL",
     system: "HE_GLOBAL",
@@ -332,13 +405,13 @@ export const PRESCHOOL_FORM_REGISTRY: Record<string, PreschoolFormDefinition> = 
     minMonths: 60,
     maxMonths: 72,
     gradeAliases: ["Mẫu giáo lớn", "Mẫu giáo Lớn", "5 đến 6 tuổi", "5-6 tuổi", "MGL"],
-    defaultCriteria: buildDefaultCriteria("BM07", "Mẫu giáo Lớn Hệ Global", true),
+    defaultCriteria: buildDefaultCriteria("BM07", "Mẫu giáo Lớn Hệ Global", "BM.KTĐBCL.07"),
     confirmationNote: "Giáo viên khảo sát (VN/Global) và Nhóm trưởng Mầm non ký xác nhận kết quả.",
   },
   "BM.KTĐBCL.09": {
     code: "BM.KTĐBCL.09",
-    version: "2026.1",
-    title: "Phiếu sàng lọc tâm lý Mầm non",
+    version: "2026.2",
+    title: "Phiếu sàng lọc & phỏng vấn tâm lý Mầm non",
     shortTitle: "Phiếu sàng lọc tâm lý",
     category: "TAM_LY",
     system: "ALL",
@@ -381,7 +454,7 @@ export const PRESCHOOL_FORM_REGISTRY: Record<string, PreschoolFormDefinition> = 
   },
   "BM.KTĐBCL.17": {
     code: "BM.KTĐBCL.17",
-    version: "2026.1",
+    version: "2026.2",
     title: "Thư chúc mừng kết quả khảo sát đầu vào Mầm non",
     shortTitle: "Thư chúc mừng",
     category: "VAN_BAN",
@@ -393,16 +466,78 @@ export const PRESCHOOL_FORM_REGISTRY: Record<string, PreschoolFormDefinition> = 
   },
   "BM.KTĐBCL.04": {
     code: "BM.KTĐBCL.04",
-    version: "2026.1",
-    title: "Thư cảm ơn kết quả khảo sát đầu vào Mầm non",
-    shortTitle: "Thư cảm ơn",
+    version: "2026.2",
+    title: "Thư cảm ơn & Kết quả khảo sát đầu vào Mầm non",
+    shortTitle: "Thư cảm ơn & Kết quả KS",
     category: "VAN_BAN",
     system: "ALL",
-    ageGroupLabel: "Trẻ Chưa đạt phê duyệt B10 (sau trao đổi PH)",
+    ageGroupLabel: "Trẻ Chưa đạt phê duyệt B10 / Trả kết quả chi tiết",
     gradeAliases: [],
     defaultCriteria: [],
-    confirmationNote: "Chỉ xuất sau khi ghi nhận đầy đủ nội dung trao đổi với phụ huynh.",
+    confirmationNote: "Xuất kèm tổng hợp kết quả khảo sát và nội dung trao đổi định hướng cùng Phụ huynh.",
   },
+}
+
+export interface DefaultLetterTemplateConfig {
+  code: string
+  category: "LETTER_CONGRATS" | "LETTER_THANK_YOU_RESULT" | "RESULT_SUMMARY"
+  title: string
+  subtitle: string
+  bodyTemplate: string
+  footerTemplate: string
+}
+
+export const DEFAULT_PRESCHOOL_LETTER_TEMPLATES: Record<string, DefaultLetterTemplateConfig> = {
+  "BM.KTĐBCL.17": {
+    code: "BM.KTĐBCL.17",
+    category: "LETTER_CONGRATS",
+    title: "THƯ CHÚC MỪNG KẾT QUẢ KHẢO SÁT ĐẦU VÀO MẦM NON",
+    subtitle: "Hệ thống Giáo dục Sky-Line — Bậc Mầm non",
+    bodyTemplate: `Kính gửi Quý Phụ huynh bé {{fullName}},
+
+Hệ thống Giáo dục Sky-Line trân trọng chúc mừng bé {{fullName}} đã hoàn thành buổi khảo sát đầu vào khối {{grade}} ({{surveySystem}}) năm học {{academicYear}} tại {{campusName}} và ĐẠT yêu cầu nhập học theo phê duyệt của Giám đốc Điều hành Cơ sở.
+
+Sự tự tin và những biểu hiện tích cực của bé trong buổi khảo sát là bước khởi đầu tuyệt vời cho hành trình khám phá và phát triển toàn diện tại mái trường Sky-Line.
+
+Bộ phận Tư vấn Tuyển sinh sẽ liên hệ và đồng hành cùng Quý Phụ huynh hoàn tất thủ tục nhập học cũng như chuẩn bị hành trang tốt nhất cho bé trong những ngày đầu đến trường.
+
+Trân trọng cảm ơn sự tin tưởng của Quý Phụ huynh!`,
+    footerTemplate: "Thay mặt Hội đồng Tuyển sinh — Giám đốc Điều hành Cơ sở",
+  },
+  "BM.KTĐBCL.04": {
+    code: "BM.KTĐBCL.04",
+    category: "LETTER_THANK_YOU_RESULT",
+    title: "THƯ CẢM ƠN & KẾT QUẢ KHẢO SÁT ĐẦU VÀO MẦM NON",
+    subtitle: "Hệ thống Giáo dục Sky-Line — Bậc Mầm non",
+    bodyTemplate: `Kính gửi Quý Phụ huynh bé {{fullName}},
+
+Hệ thống Giáo dục Sky-Line chân thành cảm ơn Quý Phụ huynh đã tin tưởng và đưa bé {{fullName}} đến tham gia buổi khảo sát đầu vào khối {{grade}} ({{surveySystem}}) năm học {{academicYear}} tại {{campusName}}.
+
+Qua quá trình quan sát trực tiếp theo bộ tiêu chí phát triển lứa tuổi và trao đổi chuyên môn cùng Quý Phụ huynh, nhà trường trân trọng gửi đến gia đình bảng tổng hợp kết quả khảo sát đầu vào kèm các ghi nhận chi tiết bên dưới.
+
+Ở thời điểm hiện tại, nhà trường nhận thấy bé cần thêm thời gian chuẩn bị và đồng hành hỗ trợ phù hợp trước khi nhập học chính thức. Sky-Line rất mong tiếp tục được đồng hành cùng gia đình trong các giai đoạn phát triển tiếp theo của bé.
+
+Kính chúc Quý Phụ huynh và bé nhiều sức khỏe, bình an!`,
+    footerTemplate: "Thay mặt Hội đồng Tuyển sinh — Giám đốc Điều hành Cơ sở",
+  },
+  KQ_KHAO_SAT: {
+    code: "KQ_KHAO_SAT",
+    category: "RESULT_SUMMARY",
+    title: "PHIẾU TỔNG HỢP KẾT QUẢ KHẢO SÁT ĐẦU VÀO MẦM NON",
+    subtitle: "Báo cáo tổng hợp đa lĩnh vực & định hướng đồng hành",
+    bodyTemplate: `Kết quả đánh giá tổng hợp năng lực phát triển đầu vào của bé {{fullName}} (Mã HS: {{studentCode}}) — Nhóm tuổi: {{grade}} — Hệ đào tạo: {{surveySystem}} — Cơ sở: {{campusName}}.`,
+    footerTemplate: "Nhóm trưởng Chuyên môn Mầm non & Giám đốc Điều hành Cơ sở xác nhận",
+  },
+}
+
+export function renderPreschoolLetterTemplate(
+  template: string,
+  vars: Record<string, string | null | undefined>
+): string {
+  return String(template || "").replace(/\{\{(\w+)\}\}/g, (_, key) => {
+    const v = vars[key]
+    return v !== undefined && v !== null && String(v).trim() !== "" ? String(v) : "—"
+  })
 }
 
 export const EVALUATION_FORM_CODES = [
@@ -417,6 +552,14 @@ export const EVALUATION_FORM_CODES = [
   "BM.KTĐBCL.07",
 ] as const
 
+export function getEvaluationFormsBySystem(system: PreschoolSystemType | "ALL"): PreschoolFormDefinition[] {
+  return EVALUATION_FORM_CODES.map((code) => PRESCHOOL_FORM_REGISTRY[code]).filter((def) => {
+    if (!def) return false
+    if (system === "ALL") return true
+    return def.system === "ALL" || def.system === system
+  })
+}
+
 export function normalizePreschoolSystem(raw?: string | null): PreschoolSystemType {
   const s = String(raw || "")
     .normalize("NFD")
@@ -425,9 +568,11 @@ export function normalizePreschoolSystem(raw?: string | null): PreschoolSystemTy
     .trim()
   if (
     s.includes("GLOBAL") ||
+    s.includes("GLOBA") ||
     s.includes("MNG") ||
     s.includes("SONG NGU") ||
     s.includes("QUOC TE") ||
+    s === "HE_GLOBAL" ||
     s === "HE I" ||
     s === "I" ||
     s === "G"
@@ -463,6 +608,7 @@ function mapGradeToFormCode(grade: string | null | undefined, system: PreschoolS
   const g = String(grade || "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[đĐ]/g, "d")
     .toLowerCase()
     .trim()
   if (!g) return null
@@ -559,16 +705,32 @@ export function suggestPreschoolForm(params: {
 }
 
 /**
- * Cộng thêm N ngày làm việc (bỏ Thứ 7, Chủ nhật).
+ * Cộng thêm N ngày làm việc theo lịch vận hành Sky-Line (Thứ 2 – Thứ 7, chỉ nghỉ Chủ nhật).
+ * - Nếu ngày khảo sát rơi vào Thứ 7 (day === 6): Thứ 7 đã là ngày khảo sát,
+ *   nên Thứ 2 tuần kế tiếp được tính là mốc hợp lệ đầu tiên cho lịch trải nghiệm B7B.
  */
-export function addBusinessDays(fromDate: Date, businessDays: number): Date {
+export function addBusinessDays(
+  fromDate: Date,
+  businessDays: number,
+  opts?: { includeSaturday?: boolean; saturdaySurveyAllowsMonday?: boolean }
+): Date {
+  const includeSaturday = opts?.includeSaturday ?? true
+  const saturdayAllowsMonday = opts?.saturdaySurveyAllowsMonday ?? true
   const result = new Date(fromDate.getTime())
   result.setHours(8, 0, 0, 0)
+
+  // Trường hợp đặc thù: Khảo sát diễn ra vào Thứ 7 -> Thứ 2 tuần kế tiếp là mốc hợp lệ (không bị đẩy sang Thứ 3)
+  if (saturdayAllowsMonday && result.getDay() === 6 && businessDays <= 2) {
+    result.setDate(result.getDate() + 2) // Thứ 7 + 2 ngày lịch = Thứ 2 tuần kế tiếp
+    return result
+  }
+
   let added = 0
   while (added < businessDays) {
     result.setDate(result.getDate() + 1)
     const day = result.getDay()
-    if (day !== 0 && day !== 6) {
+    const isWorkingDay = includeSaturday ? day !== 0 : day !== 0 && day !== 6
+    if (isWorkingDay) {
       added++
     }
   }
@@ -576,19 +738,38 @@ export function addBusinessDays(fromDate: Date, businessDays: number): Date {
 }
 
 /**
- * Kiểm tra lịch hẹn trải nghiệm kết hợp quan sát tâm lý (B7B) phải cách ít nhất `minBusinessDays` (mặc định 2 ngày làm việc).
+ * Kiểm tra lịch hẹn trải nghiệm kết hợp quan sát tâm lý (B7B).
+ * - Tính ngày làm việc Thứ 2 – Thứ 7 (chỉ nghỉ Chủ nhật).
+ * - Nếu khảo sát vào Thứ 7: Thứ 2 tuần kế tiếp hợp lệ (không báo quá hạn / không chặn).
+ * - Trả về `isSoftWarning` để UI/API hiển thị cảnh báo mềm thay vì chặn cứng khi phụ huynh thống nhất lịch sớm hơn.
  */
 export function validateFollowUpBusinessDays(
   baseDate: Date | string,
   targetDate: Date | string,
   minBusinessDays = 2
-): { valid: boolean; earliestDate: Date; message?: string } {
+): {
+  valid: boolean
+  isSoftWarning: boolean
+  isSaturdaySurvey: boolean
+  earliestDate: Date
+  message?: string
+} {
   const base = baseDate instanceof Date ? baseDate : new Date(baseDate)
   const target = targetDate instanceof Date ? targetDate : new Date(targetDate)
-  const earliestDate = addBusinessDays(base, minBusinessDays)
+  const isSaturdaySurvey = !isNaN(base.getTime()) && base.getDay() === 6
+  const earliestDate = addBusinessDays(base, minBusinessDays, {
+    includeSaturday: true,
+    saturdaySurveyAllowsMonday: true,
+  })
 
   if (isNaN(target.getTime())) {
-    return { valid: false, earliestDate, message: "Ngày hẹn trải nghiệm không hợp lệ." }
+    return {
+      valid: false,
+      isSoftWarning: false,
+      isSaturdaySurvey,
+      earliestDate,
+      message: "Ngày hẹn trải nghiệm không hợp lệ.",
+    }
   }
 
   const targetDayStart = new Date(target.getFullYear(), target.getMonth(), target.getDate())
@@ -598,12 +779,16 @@ export function validateFollowUpBusinessDays(
     const formatted = earliestDate.toLocaleDateString("vi-VN")
     return {
       valid: false,
+      isSoftWarning: true,
+      isSaturdaySurvey,
       earliestDate,
-      message: `Lịch trải nghiệm kết hợp quan sát tâm lý (B7B) phải cách tối thiểu ${minBusinessDays} ngày làm việc (sớm nhất từ ngày ${formatted}).`,
+      message: isSaturdaySurvey
+        ? `Khảo sát vào Thứ 7 — mốc hẹn trải nghiệm B7B khuyến nghị từ Thứ 2 (${formatted}). Nếu hẹn sớm hơn vui lòng ghi rõ lý do thống nhất với Phụ huynh.`
+        : `Lịch trải nghiệm kết hợp quan sát tâm lý (B7B) khuyến nghị cách tối thiểu ${minBusinessDays} ngày làm việc (tính cả Thứ 7, sớm nhất từ ${formatted}).`,
     }
   }
 
-  return { valid: true, earliestDate }
+  return { valid: true, isSoftWarning: false, isSaturdaySurvey, earliestDate }
 }
 
 /**
@@ -825,3 +1010,74 @@ export const DOC_TT_02_PENDING_RULES = [
   "Quy tắc cắt mốc tuổi giáp ranh chính thức (18, 24, 36, 48, 60 tháng) khi ngày sinh sát mốc chuyển lớp.",
   "Tiêu chuẩn phân tầng chi tiết giữa Đạt ngay và yêu cầu Học trải nghiệm theo DOC.TT.02.",
 ]
+
+export interface PreschoolCriterionLike {
+  code?: string | null
+  criteriaCode?: string | null
+  name?: string | null
+  criteriaName?: string | null
+  areaCode?: string | null
+  areaName?: string | null
+  area?: string | { code?: string | null; name?: string | null } | null
+}
+
+function resolveCriterionFields(crit: PreschoolCriterionLike) {
+  const code = String(crit.code ?? crit.criteriaCode ?? "").trim().toUpperCase()
+  const name = String(crit.name ?? crit.criteriaName ?? "").trim().toLowerCase()
+  const areaObj = typeof crit.area === "object" && crit.area !== null ? crit.area : null
+  const areaStr = typeof crit.area === "string" ? crit.area : ""
+  const areaCode = String(crit.areaCode ?? areaObj?.code ?? "").trim().toUpperCase()
+  const areaName = String(crit.areaName ?? areaObj?.name ?? areaStr).trim().toLowerCase()
+  const isTheChat = areaCode === "THE_CHAT" || areaCode.includes("THE_CHAT") || areaName.includes("thể chất")
+  return { code, name, isTheChat }
+}
+
+/**
+ * Nhận diện tiêu chí đo Chiều cao (chỉ thuộc lĩnh vực Thể chất, tránh nhầm mã _01 ở Nhận thức/Ngôn ngữ/Tình cảm).
+ */
+export function isPreschoolHeightCriterion(crit: PreschoolCriterionLike | null | undefined): boolean {
+  if (!crit) return false
+  const { code, name, isTheChat } = resolveCriterionFields(crit)
+  if (name.includes("chiều cao")) return true
+  if (!isTheChat) return false
+  return code.endsWith("_01") || code === "TC_1824_0"
+}
+
+/**
+ * Nhận diện tiêu chí đo Cân nặng (chỉ thuộc lĩnh vực Thể chất, tránh nhầm mã _02 ở Nhận thức/Ngôn ngữ/Tình cảm).
+ */
+export function isPreschoolWeightCriterion(crit: PreschoolCriterionLike | null | undefined): boolean {
+  if (!crit) return false
+  const { code, name, isTheChat } = resolveCriterionFields(crit)
+  if (name.includes("cân nặng")) return true
+  if (!isTheChat) return false
+  return code.endsWith("_02") || code === "TC_1824_1"
+}
+
+/**
+ * Nhận diện tiêu chí chỉ số đo thể chất B4A (Chiều cao / Cân nặng), không tính vào điểm Đạt/Không đạt/Chưa thể hiện.
+ */
+export function isPreschoolPhysicalCriterion(crit: PreschoolCriterionLike | null | undefined): boolean {
+  return isPreschoolHeightCriterion(crit) || isPreschoolWeightCriterion(crit)
+}
+
+/**
+ * Tách giá trị đo thể chất ("94 cm|ghi chú") thành { measureText, numericValue, observationNote }.
+ */
+export function parsePreschoolPhysicalNote(note: string | null | undefined): {
+  measureText: string
+  numericValue: number | null
+  observationNote: string
+} {
+  const raw = String(note || "").trim()
+  if (!raw) return { measureText: "", numericValue: null, observationNote: "" }
+  const pipeIdx = raw.indexOf("|")
+  const measureText = (pipeIdx >= 0 ? raw.slice(0, pipeIdx) : raw).trim()
+  const observationNote = (pipeIdx >= 0 ? raw.slice(pipeIdx + 1) : "").trim()
+  const num = parseFloat(measureText.replace(/[^\d.]/g, ""))
+  return {
+    measureText,
+    numericValue: !isNaN(num) && num > 0 ? num : null,
+    observationNote,
+  }
+}

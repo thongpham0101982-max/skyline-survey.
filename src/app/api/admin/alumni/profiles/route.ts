@@ -7,6 +7,10 @@ export async function GET(req: NextRequest) {
   if (!session) {
     return NextResponse.json({ error: 'Không có quyền truy cập' }, { status: 401 });
   }
+  const role = String((session.user as any)?.role || '').toUpperCase().trim();
+  if (['PARENT', 'STUDENT'].includes(role)) {
+    return NextResponse.json({ error: 'Không có quyền truy cập' }, { status: 403 });
+  }
 
   const { searchParams } = new URL(req.url);
   const search = searchParams.get('search') || '';

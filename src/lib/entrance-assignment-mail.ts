@@ -18,7 +18,13 @@ export interface AssignmentSenderContext {
   userId: string;
   senderName: string;
   senderEmail: string;
+  senderPhone?: string;
+  position?: string;
+  positions?: string;
   role: string;
+  roles?: string[];
+  departmentCode?: string;
+  departmentName?: string;
   isSystemWide: boolean;
   allowedCampuses: SimpleCampusInfo[];
   allowedCampusIds: string[];
@@ -29,6 +35,8 @@ export interface AssignmentEmailBranding {
   campusCode: string;
   campusName: string;
   cleanCampusLabel: string;
+  senderUnitLabel: string;
+  isTeamLead: boolean;
   subjectPrefix: string;
   announcerPhrase: string;
   fromDisplayName: string;
@@ -112,9 +120,15 @@ export async function resolveAssignmentSenderContext(
             id: true,
             teacherName: true,
             email: true,
+            phone: true,
+            position: true,
+            positions: true,
             campusId: true,
             campus: {
               select: { id: true, campusCode: true, campusName: true },
+            },
+            departmentRel: {
+              select: { code: true, name: true },
             },
           },
         },
@@ -188,7 +202,13 @@ export async function resolveAssignmentSenderContext(
     userId: authCtx.userId,
     senderName,
     senderEmail,
+    senderPhone: String(dbUser?.teacher?.phone || "").trim(),
+    position: String(dbUser?.teacher?.position || "").trim(),
+    positions: String(dbUser?.teacher?.positions || "").trim(),
     role: authCtx.role,
+    roles: authCtx.roles,
+    departmentCode: String(dbUser?.teacher?.departmentRel?.code || "").trim(),
+    departmentName: String(dbUser?.teacher?.departmentRel?.name || "").trim(),
     isSystemWide,
     allowedCampuses,
     allowedCampusIds: allowedCampuses.map((c) => c.id),
@@ -250,15 +270,169 @@ function stripLeadingCampusWord(label: string): string {
   return label.replace(/^cơ\s*sở\s*/i, "").trim();
 }
 
+const KNOWN_PRESCHOOL_TEAM_LEAD_EMAILS = new Set([
+  "yenlth@skylineschool.edu.vn",
+  "yendhb@skylineschool.edu.vn",
+  "thanhmaitt@skylineschool.edu.vn",
+  "quyenlth@skylineschool.edu.vn",
+  "chault@skylineschool.edu.vn",
+  "monghatn@skylineschool.edu.vn",
+  "ngocltb@skylineschool.edu.vn",
+]);
+
+function detectIsTeamLead(
+  sender: Partial<
+    Pick<
+      AssignmentSenderContext,
+      "role" | "roles" | "departmentCode" | "departmentName" | "position" | "positions" | "senderEmail"
+    >
+  >
+): boolean {
+  const roleList = [
+    String(sender.role || "").toUpperCase().trim(),
+    ...(Array.isArray(sender.roles)
+      ? sender.roles.map((r) => String(r || "").toUpperCase().trim())
+      : []),
+  ].filter(Boolean);
+  const roleSet = new Set(roleList);
+  const posCombined = `${sender.position || ""} ${sender.positions || ""}`.toLowerCase();
+  const emailLow = String(sender.senderEmail || "").trim().toLowerCase();
+
+  return (
+    roleSet.has("NHOM_TRUONG") ||
+    roleSet.has("NHOM_TRUONG_MN") ||
+    roleSet.has("NHOM_TRUONG_CM") ||
+    roleSet.has("BGH_MN") ||
+    roleSet.has("BGH MN") ||
+    roleSet.has("BGH_MAM_NON") ||
+    posCombined.includes("nhóm trưởng") ||
+    posCombined.includes("nhom truong") ||
+    KNOWN_PRESCHOOL_TEAM_LEAD_EMAILS.has(emailLow)
+  );
+}
+
+function resolveSenderUnitLabel(
+  sender: Pick<
+    AssignmentSenderContext,
+    "role" | "roles" | "departmentCode" | "departmentName" | "isSystemWide"
+  > &
+    Partial<Pick<AssignmentSenderContext, "position" | "positions" | "senderEmail">>,
+  cleanCampusLabel: string
+): string {
+  const defaultGiaovu = cleanCampusLabel
+    ? `Giáo vụ cơ sở ${cleanCampusLabel}`
+    : "Giáo vụ cơ sở";
+
+  const roleList = [
+    String(sender.role || "").toUpperCase().trim(),
+    ...(Array.isArray(sender.roles)
+      ? sender.roles.map((r) => String(r || "").toUpperCase().trim())
+      : []),
+  ].filter(Boolean);
+  const roleSet = new Set(roleList);
+
+  const deptCode = String(sender.departmentCode || "").toUpperCase().trim();
+  const deptName = String(sender.departmentName || "").trim();
+  const deptNameLower = deptName.toLowerCase();
+
+  // 1. Ban KT&ĐBCL / Nhóm Khảo thí
+  if (
+    roleSet.has("KT_DBCL") ||
+    roleSet.has("KTDBCL") ||
+    roleSet.has("KHAO_THI") ||
+    roleSet.has("ĐBCL") ||
+    roleSet.has("DBCL") ||
+    /kt\s*&?\s*đbcl|khảo thí|đảm bảo chất lượng|đbcl|dbcl/i.test(deptNameLower) ||
+    /KTDBCL|KT_DBCL|KHAO_THI|DBCL/i.test(deptCode)
+  ) {
+    return "Ban KT&ĐBCL";
+  }
+
+  // 2. Nhóm trưởng cơ sở / Nhóm trưởng chuyên môn / BGH Mầm non
+  if (detectIsTeamLead(sender)) {
+    const isPreschoolLead =
+      roleSet.has("BGH_MN") ||
+      roleSet.has("BGH MN") ||
+      roleSet.has("NHOM_TRUONG_MN") ||
+      roleSet.has("BGH_MAM_NON") ||
+      KNOWN_PRESCHOOL_TEAM_LEAD_EMAILS.has(String(sender.senderEmail || "").trim().toLowerCase());
+    if (isPreschoolLead) {
+      return cleanCampusLabel ? `Nhóm trưởng cơ sở ${cleanCampusLabel}` : "Nhóm trưởng cơ sở";
+    }
+    if (deptName) {
+      return cleanCampusLabel ? `Nhóm trưởng ${deptName} (${cleanCampusLabel})` : `Nhóm trưởng ${deptName}`;
+    }
+    return cleanCampusLabel ? `Nhóm trưởng cơ sở ${cleanCampusLabel}` : "Nhóm trưởng cơ sở";
+  }
+
+  // 3. Giáo vụ cơ sở
+  if (
+    roleSet.has("GIAO_VU") ||
+    roleSet.has("GIAO_VU_CS") ||
+    roleSet.has("GVU") ||
+    roleSet.has("GVCS") ||
+    deptNameLower.includes("giáo vụ") ||
+    deptCode.includes("GVU") ||
+    deptCode.includes("GIAOVU")
+  ) {
+    return defaultGiaovu;
+  }
+
+  // 4. Ban Điều hành Chuyên môn
+  if (
+    roleSet.has("BAN_DHCM") ||
+    roleSet.has("TB_DHCM") ||
+    deptNameLower.includes("điều hành chuyên môn") ||
+    deptNameLower.includes("đhcm")
+  ) {
+    return "Ban Điều hành Chuyên môn";
+  }
+
+  // 5. Giám đốc Cơ sở
+  if (
+    roleSet.has("GDCS") ||
+    roleSet.has("GĐCS") ||
+    roleSet.has("GD_CS") ||
+    roleSet.has("GĐ_CS") ||
+    deptNameLower.includes("giám đốc cơ sở") ||
+    deptNameLower === "gđcs"
+  ) {
+    return cleanCampusLabel ? `Giám đốc cơ sở ${cleanCampusLabel}` : "Giám đốc cơ sở";
+  }
+
+  // 6. Ban Giám hiệu
+  if (roleSet.has("BGH") || roleSet.has("BAN_GIAM_HIEU") || roleSet.has("BGH_CS")) {
+    return cleanCampusLabel ? `Ban Giám hiệu ${cleanCampusLabel}` : "Ban Giám hiệu";
+  }
+
+  // 7. Quản trị hệ thống (ADMIN / SUPER_ADMIN): ưu tiên phòng ban thực tế hoặc Ban KT&ĐBCL thay vì gắn nhầm Giáo vụ cơ sở
+  if (roleSet.has("ADMIN") || roleSet.has("SUPER_ADMIN") || roleSet.has("SUPERADMIN")) {
+    return deptName || "Ban KT&ĐBCL";
+  }
+
+  // 8. Phòng ban/Tổ chuyên môn thực tế nếu có
+  if (deptName) {
+    return deptName;
+  }
+
+  return defaultGiaovu;
+}
+
 /**
  * Builds the standardized SSM email subject prefix, announcer phrase, sender name, and reply-to
- * tied to the logged-in Teacher/User's campus (falling back to the batch's campus for system-wide admins).
+ * tied to the logged-in Teacher/User's campus and actual department/role.
  */
 export function resolveEmailCampusBranding(
   sender: Pick<
     AssignmentSenderContext,
     "primaryCampus" | "allowedCampuses" | "senderEmail" | "isSystemWide"
-  >,
+  > &
+    Partial<
+      Pick<
+        AssignmentSenderContext,
+        "role" | "roles" | "departmentCode" | "departmentName" | "position" | "positions"
+      >
+    >,
   batch?: { campusId?: string | null; name?: string | null; campus?: SimpleCampusInfo | null } | null,
   periodName?: string | null
 ): AssignmentEmailBranding {
@@ -300,16 +474,25 @@ export function resolveEmailCampusBranding(
   const rawLabel = campusName || campusCode;
   const cleanCampusLabel = rawLabel ? stripLeadingCampusWord(rawLabel) : "";
 
+  const isTeamLead = detectIsTeamLead(sender);
+  const senderUnitLabel = resolveSenderUnitLabel(
+    {
+      role: sender.role || "",
+      roles: sender.roles,
+      departmentCode: sender.departmentCode,
+      departmentName: sender.departmentName,
+      position: sender.position,
+      positions: sender.positions,
+      senderEmail: sender.senderEmail,
+      isSystemWide: sender.isSystemWide,
+    },
+    cleanCampusLabel
+  );
+
   const subjectPrefix = cleanCampusLabel ? `[SSM - ${cleanCampusLabel}]` : "[SSM]";
-  const announcerPhrase = cleanCampusLabel
-    ? `Giáo vụ cơ sở ${cleanCampusLabel} trân trọng thông báo`
-    : "Giáo vụ cơ sở trân trọng thông báo";
-  const fromDisplayName = cleanCampusLabel
-    ? `SSM - Giáo vụ cơ sở ${cleanCampusLabel}`
-    : "SSM - Giáo vụ cơ sở";
-  const footerDeptLabel = cleanCampusLabel
-    ? `GIÁO VỤ CƠ SỞ ${cleanCampusLabel.toUpperCase()} • HỆ THỐNG SSM SKY-LINE`
-    : "GIÁO VỤ CƠ SỞ • HỆ THỐNG SSM SKY-LINE";
+  const announcerPhrase = `${senderUnitLabel} trân trọng thông báo`;
+  const fromDisplayName = `SSM - ${senderUnitLabel}`;
+  const footerDeptLabel = `${senderUnitLabel.toUpperCase()} • HỆ THỐNG SSM SKY-LINE`;
 
   const giaovuCcEmail = getCampusGiaovuEmail(
     `${campusCode} ${campusName} ${fallbackHint}`.trim()
@@ -324,6 +507,8 @@ export function resolveEmailCampusBranding(
     campusCode,
     campusName,
     cleanCampusLabel,
+    senderUnitLabel,
+    isTeamLead,
     subjectPrefix,
     announcerPhrase,
     fromDisplayName,

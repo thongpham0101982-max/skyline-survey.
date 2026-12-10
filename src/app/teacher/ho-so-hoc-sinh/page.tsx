@@ -25,6 +25,7 @@ import StudentProfileCoverA4 from "@/components/student/StudentProfileCoverA4"
 import StudentProfileSectionConfigModal from "@/components/student/StudentProfileSectionConfigModal"
 import StudentProfileInlineSectionToggles from "@/components/student/StudentProfileInlineSectionToggles"
 import { StudentSpecialSubjectsSection } from "@/components/student/StudentSpecialSubjectsSection"
+import { StudentPortraitSection } from "@/components/student-portrait/StudentPortraitSection"
 import { StudentCtqtGradesSection } from "@/components/student/StudentCtqtGradesSection"
 import { isBilingualOrCtqtSubject } from "@/lib/ctqt/studentProfilePortfolio"
 import { resolveStudentSectionVisibility } from "@/lib/studentProfileSectionConfig"
@@ -82,7 +83,7 @@ function TeacherStudentProfileContent() {
   useEffect(() => {
     if (
       urlTabParam &&
-      ["cv", "academic", "achievements", "competencies", "projects", "orientation", "comments", "support"].includes(urlTabParam)
+      ["cv", "portrait_5_values", "academic", "achievements", "competencies", "projects", "orientation", "comments", "support"].includes(urlTabParam)
     ) {
       setActiveTab(urlTabParam);
     }
@@ -604,6 +605,7 @@ function TeacherStudentProfileContent() {
   // Tabs matching SSM standard structure
   const tabs = [
     { id: "cv", label: "Xem chi tiết HSHS (A4)", icon: User },
+    { id: "portrait_5_values", label: "Chân dung 5 giá trị & Minh chứng", icon: Layers },
     { id: "academic", label: "Kết quả Học tập (MOET & Song ngữ)", icon: FileText },
     { id: "competencies", label: "Đánh giá Năng lực Toàn diện", icon: Sparkles },
     { id: "achievements", label: "Thành tích & Khen thưởng", icon: Award },
@@ -1575,6 +1577,16 @@ function TeacherStudentProfileContent() {
                   </div>
                 ) : selectedStudent ? (
                   <div>
+                    {activeTab === "portrait_5_values" && (
+                      <StudentPortraitSection
+                        studentId={selectedStudent.id}
+                        studentCode={selectedStudent.studentCode}
+                        academicYearId={selectedStudent.academicYearId || selectedYearId || undefined}
+                        studentName={selectedStudent.studentName}
+                        classNameLabel={selectedStudent.className || selectedStudent.class?.className}
+                      />
+                    )}
+
                     {(activeTab === "cv" || activeTab === "advisory_360") && (() => {
                       const sectionVisibility = resolveStudentSectionVisibility(selectedStudent, configMap);
                       const coverStudentData = {

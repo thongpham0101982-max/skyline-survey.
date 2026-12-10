@@ -255,7 +255,9 @@ export async function getResolvedAuthContext(): Promise<ResolvedAuthContext | nu
   )
   const allowedCampusIds: string[] = Array.isArray(user.allowedCampusIds)
     ? user.allowedCampusIds
-    : []
+    : Array.isArray(user.campusIds)
+      ? user.campusIds
+      : []
 
   return {
     session,
@@ -275,6 +277,16 @@ export async function requireStaffSession(): Promise<ResolvedAuthContext | null>
   const ctx = await getResolvedAuthContext()
   if (!ctx || ctx.isParent) return null
   return ctx
+}
+
+/**
+ * Thay thế trực tiếp cho `auth()` trong các API chỉ dành cho nhân sự nhà trường:
+ * trả về session như `auth()`, nhưng `null` nếu chưa đăng nhập hoặc là tài khoản phụ huynh.
+ * Dùng: `import { staffAuth as auth } from "@/lib/security-guard"`.
+ */
+export async function staffAuth(): Promise<any | null> {
+  const ctx = await requireStaffSession()
+  return ctx ? ctx.session : null
 }
 
 export async function requireAdminOrLeadershipSession(): Promise<ResolvedAuthContext | null> {

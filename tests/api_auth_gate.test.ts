@@ -55,7 +55,6 @@ const PUBLIC_OR_SPECIAL_API_ALLOWLIST = new Set<string>([
   "/api/notification-center/[id]/interact/route.ts",
   "/api/notification-center/[id]/route.ts",
   "/api/notification-center/analytics/route.ts",
-  "/api/notification-center/events/route.ts",
   "/api/notification-center/route.ts",
   "/api/parent/link-student/route.ts",
 ])
@@ -75,7 +74,7 @@ describe("SSM Security Gate, RBAC Single Source of Truth, Sandbox Mail, Idempote
 
       const content = fs.readFileSync(filePath, "utf8")
       const hasAuthGuard =
-        /from\s+["'][^"']*(auth|session|security-guard|rbac|permission|api-auth|k12-approval|preschool-approval|handover|student-auth|alumni-auth|cron|tci\/auth|pvdh\/auth|advisory\/rbac|teaching-plan\/rbac|timetable\/rbac)/i.test(
+        /from\s+["'][^"']*(auth|session|security-guard|rbac|permission|api-auth|k12-approval|preschool-approval|handover|student-auth|alumni-auth|cron|tci\/auth|pvdh\/auth|advisory\/rbac|teaching-plan\/rbac|timetable\/rbac|rewards\/access)/i.test(
           content
         ) ||
         /CRON_SECRET|SYNC_API_SECRET|NextAuth|verifyToken|verify.*Token|Bearer\s|decommissioned/i.test(

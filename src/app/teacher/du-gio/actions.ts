@@ -9,6 +9,7 @@ import {
   saveObservationObjectiveEvidences,
 } from "@/lib/teaching-plan/service"
 import { getTeachingPlanAuthContext } from "@/lib/teaching-plan/rbac"
+import { assertActiveTeachers } from "@/lib/active-teacher-guard"
 
 function getTeacherResolvedEmail(teacher: any, allowSystemEmail = false): string | null {
   if (!teacher) return null;
@@ -6744,6 +6745,15 @@ export async function createAssignedObservation(data: {
         orderBy: { startDate: "desc" }
       });
       academicYearId = activeYear?.id || null;
+    }
+
+    // 7. Kiểm tra trạng thái hoạt động (không cho phép gán/phân công GV đang Off)
+    const activeTeacherCheck = await assertActiveTeachers([
+      hostTeacher?.id,
+      ...(Array.isArray(data.observerTeacherIds) ? data.observerTeacherIds : []),
+    ]);
+    if (!activeTeacherCheck.ok) {
+      return { success: false, error: activeTeacherCheck.error };
     }
 
     // 7. Xử lý trùng phiên hoặc tham gia phiên hiện có

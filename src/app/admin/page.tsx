@@ -41,6 +41,7 @@ import {
   AdminUnifiedFilterBar,
   AdminDashboardFilterState
 } from "@/components/dashboard/AdminUnifiedFilterBar"
+import { useFilterCatalogs } from "@/hooks/useFilterCatalogs"
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -153,21 +154,26 @@ const LEVEL_COLORS: Record<string, string> = {
 
 export default function AdminDashboard() {
   const { data: session, status } = useSession()
+  const { academicYears: catalogYears, campuses: catalogCampuses } = useFilterCatalogs()
   const [metrics, setMetrics] = useState<any>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [lastUpdated, setLastUpdated] = useState<string>("")
   const [isAutoRefresh, setIsAutoRefresh] = useState(true)
 
-  // Unified Filter State (Năm học, Cơ sở, Cấp học, Khối, Khoảng thời gian)
+  // Unified Filter State (Blank-First: Năm học, Cơ sở, Cấp học, Khối, Khoảng thời gian)
   const [filters, setFilters] = useState<AdminDashboardFilterState>({
     academicYearId: "",
-    campusId: "ALL",
-    level: "ALL",
-    grade: "ALL",
-    timeRange: "FULL_YEAR"
+    campusId: "",
+    level: "",
+    grade: "",
+    timeRange: ""
   })
+
+  const hasSelectedFilter = Boolean(
+    filters.academicYearId || filters.campusId || filters.level || filters.grade || filters.timeRange
+  )
 
   // View Switchers inside combined analytical sections
   const [distributionTab, setDistributionTab] = useState<"CAMPUS" | "LEVEL" | "GRADE">("CAMPUS")
@@ -193,14 +199,6 @@ export default function AdminDashboard() {
   const isSuperAdmin = roleCode === "ADMIN" || roleCode === "Admin" || roleCode === "SUPER_ADMIN"
   const [noPermission, setNoPermission] = useState(false)
   const [isRedirecting, setIsRedirecting] = useState(false)
-
-  // Initial read of stored academic year
-  useEffect(() => {
-    const stored = typeof window !== "undefined" ? localStorage.getItem("selectedAcademicYear") : ""
-    if (stored) {
-      setFilters((prev) => ({ ...prev, academicYearId: stored }))
-    }
-  }, [])
 
   // RBAC check & default route redirection
   useEffect(() => {
@@ -228,19 +226,27 @@ export default function AdminDashboard() {
 
   const fetchMetrics = useCallback(
     async (isSilent = false, customFilters?: Partial<AdminDashboardFilterState>) => {
+      const activeFilters = { ...filters, ...(customFilters || {}) }
+      const hasAny = Boolean(
+        activeFilters.academicYearId ||
+          activeFilters.campusId ||
+          activeFilters.level ||
+          activeFilters.grade ||
+          activeFilters.timeRange
+      )
+      if (!hasAny) {
+        setMetrics(null)
+        setLoading(false)
+        setRefreshing(false)
+        return
+      }
       if (!isSilent) setRefreshing(true)
       setErrorMsg(null)
       try {
-        const activeFilters = { ...filters, ...(customFilters || {}) }
-        const yearToUse =
-          activeFilters.academicYearId ||
-          (typeof window !== "undefined" ? localStorage.getItem("selectedAcademicYear") : "") ||
-          ""
-
         const params = new URLSearchParams()
         params.set("action", "getMetrics")
         params.set("_t", String(Date.now()))
-        if (yearToUse) params.set("academicYearId", yearToUse)
+        if (activeFilters.academicYearId) params.set("academicYearId", activeFilters.academicYearId)
         if (activeFilters.campusId && activeFilters.campusId !== "ALL") {
           params.set("campusId", activeFilters.campusId)
         }
@@ -258,9 +264,6 @@ export default function AdminDashboard() {
         if (r.ok) {
           const data = await r.json()
           setMetrics(data)
-          if (data.academicYearId && !activeFilters.academicYearId) {
-            setFilters((prev) => ({ ...prev, academicYearId: data.academicYearId }))
-          }
           const now = new Date()
           setLastUpdated(
             now.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" })
@@ -280,28 +283,32 @@ export default function AdminDashboard() {
   )
 
   useEffect(() => {
-    fetchMetrics()
+    if (hasSelectedFilter) {
+      fetchMetrics()
+    }
 
     const handleYearChange = () => {
       const stored = localStorage.getItem("selectedAcademicYear") || ""
       setFilters((prev) => ({ ...prev, academicYearId: stored }))
-      fetchMetrics(false, { academicYearId: stored })
+      if (stored) {
+        fetchMetrics(false, { academicYearId: stored })
+      }
     }
 
     window.addEventListener("academicYearChanged", handleYearChange)
     return () => window.removeEventListener("academicYearChanged", handleYearChange)
-  }, [fetchMetrics])
+  }, [fetchMetrics, hasSelectedFilter])
 
   // Realtime Auto-refresh Interval (30s)
   useEffect(() => {
-    if (!isAutoRefresh) return
+    if (!isAutoRefresh || !hasSelectedFilter) return
     const timer = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
         fetchMetrics(true)
       }
     }, 30000)
     return () => clearInterval(timer)
-  }, [isAutoRefresh, fetchMetrics])
+  }, [isAutoRefresh, fetchMetrics, hasSelectedFilter])
 
   const handleFilterChange = (patch: Partial<AdminDashboardFilterState>) => {
     const next = { ...filters, ...patch }
@@ -316,16 +323,15 @@ export default function AdminDashboard() {
   }
 
   const handleResetFilters = () => {
-    const defaultYear = metrics?.academicYearId || filters.academicYearId
     const resetState: AdminDashboardFilterState = {
-      academicYearId: defaultYear,
-      campusId: "ALL",
-      level: "ALL",
-      grade: "ALL",
-      timeRange: "FULL_YEAR"
+      academicYearId: "",
+      campusId: "",
+      level: "",
+      grade: "",
+      timeRange: ""
     }
     setFilters(resetState)
-    fetchMetrics(false, resetState)
+    setMetrics(null)
   }
 
   const availableGrades = useMemo(() => {
@@ -349,7 +355,7 @@ export default function AdminDashboard() {
     return (
       <div className="flex flex-col items-center justify-center py-32 space-y-4">
         <Loader2 className="w-10 h-10 text-[#00A19A] animate-spin opacity-80" />
-        <p className="text-slate-500 font-semibold tracking-wider uppercase text-xs">
+        <p className="text-slate-500 font-semibold text-xs">
           Đang chuyển hướng đến không gian làm việc theo phân quyền...
         </p>
       </div>
@@ -554,8 +560,8 @@ export default function AdminDashboard() {
         filters={filters}
         onFilterChange={handleFilterChange}
         onReset={handleResetFilters}
-        academicYears={finalMetrics.allAcademicYears || []}
-        campuses={finalMetrics.allCampuses || []}
+        academicYears={finalMetrics.allAcademicYears?.length ? finalMetrics.allAcademicYears : catalogYears}
+        campuses={finalMetrics.allCampuses?.length ? finalMetrics.allCampuses : catalogCampuses}
         availableGrades={availableGrades}
         isAutoRefresh={isAutoRefresh}
         onToggleAutoRefresh={() => setIsAutoRefresh(!isAutoRefresh)}
@@ -564,7 +570,14 @@ export default function AdminDashboard() {
         lastUpdated={lastUpdated}
       />
 
-      {errorMsg && (
+      {!hasSelectedFilter && (
+        <EmptyState
+          variant="filter-required"
+          description="Vui lòng chọn Năm học, Cơ sở, Cấp học, Khối hoặc Khoảng thời gian trên thanh Bộ lọc Điều hành để hiển thị số liệu tổng quan."
+        />
+      )}
+
+      {hasSelectedFilter && errorMsg && (
         <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center justify-between">
           <span className="flex items-center gap-2 font-medium">
             <AlertCircle className="w-4 h-4 shrink-0" />
@@ -581,6 +594,8 @@ export default function AdminDashboard() {
       )}
 
       {/* 3. HỆ THỐNG THẺ KPI TÁI SỬ DỤNG (8 CORE EXECUTIVE KPIS VỚI CHỈ SỐ SO SÁNH & DRILL-DOWN) */}
+      {hasSelectedFilter && (
+        <>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* KPI 1: TỔNG SĨ SỐ */}
         <KPICard
@@ -1150,13 +1165,13 @@ export default function AdminDashboard() {
             </div>
 
             {/* Summary Strip: Kỳ thi & Giải thưởng */}
-            <div className="pt-3 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <div className="pt-3 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs tabular-nums">
               <Link
                 href="/admin/ktdbcl/exams"
                 className="p-2.5 rounded-xl bg-slate-50 hover:bg-teal-50/50 border border-slate-200/70 transition-colors"
               >
-                <span className="text-[10px] text-slate-400 uppercase block">Kỳ thi tổ chức</span>
-                <strong className="text-base font-bold font-mono text-slate-800">
+                <span className="text-[11px] font-medium text-slate-500 block">Kỳ thi tổ chức</span>
+                <strong className="text-base font-bold text-slate-800">
                   {testingData.examsSummary.totalExams} kỳ
                 </strong>
               </Link>
@@ -1164,8 +1179,8 @@ export default function AdminDashboard() {
                 href="/admin/ktdbcl/students"
                 className="p-2.5 rounded-xl bg-slate-50 hover:bg-teal-50/50 border border-slate-200/70 transition-colors"
               >
-                <span className="text-[10px] text-slate-400 uppercase block">Lượt HS dự thi</span>
-                <strong className="text-base font-bold font-mono text-[#00A19A]">
+                <span className="text-[11px] font-medium text-slate-500 block">Lượt HS dự thi</span>
+                <strong className="text-base font-bold text-[#00A19A]">
                   {testingData.examsSummary.totalParticipants} HS
                 </strong>
               </Link>
@@ -1173,8 +1188,8 @@ export default function AdminDashboard() {
                 href="/admin/ktdbcl/achievements"
                 className="p-2.5 rounded-xl bg-amber-50/50 hover:bg-amber-50 border border-amber-200/60 transition-colors"
               >
-                <span className="text-[10px] text-amber-700 uppercase block">Giải thưởng</span>
-                <strong className="text-base font-bold font-mono text-amber-700">
+                <span className="text-[11px] font-medium text-amber-700 block">Giải thưởng</span>
+                <strong className="text-base font-bold text-amber-700">
                   {testingData.examsSummary.totalAchievements} giải
                 </strong>
               </Link>
@@ -1182,8 +1197,8 @@ export default function AdminDashboard() {
                 href="/admin/input-assessments"
                 className="p-2.5 rounded-xl bg-teal-50/50 hover:bg-teal-50 border border-teal-200/60 transition-colors"
               >
-                <span className="text-[10px] text-teal-800 uppercase block">Bài chấm KSĐV</span>
-                <strong className="text-base font-bold font-mono text-teal-800">
+                <span className="text-[11px] font-medium text-teal-800 block">Bài chấm KSĐV</span>
+                <strong className="text-base font-bold text-teal-800">
                   {testingData.assessmentScoresCount.toLocaleString("vi-VN")}
                 </strong>
               </Link>
@@ -1315,13 +1330,13 @@ export default function AdminDashboard() {
             {/* Quick quality & support footer cards */}
             <div className="pt-3 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
               <div className="p-2.5 rounded-xl bg-teal-50/50 border border-teal-200/60">
-                <span className="text-[10px] text-teal-700 uppercase block">Giỏi / Xuất sắc</span>
+                <span className="text-[11px] text-teal-700 block">Giỏi / Xuất sắc</span>
                 <strong className="text-base font-bold font-mono text-[#00736E]">
                   {qualityData.highAchieverRate}%
                 </strong>
               </div>
               <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
-                <span className="text-[10px] text-slate-500 uppercase block">Đánh giá Năng lực</span>
+                <span className="text-[11px] text-slate-500 block">Đánh giá Năng lực</span>
                 <strong className="text-base font-bold font-mono text-slate-800">
                   {qualityData.competencySummary.totalSummaries.toLocaleString("vi-VN")}
                 </strong>
@@ -1330,7 +1345,7 @@ export default function AdminDashboard() {
                 href="/admin/ktdbcl/support"
                 className="p-2.5 rounded-xl bg-amber-50/50 hover:bg-amber-50 border border-amber-200/60 transition-colors"
               >
-                <span className="text-[10px] text-amber-700 uppercase block">Bồi dưỡng Học tập</span>
+                <span className="text-[11px] text-amber-700 block">Bồi dưỡng Học tập</span>
                 <strong className="text-base font-bold font-mono text-amber-700">
                   {qualityData.supportSummary.academicActive} HS
                 </strong>
@@ -1339,7 +1354,7 @@ export default function AdminDashboard() {
                 href="/admin/ktdbcl/support"
                 className="p-2.5 rounded-xl bg-rose-50/50 hover:bg-rose-50 border border-rose-200/60 transition-colors"
               >
-                <span className="text-[10px] text-rose-700 uppercase block">Hỗ trợ Tâm lý</span>
+                <span className="text-[11px] text-rose-700 block">Hỗ trợ Tâm lý</span>
                 <strong className="text-base font-bold font-mono text-rose-700">
                   {qualityData.supportSummary.psychActive} HS
                 </strong>
@@ -1409,7 +1424,7 @@ export default function AdminDashboard() {
                 href="/admin/co-van-hoc-tap?tab=dashboard"
                 className="p-2.5 rounded-xl bg-slate-50 hover:bg-sky-50/50 border border-slate-200/70 transition-colors"
               >
-                <span className="text-[10px] text-slate-400 uppercase block">HS Đã nộp phiếu</span>
+                <span className="text-[11px] text-slate-400 block">HS Đã nộp phiếu</span>
                 <strong className="text-base font-bold font-mono text-slate-800">
                   {advisoryData.studentsWithGoals} HS
                 </strong>
@@ -1418,7 +1433,7 @@ export default function AdminDashboard() {
                 href="/admin/co-van-hoc-tap?tab=consultations"
                 className="p-2.5 rounded-xl bg-teal-50/50 hover:bg-teal-50 border border-teal-200/60 transition-colors"
               >
-                <span className="text-[10px] text-teal-700 uppercase block">HS Đã tư vấn 1-1</span>
+                <span className="text-[11px] text-teal-700 block">HS Đã tư vấn 1-1</span>
                 <strong className="text-base font-bold font-mono text-[#00736E]">
                   {advisoryData.consultedStudents} HS
                 </strong>
@@ -1427,7 +1442,7 @@ export default function AdminDashboard() {
                 href="/admin/co-van-hoc-tap?tab=consultations"
                 className="p-2.5 rounded-xl bg-teal-50/50 hover:bg-teal-50 border border-teal-200/60 transition-colors"
               >
-                <span className="text-[10px] text-teal-800 uppercase block">Tổng buổi tư vấn</span>
+                <span className="text-[11px] text-teal-800 block">Tổng buổi tư vấn</span>
                 <strong className="text-base font-bold font-mono text-[#00A19A]">
                   {advisoryData.totalConsultations} buổi
                 </strong>
@@ -1436,7 +1451,7 @@ export default function AdminDashboard() {
                 href="/admin/co-van-hoc-tap?tab=requests"
                 className="p-2.5 rounded-xl bg-amber-50/50 hover:bg-amber-50 border border-amber-200/60 transition-colors"
               >
-                <span className="text-[10px] text-amber-700 uppercase block">PHHS Đã ký cam kết</span>
+                <span className="text-[11px] text-amber-700 block">PHHS Đã ký cam kết</span>
                 <strong className="text-base font-bold font-mono text-amber-700">
                   {advisoryData.parentSignedStudents} HS
                 </strong>
@@ -1542,7 +1557,7 @@ export default function AdminDashboard() {
                 href="/admin/du-gio"
                 className="p-2.5 rounded-xl bg-slate-50 hover:bg-teal-50/50 border border-slate-200/70 transition-colors"
               >
-                <span className="text-[10px] text-slate-400 uppercase block">Dự giờ K-12</span>
+                <span className="text-[11px] text-slate-400 block">Dự giờ K-12</span>
                 <strong className="text-base font-bold font-mono text-slate-800">
                   {obsData.byLevel
                     .filter((l: any) => l.level !== "Mầm non")
@@ -1554,7 +1569,7 @@ export default function AdminDashboard() {
                 href="/admin/du-gio-mam-non"
                 className="p-2.5 rounded-xl bg-rose-50/50 hover:bg-rose-50 border border-rose-200/60 transition-colors"
               >
-                <span className="text-[10px] text-rose-700 uppercase block">Dự giờ Mầm non</span>
+                <span className="text-[11px] text-rose-700 block">Dự giờ Mầm non</span>
                 <strong className="text-base font-bold font-mono text-rose-600">
                   {obsData.byLevel.find((l: any) => l.level === "Mầm non")?.slots || 0} tiết
                 </strong>
@@ -1563,7 +1578,7 @@ export default function AdminDashboard() {
                 href="/admin/du-gio-gvnn"
                 className="p-2.5 rounded-xl bg-teal-50/50 hover:bg-teal-50 border border-teal-200/60 transition-colors"
               >
-                <span className="text-[10px] text-teal-800 uppercase block">Phiếu hoàn thành</span>
+                <span className="text-[11px] text-teal-800 block">Phiếu hoàn thành</span>
                 <strong className="text-base font-bold font-mono text-[#00A19A]">
                   {obsData.totalEvaluations} phiếu
                 </strong>
@@ -1572,7 +1587,7 @@ export default function AdminDashboard() {
                 href="/admin/ma-tran-du-gio-ttcm"
                 className="p-2.5 rounded-xl bg-teal-50/50 hover:bg-teal-50 border border-teal-200/60 transition-colors"
               >
-                <span className="text-[10px] text-teal-700 uppercase block">Ma trận TTCM</span>
+                <span className="text-[11px] text-teal-700 block">Ma trận TTCM</span>
                 <strong className="text-base font-bold font-mono text-[#00736E]">
                   {obsData.teacherTargetsCount} GV
                 </strong>
@@ -2041,6 +2056,8 @@ export default function AdminDashboard() {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   )

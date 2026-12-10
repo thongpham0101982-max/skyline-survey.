@@ -1,4 +1,5 @@
 "use client"
+import { SkylineBannerOverlay } from "@/components/ui/SkylineBannerOverlay"
 // @ts-nocheck
 import React, { useState, useEffect } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
@@ -16,6 +17,7 @@ import {
   ACTIVITY_PRESETS, ActivityPreset
 } from '@/lib/experiential/constants';
 import { DEFAULT_EDUCATIONAL_THEMES } from '@/lib/experiential/catalog-types';
+import { DateInput } from "@/components/ui/date-input"
 
 
 // Standard Sky-Line classes generator for 100% reliable UI fallback
@@ -673,23 +675,24 @@ export default function CreateActivityWizard() {
       <div className="max-w-5xl mx-auto space-y-6">
 
         {/* BANNER THÔNG BÁO QUY TRÌNH CHUẨN */}
-        <div className="bg-gradient-to-r from-blue-700 via-indigo-700 to-[#00A19A] text-white p-4 sm:p-5 rounded-3xl shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4 border border-blue-500/30">
-          <div className="flex items-center gap-3.5">
-            <div className="w-12 h-12 rounded-2xl bg-white/20 flex items-center justify-center shrink-0">
-              <Send className="w-6 h-6 text-white" />
+        <div className="relative overflow-hidden bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] text-white p-5 sm:p-6 rounded-3xl shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+          <SkylineBannerOverlay />
+          <div className="relative z-10 flex items-center gap-3.5">
+            <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+              <Send className="w-6 h-6 text-teal-200" />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-black">
-                Quy trình chuẩn: Đẩy Hoạt Động Xuống Cơ Sở & Gán Lớp Tiếp Nhận
+              <h3 className="text-sm sm:text-base font-extrabold">
+                Quy trình chuẩn: Đẩy hoạt động xuống Cơ sở &amp; Gán lớp tiếp nhận
               </h3>
-              <p className="text-xs text-blue-100 mt-0.5">
+              <p className="text-xs text-teal-100 mt-0.5">
                 Hệ thống đã chuẩn hóa quy trình: BP HĐNGLL - Tổ CTHS phân bổ kế hoạch trực tiếp từ Danh mục đến các Khối Lớp, Cơ sở và GVCN tiếp nhận
               </p>
             </div>
           </div>
           <button
             onClick={() => router.push(`/admin/experiential-activities/catalogs${editId ? `?allocateId=${editId}` : ''}`)}
-            className="px-5 py-2.5 bg-white text-blue-900 hover:bg-blue-50 text-xs font-black rounded-2xl shadow-md transition-all shrink-0 flex items-center gap-2 cursor-pointer"
+            className="relative z-10 px-5 py-2.5 bg-white text-[#003B3A] hover:bg-teal-50 text-xs font-bold rounded-xl shadow-md transition-all shrink-0 flex items-center gap-2 cursor-pointer"
           >
             <span>Mở Modal Đẩy Cơ Sở Ngay</span>
             <ArrowRight className="w-3.5 h-3.5" />
@@ -924,8 +927,7 @@ export default function CreateActivityWizard() {
                 <label className="block text-xs font-black text-slate-700 mb-1.5">
                   Ngày tổ chức <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   required
                   value={formData.date}
                   onChange={e => setFormData({ ...formData, date: e.target.value })}
@@ -1978,8 +1980,7 @@ export default function CreateActivityWizard() {
                 <span className="text-xs font-black text-slate-800 block">5. Thời hạn GV hoàn thành đánh giá (Deadline):</span>
                 <span className="text-[11px] text-slate-500">Giáo viên sẽ nhận được thông báo nhắc nhở khi đến hạn</span>
               </div>
-              <input
-                type="date"
+              <DateInput
                 value={formData.deadline}
                 onChange={e => setFormData({ ...formData, deadline: e.target.value })}
                 className="py-2 px-3 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:ring-2 focus:ring-[#00A19A]/30 outline-none"

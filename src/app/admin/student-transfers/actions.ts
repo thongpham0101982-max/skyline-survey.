@@ -737,6 +737,7 @@ export async function confirmEnrollmentAction(studentId: string, isPreschool: bo
     revalidatePath("/admin/student-transfers")
     revalidatePath("/admin/student-info")
     revalidatePath("/admin/ket-qua-khao-sat")
+    revalidatePath("/admin/xet-duyet-ket-qua")
     return { success: true, isTransfer }
   } catch (e: any) {
     console.error("confirmEnrollmentAction Error:", e)
@@ -1530,6 +1531,7 @@ export async function revertEnrollmentAction(studentId: string, isPreschool: boo
     revalidatePath("/admin/student-transfers")
     revalidatePath("/admin/student-info")
     revalidatePath("/admin/ket-qua-khao-sat")
+    revalidatePath("/admin/xet-duyet-ket-qua")
     return { success: true }
   } catch (e: any) {
     console.error("revertEnrollmentAction Error:", e)

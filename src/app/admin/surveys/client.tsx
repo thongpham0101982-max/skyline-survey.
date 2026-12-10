@@ -10,6 +10,7 @@ import {
   Eye, CheckCircle2, Clock, Calendar
 } from "lucide-react"
 import Link from "next/link"
+import { DateInput } from "@/components/ui/date-input"
 
 export function AdminSurveysClient({ initialSurveys, years, campuses, createAction, updateAction, deleteAction, deleteMultipleAction }: any) {
   const [surveys, setSurveys] = useState(initialSurveys)
@@ -234,7 +235,7 @@ export function AdminSurveysClient({ initialSurveys, years, campuses, createActi
                    <div className={`p-3.5 rounded-2xl ${aud.light}`}>
                       <ClipboardList className={`w-6 h-6 ${aud.text}`} />
                    </div>
-                   <div className={`px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest ${s.status === "ACTIVE" ? "bg-emerald-50 text-emerald-600 border border-emerald-100" : "bg-slate-100 text-slate-400"}`}>
+                   <div className={`px-3 py-1 rounded-full text-[9px] font-black   ${s.status ==="ACTIVE"?"bg-emerald-50 text-emerald-600 border border-emerald-100":"bg-slate-100 text-slate-400"}`}>
                       {s.status === "ACTIVE" ? "Hoạt động" : "Bản nháp"}
                    </div>
                 </div>
@@ -276,31 +277,31 @@ export function AdminSurveysClient({ initialSurveys, years, campuses, createActi
 
                  <div className="space-y-5">
                     <div>
-                       <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-2 mb-2 block">Tên đợt khảo sát</label>
-                       <input type="text" value={form.name} onChange={e => setForm({...form, name: e.target.value})} className="w-full text-sm focus:ring-2 focus:ring-indigo-500 transition-all text-xs font-semibold" placeholder="Ví dụ: Review HK1..." />
+                       <label className="text-[10px] font-black text-slate-400 ml-2 mb-2 block">Tên đợt khảo sát</label>
+                       <input type="text" value={form.name} onChange={e => setForm({...form, name: e.target.value})} className="w-full text-sm focus:ring-2 focus:ring-teal-500 transition-all text-xs font-semibold" placeholder="Ví dụ: Review HK1..." />
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                        <div>
-                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-2 mb-2 block">Năm học</label>
-                          <select value={form.academicYearId} onChange={e => setForm({...form, academicYearId: e.target.value})} className="w-full text-sm focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-semibold">
+                          <label className="text-[10px] font-black text-slate-400 ml-2 mb-2 block">Năm học</label>
+                          <select value={form.academicYearId} onChange={e => setForm({...form, academicYearId: e.target.value})} className="w-full text-sm focus:ring-2 focus:ring-teal-500 outline-none text-xs font-semibold">
                              {years.filter((y: any) => !y.isOff).map((y: any) => <option key={y.id} value={y.id}>{y.name}</option>)}
                           </select>
                        </div>
                        <div>
-                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-2 mb-2 block">Đối tượng</label>
-                          <select value={form.targetAudience} onChange={e => setForm({...form, targetAudience: e.target.value})} className="w-full text-sm font-bold text-[#48BFE3] focus:ring-2 focus:ring-indigo-500 outline-none text-xs font-semibold">
+                          <label className="text-[10px] font-black text-slate-400 ml-2 mb-2 block">Đối tượng</label>
+                          <select value={form.targetAudience} onChange={e => setForm({...form, targetAudience: e.target.value})} className="w-full text-sm font-bold text-[#48BFE3] focus:ring-2 focus:ring-teal-500 outline-none text-xs font-semibold">
                              {audiences.map(a => <option key={a.value} value={a.value}>{a.label}</option>)}
                           </select>
                        </div>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                         <div>
-                           <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-2 mb-2 block">Ngày bắt đầu</label>
-                           <input type="date" value={form.startDate} onChange={e => setForm({...form, startDate: e.target.value})} className="w-full text-sm focus:ring-2 focus:ring-indigo-500 text-xs font-semibold" />
+                           <label className="text-[10px] font-black text-slate-400 ml-2 mb-2 block">Ngày bắt đầu</label>
+                           <DateInput value={form.startDate} onChange={e => setForm({...form, startDate: e.target.value})} className="w-full text-sm focus:ring-2 focus:ring-teal-500 text-xs font-semibold" />
                         </div>
                         <div>
-                           <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-2 mb-2 block">Ngày kết thúc</label>
-                           <input type="date" value={form.endDate} onChange={e => setForm({...form, endDate: e.target.value})} className="w-full text-sm focus:ring-2 focus:ring-indigo-500 text-xs font-semibold" />
+                           <label className="text-[10px] font-black text-slate-400 ml-2 mb-2 block">Ngày kết thúc</label>
+                           <DateInput value={form.endDate} onChange={e => setForm({...form, endDate: e.target.value})} className="w-full text-sm focus:ring-2 focus:ring-teal-500 text-xs font-semibold" />
                         </div>
                     </div>
                  </div>
@@ -324,7 +325,7 @@ function StatCard({ title, value, icon: Icon, color, bg }: any) {
     <div className="bg-white p-5 rounded-2xl border-2 border-teal-200 shadow-sm">
       <div className="flex justify-between items-center">
         <div>
-           <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1.5">{title}</p>
+           <p className="text-[10px] font-black text-slate-400 leading-none mb-1.5">{title}</p>
            <h3 className="text-2xl font-black text-slate-800">{value}</h3>
         </div>
         <div className={`p-3 rounded-xl ${bg}`}>

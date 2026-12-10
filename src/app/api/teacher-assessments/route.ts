@@ -4,38 +4,9 @@ export const dynamic = "force-dynamic";
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
-import { getSurveyFormAgeGroup, getProbationAgeGroup } from "@/lib/preschool"
+import { getSurveyFormAgeGroup, getProbationAgeGroup, matchesPreschoolGrade } from "@/lib/preschool"
 import { ensureTciSchema, getTciDb } from "@/lib/tci/schema-init"
 import { ensurePvdhSchema, getPvdhDb } from "@/lib/pvdh/schema-init"
-
-function matchesPreschoolGrade(stGradeOrAgeGroup, taGrade) {
-    const st = (stGradeOrAgeGroup || "").toLowerCase().trim();
-    const ta = (taGrade || "").toLowerCase().trim();
-    if (!ta || ta === "tất cả") return true;
-    if (st === ta) return true;
-
-    const cleanTa = ta.replace("khối", "").trim();
-    const cleanSt = st.replace("khối", "").trim();
-    if (cleanSt === cleanTa) return true;
-
-    const equivalenceGroups = {
-        "12 đến 18 tháng": ["12 đến 18 tháng"],
-        "nhà trẻ 12-18 tháng": ["12 đến 18 tháng"],
-        "18 đến 24 tháng": ["18 đến 24 tháng", "24 đến 36 tháng"],
-        "nhà trẻ 18-24 tháng": ["18 đến 24 tháng", "24 đến 36 tháng"],
-        "24 đến 36 tháng": ["18 đến 24 tháng", "24 đến 36 tháng", "mẫu giáo bé"],
-        "nhà trẻ 24-36 tháng": ["18 đến 24 tháng", "24 đến 36 tháng", "mẫu giáo bé"],
-        "mẫu giáo bé": ["mẫu giáo bé", "24 đến 36 tháng", "3 đến 4 tuổi"],
-        "3 đến 4 tuổi": ["mẫu giáo bé", "mẫu giáo nhỡ", "3 đến 4 tuổi"],
-        "mẫu giáo nhỡ": ["mẫu giáo nhỡ", "3 đến 4 tuổi", "4 đến 5 tuổi"],
-        "4 đến 5 tuổi": ["mẫu giáo nhỡ", "mẫu giáo lớn", "4 đến 5 tuổi"],
-        "mẫu giáo lớn": ["mẫu giáo lớn", "4 đến 5 tuổi", "5 đến 6 tuổi"],
-        "5 đến 6 tuổi": ["mẫu giáo lớn", "5 đến 6 tuổi"]
-    };
-
-    const allowedTAs = equivalenceGroups[cleanSt] || [];
-    return allowedTAs.some(allowed => allowed === cleanTa || allowed.includes(cleanTa) || cleanTa.includes(allowed));
-}
 
 function isPsychologySubjectMeta(subject: any): boolean {
     const name = String(subject?.name || "").toLowerCase().normalize("NFC");
@@ -786,7 +757,49 @@ export async function GET(req: any) {
             console.error("Error fetching virtual probationary assignments:", eError);
         }
 
-        return NextResponse.json([...K12AssignmentsWithCount, ...mappedPreschool].filter((a: any) => a?.batch?.status !== "COMPLETED"));
+        const allActiveAssignments = [...K12AssignmentsWithCount, ...mappedPreschool].filter((a: any) => a?.batch?.status !== "COMPLETED");
+
+        // Enrich assignments with persisted B4 confirmation status from entrance_workflow_confirmations
+        const allAssignPeriodIds = Array.from(new Set(allActiveAssignments.map((a: any) => a.periodId).filter(Boolean))) as string[];
+        if (allAssignPeriodIds.length > 0 && typeof (prisma as any).$queryRawUnsafe === "function") {
+            try {
+                const placeholders = allAssignPeriodIds.map(() => "?").join(",");
+                const b4Rows: any[] = await (prisma as any).$queryRawUnsafe(
+                    `SELECT "targetScope", "isPreschool", "periodId", "batchId", "studentId", "assignmentId", "confirmedAt"
+                     FROM "entrance_workflow_confirmations"
+                     WHERE "stageNumber" = 4
+                       AND "status" = 'COMPLETED'
+                       AND "periodId" IN (${placeholders})`,
+                    ...allAssignPeriodIds
+                );
+                if (Array.isArray(b4Rows) && b4Rows.length > 0) {
+                    for (const a of allActiveAssignments) {
+                        const isPre = Boolean(a.isPreschool || a.subjectId === "preschool" || a.subjectId === "preschool-probation");
+                        const rows = b4Rows.filter((r: any) =>
+                            String(r.periodId) === String(a.periodId) &&
+                            Boolean(Number(r.isPreschool)) === isPre &&
+                            (!a.batchId || !r.batchId || String(r.batchId) === String(a.batchId))
+                        );
+                        const hasAssignMatch = rows.some((r: any) =>
+                            (r.assignmentId && String(r.assignmentId) === String(a.id)) ||
+                            (String(r.targetScope || "").toUpperCase() === "BATCH")
+                        );
+                        const studentIdsSet = new Set(rows.map((r: any) => r.studentId).filter(Boolean).map(String));
+                        const confirmedCount = hasAssignMatch ? Math.max(a.studentCount || 0, studentIdsSet.size) : studentIdsSet.size;
+                        const latestRow = rows.reduce((best: any, cur: any) => {
+                            const tCur = cur.confirmedAt ? new Date(cur.confirmedAt).getTime() : 0;
+                            const tBest = best?.confirmedAt ? new Date(best.confirmedAt).getTime() : 0;
+                            return tCur > tBest ? cur : best;
+                        }, null);
+                        a.b4ConfirmedCount = confirmedCount;
+                        a.b4Completed = (a.studentCount || 0) > 0 ? confirmedCount >= (a.studentCount || 0) : hasAssignMatch;
+                        a.b4ConfirmedAt = latestRow?.confirmedAt ? new Date(latestRow.confirmedAt).toISOString() : null;
+                    }
+                }
+            } catch {}
+        }
+
+        return NextResponse.json(allActiveAssignments);
     }
     
     if (action === "getStats") {
@@ -845,15 +858,30 @@ export async function GET(req: any) {
 
         let preschoolStudents = [];
         if (preschoolPeriods.length > 0) {
-            preschoolStudents = await (prisma as any).preschoolInputAssessmentStudent.findMany({
+            const rawPreschoolStudents = await (prisma as any).preschoolInputAssessmentStudent.findMany({
                 where: {
-                    periodId: { in: preschoolPeriods },
-                    ...(preschoolGrades.length > 0 && !preschoolGrades.includes("tất cả") && !preschoolGrades.includes("Tất cả") ? {
-                        grade: { in: preschoolGrades }
-                    } : {})
+                    periodId: { in: preschoolPeriods }
                 },
-                select: { id: true, grade: true }
+                select: { id: true, grade: true, periodId: true, batchId: true }
             });
+            preschoolStudents = isAdmin
+                ? rawPreschoolStudents
+                : rawPreschoolStudents.filter((st: any) =>
+                    preschoolAssignments.some((pa: any) => {
+                        if (pa.periodId !== st.periodId) return false;
+                        if (pa.batchId && st.batchId !== pa.batchId) return false;
+                        const gUp = String(pa.grade || "").trim().toUpperCase();
+                        const gLow = String(pa.grade || "").trim().toLowerCase();
+                        if (
+                            gUp === "Y_TE_B4A" || gUp.includes("Y_TE") || gLow.includes("y tế") ||
+                            gUp === "TAM_LY_B7" || gUp === "B7_TAM_LY" || gLow.includes("tâm lý") ||
+                            gUp === "HOC_TRAI_NGHIEM_B6" || gUp === "HOC_TRAI_NGHIEM" || gLow.includes("trải nghiệm") || gLow.includes("học thử")
+                        ) {
+                            return true;
+                        }
+                        return matchesPreschoolGrade(st.grade || "", pa.grade);
+                    })
+                );
         }
 
         const uniqueGeneral = new Map();
@@ -1242,6 +1270,7 @@ export async function GET(req: any) {
                 isPreschool: boolean;
                 latestTime: number;
                 studentIds: Set<string>;
+                assignmentIds: Set<string>;
                 subjects: Set<string>;
                 grades: Set<string>;
             }>();
@@ -1263,6 +1292,7 @@ export async function GET(req: any) {
                         isPreschool: false,
                         latestTime: assignTime,
                         studentIds: new Set<string>(),
+                        assignmentIds: new Set<string>(),
                         subjects: new Set<string>(),
                         grades: new Set<string>()
                     });
@@ -1271,6 +1301,7 @@ export async function GET(req: any) {
                     if (assignTime > ex.latestTime) ex.latestTime = assignTime;
                 }
                 const entry = batchMap.get(key)!;
+                if (a.id) entry.assignmentIds.add(String(a.id));
                 if (a.subject?.name) entry.subjects.add(a.subject.name);
                 if (a.grade) entry.grades.add(String(a.grade).replace(/^Khối\s+/i, "").trim());
 
@@ -1313,6 +1344,7 @@ export async function GET(req: any) {
                         isPreschool: true,
                         latestTime: assignTime,
                         studentIds: new Set<string>(),
+                        assignmentIds: new Set<string>(),
                         subjects: new Set<string>(["Phỏng vấn định hướng Mầm non"]),
                         grades: new Set<string>()
                     });
@@ -1321,12 +1353,17 @@ export async function GET(req: any) {
                     if (assignTime > ex.latestTime) ex.latestTime = assignTime;
                 }
                 const entry = batchMap.get(key)!;
+                if (a.id) entry.assignmentIds.add(String(a.id));
                 if (a.grade) entry.grades.add(a.grade);
 
-                const isProbation = a.grade === "Mẫu phiếu học thử" || a.grade === "Học thử";
+                const rawGUp = String(a.grade || "").trim().toUpperCase();
+                const rawGLow = String(a.grade || "").trim().toLowerCase();
+                const isHealthOrPsych = rawGUp === "Y_TE_B4A" || rawGUp.includes("Y_TE") || rawGLow.includes("y tế") || rawGUp === "TAM_LY_B7" || rawGUp === "B7_TAM_LY" || rawGLow.includes("tâm lý");
+                const isProbation = a.grade === "Mẫu phiếu học thử" || a.grade === "Học thử" || rawGUp === "HOC_TRAI_NGHIEM_B6" || rawGUp === "HOC_TRAI_NGHIEM" || rawGLow.includes("trải nghiệm");
                 const matched = preschoolStudents.filter((st: any) => {
                     if (st.periodId !== a.periodId) return false;
                     if (a.batchId && st.batchId !== a.batchId) return false;
+                    if (isHealthOrPsych) return true;
                     if (isProbation) {
                         return st.admissionResult === "Học thử" || st.probationaryTeacher === teacher.teacherName;
                     }
@@ -1338,22 +1375,97 @@ export async function GET(req: any) {
                 });
             }
 
+            // Query B4 confirmation status ("Xác nhận hoàn thành đánh giá (B4)") from entrance_workflow_confirmations
+            const allEntPeriodIds = Array.from(new Set([...k12PeriodIds, ...preschoolPeriodIds]));
+            let b4ConfirmRows: any[] = [];
+            if (allEntPeriodIds.length > 0 && typeof (prisma as any).$queryRawUnsafe === "function") {
+                try {
+                    const placeholders = allEntPeriodIds.map(() => "?").join(",");
+                    b4ConfirmRows = await (prisma as any).$queryRawUnsafe(
+                        `SELECT "targetScope", "isPreschool", "periodId", "batchId", "studentId", "assignmentId", "status", "confirmedAt", "confirmedByUserId"
+                         FROM "entrance_workflow_confirmations"
+                         WHERE "stageNumber" = 4
+                           AND "status" = 'COMPLETED'
+                           AND "periodId" IN (${placeholders})`,
+                        ...allEntPeriodIds
+                    );
+                } catch {
+                    b4ConfirmRows = [];
+                }
+            }
+
             const allMappedBatches = Array.from(batchMap.values())
-                .sort((a, b) => (b.latestTime || 0) - (a.latestTime || 0))
-                .map(b => ({
-                    key: b.key,
-                    periodId: b.periodId,
-                    periodName: b.periodName,
-                    batchId: b.batchId,
-                    batchName: b.batchName,
-                    isPreschool: b.isPreschool,
-                    studentCount: b.studentIds.size,
-                    subjects: Array.from(b.subjects),
-                    grades: Array.from(b.grades)
-                }));
+                .map(b => {
+                    const matchingRows = (b4ConfirmRows || []).filter((r: any) => {
+                        if (String(r.periodId) !== String(b.periodId)) return false;
+                        if (Boolean(Number(r.isPreschool)) !== Boolean(b.isPreschool)) return false;
+                        return true;
+                    });
+
+                    const confirmedStudentIds = new Set<string>();
+                    let hasBatchOrAssignmentConfirm = false;
+                    let latestConfirmTs = 0;
+                    let latestConfirmIso: string | null = null;
+
+                    const trackConfirmTime = (rawAt: any) => {
+                        if (!rawAt) return;
+                        const dt = new Date(rawAt);
+                        if (!isNaN(dt.getTime()) && dt.getTime() > latestConfirmTs) {
+                            latestConfirmTs = dt.getTime();
+                            latestConfirmIso = dt.toISOString();
+                        }
+                    };
+
+                    for (const r of matchingRows) {
+                        const scope = String(r.targetScope || "STUDENT").toUpperCase();
+                        if (r.studentId && b.studentIds.has(String(r.studentId))) {
+                            confirmedStudentIds.add(String(r.studentId));
+                            trackConfirmTime(r.confirmedAt);
+                        } else if (r.assignmentId && b.assignmentIds.has(String(r.assignmentId))) {
+                            hasBatchOrAssignmentConfirm = true;
+                            trackConfirmTime(r.confirmedAt);
+                        } else if (
+                            scope === "BATCH" &&
+                            ((b.batchId && String(r.batchId || "") === String(b.batchId)) || (!b.batchId && !r.batchId))
+                        ) {
+                            hasBatchOrAssignmentConfirm = true;
+                            trackConfirmTime(r.confirmedAt);
+                        }
+                    }
+
+                    const studentCount = b.studentIds.size;
+                    const b4ConfirmedCount = hasBatchOrAssignmentConfirm
+                        ? studentCount
+                        : confirmedStudentIds.size;
+                    const b4Completed = studentCount > 0
+                        ? b4ConfirmedCount >= studentCount
+                        : hasBatchOrAssignmentConfirm;
+
+                    return {
+                        key: b.key,
+                        periodId: b.periodId,
+                        periodName: b.periodName,
+                        batchId: b.batchId,
+                        batchName: b.batchName,
+                        isPreschool: b.isPreschool,
+                        latestTime: b.latestTime,
+                        studentCount,
+                        b4ConfirmedCount,
+                        b4Completed,
+                        b4ConfirmedAt: latestConfirmIso,
+                        subjects: Array.from(b.subjects),
+                        grades: Array.from(b.grades)
+                    };
+                })
+                .sort((a, b) => {
+                    if (a.b4Completed !== b.b4Completed) return a.b4Completed ? 1 : -1;
+                    return (b.latestTime || 0) - (a.latestTime || 0);
+                })
+                .map(({ latestTime: _lt, ...rest }) => rest);
 
             const nonEmptyBatches = allMappedBatches.filter(b => b.studentCount > 0);
             const batchesArray = nonEmptyBatches.length > 0 ? nonEmptyBatches : allMappedBatches;
+            const completedBatchCount = batchesArray.filter(b => b.b4Completed).length;
 
             entranceAssignmentsSummary = {
                 hasGeneral: k12Assigns.length > 0,
@@ -1362,6 +1474,7 @@ export async function GET(req: any) {
                 generalStudentCount: uniqueK12Ids.size,
                 preschoolStudentCount: uniquePreschoolIds.size,
                 totalStudentCount: uniqueK12Ids.size + uniquePreschoolIds.size,
+                completedBatchCount,
                 batches: batchesArray
             };
         } catch (entErr) {
@@ -1549,7 +1662,7 @@ export async function GET(req: any) {
                     try {
                         const placeholders = stIds.map(() => "?").join(",");
                         const rounds = await prisma.$queryRawUnsafe<any[]>(
-                            `SELECT "studentId", "heightCm", "weightKg", "physicalStatus", "physicalCheckedAt"
+                            `SELECT "studentId", "heightCm", "weightKg", "bmi", "physicalStatus", "physicalNote", "medicalCheckedAt"
                              FROM "PreschoolAssessmentRound"
                              WHERE "studentId" IN (${placeholders})
                              ORDER BY "roundNumber" ASC`,
@@ -1558,12 +1671,14 @@ export async function GET(req: any) {
                         for (const r of rounds || []) {
                             roundMap.set(r.studentId, r);
                         }
-                    } catch {}
+                    } catch (roundErr) {
+                        console.error("Error querying PreschoolAssessmentRound for B4A:", roundErr);
+                    }
                 }
 
                 const enriched = (students || []).map((s: any) => {
                     const r = roundMap.get(s.id);
-                    const hasHealth = Boolean((r?.heightCm && r?.weightKg) || r?.physicalCheckedAt);
+                    const hasHealth = Boolean((r?.heightCm && r?.weightKg) || r?.medicalCheckedAt);
                     return {
                         ...s,
                         scoredCount: hasHealth ? 1 : 0,
@@ -1573,7 +1688,10 @@ export async function GET(req: any) {
                         resolvedAgeGroup: "B4A · Y tế thể chất",
                         healthHeightCm: r?.heightCm ?? null,
                         healthWeightKg: r?.weightKg ?? null,
+                        healthBmi: r?.bmi ?? null,
                         healthStatus: r?.physicalStatus ?? null,
+                        healthNote: r?.physicalNote ?? null,
+                        medicalCheckedAt: r?.medicalCheckedAt ?? null,
                         scoreVals: [],
                     };
                 });
@@ -1665,11 +1783,9 @@ export async function GET(req: any) {
         }
 
         if (subjectId === "preschool") {
+            const userRole = ((session?.user as any)?.role || "").toUpperCase();
+            const isAdminViewer = ["ADMIN", "SUPERADMIN", "SUPER_ADMIN", "KT_DBCL", "KTDBCL", "KHAO_THI", "ĐBCL", "DBCL", "GDCS", "GĐCS", "GD_CS", "GĐ_CS", "BGH", "BGH_CS", "BGH_MN", "GIAO_VU", "GIAO_VU_CS"].includes(userRole);
             const where: any = { periodId };
-            
-            if (grade && grade !== "Tất cả" && grade !== "all") {
-                where.grade = grade;
-            }
             
             if (batchId && batchId !== "all" && batchId !== "null") {
                 where.OR = [
@@ -1678,7 +1794,7 @@ export async function GET(req: any) {
                 ];
             }
 
-                        const students = await (prisma as any).preschoolInputAssessmentStudent.findMany({
+            const students = await (prisma as any).preschoolInputAssessmentStudent.findMany({
                 where,
                 select: { 
                     id: true, 
@@ -1708,21 +1824,24 @@ export async function GET(req: any) {
                 }
             });
 
-            // Filter preschool students by teacher's preschool assignments
+            // Filter preschool students by teacher's preschool assignments (non-admin teachers)
             let preschoolAssignments = [];
-            if (!grade) {
+            if (!isAdminViewer) {
                 preschoolAssignments = await (prisma as any).preschoolInputAssessmentTeacherAssignment.findMany({
                     where: {
                         OR: [
                             { userId: session.user.id },
                             { delegatedUserId: session.user.id }
                         ],
-                        periodId: periodId || undefined
+                        periodId: periodId || undefined,
+                        ...(batchId && batchId !== "all" && batchId !== "null"
+                            ? { AND: [{ OR: [{ batchId }, { batchId: null }] }] }
+                            : {})
                     }
                 });
             }
 
-                        const allStudentIds = students.map((s: any) => s.id);
+            const allStudentIds = students.map((s: any) => s.id);
             // Fetch all scores for all period students first to get timestamps
             const scores = await (prisma as any).preschoolDevScore.findMany({
                 where: { studentId: { in: allStudentIds } },
@@ -1738,28 +1857,38 @@ export async function GET(req: any) {
                 studentScoresMap[sc.studentId].push(sc);
             }
 
+            const hasExplicitGradeFilter = Boolean(grade && grade !== "Tất cả" && grade !== "all");
             let filteredStudents = students;
-            if (preschoolAssignments.length > 0) {
-                filteredStudents = students.filter(st => {
+            if (hasExplicitGradeFilter) {
+                filteredStudents = filteredStudents.filter((st: any) => {
                     const studentScoresList = studentScoresMap[st.id] || [];
                     const firstScore = studentScoresList[0];
                     const surveyDate = firstScore ? firstScore.createdAt : new Date();
                     const mappedGrade = getSurveyFormAgeGroup(st.grade, surveyDate);
-                    return preschoolAssignments.some(ta => {
-                        const taGrade = ta.grade;
-                        if (!taGrade || taGrade.toLowerCase().trim() === "tất cả") return true;
-                        
-                        // Check match on original grade
-                        if (matchesPreschoolGrade(st.grade || "", taGrade)) return true;
-                        // Check match on mapped grade
-                        if (matchesPreschoolGrade(mappedGrade, taGrade)) return true;
-                        
-                        return false;
-                    });
+                    return matchesPreschoolGrade(st.grade || "", grade) || matchesPreschoolGrade(mappedGrade, grade);
                 });
-            } else if (!grade && preschoolAssignments.length === 0) {
-                // If teacher has NO preschool assignments for this period, they shouldn't see anyone
-                filteredStudents = [];
+            }
+
+            if (!isAdminViewer) {
+                if (preschoolAssignments.length > 0) {
+                    filteredStudents = filteredStudents.filter((st: any) => {
+                        const studentScoresList = studentScoresMap[st.id] || [];
+                        const firstScore = studentScoresList[0];
+                        const surveyDate = firstScore ? firstScore.createdAt : new Date();
+                        const mappedGrade = getSurveyFormAgeGroup(st.grade, surveyDate);
+                        return preschoolAssignments.some((ta: any) => {
+                            if (ta.batchId && st.batchId && ta.batchId !== st.batchId) return false;
+                            const taGrade = ta.grade;
+                            if (!taGrade || taGrade.toLowerCase().trim() === "tất cả") return true;
+                            if (matchesPreschoolGrade(st.grade || "", taGrade)) return true;
+                            if (matchesPreschoolGrade(mappedGrade, taGrade)) return true;
+                            return false;
+                        });
+                    });
+                } else {
+                    // If teacher has NO preschool assignments for this period, they shouldn't see anyone
+                    filteredStudents = [];
+                }
             }
 
             // Get total criteria count per ageGroup/grade

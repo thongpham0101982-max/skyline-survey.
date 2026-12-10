@@ -12,13 +12,19 @@ import {
   PRESCHOOL_FORM_REGISTRY,
   PRESCHOOL_WORKFLOW_STATUS_META,
   PreschoolWorkflowStatus,
+  isPreschoolHeightCriterion,
+  isPreschoolWeightCriterion,
+  isPreschoolPhysicalCriterion,
+  parsePreschoolPhysicalNote,
 } from "@/lib/preschool-workflow";
 import { PreschoolDossierDrawer } from "@/app/admin/khao-sat-mam-non/PreschoolDossierDrawer";
+import { RowActionMenu } from "@/components/ui/RowActionMenu";
 import {
   Baby, Clock, Settings, Users, BarChart3, Calendar, Layers,
   Plus, Trash2, Edit2, Search, RefreshCw, ChevronDown, ChevronUp,
   X, CheckCircle, CheckCircle2, AlertCircle, Download, Upload, Star, Heart, Sparkles, UserCheck, Eye, Send, ClipboardList, Mail, GraduationCap, Phone, Loader2, Info
 , RefreshCcw } from "lucide-react"
+import { DateInput, DateTimeInput } from "@/components/ui/date-input"
 
 interface Period { id: string; code: string; name: string; status: string; startDate?: string; endDate?: string; description?: string; assignedUserId?: string; surveyType?: string; batches: Batch[] }
 interface Batch { id: string; periodId: string; batchNumber: number; name: string; startDate: string; endDate: string; status: string; campusId?: string; assignedUserId?: string }
@@ -195,7 +201,7 @@ const getStandardGrade = (grade: string) => {
 };
 
 export function PreschoolInputAssessmentsClient({
- academicYears, campuses, giaoVuCSUsers, grades: gradesProp, teachers, departments, currentUser, mode = "config", forcedTab }: { academicYears: AcademicYear[]; campuses: Camp[]; giaoVuCSUsers: any[]; grades: string[]; teachers: any[]; departments: any[]; currentUser: any; mode?: "config" | "input"; forcedTab?: string; }) {
+ academicYears, campuses, giaoVuCSUsers, nhomTruongUsers = [], grades: gradesProp, teachers, departments, currentUser, mode = "config", forcedTab }: { academicYears: AcademicYear[]; campuses: Camp[]; giaoVuCSUsers: any[]; nhomTruongUsers?: any[]; grades: string[]; teachers: any[]; departments: any[]; currentUser: any; mode?: "config" | "input"; forcedTab?: string; }) {
   /* selectedIds state */
   /* isMoveBatchModalOpen state */
   const grades = gradesProp && gradesProp.length > 0 ? gradesProp : ["12 đến 18 tháng", "18 đến 24 tháng", "24 đến 36 tháng", "3 đến 4 tuổi", "4 đến 5 tuổi", "5 đến 6 tuổi"];
@@ -815,6 +821,36 @@ export function PreschoolInputAssessmentsClient({
   };
 
 
+  const getStudentCampusConfig = (student: any, isInvitationFlag: boolean, isCommitmentFlag: boolean) => {
+    if (typeof window === "undefined" || !student) return null;
+    const effCampus = student.admissionCampus;
+    let targetCampus = campuses.find(c => isPreschoolCampusMatch(effCampus, c.campusCode, c.campusName));
+    if (!targetCampus && campuses.length > 0) {
+      targetCampus = campuses[0];
+    }
+    if (!targetCampus) return null;
+    const typeKey = (isInvitationFlag ? "thu_moi" : isCommitmentFlag ? "cam_ket_hoc_tap" : "thu_chuc_mung") + "_preschool";
+    const savedCampus = localStorage.getItem("report_config_" + targetCampus.id + "_" + typeKey);
+    const savedGlobal = localStorage.getItem("report_config_global_" + typeKey);
+    let campusData: any = {};
+    let globalData: any = {};
+    if (savedCampus) { try { campusData = JSON.parse(savedCampus); } catch {} }
+    if (savedGlobal) { try { globalData = JSON.parse(savedGlobal); } catch {} }
+    const mLogo = localStorage.getItem("report_config_master_logo");
+    const mBg = localStorage.getItem("report_config_master_background");
+    const mFooter = localStorage.getItem("report_config_master_footer");
+    const mSig = localStorage.getItem("report_config_master_signature");
+    return {
+      title: globalData.title || campusData.title || (isInvitationFlag ? "THƯ MỜI" : isCommitmentFlag ? "BẢN CAM KẾT HỌC TẬP" : "THƯ CHÚC MỪNG"),
+      logo: mLogo ? mLogo : (globalData.logo || campusData.logo || ""),
+      background: mBg ? mBg : (globalData.background || campusData.background || ""),
+      content: globalData.content || campusData.content || "",
+      footer: mFooter ? mFooter : (globalData.footer || campusData.footer || ""),
+      signature: localStorage.getItem("report_config_signature_" + targetCampus.id) || campusData.signature || mSig || "",
+      directorName: localStorage.getItem("report_config_director_" + targetCampus.id) || campusData.directorName || targetCampus.manager?.fullName || getCampusDefaultManager(targetCampus.campusName || targetCampus.campusCode || ""),
+    };
+  };
+
   const handleSendQuickEmailSubmit = async () => {
     if (!recipientEmail.trim()) {
       alert("Vui lòng nhập email người nhận!");
@@ -1026,22 +1062,14 @@ export function PreschoolInputAssessmentsClient({
     let weight = 0;
     for (const area of devAreas) {
       for (const crit of area.criteria) {
-        if (crit.code.endsWith("_01") || crit.name.toLowerCase().includes("chiều cao")) {
-          const score = studentScores[crit.id];
-          if (score && score.note) {
-            // Handle pipe separator: "110 cm|obs text" -> parse only the measurement part
-            const rawPart = score.note.includes("|") ? score.note.split("|")[0] : score.note;
-            const num = parseFloat(rawPart.replace(/[^\d.]/g, ""));
-            if (!isNaN(num) && num > 0) height = num;
-          }
+        const critWithArea = { ...crit, areaCode: area.code, areaName: area.name };
+        if (isPreschoolHeightCriterion(critWithArea)) {
+          const { numericValue } = parsePreschoolPhysicalNote(studentScores[crit.id]?.note);
+          if (numericValue != null) height = numericValue;
         }
-        if (crit.code.endsWith("_02") || crit.name.toLowerCase().includes("cân nặng")) {
-          const score = studentScores[crit.id];
-          if (score && score.note) {
-            const rawPart = score.note.includes("|") ? score.note.split("|")[0] : score.note;
-            const num = parseFloat(rawPart.replace(/[^\d.]/g, ""));
-            if (!isNaN(num) && num > 0) weight = num;
-          }
+        if (isPreschoolWeightCriterion(critWithArea)) {
+          const { numericValue } = parsePreschoolPhysicalNote(studentScores[crit.id]?.note);
+          if (numericValue != null) weight = numericValue;
         }
       }
     }
@@ -1254,36 +1282,42 @@ export function PreschoolInputAssessmentsClient({
   }, [selectedCampusObj, teachers]);
 
   const EMAIL_MAP = useMemo(() => {
-    const map = {
+    const map: {
+      tuvan: Record<string, string>;
+      giaovu: Record<string, string>;
+      gdcs: Record<string, string>;
+      bghmn: Record<string, string>;
+      cc: string;
+    } = {
       tuvan: {
-        CS1: "tuyensinh.cs1@skylineschool.edu.vn",
-        CS2: "tuyensinh.cs2@skylineschool.edu.vn",
-        CS3: "tuyensinh.cs3@skylineschool.edu.vn",
-        CS4: "tuyensinh.cs4@skylineschool.edu.vn",
-        CS5: "tuyensinh.cs5@skylineschool.edu.vn",
+        CS1: "thuongttn@skylineschool.edu.vn",
+        CS2: "hoaipt@skylineschool.edu.vn, dinhnth@skylineschool.edu.vn, doanhtt@skylineschool.edu.vn, huyennt@skylineschool.edu.vn",
+        CS3: "thungatt@skylineschool.edu.vn, hapvy@skylineschool.edu.vn",
+        CS4: "senttt@skylineschool.edu.vn, anhntm@skylineschool.edu.vn",
+        CS5: "linhnmh@skylineschool.edu.vn, quyenttx@skylineschool.edu.vn",
       },
       giaovu: {
-        CS1: "giaovu.cs1@skylineschool.edu.vn",
-        CS2: "giaovu.cs2@skylineschool.edu.vn",
-        CS3: "giaovu.cs3@skylineschool.edu.vn",
-        CS4: "giaovu.cs4@skylineschool.edu.vn",
-        CS5: "giaovu.cs5@skylineschool.edu.vn",
+        CS1: "phuongvt@skylineschool.edu.vn, thuda@skylineschool.edu.vn",
+        CS2: "thuda@skylineschool.edu.vn, dunglp@skylineschool.edu.vn",
+        CS3: "thuda@skylineschool.edu.vn",
+        CS4: "bichtramtt@skylineschool.edu.vn",
+        CS5: "dunglp@skylineschool.edu.vn",
       },
       gdcs: {
-        CS1: "gdcs.cs1@skylineschool.edu.vn",
-        CS2: "gdcs.cs2@skylineschool.edu.vn",
-        CS3: "gdcs.cs3@skylineschool.edu.vn",
-        CS4: "gdcs.cs4@skylineschool.edu.vn",
-        CS5: "gdcs.cs5@skylineschool.edu.vn",
+        CS1: "longtt@skylineschool.edu.vn",
+        CS2: "khanhpt@skylineschool.edu.vn",
+        CS3: "thanhtt@skylineschool.edu.vn",
+        CS4: "trungct@skylineschool.edu.vn",
+        CS5: "trungdq1@skylineschool.edu.vn, oanhntk@skylineschool.edu.vn",
       },
       bghmn: {
-        CS1: "bghmn.cs1@skylineschool.edu.vn",
-        CS2: "bghmn.cs2@skylineschool.edu.vn",
-        CS3: "bghmn.cs3@skylineschool.edu.vn",
-        CS4: "bghmn.cs4@skylineschool.edu.vn",
-        CS5: "bghmn.cs5@skylineschool.edu.vn",
+        CS1: "yenlth@skylineschool.edu.vn, yendhb@skylineschool.edu.vn",
+        CS2: "yenlth@skylineschool.edu.vn, thanhmaitt@skylineschool.edu.vn",
+        CS3: "yenlth@skylineschool.edu.vn, yendhb@skylineschool.edu.vn",
+        CS4: "quyenlth@skylineschool.edu.vn, chault@skylineschool.edu.vn",
+        CS5: "monghatn@skylineschool.edu.vn, ngocltb@skylineschool.edu.vn",
       },
-      cc: "cc@skylineschool.edu.vn"
+      cc: "ktdbcl@skylineschool.edu.vn"
     };
 
     (campuses || []).forEach((c) => {
@@ -1336,7 +1370,7 @@ export function PreschoolInputAssessmentsClient({
   const [cSearch, setCSearch] = useState("");
   const [cGradeFilter, setCGradeFilter] = useState("");
   const [cCampusFilter, setCCampusFilter] = useState("");
-  const [cMonthFilter, setCMonthFilter] = useState(() => getCurrentMonthYearKey());
+  const [cMonthFilter, setCMonthFilter] = useState("all");
   const [childrenCurrentPage, setChildrenCurrentPage] = useState(1);
   const childrenPageSize = 10;
 
@@ -1345,25 +1379,112 @@ export function PreschoolInputAssessmentsClient({
   }, [cPeriodId, cBatchId, cSearch, cGradeFilter, cCampusFilter]);
   const [cSelected, setCSelected] = useState<string[]>([]);
 
-  // ───────── BÀN GIAO DANH SÁCH TRẺ MẦM NON TỚI GIÁO VỤ (PHÂN CÔNG KHẢO SÁT) ─────────
+  // ───────── BÀN GIAO DANH SÁCH TRẺ MẦM NON TỚI NHÓM TRƯỞNG CƠ SỞ (CC GIÁO VỤ CƠ SỞ) ─────────
+  const HANDOVER_EMAIL_MAP = useMemo(() => {
+    const nhomTruong: Record<"CS1" | "CS2" | "CS3" | "CS4" | "CS5", string[]> = {
+      CS1: ["yenlth@skylineschool.edu.vn", "yendhb@skylineschool.edu.vn"],
+      CS2: ["yenlth@skylineschool.edu.vn", "thanhmaitt@skylineschool.edu.vn"],
+      CS3: ["yenlth@skylineschool.edu.vn", "yendhb@skylineschool.edu.vn"],
+      CS4: ["quyenlth@skylineschool.edu.vn", "chault@skylineschool.edu.vn"],
+      CS5: ["monghatn@skylineschool.edu.vn", "ngocltb@skylineschool.edu.vn"],
+    };
+    const giaovu: Record<"CS1" | "CS2" | "CS3" | "CS4" | "CS5", string[]> = {
+      CS1: ["phuongvt@skylineschool.edu.vn", "thuda@skylineschool.edu.vn"],
+      CS2: ["thuda@skylineschool.edu.vn", "dunglp@skylineschool.edu.vn"],
+      CS3: ["thuda@skylineschool.edu.vn"],
+      CS4: ["bichtramtt@skylineschool.edu.vn"],
+      CS5: ["dunglp@skylineschool.edu.vn"],
+    };
+    return { nhomTruong, giaovu };
+  }, []);
+
+  const handoverAssigneeOptions = useMemo(() => {
+    const map = new Map<string, { id: string; fullName: string; email: string; role?: string; campusIds?: string[] }>();
+    const knownNtEmails = new Set(
+      Object.values(HANDOVER_EMAIL_MAP.nhomTruong).flat().map(e => e.toLowerCase())
+    );
+    const ntRoles = new Set(["BGH_MN", "BGH MN", "NHOM_TRUONG_MN", "NHOM_TRUONG", "NHOM_TRUONG_CM", "BGH_MAM_NON"]);
+
+    for (const u of (nhomTruongUsers || [])) {
+      if (!u?.id) continue;
+      map.set(u.id, {
+        id: u.id,
+        fullName: u.fullName || u.email || u.id,
+        email: u.email || "",
+        role: u.role || "",
+        campusIds: Array.isArray(u.campusIds) ? u.campusIds : [],
+      });
+    }
+
+    for (const t of (teachers || [])) {
+      const u = t?.user;
+      if (!u?.id || map.has(u.id)) continue;
+      const roleUp = String(u.role || "").toUpperCase();
+      const emailLow = String(t.email || u.email || "").trim().toLowerCase();
+      const posUp = `${t.position || ""} ${t.positions || ""}`.toUpperCase();
+      if (
+        ntRoles.has(roleUp) ||
+        knownNtEmails.has(emailLow) ||
+        posUp.includes("NHÓM TRƯỞNG") ||
+        posUp.includes("BGH MN") ||
+        posUp.includes("BGHMN")
+      ) {
+        map.set(u.id, {
+          id: u.id,
+          fullName: u.fullName || t.teacherName || emailLow,
+          email: (t.email && t.email.includes("@")) ? t.email : (u.email || ""),
+          role: u.role || "",
+          campusIds: t.campusId ? [t.campusId] : [],
+        });
+      }
+    }
+
+    if (map.size === 0) {
+      for (const u of (giaoVuCSUsers || [])) {
+        if (!u?.id) continue;
+        map.set(u.id, {
+          id: u.id,
+          fullName: u.fullName || u.email || u.id,
+          email: u.email || "",
+          role: u.role || "",
+          campusIds: Array.isArray(u.campusIds) ? u.campusIds : [],
+        });
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) => a.fullName.localeCompare(b.fullName, "vi"));
+  }, [nhomTruongUsers, teachers, giaoVuCSUsers, HANDOVER_EMAIL_MAP]);
+
   const [isHandoverModalOpen, setIsHandoverModalOpen] = useState(false);
   const [handoverPeriodId, setHandoverPeriodId] = useState("");
-  const [handoverMonthFilter, setHandoverMonthFilter] = useState<string>(() => getCurrentMonthYearKey());
+  const [handoverMonthFilter, setHandoverMonthFilter] = useState<string>("all");
   const [handoverBatchId, setHandoverBatchId] = useState("");
   const [handoverCampusCode, setHandoverCampusCode] = useState<"CS1" | "CS2" | "CS3" | "CS4" | "CS5">("CS3");
   const [handoverAssignedUserId, setHandoverAssignedUserId] = useState("");
   const [handoverSelectedEmails, setHandoverSelectedEmails] = useState<string[]>([]);
   const [handoverCustomEmail, setHandoverCustomEmail] = useState("");
+  const [handoverCcEmails, setHandoverCcEmails] = useState<string[]>([]);
+  const [handoverCustomCcEmail, setHandoverCustomCcEmail] = useState("");
   const [handoverSubject, setHandoverSubject] = useState("");
   const [handoverNote, setHandoverNote] = useState("");
   const [handoverOnlySelected, setHandoverOnlySelected] = useState(false);
   const [handoverChildrenList, setHandoverChildrenList] = useState<PreschoolChild[]>([]);
   const [handoverChildrenLoading, setHandoverChildrenLoading] = useState(false);
   const [isSubmittingHandover, setIsSubmittingHandover] = useState(false);
+  const [isHandoverPreviewOpen, setIsHandoverPreviewOpen] = useState(false);
+  const [handoverPreviewLoading, setHandoverPreviewLoading] = useState(false);
+  const [handoverPreviewData, setHandoverPreviewData] = useState<{
+    subject: string;
+    recipientEmails: string[];
+    ccEmails: string[];
+    studentCount: number;
+    html: string;
+  } | null>(null);
   const [handoverResult, setHandoverResult] = useState<{
     sent: boolean;
     sentCount: number;
     recipientEmails: string[];
+    ccEmails?: string[];
     studentCount: number;
     assignUrl: string;
     html?: string;
@@ -1424,36 +1545,46 @@ export function PreschoolInputAssessmentsClient({
     const csCode = detectPreschoolCampusCode(bObj, pObj, sampleChild);
     setHandoverCampusCode(csCode);
 
-    let defaultAssignee = bObj?.assignedUserId || pObj?.assignedUserId || "";
-    if (!defaultAssignee && Array.isArray(giaoVuCSUsers) && giaoVuCSUsers.length > 0) {
+    const campusNtEmails = HANDOVER_EMAIL_MAP.nhomTruong[csCode] || [];
+    const campusNtLower = new Set(campusNtEmails.map(e => e.toLowerCase()));
+    const campusGvEmails = HANDOVER_EMAIL_MAP.giaovu[csCode] || [];
+
+    let defaultAssignee = "";
+    const existingAssignedId = bObj?.assignedUserId || pObj?.assignedUserId || "";
+    if (existingAssignedId && handoverAssigneeOptions.some(u => u.id === existingAssignedId)) {
+      defaultAssignee = existingAssignedId;
+    }
+    if (!defaultAssignee && handoverAssigneeOptions.length > 0) {
       const targetCampusObj = campuses.find(c => c.campusCode === csCode);
-      const matchedUser = (giaoVuCSUsers as any[]).find(u =>
-        (targetCampusObj && Array.isArray(u.campusIds) && u.campusIds.includes(targetCampusObj.id)) ||
-        (u.email || "").toLowerCase().includes(csCode.toLowerCase()) ||
-        (u.fullName || "").toUpperCase().includes(csCode)
-      );
+      const matchedUser =
+        handoverAssigneeOptions.find(u => u.email && campusNtLower.has(u.email.toLowerCase())) ||
+        handoverAssigneeOptions.find(u =>
+          (targetCampusObj && Array.isArray(u.campusIds) && u.campusIds.includes(targetCampusObj.id)) ||
+          (u.email || "").toLowerCase().includes(csCode.toLowerCase()) ||
+          (u.fullName || "").toUpperCase().includes(csCode)
+        );
       defaultAssignee = matchedUser?.id || "";
     }
     setHandoverAssignedUserId(defaultAssignee);
 
-    const emailSet = new Set<string>();
-    const gvEmail = (EMAIL_MAP.giaovu as any)[csCode];
-    if (gvEmail) emailSet.add(gvEmail);
+    const emailSet = new Set<string>(campusNtEmails);
     if (defaultAssignee) {
-      const uObj = (giaoVuCSUsers as any[]).find(u => u.id === defaultAssignee);
+      const uObj = handoverAssigneeOptions.find(u => u.id === defaultAssignee);
       if (uObj?.email && uObj.email.includes("@")) {
         emailSet.add(uObj.email);
       }
     }
     setHandoverSelectedEmails(Array.from(emailSet));
+    setHandoverCcEmails(Array.from(new Set(campusGvEmails)));
 
     const label = bObj?.name || pObj?.name || "Đợt khảo sát Mầm non";
     setHandoverSubject(`[SSM Sky-Line] Bàn giao Danh sách Trẻ Mầm non Khảo sát - ${label} (${csCode})`);
-  }, [rawPeriods, periods, detectPreschoolCampusCode, giaoVuCSUsers, campuses, EMAIL_MAP]);
+  }, [rawPeriods, periods, detectPreschoolCampusCode, handoverAssigneeOptions, campuses, HANDOVER_EMAIL_MAP]);
 
   const openPreschoolHandoverModal = useCallback((customPeriodId?: string, customBatchId?: string) => {
     setHandoverResult(null);
     setHandoverCustomEmail("");
+    setHandoverCustomCcEmail("");
     setHandoverNote("");
 
     let targetPId = customPeriodId || (cPeriodId && cPeriodId !== "all" ? cPeriodId : "");
@@ -1526,6 +1657,69 @@ export function PreschoolInputAssessmentsClient({
     return handoverChildrenList;
   }, [handoverOnlySelected, cSelected, handoverChildrenList, children]);
 
+  const previewPreschoolHandoverEmail = async () => {
+    if (!handoverPeriodId && !handoverBatchId) {
+      return notify("Vui lòng chọn Kỳ khảo sát / Đợt khảo sát cần xem trước", "err");
+    }
+    const extraEmails = handoverCustomEmail
+      .split(/[,;\s]+/)
+      .map(e => e.trim())
+      .filter(e => e.includes("@"));
+    const allRecipients = Array.from(new Set([...handoverSelectedEmails, ...extraEmails]));
+    const recipientLower = new Set(allRecipients.map(e => e.toLowerCase()));
+
+    const extraCcEmails = handoverCustomCcEmail
+      .split(/[,;\s]+/)
+      .map(e => e.trim())
+      .filter(e => e.includes("@"));
+    const allCcRecipients = Array.from(new Set([...handoverCcEmails, ...extraCcEmails])).filter(
+      e => !recipientLower.has(e.toLowerCase())
+    );
+
+    setHandoverPreviewLoading(true);
+    setHandoverPreviewData(null);
+    setIsHandoverPreviewOpen(true);
+    try {
+      const res = await fetch("/api/preschool-input-assessments", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "PREVIEW_HANDOVER_EMAIL",
+          id: handoverBatchId || undefined,
+          data: {
+            previewOnly: true,
+            batchId: handoverBatchId || undefined,
+            periodId: handoverPeriodId || undefined,
+            assignedUserId: handoverAssignedUserId || undefined,
+            recipientEmails: allRecipients,
+            ccEmails: allCcRecipients,
+            customSubject: handoverSubject.trim() || undefined,
+            note: handoverNote.trim() || undefined,
+            studentIds: handoverOnlySelected && cSelected.length > 0 ? cSelected : undefined,
+          }
+        })
+      });
+      const d = await res.json();
+      if (res.ok && d.success && d.html) {
+        setHandoverPreviewData({
+          subject: d.subject || handoverSubject || "Bàn giao Danh sách Trẻ Khảo sát Mầm non",
+          recipientEmails: Array.isArray(d.recipientEmails) ? d.recipientEmails : allRecipients,
+          ccEmails: Array.isArray(d.ccEmails) ? d.ccEmails : allCcRecipients,
+          studentCount: typeof d.studentCount === "number" ? d.studentCount : effectiveHandoverChildren.length,
+          html: d.html,
+        });
+      } else {
+        setIsHandoverPreviewOpen(false);
+        notify(d.error || "Không thể tạo bản xem trước Email", "err");
+      }
+    } catch {
+      setIsHandoverPreviewOpen(false);
+      notify("Lỗi kết nối máy chủ khi xem trước Email", "err");
+    } finally {
+      setHandoverPreviewLoading(false);
+    }
+  };
+
   const submitPreschoolHandover = async () => {
     if (!handoverPeriodId && !handoverBatchId) {
       return notify("Vui lòng chọn Kỳ khảo sát / Đợt khảo sát cần bàn giao", "err");
@@ -1535,8 +1729,18 @@ export function PreschoolInputAssessmentsClient({
       .map(e => e.trim())
       .filter(e => e.includes("@"));
     const allRecipients = Array.from(new Set([...handoverSelectedEmails, ...extraEmails]));
+    const recipientLower = new Set(allRecipients.map(e => e.toLowerCase()));
+
+    const extraCcEmails = handoverCustomCcEmail
+      .split(/[,;\s]+/)
+      .map(e => e.trim())
+      .filter(e => e.includes("@"));
+    const allCcRecipients = Array.from(new Set([...handoverCcEmails, ...extraCcEmails])).filter(
+      e => !recipientLower.has(e.toLowerCase())
+    );
+
     if (allRecipients.length === 0 && !handoverAssignedUserId) {
-      return notify("Vui lòng chọn ít nhất 1 địa chỉ Email Giáo vụ hoặc tài khoản Giáo vụ phụ trách", "err");
+      return notify("Vui lòng chọn ít nhất 1 địa chỉ Email Nhóm trưởng cơ sở hoặc tài khoản Nhóm trưởng cơ sở phụ trách", "err");
     }
 
     setIsSubmittingHandover(true);
@@ -1546,13 +1750,14 @@ export function PreschoolInputAssessmentsClient({
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "HANDOVER_TO_GIAO_VU",
+          action: "HANDOVER_TO_NHOM_TRUONG",
           id: handoverBatchId || undefined,
           data: {
             batchId: handoverBatchId || undefined,
             periodId: handoverPeriodId || undefined,
             assignedUserId: handoverAssignedUserId || undefined,
             recipientEmails: allRecipients,
+            ccEmails: allCcRecipients,
             customSubject: handoverSubject.trim() || undefined,
             note: handoverNote.trim() || undefined,
             studentIds: handoverOnlySelected && cSelected.length > 0 ? cSelected : undefined,
@@ -1563,12 +1768,15 @@ export function PreschoolInputAssessmentsClient({
       if (res.ok && d.success) {
         setHandoverResult(d);
         if (d.sent) {
-          notify(`Đã bàn giao danh sách ${d.studentCount || effectiveHandoverChildren.length} bé và gửi Email tới Giáo vụ thành công!`);
+          const ccSuffix = Array.isArray(d.ccEmails) && d.ccEmails.length > 0
+            ? ` (CC Giáo vụ cơ sở: ${d.ccEmails.length} email)`
+            : "";
+          notify(`Đã bàn giao danh sách ${d.studentCount || effectiveHandoverChildren.length} bé tới Nhóm trưởng cơ sở${ccSuffix}!`);
         } else {
-          notify(`Đã cập nhật bàn giao & thông báo hệ thống cho Giáo vụ (${d.error || "Đã lưu thành công"})`);
+          notify(`Đã cập nhật bàn giao & thông báo hệ thống cho Nhóm trưởng cơ sở (${d.error || "Đã lưu thành công"})`);
         }
       } else {
-        notify(d.error || "Lỗi khi bàn giao danh sách tới Giáo vụ", "err");
+        notify(d.error || "Lỗi khi bàn giao danh sách tới Nhóm trưởng cơ sở", "err");
       }
     } catch (e) {
       notify("Lỗi kết nối máy chủ", "err");
@@ -3347,7 +3555,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                   {expandedId === p.id && (
                     <div className="border-t border-slate-300 p-5 bg-[#00A19A]/5/30">
                       {!p.batches || p.batches.length === 0 ? (
-                        <div className="text-center py-8 text-slate-400 font-bold text-xs uppercase tracking-wider bg-white rounded-none border-2 border-dashed border-slate-300">Chưa có Đợt nào</div>
+                        <div className="text-center py-8 text-slate-400 font-bold text-xs bg-white rounded-none border-2 border-dashed border-slate-300">Chưa có Đợt nào</div>
                       ) : (
                         <div className="overflow-x-auto bg-white border border-slate-300 rounded-none shadow-none">
                           <table className="w-full text-left border-collapse">
@@ -3417,7 +3625,9 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                           </div>
                                           <span className="text-xs font-bold text-slate-600">
                                             {(() => {
-                                              const assignee = giaoVuCSUsers.find((u: any) => u.id === b.assignedUserId);
+                                              const assignee =
+                                                handoverAssigneeOptions.find((u: any) => u.id === b.assignedUserId) ||
+                                                giaoVuCSUsers.find((u: any) => u.id === b.assignedUserId);
                                               return assignee ? assignee.fullName : "-- Chưa gán --";
                                             })()}
                                           </span>
@@ -3429,10 +3639,10 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                             openPreschoolHandoverModal(p.id, b.id);
                                           }}
                                           className="px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200 transition-all ml-2 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
-                                          title="Bàn giao & Gửi thông tin danh sách trẻ theo đợt khảo sát tới Giáo vụ để Phân công Khảo sát"
+                                          title="Bàn giao & Gửi thông tin danh sách trẻ theo đợt khảo sát tới Nhóm trưởng cơ sở (CC Giáo vụ cơ sở) để Phân công Khảo sát"
                                         >
                                           <Mail className="w-3.5 h-3.5" />
-                                          <span>Bàn giao GVụ</span>
+                                          <span>Bàn giao NTCS</span>
                                         </button>
                                       </div>
                                     </td>
@@ -3457,7 +3667,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
       {tab === "assignments" && (
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-500">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-black text-slate-600 uppercase tracking-widest flex items-center gap-2">
+            <h2 className="text-sm font-black text-slate-600 flex items-center gap-2">
               <UserCheck className="w-4 h-4 text-[#00A19A]" /> Phân công Giáo viên Khảo sát
             </h2>
             <div className="flex gap-2">
@@ -3470,7 +3680,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               <button 
                 onClick={sendAllNotifications} 
                 disabled={aNotifyingAll || assignments.length === 0}
-                className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white text-[13px] font-black rounded-none hover:from-fuchsia-600 hover:to-pink-600 transition-all shadow-none shadow-pink-100 disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-teal-500 to-pink-500 text-white text-[13px] font-black rounded-none hover:from-teal-600 hover:to-pink-600 transition-all shadow-none shadow-pink-100 disabled:opacity-50"
               >
                 {aNotifyingAll ? (
                   <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
@@ -3486,7 +3696,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             {/* Filter & Assignment Selector Panel */}
             <div className="lg:col-span-5 space-y-4">
               <div className="bg-white rounded-3xl border border-slate-300 shadow-none p-5 space-y-4">
-                <h3 className="text-[12px] font-black text-slate-800 uppercase tracking-widest flex items-center gap-1.5 pb-2 border-b border-slate-300">
+                <h3 className="text-[12px] font-black text-slate-800 flex items-center gap-1.5 pb-2 border-b border-slate-300">
                   <Settings className="w-4 h-4 text-teal-400" /> Cấu hình Phân công
                 </h3>
 
@@ -3549,12 +3759,12 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                       <div className="bg-gradient-to-br from-[#00A19A]/5 via-white to-teal-50/10 border-l-4 border-l-[#00A19A] border-y border-r border-slate-300 rounded-none p-4 space-y-3.5 shadow-none animate-in fade-in slide-in-from-top-2 duration-300">
                         <div className="flex items-center gap-2 border-b border-[#00A19A]/10 pb-2">
                           <Calendar className="w-4 h-4 text-[#00A19A]" />
-                          <span className="text-[11px] font-black text-slate-800 uppercase tracking-widest">
+                          <span className="text-[11px] font-black text-slate-800">
                             Quy tắc Ánh xạ Nhóm tuổi ({stageTitle})
                           </span>
                         </div>
                         <div className="space-y-2">
-                          <div className="grid grid-cols-12 gap-2 text-[9px] font-black text-slate-400 uppercase tracking-wider px-2">
+                          <div className="grid grid-cols-12 gap-2 text-[11px] font-black text-slate-400 px-2">
                             <span className="col-span-5">Form Khảo sát</span>
                             <span className="col-span-1 text-center"></span>
                             <span className="col-span-6">Khối Áp dụng</span>
@@ -3615,7 +3825,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               {/* Teacher List Multi-selector */}
               <div className="bg-white rounded-3xl border border-slate-300 shadow-none p-5 space-y-4">
                 <div className="flex items-center justify-between pb-2 border-b border-slate-300">
-                  <h3 className="text-[12px] font-black text-slate-800 uppercase tracking-widest flex items-center gap-1.5">
+                  <h3 className="text-[12px] font-black text-slate-800 flex items-center gap-1.5">
                     <Users className="w-4 h-4 text-teal-400" /> Danh sách Giáo viên
                   </h3>
                   <span className="text-[10px] bg-[#00A19A]/5 text-[#00A19A] px-2 py-0.5 rounded-none font-black">
@@ -3625,7 +3835,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
 
                 {/* Department Selection */}
                 <div className="space-y-1.5">
-                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">Lọc theo Tổ Chuyên môn</label>
+                  <label className="block text-[10px] font-black text-slate-400">Lọc theo Tổ Chuyên môn</label>
                   <select
                     value={aDeptId}
                     onChange={e => setADeptId(e.target.value)}
@@ -3694,12 +3904,12 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                               <div className="text-sm font-bold text-slate-800 flex items-center gap-2">
                                 <span>{t.teacherName}</span>
                                 {t.departmentRel?.name && (
-                                  <span className="text-[9px] font-black uppercase bg-[#00A19A]/5 text-[#00A19A] border border-slate-300 px-1.5 py-0.5 rounded-none tracking-wider">
+                                  <span className="text-[11px] font-black bg-[#00A19A]/5 text-[#00A19A] border border-slate-300 px-1.5 py-0.5 rounded-none">
                                     {t.departmentRel.name}
                                   </span>
                                 )}
                               </div>
-                              <div className="text-[10px] text-slate-400 font-semibold uppercase">{t.teacherCode} • {t.email || t.user.email}</div>
+                              <div className="text-[11px] text-slate-400 font-semibold">{t.teacherCode} • {t.email || t.user.email}</div>
                             </div>
                           </div>
                           {isChecked && <CheckCircle className="w-4.5 h-4.5 text-[#00A19A] animate-in zoom-in-50 duration-200" />}
@@ -3726,7 +3936,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             {/* Currently Assigned Teachers List Panel */}
             <div className="lg:col-span-7">
               <div className="bg-white rounded-3xl border border-slate-300 shadow-none p-5 space-y-4 h-full min-h-[500px]">
-                <h3 className="text-[12px] font-black text-slate-800 uppercase tracking-widest flex items-center gap-1.5 pb-2 border-b border-slate-300">
+                <h3 className="text-[12px] font-black text-slate-800 flex items-center gap-1.5 pb-2 border-b border-slate-300">
                   <UserCheck className="w-4 h-4 text-teal-400" /> Giáo viên đang được phân công ({assignments.length})
                 </h3>
 
@@ -3757,18 +3967,18 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                               <div className="text-sm font-black text-slate-800 flex items-center gap-2">
                                 <span>{tName}</span>
                                 {t?.departmentRel?.name && (
-                                  <span className="text-[9px] font-black uppercase text-emerald-600 tracking-wider text-xs font-semibold">
+                                  <span className="text-[11px] font-black text-emerald-600 text-xs font-semibold">
                                     {t.departmentRel.name}
                                   </span>
                                 )}
                               </div>
                               <div className="text-[11px] text-slate-400 font-semibold">{tCode} • {tEmail}</div>
                               <div className="flex gap-1.5 mt-1 items-center">
-                                <span className="text-[9px] font-black uppercase bg-[#00A19A]/5 text-[#00A19A] border border-slate-300 px-2 py-0.5 rounded-none tracking-wider">
+                                <span className="text-[11px] font-black bg-[#00A19A]/5 text-[#00A19A] border border-slate-300 px-2 py-0.5 rounded-none">
                                   {assign.grade}
                                 </span>
                                 {assign.batch && (
-                                  <span className="text-[9px] font-black uppercase text-fuchsia-600 tracking-wider max-w-[150px] truncate text-xs font-semibold">
+                                  <span className="text-[11px] font-black text-teal-600 max-w-[150px] truncate text-xs font-semibold">
                                     {assign.batch.name.split(" | ")[0]}
                                   </span>
                                 )}
@@ -3782,10 +3992,10 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                               onClick={() => sendTeacherNotification(assign.id, tName)}
                               disabled={isNotifying}
                               title="Gửi email thông báo"
-                              className="w-9 h-9 flex items-center justify-center text-slate-500 hover:text-fuchsia-600 hover:bg-fuchsia-50 hover:border-fuchsia-200 transition-all shadow-none text-xs font-semibold"
+                              className="w-9 h-9 flex items-center justify-center text-slate-500 hover:text-teal-600 hover:bg-teal-50 hover:border-teal-200 transition-all shadow-none text-xs font-semibold"
                             >
                               {isNotifying ? (
-                                <div className="w-4 h-4 border-2 border-fuchsia-500 border-t-transparent rounded-full animate-spin"></div>
+                                <div className="w-4 h-4 border-2 border-teal-500 border-t-transparent rounded-full animate-spin"></div>
                               ) : (
                                 <Sparkles className="w-4 h-4" />
                               )}
@@ -3820,7 +4030,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
       {tab === "categories" && (
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-500">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-black text-slate-600 uppercase tracking-widest flex items-center gap-2"><Settings className="w-4 h-4 text-teal-400" /> Danh mục cấu hình</h2>
+            <h2 className="text-sm font-black text-slate-600 flex items-center gap-2"><Settings className="w-4 h-4 text-teal-400"/> Danh mục cấu hình</h2>
             <div className="flex items-center gap-2">
               {cfgSelected.length > 0 && (
                 <button onClick={() => setConfirm({ msg: `Xóa ${cfgSelected.length} mục đã chọn?`, fn: doBulkDeleteCfg })} className="flex items-center gap-2 text-white text-[13px] font-black hover:bg-rose-700 transition-all shadow-none shadow-rose-100 animate-in fade-in duration-200 text-xs font-semibold"><Trash2 className="w-4 h-4" /> Xóa mục đã chọn (${cfgSelected.length})</button>
@@ -3848,7 +4058,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                             <input type="checkbox" className="w-4 h-4 rounded accent-[#00A19A]" checked={cfgSelected.includes(c.id)} onChange={e => setCfgSelected(e.target.checked ? [...cfgSelected, c.id] : cfgSelected.filter(id => id !== c.id))} />
                           </td>
                           <td className="p-2 text-slate-400 text-sm border border-slate-200">{i+1}</td>
-                          <td className="px-4 py-3 border-b border-slate-100"><span className="text-[10px] font-black text-[#00A19A] bg-[#00A19A]/5 px-2 py-0.5 rounded-none border border-[#00A19A]/20 uppercase">{c.categoryType}</span></td>
+                          <td className="px-4 py-3 border-b border-slate-100"><span className="text-[11px] font-black text-[#00A19A] bg-[#00A19A]/5 px-2 py-0.5 rounded-none border border-[#00A19A]/20">{c.categoryType}</span></td>
                           <td className="p-2 font-mono text-xs font-bold text-[#00A19A] border border-slate-200">{c.code}</td>
                           <td className="p-2 font-semibold text-slate-700 text-sm border border-slate-200">{c.name}</td>
                           <td className="p-2 text-right border border-slate-200"><div className="flex justify-end gap-1"><button onClick={() => openEditCfg(c)} className="p-2 text-slate-300 hover:text-[#00A19A] hover:bg-[#00A19A]/5 rounded-none"><Edit2 className="w-4 h-4" /></button><button onClick={() => setConfirm({ msg: `Xóa "${c.name}"?`, fn: () => doDeleteCfg(c.id) })} className="p-2 text-slate-300 hover:text-rose-500 hover:bg-rose-50 text-xs font-semibold"><Trash2 className="w-4 h-4" /></button></div></td>
@@ -3863,25 +4073,25 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
         </div>
       )}
 
-      {/* Tab 3: Bàn giao danh sách tới Giáo vụ */}
+      {/* Tab 3: Bàn giao danh sách tới Nhóm trưởng cơ sở (CC Giáo vụ cơ sở) */}
       {tab === "handover" && (
         <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-500">
-          <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="bg-white border border-[#E2E8F0] border-l-4 border-l-[#003B3A] rounded-2xl p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#005854] to-[#00736E] text-white flex items-center justify-center shrink-0 shadow-sm">
+              <div className="w-11 h-11 rounded-2xl bg-[#003B3A] text-white flex items-center justify-center shrink-0 shadow-xs">
                 <Mail className="w-5 h-5" />
               </div>
               <div>
                 <div className="flex items-center gap-2.5 flex-wrap">
-                  <h2 className="text-base sm:text-lg font-bold text-slate-800 tracking-tight">
-                    Bàn giao Danh sách Trẻ Mầm non theo Đợt Khảo sát tới Giáo vụ
+                  <h2 className="text-base sm:text-lg font-bold text-[#003B3A] tracking-tight">
+                    Bàn giao Danh sách Trẻ Mầm non theo Đợt Khảo sát tới Nhóm trưởng cơ sở
                   </h2>
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-teal-50 text-[#005854] text-xs font-bold border border-teal-200">
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#F0FDFA] text-[#003B3A] text-xs font-semibold border border-[#99F6E4] tabular-nums">
                     {effectiveHandoverChildren.length} bé trong đợt
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 mt-1">
-                  Gửi thông tin danh sách trẻ theo đợt khảo sát đến Giáo vụ Mầm non qua Thông báo hệ thống &amp; Email để thực hiện Phân công Giáo viên khảo sát.
+                <p className="text-xs text-slate-600 mt-1">
+                  Gửi thông tin danh sách trẻ theo đợt khảo sát đến Nhóm trưởng cơ sở (đồng kính gửi CC Giáo vụ cơ sở) qua Thông báo hệ thống &amp; Email để thực hiện Phân công Giáo viên khảo sát.
                 </p>
               </div>
             </div>
@@ -3889,16 +4099,29 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <a
                 href={`/admin/phan-cong-khao-sat?tab=preschool&periodId=${handoverPeriodId || ""}&batchId=${handoverBatchId || ""}`}
-                className="h-10 px-4 rounded-xl bg-teal-50 hover:bg-teal-100 text-[#005854] border border-teal-200 text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer"
+                className="h-10 px-4 rounded-xl bg-[#F0FDFA] hover:bg-teal-100/70 text-[#003B3A] border border-[#99F6E4] text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer"
               >
-                <UserCheck className="w-4 h-4" />
+                <UserCheck className="w-4 h-4 text-[#008B85]" />
                 <span>Mở trang Phân công Khảo sát Mầm non</span>
               </a>
               <button
                 type="button"
+                onClick={previewPreschoolHandoverEmail}
+                disabled={handoverPreviewLoading || isSubmittingHandover}
+                className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 text-[#003B3A] border border-[#CBD5E1] text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+              >
+                {handoverPreviewLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#008B85]" />
+                ) : (
+                  <Eye className="w-4 h-4 text-[#008B85]" />
+                )}
+                <span>Xem trước Email</span>
+              </button>
+              <button
+                type="button"
                 onClick={submitPreschoolHandover}
                 disabled={isSubmittingHandover}
-                className="h-10 px-5 rounded-xl bg-[#00736E] hover:bg-[#005854] text-white text-xs font-bold shadow-sm inline-flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                className="h-10 px-5 rounded-xl bg-[#003B3A] hover:bg-[#005854] text-white text-xs font-semibold shadow-xs inline-flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50 tabular-nums"
               >
                 {isSubmittingHandover ? (
                   <>
@@ -3908,7 +4131,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 ) : (
                   <>
                     <Mail className="w-4 h-4" />
-                    <span>Xác nhận Bàn giao &amp; Gửi tới Giáo vụ ({effectiveHandoverChildren.length} bé)</span>
+                    <span>Xác nhận Bàn giao &amp; Gửi tới Nhóm trưởng cơ sở ({effectiveHandoverChildren.length} bé)</span>
                   </>
                 )}
               </button>
@@ -3916,22 +4139,22 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
           </div>
 
           {handoverResult && (
-            <div className={`rounded-2xl p-4 border text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${handoverResult.sent ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900"}`}>
+            <div className={`rounded-2xl p-4 border text-xs font-semibold flex flex-wrap items-center justify-between gap-2 ${handoverResult.sent ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900"}`}>
               <span>
                 {handoverResult.sent
-                  ? `Đã bàn giao và gửi Email thành công tới ${handoverResult.sentCount} địa chỉ (${(handoverResult.recipientEmails || []).join(", ")})!`
-                  : `Đã lưu bàn giao & thông báo hệ thống cho Giáo vụ! (${handoverResult.error || "Hoàn tất"})`}
+                  ? `Đã bàn giao và gửi Email thành công tới Nhóm trưởng cơ sở (${(handoverResult.recipientEmails || []).join(", ")})${Array.isArray(handoverResult.ccEmails) && handoverResult.ccEmails.length > 0 ? ` • CC Giáo vụ cơ sở: ${handoverResult.ccEmails.join(", ")}` : ""}!`
+                  : `Đã lưu bàn giao & thông báo hệ thống cho Nhóm trưởng cơ sở! (${handoverResult.error || "Hoàn tất"})`}
               </span>
               <a
                 href={handoverResult.assignUrl || `/admin/phan-cong-khao-sat?tab=preschool&periodId=${handoverPeriodId}&batchId=${handoverBatchId}`}
-                className="px-3.5 py-1.5 rounded-xl bg-[#00736E] text-white text-xs font-bold"
+                className="px-3.5 py-1.5 rounded-xl bg-[#003B3A] hover:bg-[#005854] text-white text-xs font-semibold transition-colors"
               >
                 Đến Phân công Khảo sát →
               </a>
             </div>
           )}
 
-          <div className="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-4 shadow-2xs">
+          <div className="bg-white border border-[#E2E8F0] rounded-2xl p-5 space-y-4 shadow-xs">
             {(() => {
               const periodBatches = rawPeriods.find(p => p.id === handoverPeriodId)?.batches || [];
               const monthKeys = sortMonthYearKeysDesc(
@@ -4034,21 +4257,21 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Tài khoản Giáo vụ phụ trách</label>
+                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">Tài khoản Nhóm trưởng cơ sở phụ trách</label>
                     <select
                       value={handoverAssignedUserId}
                       onChange={(e) => {
                         const uid = e.target.value;
                         setHandoverAssignedUserId(uid);
-                        const uObj = (giaoVuCSUsers as any[]).find(u => u.id === uid);
+                        const uObj = handoverAssigneeOptions.find(u => u.id === uid);
                         if (uObj?.email && uObj.email.includes("@")) {
                           setHandoverSelectedEmails(prev => Array.from(new Set([...prev, uObj.email])));
                         }
                       }}
                       className="h-10 w-full px-3 bg-white border border-slate-300 rounded-xl text-xs font-semibold"
                     >
-                      <option value="">-- Chọn Giáo vụ phụ trách --</option>
-                      {(giaoVuCSUsers as any[]).map((u: any) => (
+                      <option value="">-- Chọn Nhóm trưởng cơ sở phụ trách --</option>
+                      {handoverAssigneeOptions.map((u) => (
                         <option key={u.id} value={u.id}>{u.fullName} {u.email ? `(${u.email})` : ""}</option>
                       ))}
                     </select>
@@ -4057,53 +4280,127 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               );
             })()}
 
-            <div className="border border-slate-200 rounded-xl p-3.5 space-y-2.5 bg-slate-50/50">
-              <div className="text-[11px] font-black text-[#005854] uppercase">Chọn Email Giáo vụ Cơ sở &amp; Người nhận</div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                {(["CS1", "CS2", "CS3", "CS4", "CS5"] as const).map(cs => {
-                  const em = (EMAIL_MAP.giaovu as any)[cs];
-                  if (!em) return null;
-                  const checked = handoverSelectedEmails.includes(em);
-                  return (
-                    <label key={`tab-mn-gv-${cs}`} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setHandoverSelectedEmails(prev => Array.from(new Set([...prev, em])));
-                          } else {
-                            setHandoverSelectedEmails(prev => prev.filter(x => x !== em));
-                          }
-                        }}
-                        className="rounded border-slate-300 text-[#00736E]"
-                      />
-                      <span className="font-bold text-[#005854]">Giáo vụ {cs}:</span>
-                      <span>{em}</span>
-                    </label>
-                  );
-                })}
+            <div className="border border-[#E2E8F0] rounded-xl p-4 space-y-3.5 bg-[#F8FAFC]">
+              {/* Nhóm 1: Email Nhóm trưởng cơ sở & Người nhận (To) */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="text-xs font-bold text-[#003B3A]">
+                    Chọn Email Nhóm trưởng cơ sở &amp; Người nhận (To)
+                  </div>
+                  <span className="text-[11px] font-semibold text-[#00736E] bg-[#F0FDFA] border border-[#99F6E4] px-2 py-0.5 rounded-full tabular-nums">
+                    {handoverSelectedEmails.length} email đã chọn
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {(["CS1", "CS2", "CS3", "CS4", "CS5"] as const).map(cs => {
+                    const emList = HANDOVER_EMAIL_MAP.nhomTruong[cs] || [];
+                    if (emList.length === 0) return null;
+                    const checked = emList.every(em => handoverSelectedEmails.includes(em));
+                    return (
+                      <label
+                        key={`tab-mn-nt-${cs}`}
+                        className={`flex items-start gap-2 p-2 rounded-lg border text-xs cursor-pointer transition-colors ${
+                          checked
+                            ? "bg-[#F0FDFA] border-[#99F6E4] text-slate-800"
+                            : "bg-white border-[#E2E8F0] text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setHandoverSelectedEmails(prev => Array.from(new Set([...prev, ...emList])));
+                            } else {
+                              setHandoverSelectedEmails(prev => prev.filter(x => !emList.includes(x)));
+                            }
+                          }}
+                          className="mt-0.5 rounded border-slate-300 text-[#00736E] focus:ring-[#00A19A]"
+                        />
+                        <div className="min-w-0 leading-snug">
+                          <div className="font-semibold text-[#003B3A]">Nhóm trưởng {cs}</div>
+                          <div className="text-[11px] text-slate-600 break-all">{emList.join(", ")}</div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+
+              {/* Nhóm 2: CC Giáo vụ cơ sở */}
+              <div className="pt-3 border-t border-[#E2E8F0] space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="text-xs font-bold text-[#003B3A]">
+                    CC Giáo vụ cơ sở (Đồng kính gửi)
+                  </div>
+                  <span className="text-[11px] font-semibold text-slate-700 bg-white border border-[#E2E8F0] px-2 py-0.5 rounded-full tabular-nums">
+                    {handoverCcEmails.length} email CC
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {(["CS1", "CS2", "CS3", "CS4", "CS5"] as const).map(cs => {
+                    const emList = HANDOVER_EMAIL_MAP.giaovu[cs] || [];
+                    if (emList.length === 0) return null;
+                    const checked = emList.every(em => handoverCcEmails.includes(em));
+                    return (
+                      <label
+                        key={`tab-mn-cc-gv-${cs}`}
+                        className={`flex items-start gap-2 p-2 rounded-lg border text-xs cursor-pointer transition-colors ${
+                          checked
+                            ? "bg-amber-50/70 border-amber-200 text-slate-800"
+                            : "bg-white border-[#E2E8F0] text-slate-700 hover:bg-slate-50"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setHandoverCcEmails(prev => Array.from(new Set([...prev, ...emList])));
+                            } else {
+                              setHandoverCcEmails(prev => prev.filter(x => !emList.includes(x)));
+                            }
+                          }}
+                          className="mt-0.5 rounded border-slate-300 text-[#00736E] focus:ring-[#00A19A]"
+                        />
+                        <div className="min-w-0 leading-snug">
+                          <div className="font-semibold text-slate-800">CC Giáo vụ {cs}</div>
+                          <div className="text-[11px] text-slate-600 break-all">{emList.join(", ")}</div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Email bổ sung & Ghi chú */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
                 <input
                   type="text"
                   value={handoverCustomEmail}
                   onChange={(e) => setHandoverCustomEmail(e.target.value)}
-                  placeholder="Email nhận bổ sung (cách nhau dấu phẩy)..."
+                  placeholder="Email nhận bổ sung (To, cách nhau dấu phẩy)..."
+                  className="h-9 px-3 bg-white border border-slate-300 rounded-lg text-xs"
+                />
+                <input
+                  type="text"
+                  value={handoverCustomCcEmail}
+                  onChange={(e) => setHandoverCustomCcEmail(e.target.value)}
+                  placeholder="Email CC bổ sung (cách nhau dấu phẩy)..."
                   className="h-9 px-3 bg-white border border-slate-300 rounded-lg text-xs"
                 />
                 <input
                   type="text"
                   value={handoverNote}
                   onChange={(e) => setHandoverNote(e.target.value)}
-                  placeholder="Ghi chú bàn giao gửi Giáo vụ (Tùy chọn)..."
+                  placeholder="Ghi chú bàn giao gửi Nhóm trưởng cơ sở (Tùy chọn)..."
                   className="h-9 px-3 bg-white border border-slate-300 rounded-lg text-xs"
                 />
               </div>
             </div>
 
-            <div className="border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-4 py-2.5 bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-between">
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+              <div className="px-4 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs font-semibold text-[#003B3A] flex items-center justify-between tabular-nums">
                 <span>Danh sách Trẻ bàn giao ({effectiveHandoverChildren.length} bé)</span>
               </div>
               {handoverChildrenLoading ? (
@@ -4113,19 +4410,19 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
-                    <thead className="bg-[#003B3A] border-b text-white border-[#003B3A]">
+                    <thead className="bg-[#003B3A] border-b border-[#003B3A]">
                       <tr className="text-[11px] font-semibold whitespace-nowrap">
-                        <th className="py-2.5 px-3 w-10 text-center font-semibold">#</th>
-                        <th className="py-2.5 px-3 font-semibold">Mã HS</th>
-                        <th className="py-2.5 px-3 font-semibold">Họ và tên Bé</th>
-                        <th className="py-2.5 px-3 text-center font-semibold">Ngày sinh</th>
-                        <th className="py-2.5 px-3 font-semibold">Nhóm tuổi / Lớp</th>
-                        <th className="py-2.5 px-3 font-semibold">Hệ KS</th>
+                        <th className="py-2.5 px-3 w-10 text-center font-semibold text-teal-100">#</th>
+                        <th className="py-2.5 px-3 font-semibold text-white">Mã HS</th>
+                        <th className="py-2.5 px-3 font-semibold text-white">Họ và tên Bé</th>
+                        <th className="py-2.5 px-3 text-center font-semibold text-teal-100">Ngày sinh</th>
+                        <th className="py-2.5 px-3 font-semibold text-teal-100">Nhóm tuổi / Lớp</th>
+                        <th className="py-2.5 px-3 font-semibold text-teal-100">Hệ KS</th>
                         <th className="py-2.5 px-3 text-center font-semibold text-[#5EEAD4]">Tháng</th>
-                        <th className="py-2.5 px-3 font-semibold">Cơ sở ĐK</th>
+                        <th className="py-2.5 px-3 font-semibold text-teal-100">Cơ sở ĐK</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E2E8F0] tabular-nums">
+                    <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
                       {effectiveHandoverChildren.map((c, idx) => {
                         const bObj = c.batch || (periods.flatMap(p => p.batches || [])).find((b: any) => b.id === (c.batchId || handoverBatchId));
                         const rawD = String(bObj?.endDate || bObj?.startDate || c.createdAt || "").slice(0, 10);
@@ -4133,19 +4430,19 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                         const nowM = new Date();
                         const curM = `${String(nowM.getMonth() + 1).padStart(2, "0")}/${nowM.getFullYear()}`;
                         return (
-                        <tr key={c.id}>
-                          <td className="py-2 px-3 text-center text-slate-500">{idx + 1}</td>
-                          <td className="py-2 px-3 font-mono font-bold text-[#005854]">{c.studentCode || "—"}</td>
-                          <td className="py-2 px-3 font-bold text-slate-800">{c.fullName}</td>
-                          <td className="py-2 px-3 text-center text-slate-600">{c.dateOfBirth ? new Date(c.dateOfBirth).toLocaleDateString("vi-VN") : "—"}</td>
-                          <td className="py-2 px-3 font-semibold text-teal-800">{c.grade || "—"}</td>
-                          <td className="py-2 px-3 text-teal-800 font-semibold">{c.surveyFormType || "—"}</td>
-                          <td className="py-2 px-3 text-center whitespace-nowrap">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold border ${mk && mk === curM ? "bg-[#F0FDFA] text-[#003B3A] border-[#99F6E4]" : "bg-slate-50 text-slate-600 border-slate-200"}`}>
+                        <tr key={c.id} className="transition-colors align-middle hover:bg-[#F8FAFC]">
+                          <td className="py-3 px-3 text-center text-slate-500 align-middle">{idx + 1}</td>
+                          <td className="py-3 px-3 font-mono font-semibold text-[#003B3A] align-middle">{c.studentCode || "—"}</td>
+                          <td className="py-3 px-3 font-semibold text-slate-800 align-middle">{c.fullName}</td>
+                          <td className="py-3 px-3 text-center text-slate-600 align-middle">{c.dateOfBirth ? new Date(c.dateOfBirth).toLocaleDateString("vi-VN") : "—"}</td>
+                          <td className="py-3 px-3 font-semibold text-[#00736E] align-middle">{c.grade || "—"}</td>
+                          <td className="py-3 px-3 text-[#00736E] font-semibold align-middle">{c.surveyFormType || "—"}</td>
+                          <td className="py-3 px-3 text-center whitespace-nowrap align-middle">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${mk && mk === curM ? "bg-[#F0FDFA] text-[#003B3A] border-[#99F6E4]" : "bg-slate-50 text-slate-600 border-slate-200"}`}>
                               {mk || "—"}
                             </span>
                           </td>
-                          <td className="py-2 px-3 text-slate-600">{resolveCampusDisplay(c.admissionCampus, handoverCampusCode)}</td>
+                          <td className="py-3 px-3 text-slate-600 align-middle">{resolveCampusDisplay(c.admissionCampus, handoverCampusCode)}</td>
                         </tr>
                         );
                       })}
@@ -4170,7 +4467,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                   </div>
                   <div>
                     <div className="flex items-center gap-2 mb-0.5">
-                      <span className="text-[10px] font-black uppercase tracking-wider text-[#00736E] bg-teal-100/70 border border-teal-200/80 px-2 py-0.5 rounded-md">
+                      <span className="text-[11px] font-black text-[#00736E] bg-teal-100/70 border border-teal-200/80 px-2 py-0.5 rounded-md">
                         Thông báo khảo sát
                       </span>
                     </div>
@@ -4270,7 +4567,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs p-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
               <div className="lg:col-span-3">
-                <label className="block text-[11px] font-medium text-slate-600 uppercase tracking-wider mb-1.5">Kỳ khảo sát *</label>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1.5">Kỳ khảo sát *</label>
                 <select
                   value={cPeriodId}
                   onChange={e => { setCPeriodId(e.target.value); setCBatchId(""); }}
@@ -4337,7 +4634,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               </div>
 
               <div className="lg:col-span-2">
-                <label className="block text-[11px] font-medium text-slate-600 uppercase tracking-wider mb-1.5">Cơ sở ĐK</label>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1.5">Cơ sở ĐK</label>
                 <select
                   value={cCampusFilter}
                   onChange={e => setCCampusFilter(e.target.value)}
@@ -4349,7 +4646,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               </div>
 
               <div className="lg:col-span-2">
-                <label className="block text-[11px] font-medium text-slate-600 uppercase tracking-wider mb-1.5">Tìm kiếm</label>
+                <label className="block text-[11px] font-medium text-slate-600 mb-1.5">Tìm kiếm</label>
                 <div className="relative">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
@@ -4517,29 +4814,38 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                           />
                         </td>
                         <td className="px-4 py-3 text-center">
-                          <div className="flex items-center justify-center gap-1">
+                          <div className="flex items-center justify-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => setWorkflowDossierId(child.id)}
-                              className="px-2.5 py-1 rounded-lg bg-[#003B3A] hover:bg-[#005854] text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                              className="px-2.5 py-1.5 rounded-lg bg-[#003B3A] hover:bg-[#005854] text-white text-[11px] font-semibold transition-colors cursor-pointer"
                               title="Mở điều phối hồ sơ B1–B13 (Y tế, Phiếu BM, Tâm lý, Phê duyệt)"
                             >
                               Xử lý hồ sơ
                             </button>
-                            <button
-                              onClick={() => openEditChild(child)}
-                              className="p-1.5 text-slate-400 hover:text-[#00A19A] hover:bg-teal-50 rounded-lg transition-all cursor-pointer"
-                              title="Chỉnh sửa thông tin"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              onClick={() => setConfirm({ msg: `Xóa bé "${child.fullName}"?`, fn: () => doDeleteChild(child.id) })}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer"
-                              title="Xóa bé"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <RowActionMenu
+                              ariaLabel={`Thao tác khác cho trẻ ${child.fullName}`}
+                              items={[
+                                {
+                                  id: "edit",
+                                  label: "Chỉnh sửa thông tin",
+                                  icon: <Edit2 className="w-3.5 h-3.5" />,
+                                  onClick: () => openEditChild(child),
+                                },
+                                {
+                                  id: "delete",
+                                  label: "Xóa hồ sơ trẻ",
+                                  icon: <Trash2 className="w-3.5 h-3.5" />,
+                                  danger: true,
+                                  dividerBefore: true,
+                                  onClick: () =>
+                                    setConfirm({
+                                      msg: `Xóa bé "${child.fullName}"?`,
+                                      fn: () => doDeleteChild(child.id),
+                                    }),
+                                },
+                              ]}
+                            />
                           </div>
                         </td>
                       </tr>
@@ -4640,7 +4946,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             <div className="space-y-4">
               <div className="bg-white/80 backdrop-blur-md p-6 rounded-3xl shadow-sm border border-slate-200/60 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-4 gap-4 text-left items-end">
                 <div className="group">
-                  <label className="block text-xs font-bold tracking-widest uppercase mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
+                  <label className="block text-xs font-bold mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
                     <Calendar className="w-3.5 h-3.5 text-[#00A19A]"/> Kỳ Khảo sát
                   </label>
                   <div className="relative">
@@ -4655,7 +4961,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 </div>
 
                 <div className="group">
-                  <label className="block text-xs font-bold tracking-widest uppercase mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
+                  <label className="block text-xs font-bold mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
                     <Layers className="w-3.5 h-3.5 text-[#00A19A]"/> Đợt khảo sát
                   </label>
                   <div className="relative">
@@ -4670,13 +4976,13 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 </div>
 
                 <div className="group flex gap-2">
-                  <button onClick={fetchStudentSummaries} className="h-9 px-4 text-xs font-black uppercase text-white bg-[#00A19A] hover:bg-[#008F89] rounded-2xl shadow-sm hover:shadow-md transition-all flex items-center gap-1.5 cursor-pointer">
+                  <button onClick={fetchStudentSummaries} className="h-9 px-4 text-xs font-black text-white bg-[#00A19A] hover:bg-[#008F89] rounded-2xl shadow-sm hover:shadow-md transition-all flex items-center gap-1.5 cursor-pointer">
                     <Search className="w-3.5 h-3.5" /> Tìm kiếm
                   </button>
                 </div>
 
                 <div className="group xl:col-span-1">
-                  <label className="block text-xs font-bold tracking-widest uppercase mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
+                  <label className="block text-xs font-bold mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
                     <Search className="w-3.5 h-3.5 text-[#00A19A]"/> Tìm nhanh
                   </label>
                   <div className="relative">
@@ -4779,7 +5085,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             <div className="space-y-4">
               <div className="bg-white/80 backdrop-blur-md p-6 rounded-3xl shadow-sm border border-slate-200/60 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-5 gap-4 text-left items-end">
                 <div className="group">
-                  <label className="block text-xs font-bold tracking-widest uppercase mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
+                  <label className="block text-xs font-bold mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
                     <Calendar className="w-3.5 h-3.5 text-[#00A19A]"/> Kỳ Khảo sát
                   </label>
                   <div className="relative">
@@ -4794,7 +5100,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 </div>
 
                 <div className="group">
-                  <label className="block text-xs font-bold tracking-widest uppercase mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
+                  <label className="block text-xs font-bold mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
                     <Layers className="w-3.5 h-3.5 text-[#00A19A]"/> Đợt khảo sát
                   </label>
                   <div className="relative">
@@ -4809,7 +5115,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 </div>
 
                 <div className="group flex gap-2">
-                  <button onClick={fetchStudentSummaries} className="h-9 px-4 text-xs font-black uppercase text-white bg-[#00A19A] hover:bg-[#008F89] rounded-2xl shadow-sm hover:shadow-md transition-all flex items-center gap-1.5 cursor-pointer">
+                  <button onClick={fetchStudentSummaries} className="h-9 px-4 text-xs font-black text-white bg-[#00A19A] hover:bg-[#008F89] rounded-2xl shadow-sm hover:shadow-md transition-all flex items-center gap-1.5 cursor-pointer">
                     <Search className="w-3.5 h-3.5" /> Tìm kiếm
                   </button>
                   <button
@@ -4822,7 +5128,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 </div>
 
                 <div className="group">
-                  <label className="block text-xs font-bold tracking-widest uppercase mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
+                  <label className="block text-xs font-bold mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
                     <Search className="w-3.5 h-3.5 text-[#00A19A]"/> Tìm nhanh
                   </label>
                   <div className="relative">
@@ -4845,7 +5151,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                             if (col.id === "gdcsApproval") return showGdcsSection;
                             return true;
                           }).map(col => (
-                            <th key={col.id} className={`p-4 text-[10px] font-black text-slate-400 uppercase tracking-widest ${col.width}`} className="px-4 py-3 border-b border-white/15 font-semibold">
+                            <th key={col.id} className={`p-4 text-[10px] font-black text-slate-400   ${col.width}`} className="px-4 py-3 border-b border-white/15 font-semibold">
                               {col.label}
                             </th>
                           ))}
@@ -4875,25 +5181,11 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                             };
 
                             // Height, Weight, BMI extractors
-                            const heightScore = s.scores?.find((sc: any) => sc.criteria?.code?.endsWith("_01") || sc.criteria?.name?.toLowerCase().includes("chiều cao"));
-                            const weightScore = s.scores?.find((sc: any) => sc.criteria?.code?.endsWith("_02") || sc.criteria?.name?.toLowerCase().includes("cân nặng"));
+                            const heightScore = s.scores?.find((sc: any) => isPreschoolHeightCriterion(sc.criteria));
+                            const weightScore = s.scores?.find((sc: any) => isPreschoolWeightCriterion(sc.criteria));
 
-                            const getHeightVal = (score: any) => {
-                              if (!score || !score.note) return null;
-                              const rawPart = score.note.includes("|") ? score.note.split("|")[0] : score.note;
-                              const num = parseFloat(rawPart.replace(/[^\d.]/g, ""));
-                              return isNaN(num) || num <= 0 ? null : num;
-                            };
-
-                            const getWeightVal = (score: any) => {
-                              if (!score || !score.note) return null;
-                              const rawPart = score.note.includes("|") ? score.note.split("|")[0] : score.note;
-                              const num = parseFloat(rawPart.replace(/[^\d.]/g, ""));
-                              return isNaN(num) || num <= 0 ? null : num;
-                            };
-
-                            const hVal = getHeightVal(heightScore);
-                            const wVal = getWeightVal(weightScore);
+                            const hVal = parsePreschoolPhysicalNote(heightScore?.note).numericValue;
+                            const wVal = parsePreschoolPhysicalNote(weightScore?.note).numericValue;
 
                             let bmiVal = null;
                             if (hVal && wVal) {
@@ -4904,7 +5196,8 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                             const bmiClass = bmiVal ? getBMIClassification(bmiVal) : null;
 
                             const renderAreaCell = (areaCode: string, tdClass: string) => {
-                              const areaScores = s.scores?.filter((sc: any) => sc.criteria?.area?.code === areaCode) || [];
+                              const areaScores = (s.scores?.filter((sc: any) => sc.criteria?.area?.code === areaCode) || [])
+                                .filter((sc: any) => !isPreschoolPhysicalCriterion(sc.criteria));
                               if (areaScores.length === 0) {
                                 return <td className={`p-4 text-xs font-medium text-slate-300 align-top ${tdClass}`} className="px-4 py-3 border-b border-slate-100">—</td>;
                               }
@@ -4936,8 +5229,8 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                 headerIcon = "🗣️";
                                 areaName = "Ngôn ngữ";
                               } else if (areaCode === "TINH_CAM_XH_TM") {
-                                cardClass = "bg-gradient-to-br from-rose-50/70 to-fuchsia-50/30 border-rose-100/70 text-rose-900 shadow-[0_4px_12px_rgba(244,63,94,0.03)]";
-                                progressBg = "bg-gradient-to-r from-rose-400 to-fuchsia-500";
+                                cardClass = "bg-gradient-to-br from-rose-50/70 to-teal-50/30 border-rose-100/70 text-rose-900 shadow-[0_4px_12px_rgba(244,63,94,0.03)]";
+                                progressBg = "bg-gradient-to-r from-rose-400 to-teal-500";
                                 progressTrack = "bg-rose-100/60";
                                 pillClass = "text-rose-700 bg-rose-100/80 border-rose-200/50";
                                 headerIcon = "🎨";
@@ -4949,7 +5242,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                   <div className="flex flex-col gap-2 w-full">
                                     <div className="flex flex-col gap-1.5">
                                       <div className={`border rounded-none p-2.5 space-y-2.5 transition-all hover:scale-[1.01] hover:shadow-none ${cardClass}`}>
-                                        <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider pb-1.5 border-b border-white/60">
+                                        <div className="flex items-center justify-between text-[11px] font-black pb-1.5 border-b border-white/60">
                                           <span className="flex items-center gap-1">
                                             <span>{headerIcon}</span>
                                             <span>{areaName} (${areaScores.length})</span>
@@ -5019,21 +5312,21 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                     {hVal || wVal ? (
                                       <div className="flex flex-col gap-2">
                                         <div className="bg-gradient-to-br from-emerald-50/70 to-teal-50/30 border border-emerald-100/70 rounded-none p-2.5 shadow-[0_4px_12px_rgba(16,185,129,0.03)] transition-all hover:scale-[1.01] hover:shadow-none">
-                                          <div className="flex items-center gap-1 text-[10px] font-black text-emerald-800 uppercase tracking-wider pb-1.5 border-b border-white/60 mb-2">
+                                          <div className="flex items-center gap-1 text-[11px] font-black text-emerald-800 pb-1.5 border-b border-white/60 mb-2">
                                             <span>🏃‍♂️</span>
                                             <span>Thể chất</span>
                                           </div>
                                           <div className="grid grid-cols-3 gap-1 bg-white/80 backdrop-blur-sm border border-emerald-100/50 rounded-none p-1 shadow-[0_1px_2px_rgba(0,0,0,0.01)]">
                                             <div className="p-1 flex flex-col items-center justify-center text-center">
-                                              <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider">H.Cao</span>
+                                              <span className="text-[8px] font-bold text-slate-400">H.Cao</span>
                                               <span className="font-black text-[11px] text-slate-700 mt-0.5">{hVal ? `${hVal}cm` : "—"}</span>
                                             </div>
                                             <div className="p-1 border-l border-r border-slate-300 flex flex-col items-center justify-center text-center">
-                                              <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider">C.Nặng</span>
+                                              <span className="text-[8px] font-bold text-slate-400">C.Nặng</span>
                                               <span className="font-black text-[11px] text-slate-700 mt-0.5">{wVal ? `${wVal}kg` : "—"}</span>
                                             </div>
                                             <div className="p-1 flex flex-col items-center justify-center text-center">
-                                              <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider">BMI</span>
+                                              <span className="text-[8px] font-bold text-slate-400">BMI</span>
                                               <span className="font-black text-[11px] text-[#00A19A] mt-0.5">{bmiVal ? bmiVal.toFixed(1) : "—"}</span>
                                             </div>
                                           </div>
@@ -5066,19 +5359,19 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                   <div className="flex flex-col gap-2.5 text-slate-700 w-full">
                                     {s.devProfessionalComment && (
                                       <div className="bg-[#00A19A]/5/30 border-l-[3px] border-teal-500 rounded-r-xl p-2 flex flex-col gap-0.5 shadow-[0_1px_2px_rgba(0,0,0,0.01)]">
-                                        <span className="text-[9px] font-black text-[#00A19A] uppercase tracking-wider">Chuyên môn</span>
+                                        <span className="text-[11px] font-black text-[#00A19A]">Chuyên môn</span>
                                         <span className="text-[11px] leading-relaxed text-slate-700 font-medium">{s.devProfessionalComment}</span>
                                       </div>
                                     )}
                                     {s.devPsychologyComment && (
                                       <div className="bg-[#00A19A]/10/30 border-l-[3px] border-teal-200 rounded-r-xl p-2 flex flex-col gap-0.5 shadow-[0_1px_2px_rgba(0,0,0,0.01)]">
-                                        <span className="text-[9px] font-black text-[#00A19A] uppercase tracking-wider">Tâm lý</span>
+                                        <span className="text-[11px] font-black text-[#00A19A]">Tâm lý</span>
                                         <span className="text-[11px] leading-relaxed text-slate-700 font-medium">{s.devPsychologyComment}</span>
                                       </div>
                                     )}
                                     {s.devImportantNote && (
                                       <div className="p-2.5 text-rose-700 font-semibold shadow-[0_1px_2px_rgba(244,63,94,0.03)] flex flex-col gap-0.5 text-xs font-semibold">
-                                        <span className="text-[9px] font-black text-rose-600 uppercase tracking-wider">Lưu ý đặc biệt</span>
+                                        <span className="text-[11px] font-black text-rose-600">Lưu ý đặc biệt</span>
                                         <span className="text-[11px] leading-relaxed">{s.devImportantNote}</span>
                                       </div>
                                     )}
@@ -5159,7 +5452,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                          </>
                                        ) : (
                                          <div>
-                                           <span className="text-[10px] font-bold text-fuchsia-600 text-xs font-semibold">
+                                           <span className="text-[10px] font-bold text-teal-600 text-xs font-semibold">
                                              Chờ {getGdcsRoleCode(s.admissionCampus)} duyệt
                                            </span>
                                          </div>
@@ -5208,7 +5501,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             <div className="space-y-4">
               <div className="bg-white/80 backdrop-blur-md p-6 rounded-3xl shadow-sm border border-slate-200/60 grid grid-cols-1 md:grid-cols-3 xl:grid-cols-4 gap-4 text-left items-end">
                 <div className="group">
-                  <label className="block text-xs font-bold tracking-widest uppercase mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
+                  <label className="block text-xs font-bold mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
                     <Calendar className="w-3.5 h-3.5 text-[#00A19A]"/> Kỳ Khảo sát
                   </label>
                   <div className="relative">
@@ -5223,7 +5516,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 </div>
 
                 <div className="group">
-                  <label className="block text-xs font-bold tracking-widest uppercase mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
+                  <label className="block text-xs font-bold mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
                     <Layers className="w-3.5 h-3.5 text-[#00A19A]"/> Đợt khảo sát
                   </label>
                   <div className="relative">
@@ -5238,13 +5531,13 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 </div>
 
                 <div className="group flex gap-2">
-                  <button onClick={fetchStudentSummaries} className="h-9 px-4 text-xs font-black uppercase text-white bg-[#00A19A] hover:bg-[#008F89] rounded-2xl shadow-sm hover:shadow-md transition-all flex items-center gap-1.5 cursor-pointer">
+                  <button onClick={fetchStudentSummaries} className="h-9 px-4 text-xs font-black text-white bg-[#00A19A] hover:bg-[#008F89] rounded-2xl shadow-sm hover:shadow-md transition-all flex items-center gap-1.5 cursor-pointer">
                     <Search className="w-3.5 h-3.5" /> Tìm kiếm
                   </button>
                 </div>
 
                 <div className="group xl:col-span-1">
-                  <label className="block text-xs font-bold tracking-widest uppercase mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
+                  <label className="block text-xs font-bold mb-2 text-[#00A19A]/80 flex items-center gap-2 ml-1">
                     <Search className="w-3.5 h-3.5 text-[#00A19A]"/> Tìm nhanh
                   </label>
                   <div className="relative">
@@ -5354,22 +5647,22 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             <div className="space-y-4">
               <div className="bg-white rounded-none border border-slate-300 shadow-none p-4 flex flex-wrap items-center gap-4">
                 <div className="flex items-center gap-2">
-                  <label className="text-xs font-black text-slate-500 uppercase tracking-wider">Kỳ KS:</label>
-                  <select value={cPeriodId} onChange={e => { setCPeriodId(e.target.value); setCBatchId(""); }} className="border border-slate-300 rounded-none p-2 text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-violet-300 min-w-[160px]">
+                  <label className="text-xs font-black text-slate-500">Kỳ KS:</label>
+                  <select value={cPeriodId} onChange={e => { setCPeriodId(e.target.value); setCBatchId(""); }} className="border border-slate-300 rounded-none p-2 text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-teal-300 min-w-[160px]">
                     <option value="">-- Chọn Kỳ --</option>
                     {periods.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
                 </div>
                 <div className="flex items-center gap-2">
-                  <label className="text-xs font-black text-slate-500 uppercase tracking-wider">Đợt:</label>
-                  <select value={cBatchId} onChange={e => setCBatchId(e.target.value)} className="border border-slate-300 rounded-none p-2 text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-violet-300 min-w-[140px]" disabled={!cPeriodId}>
+                  <label className="text-xs font-black text-slate-500">Đợt:</label>
+                  <select value={cBatchId} onChange={e => setCBatchId(e.target.value)} className="border border-slate-300 rounded-none p-2 text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-teal-300 min-w-[140px]" disabled={!cPeriodId}>
                     <option value="">Tất cả đợt</option>
                     {availableBatches?.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
                   </select>
                 </div>
                 <button onClick={fetchStudentSummaries} className="flex items-center gap-1.5 text-sm font-bold text-[#00A19A] hover:bg-teal-100 text-xs font-semibold"><Search className="w-4 h-4" /> Tìm</button>
 
-                <div className="ml-auto relative"><Search className="w-4 h-4 text-slate-300 absolute left-3 top-1/2 -translate-y-1/2" /><input value={cSearch} onChange={e => setCSearch(e.target.value)} placeholder="Tìm bé..." className="pl-9 pr-4 py-2 border border-slate-300 rounded-none text-sm outline-none focus:ring-2 focus:ring-violet-300 min-w-[200px]" /></div>
+                <div className="ml-auto relative"><Search className="w-4 h-4 text-slate-300 absolute left-3 top-1/2 -translate-y-1/2" /><input value={cSearch} onChange={e => setCSearch(e.target.value)} placeholder="Tìm bé..." className="pl-9 pr-4 py-2 border border-slate-300 rounded-none text-sm outline-none focus:ring-2 focus:ring-teal-300 min-w-[200px]" /></div>
               </div>
 
               <div className="bg-white rounded-none border border-slate-300 shadow-none overflow-hidden">
@@ -5471,7 +5764,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 {tab === "devCriteria" && (
             <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-black text-slate-600 uppercase tracking-widest flex items-center gap-2"><Settings className="w-4 h-4 text-teal-400" /> Quản lý Tiêu chí &amp; Lĩnh vực Khảo sát</h2>
+            <h2 className="text-sm font-black text-slate-600 flex items-center gap-2"><Settings className="w-4 h-4 text-teal-400"/> Quản lý Tiêu chí &amp; Lĩnh vực Khảo sát</h2>
           </div>
               <div className="flex gap-2 p-1 bg-slate-100 rounded-none w-fit mb-2">
                 <button
@@ -5538,7 +5831,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                       </div>
                       <div>
                         <h5 className="font-black text-slate-800 text-sm tracking-tight">Ánh xạ Mẫu Phiếu Học Thử: {mappingText}</h5>
-                        <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider mt-0.5">
+                        <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
                           Áp dụng cho Khối/Nhóm tuổi: <strong className="text-emerald-700 font-black">{targetGrades}</strong>
                         </p>
                       </div>
@@ -5610,7 +5903,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                       </div>
                       <div>
                         <h5 className="font-black text-slate-800 text-sm tracking-tight">Cấu hình Ánh xạ Form Khảo sát: Khối {ageGroupFilter}</h5>
-                        <p className="text-[11px] text-slate-400 font-semibold uppercase tracking-wider mt-0.5">
+                        <p className="text-[11px] text-slate-400 font-semibold mt-0.5">
                           Hệ thống sẽ tự động gán form này cho các khối dưới đây căn cứ trên mốc thời gian thực tế:
                         </p>
                       </div>
@@ -5622,7 +5915,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                       <div className="bg-[#00A19A]/5/20 border border-slate-300/40 rounded-none p-4 flex flex-col justify-between hover:border-slate-300/60 transition-all">
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="bg-[#00A19A]/10 text-[#00A19A] px-2.5 py-0.5 rounded-none text-[9px] font-extrabold uppercase tracking-wider border border-[#00A19A]/20">
+                            <span className="bg-[#00A19A]/10 text-[#00A19A] px-2.5 py-0.5 rounded-none text-[11px] font-extrabold border border-[#00A19A]/20">
                               Giai đoạn 1
                             </span>
                             <span className="text-[10px] text-slate-400 font-semibold">Từ 01/06 đến 31/12</span>
@@ -5637,7 +5930,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                       <div className="p-4 flex flex-col justify-between hover:border-teal-200/60 transition-all text-xs font-semibold">
                         <div>
                           <div className="flex items-center justify-between">
-                            <span className="text-teal-800 text-[9px] font-extrabold uppercase tracking-wider text-xs font-semibold">
+                            <span className="text-teal-800 text-[11px] font-extrabold text-xs font-semibold">
                               Giai đoạn 2
                             </span>
                             <span className="text-[10px] text-slate-400 font-semibold">Từ 01/01 đến 31/05</span>
@@ -5741,15 +6034,15 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
           <div className="bg-white rounded-none border border-slate-300 shadow-none p-4 flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-2">
-              <label className="text-xs font-black text-slate-500 uppercase tracking-wider">Kỳ KS:</label>
-              <select value={rptPeriodId} onChange={e => { setRptPeriodId(e.target.value); setCPeriodId(e.target.value); setRptBatchId("all"); }} className="border border-slate-300 rounded-none p-2 text-sm outline-none focus:ring-2 focus:ring-violet-300 min-w-[160px]">
+              <label className="text-xs font-black text-slate-500">Kỳ KS:</label>
+              <select value={rptPeriodId} onChange={e => { setRptPeriodId(e.target.value); setCPeriodId(e.target.value); setRptBatchId("all"); }} className="border border-slate-300 rounded-none p-2 text-sm outline-none focus:ring-2 focus:ring-teal-300 min-w-[160px]">
                 <option value="">-- Chọn Kỳ --</option>
                 {periods.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
             <div className="flex items-center gap-2">
-              <label className="text-xs font-black text-slate-500 uppercase tracking-wider">Đợt:</label>
-              <select value={rptBatchId} onChange={e => setRptBatchId(e.target.value)} className="border border-slate-300 rounded-none p-2 text-sm outline-none focus:ring-2 focus:ring-violet-300 min-w-[140px]" disabled={!rptPeriodId}>
+              <label className="text-xs font-black text-slate-500">Đợt:</label>
+              <select value={rptBatchId} onChange={e => setRptBatchId(e.target.value)} className="border border-slate-300 rounded-none p-2 text-sm outline-none focus:ring-2 focus:ring-teal-300 min-w-[140px]" disabled={!rptPeriodId}>
                 <option value="all">Tất cả đợt</option>
                 {periods.find(p => p.id === rptPeriodId)?.batches?.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
@@ -5761,15 +6054,15 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             {[{ label: "Tổng trẻ KS", value: rptStats.total, color: "from-teal-600 to-teal-500", icon: Baby }, { label: "Đạt yêu cầu", value: rptStats.passed, color: "from-emerald-500 to-teal-400", icon: CheckCircle }, { label: "Chưa duyệt", value: rptStats.pending, color: "from-amber-500 to-amber-600", icon: AlertCircle }, { label: "Không đạt", value: rptStats.failed, color: "from-rose-500 to-red-400", icon: X }].map((stat, i) => (
               <div key={i} className={`bg-gradient-to-br ${stat.color} rounded-none p-5 text-white shadow-none relative overflow-hidden`}>
                 <div className="absolute top-3 right-3 opacity-20"><stat.icon className="w-10 h-10" /></div>
-                <p className="text-[10px] font-black uppercase tracking-widest opacity-80 mb-2">{stat.label}</p>
+                <p className="text-[10px] font-black opacity-80 mb-2">{stat.label}</p>
                 <p className="text-3xl font-black">{stat.value}</p>
               </div>
             ))}
           </div>
 
           <div className="bg-white rounded-none border border-slate-300 shadow-none p-6">
-            <h3 className="font-black text-slate-800 text-sm uppercase tracking-widest mb-5 flex items-center gap-2"><Heart className="w-4 h-4 text-teal-400" /> Phân bố theo Nhóm tuổi</h3>
-            {rptStats.total === 0 ? <p className="text-center text-slate-400 font-bold text-xs py-6 uppercase tracking-wider">Chưa có dữ liệu</p> : (
+            <h3 className="font-black text-slate-800 text-sm mb-5 flex items-center gap-2"><Heart className="w-4 h-4 text-teal-400"/> Phân bố theo Nhóm tuổi</h3>
+            {rptStats.total === 0 ? <p className="text-center text-slate-400 font-bold text-xs py-6">Chưa có dữ liệu</p> : (
               <div className="space-y-4">
                 {rptStats.gradeStats.map(g => {
                   const pct = rptStats.total > 0 ? Math.round((g.count / rptStats.total) * 100) : 0;
@@ -5797,12 +6090,12 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               </div>
               <div>
                 <h3 className="text-base font-black text-slate-800">Cấu hình Báo cáo Mầm non</h3>
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mt-0.5">Thiết lập Logo, Chữ ký, Nội dung theo Cơ sở</p>
+                <p className="text-xs font-bold text-slate-400 mt-0.5">Thiết lập Logo, Chữ ký, Nội dung theo Cơ sở</p>
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Chọn cơ sở áp dụng</label>
+              <label className="block text-[11px] font-black text-slate-400 mb-1.5 ml-1">Chọn cơ sở áp dụng</label>
               <select value={rcCampusId} onChange={e => setRcCampusId(e.target.value)} className={inp}>
                 <option value="">-- Chọn Cơ sở --</option>
                 {campuses.map(c => (
@@ -5812,7 +6105,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             </div>
 
             <div>
-              <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Loại báo cáo</label>
+              <label className="block text-[11px] font-black text-slate-400 mb-1.5 ml-1">Loại báo cáo</label>
               <select value={rcReportType} onChange={e => setRcReportType(e.target.value)} className={inp}>
                 <option value="thu_moi">Thư mời</option>
                 <option value="thu_chuc_mung">Thư chúc mừng</option>
@@ -5821,13 +6114,13 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             </div>
 
             <div>
-              <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Tiêu đề văn bản</label>
+              <label className="block text-[11px] font-black text-slate-400 mb-1.5 ml-1">Tiêu đề văn bản</label>
               <input value={rcTitle} onChange={e => setRcTitle(e.target.value)} placeholder="Nhập tiêu đề..." className={inp} />
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1.5 ml-1">
-                <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest">Nội dung (Mẫu)</label>
+                <label className="block text-[11px] font-black text-slate-400">Nội dung (Mẫu)</label>
                 <button
                   type="button"
                   onClick={() => {
@@ -5853,14 +6146,14 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             </div>
 
             <div>
-              <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest mb-1.5 ml-1">Họ tên Giám đốc Điều hành</label>
+              <label className="block text-[11px] font-black text-slate-400 mb-1.5 ml-1">Họ tên Giám đốc Điều hành</label>
               <input value={rcDirectorName} onChange={e => setRcDirectorName(e.target.value)} placeholder="Nhập họ tên Giám đốc Điều hành..." className={inp} />
             </div>
 
             <div className="space-y-4 pt-2">
               {/* Logo Upload */}
               <div className="space-y-2">
-                <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Upload Logo Trường</label>
+                <label className="block text-[11px] font-black text-slate-400 ml-1">Upload Logo Trường</label>
                 <div className="flex items-center gap-4">
                   {rcLogo ? (
                     <div className="relative w-16 h-16 rounded-none border border-slate-300 bg-white p-1 flex items-center justify-center">
@@ -5882,7 +6175,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
 
               {/* Signature Upload */}
               <div className="space-y-2">
-                <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Upload Chữ ký Giám đốc Điều hành</label>
+                <label className="block text-[11px] font-black text-slate-400 ml-1">Upload Chữ ký Giám đốc Điều hành</label>
                 <div className="flex items-center gap-4">
                   {rcSignature ? (
                     <div className="relative w-16 h-16 rounded-none border border-slate-300 bg-white p-1 flex items-center justify-center">
@@ -5904,7 +6197,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
 
               {/* Background Upload */}
               <div className="space-y-2">
-                <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Upload Hình nền / Watermark</label>
+                <label className="block text-[11px] font-black text-slate-400 ml-1">Upload Hình nền / Watermark</label>
                 <div className="flex items-center gap-4">
                   {rcBackground ? (
                     <div className="relative w-16 h-16 rounded-none border border-slate-300 bg-white p-1 flex items-center justify-center">
@@ -5926,7 +6219,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
 
               {/* Footer Upload */}
               <div className="space-y-2">
-                <label className="block text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">Upload Hình Footer Văn bản</label>
+                <label className="block text-[11px] font-black text-slate-400 ml-1">Upload Hình Footer Văn bản</label>
                 <div className="flex items-center gap-4">
                   {rcFooter ? (
                     <div className="relative w-16 h-16 rounded-none border border-slate-300 bg-white p-1 flex items-center justify-center">
@@ -5947,14 +6240,14 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               </div>
             </div>
 
-            <button onClick={savePreschoolReportConfig} className="w-full py-4 bg-[#00A19A] hover:bg-[#00A19A]-700 text-white font-black text-xs uppercase tracking-widest rounded-none shadow-none shadow-teal-100 transition-all flex items-center justify-center gap-2">
+            <button onClick={savePreschoolReportConfig} className="w-full py-4 bg-[#00A19A] hover:bg-[#00A19A]-700 text-white font-black text-xs rounded-none shadow-none shadow-teal-100 transition-all flex items-center justify-center gap-2">
               <CheckCircle2 className="w-4 h-4" /> Lưu cấu hình
             </button>
           </div>
 
           {/* Right: Live Preview */}
           <div className="lg:col-span-7 shadow-inner p-8 flex flex-col min-h-[500px] text-xs font-semibold">
-            <span className="text-[10px] font-black text-[#00A19A] uppercase tracking-widest mb-5">Xem trước mẫu thiết kế thực tế</span>
+            <span className="text-[10px] font-black text-[#00A19A] mb-5">Xem trước mẫu thiết kế thực tế</span>
             <div className="bg-white rounded-none border border-slate-300 p-8 shadow-none flex flex-col w-full aspect-[210/297] relative overflow-hidden">
               {/* Background Watermark */}
               {rcBackground && (
@@ -5985,14 +6278,14 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                   {rcLogo ? (
                     <img crossOrigin={rcLogo?.startsWith("data:") ? undefined : "anonymous"} src={rcLogo} alt="Logo" className="h-8 object-contain mb-1" />
                   ) : (
-                    <span className="text-[10px] font-black tracking-tight text-[#00A19A] uppercase">SKY-LINE</span>
+                    <span className="text-[11px] font-black tracking-tight text-[#00A19A]">SKY-LINE</span>
                   )}
-                  <p className="font-extrabold text-[9px] uppercase tracking-wider text-slate-800">TRƯỜNG MẦM NON SKY-LINE</p>
+                  <p className="font-extrabold text-[11px] text-slate-800">TRƯỜNG MẦM NON SKY-LINE</p>
                 </div>
 
                 {/* Title */}
                 <div className="text-center mb-3">
-                  <h2 className="text-[11px] font-black tracking-widest text-slate-800 uppercase">{rcTitle || (rcReportType === "thu_moi" ? "THƯ MỜI" : rcReportType === "cam_ket_hoc_tap" ? "BẢN CAM KẾT HỌC TẬP" : "THƯ CHÚC MỪNG")}</h2>
+                  <h2 className="text-[11px] font-black text-slate-800">{rcTitle || (rcReportType ==="thu_moi"?"THƯ MỜI": rcReportType ==="cam_ket_hoc_tap"?"BẢN CAM KẾT HỌC TẬP":"THƯ CHÚC MỪNG")}</h2>
                 </div>
 
                 {/* Greeting */}
@@ -6025,13 +6318,13 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 {rcReportType === "cam_ket_hoc_tap" ? (
                   <div className="grid grid-cols-2 gap-4 pt-3 text-center">
                     <div className="space-y-1">
-                      <p className="text-[7px] font-bold text-slate-500 uppercase tracking-wider">ĐẠI DIỆN GIA ĐÌNH</p>
+                      <p className="text-[7px] font-bold text-slate-500">ĐẠI DIỆN GIA ĐÌNH</p>
                       <div className="h-10 flex items-end justify-center">
                         <span className="text-[7px] text-slate-300 italic">Ký tên</span>
                       </div>
                     </div>
                     <div className="space-y-1 min-w-[70px]">
-                      <p className="text-[7px] font-bold text-slate-500 uppercase tracking-wider">TM. HỘI ĐỒNG TUYỂN SINH</p>
+                      <p className="text-[7px] font-bold text-slate-500">TM. HỘI ĐỒNG TUYỂN SINH</p>
                       <div className="h-10 flex items-center justify-center">
                         {rcSignature ? (
                           <img crossOrigin={rcSignature?.startsWith("data:") ? undefined : "anonymous"} src={rcSignature} alt="Chữ ký" className="max-h-full object-contain" />
@@ -6045,8 +6338,8 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 ) : (
                   <div className="flex justify-end pt-3">
                     <div className="text-center space-y-1 min-w-[140px]">
-                      <p className="text-[7px] font-bold text-slate-500 uppercase tracking-wider">TM. HỘI ĐỒNG TUYỂN SINH</p>
-                      <p className="text-[6px] text-slate-400 uppercase tracking-wider">GIÁM ĐỐC ĐIỀU HÀNH{rcCampusTitleSuffix ? " SKY-LINE " + rcCampusTitleSuffix : ""}</p>
+                      <p className="text-[7px] font-bold text-slate-500">TM. HỘI ĐỒNG TUYỂN SINH</p>
+                      <p className="text-[6px] text-slate-400">GIÁM ĐỐC ĐIỀU HÀNH{rcCampusTitleSuffix ? " SKY-LINE " + rcCampusTitleSuffix : ""}</p>
                       <div className="h-10 flex items-center justify-center">
                         {rcSignature ? (
                           <img crossOrigin={rcSignature?.startsWith("data:") ? undefined : "anonymous"} src={rcSignature} alt="Chữ ký" className="max-h-full object-contain" />
@@ -6082,7 +6375,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
       )}
 
       {/* Modal: Period */}
-      <Modal open={pModal} onClose={() => setPModal(false)} title={editP ? "Sửa Kỳ" : "Tạo Kỳ mới"} footer={<><button onClick={() => setPModal(false)} className="flex-1 text-xs font-black uppercase text-slate-400 hover:text-slate-600">Hủy</button><button onClick={savePeriod} className="flex-1 py-3.5 bg-[#00A19A] text-white rounded-none text-xs font-black uppercase tracking-widest shadow-none shadow-teal-100">{editB ? "Cập nhật đợt" : "Tạo đợt"}</button></>}>
+      <Modal open={pModal} onClose={() => setPModal(false)} title={editP ?"Sửa Kỳ":"Tạo Kỳ mới"} footer={<><button onClick={() => setPModal(false)} className="flex-1 text-xs font-black text-slate-400 hover:text-slate-600">Hủy</button><button onClick={savePeriod} className="flex-1 py-3.5 bg-[#00A19A] text-white rounded-none text-xs font-black shadow-none shadow-teal-100">{editB ?"Cập nhật đợt":"Tạo đợt"}</button></>}>
         <div className="space-y-4">
           <Field label="Mã Kỳ" required>
             <input
@@ -6110,8 +6403,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
           </Field>
           <Field label="Tên Kỳ" required><input value={pForm.name} onChange={e => setPForm({...pForm, name: e.target.value})} className={inp} placeholder="VD: KS đầu vào Mầm non 2026" /></Field>
           <div className="grid grid-cols-2 gap-3"><Field label="Ngày bắt đầu">
-              <input
-                type="date"
+              <DateInput
                 value={pForm.startDate}
                 onChange={(e) => {
                   const dateVal = e.target.value;
@@ -6131,7 +6423,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 }}
                 className={inp}
               />
-            </Field><Field label="Ngày kết thúc"><input type="date" value={pForm.endDate} onChange={e => setPForm({...pForm, endDate: e.target.value})} className={inp} /></Field></div>
+            </Field><Field label="Ngày kết thúc"><DateInput value={pForm.endDate} onChange={e => setPForm({...pForm, endDate: e.target.value})} className={inp} /></Field></div>
           <Field label="Trạng thái"><select value={pForm.status} onChange={e => setPForm({...pForm, status: e.target.value})} className={inp}><option value="ACTIVE">Đang mở</option><option value="INACTIVE">Đã đóng</option><option value="LOCKED">Đã khóa</option></select></Field>
           <Field label="Dạng khảo sát">
             <select
@@ -6265,16 +6557,14 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
           {/* Hàng 3: Thời gian (Ngày bắt đầu - Ngày kết thúc) */}
           <div className="grid grid-cols-2 gap-3.5">
             <Field label="Ngày bắt đầu" required>
-              <input
-                type="date"
+              <DateInput
                 value={bForm.startDate}
                 onChange={(e) => setBForm(prev => ({ ...prev, startDate: e.target.value }))}
                 className={`${inp} tabular-nums`}
               />
             </Field>
             <Field label="Ngày kết thúc" required>
-              <input
-                type="date"
+              <DateInput
                 value={bForm.endDate}
                 onChange={e => setBForm(prev => ({ ...prev, endDate: e.target.value }))}
                 className={`${inp} tabular-nums`}
@@ -6417,8 +6707,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                     />
                   </Field>
                   <Field label="Ngày sinh">
-                    <input
-                      type="date"
+                    <DateInput
                       value={cForm.dateOfBirth}
                       onChange={e => {
                         const dobVal = e.target.value;
@@ -6553,8 +6842,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                     </select>
                   </Field>
                   <Field label="Lịch khảo sát">
-                    <input
-                      type="datetime-local"
+                    <DateTimeInput
                       value={cForm.appointmentAt || ""}
                       onChange={e => setCForm({ ...cForm, appointmentAt: e.target.value })}
                       className={`${ledgerInput} tabular-nums`}
@@ -6633,7 +6921,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               >
                 <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
               </button>
-              <h3 className="text-lg font-black tracking-wide uppercase">Gửi Thư chúc mừng nhập học</h3>
+              <h3 className="text-lg font-black tracking-wide">Gửi Thư chúc mừng nhập học</h3>
               <p className="text-xs text-white/80 mt-1 font-medium">Học sinh: <strong className="text-white text-sm font-black">{emailCongratsStudent.fullName}</strong> ({emailCongratsStudent.studentCode}) • Cơ sở: <span className="bg-white/20 px-2 py-0.5 rounded-none font-bold text-[11px]">{emailCongratsStudent.admissionCampus || "—"}</span></p>
             </div>
 
@@ -6648,20 +6936,20 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 <>
                   {/* Additional Note */}
                   <div className="space-y-1.5">
-                    <label className="block text-xs font-black text-slate-500 uppercase tracking-wider">Lời nhắn/Ghi chú thêm gửi kèm email (Không bắt buộc):</label>
+                    <label className="block text-xs font-black text-slate-500">Lời nhắn/Ghi chú thêm gửi kèm email (Không bắt buộc):</label>
                     <textarea
                       value={emailCongratsAdditionalNote}
                       onChange={(e) => setEmailCongratsAdditionalNote(e.target.value)}
                       placeholder="Nhập lời chúc riêng hoặc lời nhắn đặc biệt từ Bộ phận Tuyển sinh..."
                       rows={3}
-                      className="w-full p-3.5 text-sm outline-none focus:ring-2 focus:ring-violet-300 focus:border-teal-400 transition-all text-slate-700 resize-none shadow-inner text-xs font-semibold"
+                      className="w-full p-3.5 text-sm outline-none focus:ring-2 focus:ring-teal-300 focus:border-teal-400 transition-all text-slate-700 resize-none shadow-inner text-xs font-semibold"
                     />
                   </div>
 
                   {/* Recipients List */}
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <label className="block text-xs font-black text-slate-500 uppercase tracking-wider">Danh sách người nhận thư chúc mừng:</label>
+                      <label className="block text-xs font-black text-slate-500">Danh sách người nhận thư chúc mừng:</label>
                       <div className="flex gap-2 text-[10px] font-bold">
                         <button 
                           onClick={() => setEmailCongratsRecipients(prev => prev.map(r => ({ ...r, checked: true })))}
@@ -6753,7 +7041,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               <button
                 type="button"
                 onClick={handleSendCongratsEmail}
-                className="flex items-center gap-1.5 px-6 py-2 text-xs font-black text-white bg-[#00A19A] hover:bg-[#00A19A]-700 rounded-none transition-all shadow-none shadow-teal-100 hover:shadow-violet-200 cursor-pointer"
+                className="flex items-center gap-1.5 px-6 py-2 text-xs font-black text-white bg-[#00A19A] hover:bg-[#00A19A]-700 rounded-none transition-all shadow-none shadow-teal-100 hover:shadow-teal-200 cursor-pointer"
                 disabled={emailCongratsSending || emailCongratsLoading}
               >
                 {emailCongratsSending ? (
@@ -6815,12 +7103,12 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               <div className="bg-white p-6 rounded-3xl border-2 border-slate-300/80 shadow-none space-y-4 text-left">
                 {/* TO field */}
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5 ml-1">Địa chỉ Email người nhận (To) <span className="text-rose-500">*</span></label>
-                  <input value={recipientEmail} onChange={e => setRecipientEmail(e.target.value)} placeholder="Nhập email người nhận (phân cách bằng dấu phẩy)..." className="w-full outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-400/10 text-sm font-medium text-slate-700 transition-all shadow-none text-xs font-semibold" />
+                  <label className="block text-xs font-bold text-slate-500 mb-1.5 ml-1">Địa chỉ Email người nhận (To) <span className="text-rose-500">*</span></label>
+                  <input value={recipientEmail} onChange={e => setRecipientEmail(e.target.value)} placeholder="Nhập email người nhận (phân cách bằng dấu phẩy)..." className="w-full outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-400/10 text-sm font-medium text-slate-700 transition-all shadow-none text-xs font-semibold" />
                   
                   {/* Presets for To */}
                   <div className="flex flex-wrap gap-1 mt-2">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase mr-1 mt-1">Gợi ý To:</span>
+                    <span className="text-[11px] text-slate-400 font-bold mr-1 mt-1">Gợi ý To:</span>
                     {[
                       { label: "Giáo vụ (" + campusLabel + ")", email: campusEmails.giaovu },
                       { label: "GĐCS (" + campusLabel + ")", email: campusEmails.gdcs },
@@ -6852,12 +7140,12 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
 
                 {/* CC field */}
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5 ml-1">Đồng kính gửi (CC)</label>
-                  <input value={ccEmail} onChange={e => setCcEmail(e.target.value)} placeholder="Nhập email CC (phân cách bằng dấu phẩy)..." className="w-full outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-400/10 text-sm font-medium text-slate-700 transition-all shadow-none text-xs font-semibold" />
+                  <label className="block text-xs font-bold text-slate-500 mb-1.5 ml-1">Đồng kính gửi (CC)</label>
+                  <input value={ccEmail} onChange={e => setCcEmail(e.target.value)} placeholder="Nhập email CC (phân cách bằng dấu phẩy)..." className="w-full outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-400/10 text-sm font-medium text-slate-700 transition-all shadow-none text-xs font-semibold" />
                   
                   {/* Presets for CC */}
                   <div className="flex flex-wrap gap-1 mt-2">
-                    <span className="text-[10px] text-slate-400 font-bold uppercase mr-1 mt-1">Gợi ý CC:</span>
+                    <span className="text-[11px] text-slate-400 font-bold mr-1 mt-1">Gợi ý CC:</span>
                     {[
                       { label: "Khảo thí", email: "ktdbcl@skylineschool.edu.vn" },
                       { label: "Giáo vụ (" + campusLabel + ")", email: campusEmails.giaovu },
@@ -6891,12 +7179,12 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               {/* Email Subject Block */}
               <div className="bg-white p-6 rounded-3xl border-2 border-rose-100/80 shadow-none space-y-4 text-left">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5 ml-1">Tiêu đề thư Email gửi đi <span className="text-rose-500">*</span></label>
+                  <label className="block text-xs font-bold text-slate-500 mb-1.5 ml-1">Tiêu đề thư Email gửi đi <span className="text-rose-500">*</span></label>
                   <input 
                     value={emailSubject} 
                     onChange={e => setEmailSubject(e.target.value)} 
                     placeholder="Nhập tiêu đề email..." 
-                    className="w-full outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-400/10 text-sm font-medium text-slate-700 transition-all shadow-none text-xs font-semibold"
+                    className="w-full outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-400/10 text-sm font-medium text-slate-700 transition-all shadow-none text-xs font-semibold"
                   />
                 </div>
                 
@@ -6918,7 +7206,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               <div className="bg-white p-6 rounded-3xl border-2 border-slate-300/80 shadow-none space-y-4 text-left">
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest block">Danh sách học sinh gửi thư ({emailStudents.filter(s => s.checked !== false).length}/{emailStudents.length} học sinh)</span>
+                    <span className="text-[11px] font-black text-slate-400 block">Danh sách học sinh gửi thư ({emailStudents.filter(s => s.checked !== false).length}/{emailStudents.length} học sinh)</span>
                     <span className="text-[10px] text-slate-400 font-semibold mt-0.5 block">Hệ thống sẽ tạo PDF Thư chúc mừng cho các học sinh được chọn</span>
                   </div>
                   <div className="flex gap-2 text-[10px] font-bold">
@@ -6973,7 +7261,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                   return copy;
                                 });
                               }}
-                              className="rounded border-slate-300 text-[#00A19A] focus:ring-indigo-500 w-4 h-4 cursor-pointer"
+                              className="rounded border-slate-300 text-[#00A19A] focus:ring-teal-500 w-4 h-4 cursor-pointer"
                             />
                           </td>
                           <td className="p-2 font-mono border border-slate-200">{s.studentCode}</td>
@@ -6981,7 +7269,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                           <td className="px-4 py-3 border-b border-slate-100">{s.grade}</td>
                           <td className="px-4 py-3 border-b border-slate-100">{s.surveyFormType || "—"}</td>
                           <td className="px-4 py-3 border-b border-slate-100">
-                            <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 text-xs font-semibold">
+                            <span className="text-[11px] font-black text-emerald-700 text-xs font-semibold">
                               {s.admissionResult || "Đạt"}
                             </span>
                           </td>
@@ -7560,7 +7848,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                       )}
                     </div>
                     <div className="text-left">
-                      <h4 className="font-extrabold text-sm uppercase tracking-wider text-slate-800" style={{ fontFamily: "Arial, sans-serif" }}>{studentSchoolName || "TRƯỜNG MẦM NON SKY-LINE"}</h4>
+                      <h4 className="font-extrabold text-sm text-slate-800" style={{ fontFamily: "Arial, sans-serif" }}>{studentSchoolName || "TRƯỜNG MẦM NON SKY-LINE"}</h4>
                     </div>
                   </div>
 
@@ -7637,7 +7925,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                   {isCommitment ? (
                     <div className="grid grid-cols-2 gap-8 mt-auto w-full text-center" style={{ pageBreakInside: "avoid", marginTop: "24px", paddingTop: "12px" }}>
                       <div className="flex flex-col items-center">
-                        <p className="font-bold uppercase text-slate-700 text-[11pt] tracking-wider">ĐẠI DIỆN GIA ĐÌNH</p>
+                        <p className="font-bold text-slate-700 text-[11pt]">ĐẠI DIỆN GIA ĐÌNH</p>
                         <p className="italic text-[9pt] text-slate-400 mt-1">(Ký và ghi rõ họ tên)</p>
                         <div className="h-[60px] flex items-end justify-center my-2">
                           <span className="text-slate-300 italic text-xs">Ký tên</span>
@@ -7646,8 +7934,8 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                       
                       <div className="flex flex-col items-center">
                         <p className="italic text-slate-500 mb-1 text-[11pt]">{formattedLetterDate}</p>
-                        <p className="font-bold uppercase text-[#0f172a] text-[11pt]">TM. HỘI ĐỒNG TUYỂN SINH</p>
-                        <p className="font-bold uppercase text-[#475569] text-[9pt] mt-0.5">
+                        <p className="font-bold text-[#0f172a] text-[11pt]">TM. HỘI ĐỒNG TUYỂN SINH</p>
+                        <p className="font-bold text-[#475569] text-[9pt] mt-0.5">
                           GIÁM ĐỐC ĐIỀU HÀNH SKY-LINE {campusTitleSuffix}
                         </p>
                         
@@ -7670,8 +7958,8 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                     <div className="flex flex-col items-end mt-auto pr-4" style={{ pageBreakInside: "avoid", marginTop: "24px", paddingTop: "12px" }}>
                       <div className="flex flex-col items-center text-center" style={{ minWidth: "70mm" }}>
                         <p className="italic text-slate-500 mb-1 text-[12pt]">{formattedLetterDate}</p>
-                        <p className="font-bold uppercase text-[#0f172a] text-[12pt]">TM. HỘI ĐỒNG TUYỂN SINH</p>
-                        <p className="font-bold uppercase text-[#475569] text-[10pt] mt-0.5">
+                        <p className="font-bold text-[#0f172a] text-[12pt]">TM. HỘI ĐỒNG TUYỂN SINH</p>
+                        <p className="font-bold text-[#475569] text-[10pt] mt-0.5">
                           GIÁM ĐỐC ĐIỀU HÀNH SKY-LINE {campusTitleSuffix}
                         </p>
                         
@@ -7701,7 +7989,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                   <div className="w-full pt-2 z-10 print-footer" style={{ marginTop: "auto", width: "100%", boxSizing: "border-box", fontFamily: "Arial, sans-serif" }}>
                     {/* Dividing brand line */}
                     <div className="flex items-center gap-2 mb-2 w-full">
-                      <span className="font-bold text-[#00A19A] whitespace-nowrap uppercase text-[9.5pt] tracking-wide">HỆ THỐNG GIÁO DỤC SKY-LINE</span>
+                      <span className="font-bold text-[#00A19A] whitespace-nowrap text-[9.5pt] tracking-wide">HỆ THỐNG GIÁO DỤC SKY-LINE</span>
                       <div className="flex-grow border-t border-[#00A19A]/70 h-0 mt-0.5"></div>
                       <span className="font-semibold text-[#00A19A] whitespace-nowrap lowercase text-[9pt]">www.skylineschool.edu.vn</span>
                     </div>
@@ -7765,7 +8053,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                     <div className="flex flex-col relative z-10 w-full" style={{ flex: "1 1 auto", minHeight: 0, overflow: "hidden" }}>
                 {/* Print Watermark */}
                 {studentCampusConfig?.background && (
-                  <img crossOrigin={(studentCampusConfig.background || "").startsWith("data:") ? undefined : "anonymous"}  className="print-watermark" src={studentCampusConfig.background} alt="Watermark" style={{ display: "block", position: "absolute", top: "22%", left: "10%", transform: "none", width: "80%", height: "auto", opacity: 0.45, zIndex: 0, pointerEvents: "none" }} />
+                  <img crossOrigin={(studentCampusConfig.background || "").startsWith("data:") ? undefined : "anonymous"} className="print-watermark" src={studentCampusConfig.background} alt="Watermark" style={{ display: "block", position: "absolute", top: "22%", left: "10%", transform: "none", width: "80%", height: "auto", opacity: 0.45, zIndex: 0, pointerEvents: "none" }} />
                 )}
                 {/* Top Logo and Header (Synchronized perfectly with Page 1) */}
                       <div className="flex flex-col gap-1 border-b pb-2 mb-3">
@@ -7782,7 +8070,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                           )}
                         </div>
                         <div className="text-left">
-                          <h4 className="font-extrabold text-sm uppercase tracking-wider text-slate-800" style={{ fontFamily: "Arial, sans-serif" }}>{studentSchoolName || "TRƯỜNG MẦM NON SKY-LINE"}</h4>
+                          <h4 className="font-extrabold text-sm text-slate-800" style={{ fontFamily: "Arial, sans-serif" }}>{studentSchoolName || "TRƯỜNG MẦM NON SKY-LINE"}</h4>
                         </div>
                       </div>
 
@@ -7800,7 +8088,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                             <tr className="bg-white border-b border-slate-950">
                               <th className="px-3 py-2.5 font-bold border-r border-slate-950 text-center uppercase text-slate-950 w-16" style={{ borderRightWidth: '1px', borderColor: '#000' }}>STT</th>
                               <th className="px-5 py-2.5 font-bold border-r border-slate-950 text-center uppercase text-slate-950" style={{ borderRightWidth: '1px', borderColor: '#000' }}>Tên hồ sơ</th>
-                              <th className="p-2 p-2 font-bold text-center uppercase text-slate-950 w-32 border border-slate-200">Số lượng</th>
+                              <th className="p-2 p-2 font-bold text-center text-slate-950 w-32 border border-slate-200">Số lượng</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white">
@@ -7825,13 +8113,13 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                     {/* Footer Contact */}
                     {studentCampusConfig?.footer ? (
                       <div className="border-t border-slate-300 pt-3 z-10 w-full print-footer" style={{ marginTop: "40px", width: "100%", paddingLeft: "15mm", paddingRight: "15mm", boxSizing: "border-box" }}>
-                        <img crossOrigin={studentCampusConfig.footer.startsWith("data:") ? undefined : "anonymous"}  src={studentCampusConfig.footer} alt="Footer Print" className="w-full" style={{ maxHeight: "100px", objectFit: "contain" }} />
+                        <img crossOrigin={studentCampusConfig.footer.startsWith("data:") ? undefined : "anonymous"} src={studentCampusConfig.footer} alt="Footer Print" className="w-full" style={{ maxHeight: "100px", objectFit: "contain" }} />
                       </div>
                     ) : (
                       <div className="w-full pt-1 z-10 print-footer" style={{ marginTop: "40px", width: "100%", paddingLeft: "15mm", paddingRight: "15mm", boxSizing: "border-box", fontFamily: "Arial, sans-serif" }}>
                     {/* High-fidelity Header Title & Line */}
                     <div className="flex items-center gap-2 mb-2.5 w-full">
-                      <span className="font-bold text-[#00A19A] whitespace-nowrap uppercase text-[11.5px] tracking-wide">HỆ THỐNG GIÁO DỤC SKY-LINE</span>
+                      <span className="font-bold text-[#00A19A] whitespace-nowrap text-[11.5px] tracking-wide">HỆ THỐNG GIÁO DỤC SKY-LINE</span>
                       <div className="flex-grow border-t border-[#00A19A]/70 h-0 mt-0.5"></div>
                       <span className="font-semibold text-[#00A19A] whitespace-nowrap lowercase text-[11px]">www.skylineschool.edu.vn</span>
                     </div>
@@ -7974,19 +8262,19 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                             )}
                           </div>
                           <div className="text-left">
-                            <h4 className="font-extrabold text-sm uppercase tracking-wider text-slate-800" style={{ fontFamily: "Arial, sans-serif" }}>{studentSchoolName || "TRƯỜNG MẦM NON SKY-LINE"}</h4>
+                            <h4 className="font-extrabold text-sm text-slate-800" style={{ fontFamily: "Arial, sans-serif" }}>{studentSchoolName || "TRƯỜNG MẦM NON SKY-LINE"}</h4>
                           </div>
                         </div>
 
                         <div className="text-center my-6">
-                          <h2 className="text-teal-800 uppercase mb-2" style={{ fontSize: "18pt", fontWeight: "bold", letterSpacing: "1px" }}>CHI TIẾT ĐÁNH GIÁ</h2>
-                          <h3 className="text-lg font-bold text-slate-700 uppercase">{subject.name}</h3>
+                          <h2 className="text-teal-800 mb-2" style={{ fontSize: "18pt", fontWeight: "bold", letterSpacing: "1px" }}>CHI TIẾT ĐÁNH GIÁ</h2>
+                          <h3 className="text-lg font-bold text-slate-700">{subject.name}</h3>
                         </div>
 
                         <div className="space-y-8 mt-4">
                           {failedCriteria.length > 0 && (
                             <div className="space-y-3">
-                              <h4 className="text-base font-bold text-rose-700 border-b border-rose-200 pb-1 uppercase tracking-wide">Các tiêu chí chưa đạt</h4>
+                              <h4 className="text-base font-bold text-rose-700 border-b border-rose-200 pb-1 tracking-wide">Các tiêu chí chưa đạt</h4>
                               <ul className="space-y-2 list-none">
                                 {failedCriteria.map((name, i) => (
                                   <li key={i} className="flex items-start gap-3 text-[14px]">
@@ -8000,7 +8288,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
 
                           {skippedCriteria.length > 0 && (
                             <div className="space-y-3">
-                              <h4 className="text-base font-bold text-slate-600 border-b border-slate-300 pb-1 uppercase tracking-wide">Các tiêu chí chưa thực hiện</h4>
+                              <h4 className="text-base font-bold text-slate-600 border-b border-slate-300 pb-1 tracking-wide">Các tiêu chí chưa thực hiện</h4>
                               <ul className="space-y-2 list-none">
                                 {skippedCriteria.map((name, i) => (
                                   <li key={i} className="flex items-start gap-3 text-[14px]">
@@ -8022,7 +8310,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                       ) : (
                         <div className="w-full pt-1 z-10 print-footer" style={{ marginTop: "40px", width: "100%", paddingLeft: "15mm", paddingRight: "15mm", boxSizing: "border-box", fontFamily: "Arial, sans-serif" }}>
                           <div className="flex items-center gap-2 mb-2.5 w-full">
-                            <span className="font-bold text-[#00A19A] whitespace-nowrap uppercase text-[11.5px] tracking-wide">HỆ THỐNG GIÁO DỤC SKY-LINE</span>
+                            <span className="font-bold text-[#00A19A] whitespace-nowrap text-[11.5px] tracking-wide">HỆ THỐNG GIÁO DỤC SKY-LINE</span>
                             <div className="flex-grow border-t border-[#00A19A]/70 h-0 mt-0.5"></div>
                           </div>
                           <div className="flex flex-row justify-between w-full relative text-[9px]">
@@ -8044,7 +8332,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
     )}
       {/* Email Modal Overlay */}
                   {/* Modal: Config */}
-      <Modal open={cfgModal} onClose={() => setCfgModal(false)} title={editCfg ? "Sửa danh mục" : "Thêm danh mục"} footer={<><button onClick={() => setCfgModal(false)} className="flex-1 text-xs font-black uppercase text-slate-400">Hủy</button><button onClick={saveCfg} className="flex-1 py-3.5 bg-[#00A19A] text-white rounded-none text-xs font-black uppercase tracking-widest">Lưu</button></>}>
+      <Modal open={cfgModal} onClose={() => setCfgModal(false)} title={editCfg ?"Sửa danh mục":"Thêm danh mục"} footer={<><button onClick={() => setCfgModal(false)} className="flex-1 text-xs font-black text-slate-400">Hủy</button><button onClick={saveCfg} className="flex-1 py-3.5 bg-[#00A19A] text-white rounded-none text-xs font-black">Lưu</button></>}>
         <div className="space-y-4">
           <Field label="Loại" required><select value={cfgForm.categoryType} onChange={e => setCfgForm({...cfgForm, categoryType: e.target.value})} className={inp}><option value="">-- Chọn loại --</option><option value="criteria">Diện KS</option><option value="system">Hệ KS</option></select></Field>
           <Field label="Mã" required><input value={cfgForm.code} onChange={e => setCfgForm({...cfgForm, code: e.target.value})} disabled={!!editCfg} className={inp} placeholder="TUYEN_MOI" /></Field>
@@ -8059,7 +8347,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
         title={`Phiếu đánh giá phát triển: ${evalStudent?.fullName || ""}`}
         size="xl"
         footer={isAssessmentLocked ? (
-          <button onClick={() => setEvalModal(false)} className="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black uppercase tracking-widest transition-all">
+          <button onClick={() => setEvalModal(false)} className="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black transition-all">
             Đóng
           </button>
         ) : (
@@ -8070,7 +8358,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             <button
               onClick={saveEvaluation}
               disabled={savingEval || devLoading}
-              className="flex-1 py-3 bg-[#00A19A] text-white rounded-xl text-xs font-black uppercase tracking-widest shadow-xs hover:bg-[#008f89] hover:scale-[1.01] active:scale-99 transition-all disabled:opacity-50"
+              className="flex-1 py-3 bg-[#00A19A] text-white rounded-xl text-xs font-black shadow-xs hover:bg-[#008f89] hover:scale-[1.01] active:scale-99 transition-all disabled:opacity-50"
             >
               {savingEval ? "Đang lưu..." : "Lưu Đánh Giá"}
             </button>
@@ -8082,38 +8370,38 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             <div className="bg-gradient-to-r from-emerald-50 to-teal-50/50 border border-emerald-200 text-emerald-800 px-5 py-4 rounded-2xl flex items-center gap-3.5 shadow-xs animate-in fade-in slide-in-from-top-4 duration-300">
               <CheckCircle className="w-5 h-5 text-emerald-500 shrink-0 animate-bounce" />
               <div>
-                <p className="text-xs font-black uppercase tracking-wider leading-none">Phiếu đánh giá đã hoàn thành</p>
+                <p className="text-xs font-black leading-none">Phiếu đánh giá đã hoàn thành</p>
                 <p className="text-[11px] font-semibold text-emerald-600 mt-1.5">Học sinh đã đạt cả hai bước phê duyệt (BGH &amp; GĐCS). Phiếu ở trạng thái chỉ đọc để lưu trữ.</p>
               </div>
             </div>
           )}
 
-          <div className="bg-gradient-to-r from-teal-50/30 via-indigo-50/10 to-emerald-600/30 p-5 rounded-2xl border border-[#00A19A]/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 shadow-xs">
+          <div className="bg-gradient-to-r from-teal-50/30 via-teal-50/10 to-emerald-600/30 p-5 rounded-2xl border border-[#00A19A]/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 shadow-xs">
             <div className="flex items-center gap-4">
               <div className="w-14 h-14 flex items-center justify-center text-[#00A19A] shadow-inner shrink-0 text-xs font-semibold">
                 <Baby className="w-8 h-8" />
               </div>
               <div>
-                <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Học sinh</p>
+                <p className="text-[9px] font-black text-slate-400 leading-none mb-1">Học sinh</p>
                 <h4 className="text-xl font-black text-slate-800 tracking-tight leading-none">{evalStudent?.fullName}</h4>
                 <p className="text-xs font-bold text-[#00A19A] font-mono mt-1">{evalStudent?.studentCode}</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2.5">
               <div className="text-xs font-semibold">
-                <span className="text-[9px] font-black text-teal-700 uppercase tracking-widest block leading-none mb-1">Nhóm tuổi</span>
+                <span className="text-[9px] font-black text-teal-700 block leading-none mb-1">Nhóm tuổi</span>
                 <span className="text-xs font-black text-teal-800">{evalStudent?.grade}</span>
               </div>
               <div className="text-xs font-semibold">
-                <span className="text-[9px] font-black text-emerald-400 uppercase tracking-widest block leading-none mb-1">Khối lớp</span>
+                <span className="text-[9px] font-black text-emerald-400 block leading-none mb-1">Khối lớp</span>
                 <span className="text-xs font-black text-emerald-700">{getStandardGrade(evalStudent?.grade)}</span>
               </div>
               <div className="text-xs font-semibold">
-                <span className="text-[9px] font-black text-blue-400 uppercase tracking-widest block leading-none mb-1">Cơ sở tuyển sinh</span>
+                <span className="text-[9px] font-black text-blue-400 block leading-none mb-1">Cơ sở tuyển sinh</span>
                 <span className="text-xs font-black text-blue-700">{evalStudent?.admissionCampus || "Chưa rõ"}</span>
               </div>
               <div className="text-xs font-semibold">
-                <span className="text-[9px] font-black text-teal-700 uppercase tracking-widest block leading-none mb-1">Giáo viên khảo sát</span>
+                <span className="text-[9px] font-black text-teal-700 block leading-none mb-1">Giáo viên khảo sát</span>
                 <span className="text-xs font-black text-teal-800">{assignedTeachers || "Chưa phân công"}</span>
               </div>
             </div>
@@ -8130,7 +8418,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                   <div className="flex items-center justify-between gap-4 text-xs font-semibold">
                     <div className="flex items-center gap-2.5">
                       <div className="w-3.5 h-3.5 rounded-full shadow-xs" style={{ backgroundColor: area.color || "#6366f1" }} />
-                      <h4 className="font-black text-slate-800 text-sm uppercase tracking-wide">{area.name}</h4>
+                      <h4 className="font-black text-slate-800 text-sm tracking-wide">{area.name}</h4>
                     </div>
                     {(area.code === "THE_CHAT" || area.name?.toLowerCase().includes("thể chất")) && (() => {
                       const bmiVal = calculateBMI();
@@ -8166,7 +8454,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                         else if (newObs) combined = `|${newObs}`;
                         setStudentScores(prev => ({
                           ...prev,
-                          [crit.id]: { result: prev[crit.id]?.result || "CHUA_THE_HIEN", note: combined }
+                          [crit.id]: { result: newNum ? "DAT" : (prev[crit.id]?.result || "CHUA_THE_HIEN"), note: combined }
                         }));
                       };
 
@@ -8211,7 +8499,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                   if (!bmiVal || !bmiClass) {
                                     return (
                                       <div className="flex items-center gap-2 text-xs font-semibold">
-                                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">BMI:</span>
+                                        <span className="text-[11px] font-black text-slate-400">BMI:</span>
                                         <span className="text-sm font-black text-slate-300 font-mono">--</span>
                                         <span className="text-[9px] text-slate-400">(nhập chiều cao trước)</span>
                                       </div>
@@ -8220,7 +8508,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                   return (
                                     <div className={`flex items-center gap-2 px-3 py-2 rounded-xl border font-black animate-in fade-in zoom-in-95 duration-300 ${bmiClass.color}`}>
                                       <div className={`w-2 h-2 rounded-full animate-pulse flex-shrink-0 ${bmiClass.dot}`} />
-                                      <span className="text-[10px] uppercase tracking-wider">BMI:</span>
+                                      <span className="text-[11px]">BMI:</span>
                                       <span className="text-base font-mono">{bmiVal.toFixed(1)}</span>
                                       <span className="text-[10px] opacity-85">— {bmiClass.label}</span>
                                     </div>
@@ -8307,11 +8595,11 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               <div className="mt-8 rounded-3xl border border-rose-100 bg-gradient-to-br from-rose-50/30 via-pink-50/10 to-rose-50/20 p-6 space-y-5 shadow-xs">
                 <div className="flex items-center gap-2 mb-1">
                   <div className="w-2.5 h-2.5 text-xs font-semibold"></div>
-                  <h4 className="text-xs font-black text-rose-600 uppercase tracking-widest">ĐÁNH GIÁ CHUNG</h4>
+                  <h4 className="text-xs font-black text-rose-600">ĐÁNH GIÁ CHUNG</h4>
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Đánh giá chuyên môn</label>
+                  <label className="block text-[10px] font-black text-slate-400 mb-1.5">Đánh giá chuyên môn</label>
                   <textarea
                     value={devProfComment}
                     onChange={e => setDevProfComment(e.target.value)}
@@ -8323,7 +8611,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Đánh giá tâm lý</label>
+                  <label className="block text-[10px] font-black text-slate-400 mb-1.5">Đánh giá tâm lý</label>
                   <textarea
                     value={devPsyComment}
                     onChange={e => setDevPsyComment(e.target.value)}
@@ -8335,7 +8623,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 </div>
 
                 <div>
-                  <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Lưu ý quan trọng</label>
+                  <label className="block text-[10px] font-black text-slate-400 mb-1.5">Lưu ý quan trọng</label>
                   <textarea
                     value={devNote}
                     onChange={e => setDevNote(e.target.value)}
@@ -8411,14 +8699,14 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 };
 
                 return (
-                  <div className="mt-8 rounded-3xl border border-teal-200 bg-gradient-to-br from-teal-50/20 via-violet-50/10 to-fuchsia-50/20 p-6 space-y-6 shadow-xs">
+                  <div className="mt-8 rounded-3xl border border-teal-200 bg-gradient-to-br from-teal-50/20 via-teal-50/10 to-teal-50/20 p-6 space-y-6 shadow-xs">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/60 pb-4">
                       <div className="flex items-center gap-2">
                         <Sparkles className="w-4 h-4 text-amber-600 animate-pulse" />
-                        <h4 className="text-xs font-black text-teal-800 uppercase tracking-widest">PHÊ DUYỆT 2 BƯỚC XÉT DUYỆT</h4>
+                        <h4 className="text-xs font-black text-teal-800">PHÊ DUYỆT 2 BƯỚC XÉT DUYỆT</h4>
                       </div>
                       <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-xs self-start sm:self-auto">
-                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+                        <span className="text-[10px] font-black text-slate-400">
                           {bghApprovalStatus && gdcsApprovalStatus ? "Kết quả Duyệt:" : "Kết quả Duyệt (Dự kiến):"}
                         </span>
                         {getCalcBadge(calcRes)}
@@ -8432,7 +8720,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                             <div className="flex items-center gap-2">
                               <div className={`w-2 h-2 rounded-full ${canApproveBGH ? 'bg-teal-400 animate-pulse' : 'bg-slate-300'}`} />
-                              <span className="text-[11px] font-black text-slate-700 uppercase tracking-wider mr-2">BAN GIÁM HIỆU MẦM NON</span>
+                              <span className="text-[11px] font-black text-slate-700 mr-2">BAN GIÁM HIỆU MẦM NON</span>
                               {(() => {
                                 if (!bghApprovalStatus) return <span className="text-[9px] font-bold text-slate-400 bg-slate-100 px-2 py-0.5 rounded-lg border border-slate-200">Chưa duyệt</span>;
                                 if (bghApprovalStatus === "DAT_MIEN_HOC_THU" || bghApprovalStatus === "DAT") return <span className="text-[9px] font-bold text-emerald-600 text-xs font-semibold">Đạt - Miễn Học Thử</span>;
@@ -8537,8 +8825,8 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                         <div className={`space-y-4 bg-white p-5 rounded-2xl border transition-all ${canApproveGDCS ? 'border-slate-200 shadow-xs hover:shadow-md' : 'border-slate-200 bg-slate-50/50 opacity-85'}`}>
                           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                             <div className="flex items-center gap-2">
-                              <div className={`w-2 h-2 rounded-full ${canApproveGDCS ? 'bg-fuchsia-450 animate-pulse' : 'bg-slate-300'}`} />
-                              <span className="text-[11px] font-black text-slate-700 uppercase tracking-wider mr-2">
+                              <div className={`w-2 h-2 rounded-full ${canApproveGDCS ? 'bg-teal-450 animate-pulse' : 'bg-slate-300'}`} />
+                              <span className="text-[11px] font-black text-slate-700 mr-2">
                                 {getGdcsLabel(evalStudent?.admissionCampus)}
                               </span>
                               {(() => {
@@ -8563,7 +8851,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                               </span>
                             )}
                             {canApproveGDCS && (
-                              <span className="text-[9px] font-bold text-fuchsia-500 text-xs font-semibold">
+                              <span className="text-[9px] font-bold text-teal-500 text-xs font-semibold">
                                 ✍️ Quyền duyệt
                               </span>
                             )}
@@ -8645,10 +8933,10 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 const pastAssessments = historyList.filter((h: any) => h.id !== evalStudent?.id);
                 if (pastAssessments.length === 0) return null;
                 return (
-                  <div className="mt-8 rounded-3xl border border-teal-200 bg-gradient-to-br from-teal-600/20 via-violet-50/10 to-emerald-600/10 p-6 space-y-5 shadow-xs">
+                  <div className="mt-8 rounded-3xl border border-teal-200 bg-gradient-to-br from-teal-600/20 via-teal-50/10 to-emerald-600/10 p-6 space-y-5 shadow-xs">
                     <div className="flex items-center gap-2 mb-1 pb-3 border-b border-slate-200/60">
                       <ClipboardList className="w-4 h-4 text-teal-700" />
-                      <h4 className="text-xs font-black text-teal-800 uppercase tracking-widest">Lược sử đánh giá mầm non</h4>
+                      <h4 className="text-xs font-black text-teal-800">Lược sử đánh giá mầm non</h4>
                       <span className="text-[10px] font-bold text-teal-800 ml-auto text-xs font-semibold">{pastAssessments.length} đợt</span>
                     </div>
                     {loadingHistory ? (
@@ -8737,7 +9025,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             {probStudent && (
               <button
                 onClick={() => printProbationaryAssessment(probStudent)}
-                className="hover:bg-emerald-100 text-emerald-700 text-xs font-black uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 shadow-none text-xs font-semibold"
+                className="hover:bg-emerald-100 text-emerald-700 text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-none text-xs font-semibold"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5"><path strokeLinecap="round" strokeLinejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 In Phiếu
@@ -8746,7 +9034,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             <button
               onClick={saveProbationary}
               disabled={savingProb || devLoading}
-              className="flex-1 py-3.5 bg-[#00A19A] hover:bg-[#008B85] text-white rounded-none text-xs font-black uppercase tracking-widest shadow-none shadow-[#00A19A]/20 disabled:opacity-50 transition-all"
+              className="flex-1 py-3.5 bg-[#00A19A] hover:bg-[#008B85] text-white rounded-none text-xs font-black shadow-none shadow-[#00A19A]/20 disabled:opacity-50 transition-all"
             >
               {savingProb ? "Đang lưu..." : "Lưu Kết Quả Học Thử"}
             </button>
@@ -8757,19 +9045,19 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
           {/* Child Details Card */}
           <div className="bg-[#00A19A]/5/50 p-4 rounded-none border border-slate-300 flex flex-wrap justify-between gap-4">
             <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Học sinh</p>
+              <p className="text-[10px] font-black text-slate-400">Học sinh</p>
               <p className="text-base font-black text-slate-800">{probStudent?.fullName}</p>
             </div>
             <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Mã bé</p>
+              <p className="text-[10px] font-black text-slate-400">Mã bé</p>
               <p className="text-sm font-bold text-[#00A19A] font-mono">{probStudent?.studentCode}</p>
             </div>
             <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Nhóm tuổi</p>
+              <p className="text-[10px] font-black text-slate-400">Nhóm tuổi</p>
               <p className="text-sm font-bold text-teal-800 bg-[#00A19A]/5 px-2 py-0.5 rounded-none border border-slate-300">{probStudent?.grade}</p>
             </div>
             <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Cơ sở</p>
+              <p className="text-[10px] font-black text-slate-400">Cơ sở</p>
               <p className="text-sm font-bold text-teal-800 bg-[#00A19A]/10 px-2 py-0.5 rounded-none border border-[#00A19A]/20">{probStudent?.admissionCampus || "—"}</p>
             </div>
           </div>
@@ -8777,33 +9065,33 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
           {/* Probationary Inputs */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-4 text-xs font-semibold">
             <div>
-              <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Thời gian học thử</label>
+              <label className="block text-[10px] font-black text-slate-400 mb-1.5">Thời gian học thử</label>
               <input
                 type="text"
                 value={probPeriod}
                 onChange={e => setProbPeriod(e.target.value)}
                 placeholder="Ví dụ: 20/05/2026 ~ 03/06/2026"
-                className="w-full px-3.5 py-2 border border-slate-300 rounded-none text-sm font-medium outline-none focus:ring-2 focus:ring-violet-300 bg-white"
+                className="w-full px-3.5 py-2 border border-slate-300 rounded-none text-sm font-medium outline-none focus:ring-2 focus:ring-teal-300 bg-white"
               />
             </div>
             <div>
-              <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Lớp học thử</label>
+              <label className="block text-[10px] font-black text-slate-400 mb-1.5">Lớp học thử</label>
               <input
                 type="text"
                 value={probClass}
                 onChange={e => setProbClass(e.target.value)}
                 placeholder="Ví dụ: Jerry 1"
-                className="w-full px-3.5 py-2 border border-slate-300 rounded-none text-sm font-medium outline-none focus:ring-2 focus:ring-violet-300 bg-white"
+                className="w-full px-3.5 py-2 border border-slate-300 rounded-none text-sm font-medium outline-none focus:ring-2 focus:ring-teal-300 bg-white"
               />
             </div>
             <div>
-              <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Giáo viên học thử</label>
+              <label className="block text-[10px] font-black text-slate-400 mb-1.5">Giáo viên học thử</label>
               <input
                 type="text"
                 value={probTeacher}
                 onChange={e => setProbTeacher(e.target.value)}
                 placeholder="Ví dụ: Cô Mai, Cô Hằng"
-                className="w-full px-3.5 py-2 border border-slate-300 rounded-none text-sm font-medium outline-none focus:ring-2 focus:ring-violet-300 bg-white"
+                className="w-full px-3.5 py-2 border border-slate-300 rounded-none text-sm font-medium outline-none focus:ring-2 focus:ring-teal-300 bg-white"
               />
             </div>
           </div>
@@ -8823,7 +9111,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 <div key={area.id} className="bg-white rounded-none border border-slate-300 shadow-none overflow-hidden">
                   <div className="flex items-center gap-2.5 text-xs font-semibold">
                     <div className="w-3 h-3 rounded-full" style={{ backgroundColor: area.color || "#6366f1" }} />
-                    <h4 className="font-black text-slate-800 text-sm uppercase tracking-wide">{area.name}</h4>
+                    <h4 className="font-black text-slate-800 text-sm tracking-wide">{area.name}</h4>
                   </div>
                   
                   <div className="overflow-x-auto custom-scrollbar flex-1">
@@ -8903,7 +9191,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                   value={currentScore.note || ""}
                                   onChange={e => setScoreNote(e.target.value)}
                                   placeholder="Ghi chú..."
-                                  className="w-full px-2.5 py-1 border border-slate-300 rounded-none text-xs font-medium outline-none focus:ring-1 focus:ring-violet-300 bg-white"
+                                  className="w-full px-2.5 py-1 border border-slate-300 rounded-none text-xs font-medium outline-none focus:ring-1 focus:ring-teal-300 bg-white"
                                 />
                               </td>
                             </tr>
@@ -8921,7 +9209,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
           <div className="p-4 space-y-4 text-xs font-semibold">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">Kết luận sau thời gian học thử</h4>
+                <h4 className="text-xs font-black text-slate-700">Kết luận sau thời gian học thử</h4>
                 <p className="text-[11px] font-semibold text-slate-400 mt-0.5">Quyết định kết quả thực nghiệm học tập thử của bé</p>
               </div>
               <div className="flex gap-2">
@@ -8946,13 +9234,13 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             </div>
 
             <div>
-              <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Ý kiến / Ghi chú thêm</label>
+              <label className="block text-[10px] font-black text-slate-400 mb-1.5">Ý kiến / Ghi chú thêm</label>
               <textarea
                 value={probComment}
                 onChange={e => setProbComment(e.target.value)}
                 placeholder="Nhập ý kiến đánh giá chung, lý do đạt/chưa đạt hoặc hướng phát triển..."
                 rows={3}
-                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-none text-sm font-medium outline-none focus:ring-2 focus:ring-violet-300 bg-white"
+                className="w-full px-3.5 py-2.5 border border-slate-300 rounded-none text-sm font-medium outline-none focus:ring-2 focus:ring-teal-300 bg-white"
               />
             </div>
           </div>
@@ -8973,7 +9261,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             <button
               onClick={saveCriteria}
               disabled={savingCriteria}
-              className="flex-1 py-3.5 bg-[#00A19A] text-white rounded-none text-xs font-black uppercase tracking-widest"
+              className="flex-1 py-3.5 bg-[#00A19A] text-white rounded-none text-xs font-black"
             >
               {savingCriteria ? "Đang lưu..." : "Lưu"}
             </button>
@@ -9011,34 +9299,47 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
         </div>
       </Modal>
 
-      {/* Modal: Bàn giao Danh sách Trẻ Mầm non tới Giáo vụ để Phân công Khảo sát */}
+      {/* Modal: Bàn giao Danh sách Trẻ Mầm non tới Nhóm trưởng cơ sở (CC Giáo vụ cơ sở) để Phân công Khảo sát */}
       <Modal
         open={isHandoverModalOpen}
         onClose={() => setIsHandoverModalOpen(false)}
-        title="Bàn giao tới Giáo vụ • Gửi Danh sách Trẻ theo Đợt Khảo sát"
+        title="Bàn giao tới Nhóm trưởng cơ sở • Gửi Danh sách Trẻ theo Đợt Khảo sát"
         size="xl"
         footer={
           <div className="flex flex-wrap items-center justify-between w-full gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
             <a
               href={`/admin/phan-cong-khao-sat?tab=preschool&periodId=${handoverPeriodId || ""}&batchId=${handoverBatchId || ""}`}
-              className="h-10 px-4 rounded-xl bg-teal-50 hover:bg-teal-100 text-[#005854] border border-teal-200 text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer"
+              className="h-10 px-4 rounded-xl bg-[#F0FDFA] hover:bg-teal-100/70 text-[#003B3A] border border-[#99F6E4] text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer"
             >
-              <UserCheck className="w-4 h-4" />
+              <UserCheck className="w-4 h-4 text-[#008B85]" />
               <span>Mở trang Phân công Khảo sát Mầm non</span>
             </a>
             <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setIsHandoverModalOpen(false)}
-                className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold transition-all cursor-pointer"
+                className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold transition-all cursor-pointer"
               >
                 Đóng
               </button>
               <button
                 type="button"
+                onClick={previewPreschoolHandoverEmail}
+                disabled={handoverPreviewLoading || isSubmittingHandover}
+                className="h-10 px-4 rounded-xl bg-white hover:bg-slate-50 text-[#003B3A] border border-[#CBD5E1] text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+              >
+                {handoverPreviewLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-[#008B85]" />
+                ) : (
+                  <Eye className="w-4 h-4 text-[#008B85]" />
+                )}
+                <span>Xem trước Email</span>
+              </button>
+              <button
+                type="button"
                 onClick={submitPreschoolHandover}
                 disabled={isSubmittingHandover}
-                className="h-10 px-5 rounded-xl bg-[#00736E] hover:bg-[#005854] text-white text-xs font-bold shadow-sm inline-flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+                className="h-10 px-5 rounded-xl bg-[#003B3A] hover:bg-[#005854] text-white text-xs font-semibold shadow-xs inline-flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50 tabular-nums"
               >
                 {isSubmittingHandover ? (
                   <>
@@ -9048,7 +9349,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 ) : (
                   <>
                     <Mail className="w-4 h-4" />
-                    <span>Xác nhận Bàn giao &amp; Gửi tới Giáo vụ ({effectiveHandoverChildren.length} bé)</span>
+                    <span>Xác nhận Bàn giao &amp; Gửi tới Nhóm trưởng cơ sở ({effectiveHandoverChildren.length} bé)</span>
                   </>
                 )}
               </button>
@@ -9058,15 +9359,15 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
       >
         <div className="space-y-4">
           {handoverResult && (
-            <div className={`rounded-xl p-3.5 border text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${handoverResult.sent ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900"}`}>
+            <div className={`rounded-xl p-3.5 border text-xs font-semibold flex flex-wrap items-center justify-between gap-2 ${handoverResult.sent ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900"}`}>
               <span>
                 {handoverResult.sent
-                  ? `Đã bàn giao và gửi Email thành công tới ${handoverResult.sentCount} địa chỉ (${(handoverResult.recipientEmails || []).join(", ")})!`
-                  : `Đã lưu bàn giao & thông báo hệ thống cho Giáo vụ! (${handoverResult.error || "Hoàn tất"})`}
+                  ? `Đã bàn giao và gửi Email thành công tới Nhóm trưởng cơ sở (${(handoverResult.recipientEmails || []).join(", ")})${Array.isArray(handoverResult.ccEmails) && handoverResult.ccEmails.length > 0 ? ` • CC Giáo vụ cơ sở: ${handoverResult.ccEmails.join(", ")}` : ""}!`
+                  : `Đã lưu bàn giao & thông báo hệ thống cho Nhóm trưởng cơ sở! (${handoverResult.error || "Hoàn tất"})`}
               </span>
               <a
                 href={handoverResult.assignUrl || `/admin/phan-cong-khao-sat?tab=preschool&periodId=${handoverPeriodId}&batchId=${handoverBatchId}`}
-                className="px-3 py-1.5 rounded-lg bg-[#00736E] text-white text-xs font-bold"
+                className="px-3 py-1.5 rounded-lg bg-[#003B3A] text-white text-xs font-semibold"
               >
                 Đến Phân công Khảo sát →
               </a>
@@ -9075,7 +9376,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Kỳ khảo sát *</label>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Kỳ khảo sát *</label>
               <select
                 value={handoverPeriodId}
                 onChange={(e) => {
@@ -9096,7 +9397,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Đợt khảo sát *</label>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Đợt khảo sát *</label>
               <select
                 value={handoverBatchId}
                 onChange={(e) => {
@@ -9114,74 +9415,141 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Tài khoản Giáo vụ phụ trách</label>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">Tài khoản Nhóm trưởng cơ sở phụ trách</label>
               <select
                 value={handoverAssignedUserId}
                 onChange={(e) => {
                   const uid = e.target.value;
                   setHandoverAssignedUserId(uid);
-                  const uObj = (giaoVuCSUsers as any[]).find(u => u.id === uid);
+                  const uObj = handoverAssigneeOptions.find(u => u.id === uid);
                   if (uObj?.email && uObj.email.includes("@")) {
                     setHandoverSelectedEmails(prev => Array.from(new Set([...prev, uObj.email])));
                   }
                 }}
                 className="h-10 w-full px-3 bg-white border border-slate-300 rounded-xl text-xs font-semibold"
               >
-                <option value="">-- Chọn Giáo vụ phụ trách --</option>
-                {(giaoVuCSUsers as any[]).map((u: any) => (
+                <option value="">-- Chọn Nhóm trưởng cơ sở phụ trách --</option>
+                {handoverAssigneeOptions.map((u) => (
                   <option key={u.id} value={u.id}>{u.fullName} {u.email ? `(${u.email})` : ""}</option>
                 ))}
               </select>
             </div>
           </div>
 
-          <div className="border border-slate-200 rounded-xl p-3.5 space-y-2.5 bg-slate-50/50">
-            <div className="text-[11px] font-black text-[#005854] uppercase">Chọn Email Giáo vụ Cơ sở &amp; Người nhận</div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              {(["CS1", "CS2", "CS3", "CS4", "CS5"] as const).map(cs => {
-                const em = (EMAIL_MAP.giaovu as any)[cs];
-                if (!em) return null;
-                const checked = handoverSelectedEmails.includes(em);
-                return (
-                  <label key={`mn-gv-${cs}`} className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={(e) => {
-                        if (e.target.checked) {
-                          setHandoverSelectedEmails(prev => Array.from(new Set([...prev, em])));
-                        } else {
-                          setHandoverSelectedEmails(prev => prev.filter(x => x !== em));
-                        }
-                      }}
-                      className="rounded border-slate-300 text-[#00736E]"
-                    />
-                    <span className="font-bold text-[#005854]">Giáo vụ {cs}:</span>
-                    <span>{em}</span>
-                  </label>
-                );
-              })}
+          <div className="border border-[#E2E8F0] rounded-xl p-3.5 space-y-3 bg-[#F8FAFC]">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-bold text-[#003B3A]">Chọn Email Nhóm trưởng cơ sở &amp; Người nhận (To)</div>
+                <span className="text-[11px] font-semibold text-[#00736E] bg-[#F0FDFA] border border-[#99F6E4] px-2 py-0.5 rounded-full tabular-nums">
+                  {handoverSelectedEmails.length} email
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {(["CS1", "CS2", "CS3", "CS4", "CS5"] as const).map(cs => {
+                  const emList = HANDOVER_EMAIL_MAP.nhomTruong[cs] || [];
+                  if (emList.length === 0) return null;
+                  const checked = emList.every(em => handoverSelectedEmails.includes(em));
+                  return (
+                    <label
+                      key={`mn-nt-${cs}`}
+                      className={`flex items-start gap-2 p-2 rounded-lg border text-xs cursor-pointer transition-colors ${
+                        checked
+                          ? "bg-[#F0FDFA] border-[#99F6E4] text-slate-800"
+                          : "bg-white border-[#E2E8F0] text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setHandoverSelectedEmails(prev => Array.from(new Set([...prev, ...emList])));
+                          } else {
+                            setHandoverSelectedEmails(prev => prev.filter(x => !emList.includes(x)));
+                          }
+                        }}
+                        className="mt-0.5 rounded border-slate-300 text-[#00736E]"
+                      />
+                      <div className="min-w-0 leading-snug">
+                        <div className="font-semibold text-[#003B3A]">Nhóm trưởng {cs}</div>
+                        <div className="text-[11px] text-slate-600 break-all">{emList.join(", ")}</div>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+
+            <div className="pt-2.5 border-t border-[#E2E8F0] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-bold text-[#003B3A]">CC Giáo vụ cơ sở (Đồng kính gửi)</div>
+                <span className="text-[11px] font-semibold text-slate-700 bg-white border border-[#E2E8F0] px-2 py-0.5 rounded-full tabular-nums">
+                  {handoverCcEmails.length} CC
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {(["CS1", "CS2", "CS3", "CS4", "CS5"] as const).map(cs => {
+                  const emList = HANDOVER_EMAIL_MAP.giaovu[cs] || [];
+                  if (emList.length === 0) return null;
+                  const checked = emList.every(em => handoverCcEmails.includes(em));
+                  return (
+                    <label
+                      key={`mn-cc-gv-${cs}`}
+                      className={`flex items-start gap-2 p-2 rounded-lg border text-xs cursor-pointer transition-colors ${
+                        checked
+                          ? "bg-amber-50/70 border-amber-200 text-slate-800"
+                          : "bg-white border-[#E2E8F0] text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setHandoverCcEmails(prev => Array.from(new Set([...prev, ...emList])));
+                          } else {
+                            setHandoverCcEmails(prev => prev.filter(x => !emList.includes(x)));
+                          }
+                        }}
+                        className="mt-0.5 rounded border-slate-300 text-[#00736E]"
+                      />
+                      <div className="min-w-0 leading-snug">
+                        <div className="font-semibold text-slate-800">CC Giáo vụ {cs}</div>
+                        <div className="text-[11px] text-slate-600 break-all">{emList.join(", ")}</div>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
               <input
                 type="text"
                 value={handoverCustomEmail}
                 onChange={(e) => setHandoverCustomEmail(e.target.value)}
-                placeholder="Email nhận bổ sung (cách nhau dấu phẩy)..."
+                placeholder="Email nhận bổ sung (To, cách nhau dấu phẩy)..."
+                className="h-9 px-3 bg-white border border-slate-300 rounded-lg text-xs"
+              />
+              <input
+                type="text"
+                value={handoverCustomCcEmail}
+                onChange={(e) => setHandoverCustomCcEmail(e.target.value)}
+                placeholder="Email CC bổ sung (cách nhau dấu phẩy)..."
                 className="h-9 px-3 bg-white border border-slate-300 rounded-lg text-xs"
               />
               <input
                 type="text"
                 value={handoverNote}
                 onChange={(e) => setHandoverNote(e.target.value)}
-                placeholder="Ghi chú bàn giao gửi Giáo vụ (Tùy chọn)..."
+                placeholder="Ghi chú bàn giao gửi Nhóm trưởng cơ sở (Tùy chọn)..."
                 className="h-9 px-3 bg-white border border-slate-300 rounded-lg text-xs"
               />
             </div>
           </div>
 
-          <div className="border border-slate-200 rounded-xl overflow-hidden">
-            <div className="px-3.5 py-2 bg-slate-100 text-xs font-bold text-slate-700 flex items-center justify-between">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+            <div className="px-3.5 py-2 bg-[#F8FAFC] border-b border-[#E2E8F0] text-xs font-semibold text-[#003B3A] flex items-center justify-between tabular-nums">
               <span>Danh sách Trẻ bàn giao ({effectiveHandoverChildren.length} bé)</span>
             </div>
             {handoverChildrenLoading ? (
@@ -9189,29 +9557,29 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             ) : effectiveHandoverChildren.length === 0 ? (
               <div className="py-6 text-center text-xs text-amber-700 bg-amber-50/50">Chưa có hồ sơ trẻ trong đợt khảo sát đang chọn.</div>
             ) : (
-              <div className="max-h-52 overflow-y-auto">
+              <div className="max-h-52 overflow-y-auto overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
-                  <thead className="bg-[#003B3A] border-b text-white border-[#003B3A]">
+                  <thead className="bg-[#003B3A] border-b border-[#003B3A]">
                     <tr className="text-[11px] font-semibold whitespace-nowrap">
-                      <th className="py-2 px-3 w-10 text-center font-semibold">#</th>
-                      <th className="py-2 px-3 font-semibold">Mã HS</th>
-                      <th className="py-2 px-3 font-semibold">Họ và tên Bé</th>
-                      <th className="py-2 px-3 text-center font-semibold">Ngày sinh</th>
-                      <th className="py-2 px-3 font-semibold">Nhóm tuổi / Lớp</th>
-                      <th className="py-2 px-3 font-semibold">Hệ KS</th>
-                      <th className="py-2 px-3 font-semibold">Cơ sở ĐK</th>
+                      <th className="py-2.5 px-3 w-10 text-center font-semibold text-teal-100">#</th>
+                      <th className="py-2.5 px-3 font-semibold text-white">Mã HS</th>
+                      <th className="py-2.5 px-3 font-semibold text-white">Họ và tên Bé</th>
+                      <th className="py-2.5 px-3 text-center font-semibold text-teal-100">Ngày sinh</th>
+                      <th className="py-2.5 px-3 font-semibold text-teal-100">Nhóm tuổi / Lớp</th>
+                      <th className="py-2.5 px-3 font-semibold text-teal-100">Hệ KS</th>
+                      <th className="py-2.5 px-3 font-semibold text-teal-100">Cơ sở ĐK</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2E8F0]">
+                  <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
                     {effectiveHandoverChildren.map((c, idx) => (
-                      <tr key={c.id}>
-                        <td className="py-1.5 px-3 text-center text-slate-500">{idx + 1}</td>
-                        <td className="py-1.5 px-3 font-mono font-bold text-[#005854]">{c.studentCode || "—"}</td>
-                        <td className="py-1.5 px-3 font-bold text-slate-800">{c.fullName}</td>
-                        <td className="py-1.5 px-3 text-center text-slate-600">{c.dateOfBirth ? new Date(c.dateOfBirth).toLocaleDateString("vi-VN") : "—"}</td>
-                        <td className="py-1.5 px-3 font-semibold text-teal-800">{c.grade || "—"}</td>
-                        <td className="py-1.5 px-3 text-teal-800 font-semibold">{c.surveyFormType || "—"}</td>
-                        <td className="py-1.5 px-3 text-slate-600">{resolveCampusDisplay(c.admissionCampus, handoverCampusCode)}</td>
+                      <tr key={c.id} className="transition-colors align-middle hover:bg-[#F8FAFC]">
+                        <td className="py-2.5 px-3 text-center text-slate-500 align-middle">{idx + 1}</td>
+                        <td className="py-2.5 px-3 font-mono font-semibold text-[#003B3A] align-middle">{c.studentCode || "—"}</td>
+                        <td className="py-2.5 px-3 font-semibold text-slate-800 align-middle">{c.fullName}</td>
+                        <td className="py-2.5 px-3 text-center text-slate-600 align-middle">{c.dateOfBirth ? new Date(c.dateOfBirth).toLocaleDateString("vi-VN") : "—"}</td>
+                        <td className="py-2.5 px-3 font-semibold text-[#00736E] align-middle">{c.grade || "—"}</td>
+                        <td className="py-2.5 px-3 text-[#00736E] font-semibold align-middle">{c.surveyFormType || "—"}</td>
+                        <td className="py-2.5 px-3 text-slate-600 align-middle">{resolveCampusDisplay(c.admissionCampus, handoverCampusCode)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -9220,6 +9588,103 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             )}
           </div>
         </div>
+      </Modal>
+
+      {/* Modal: Xem trước Email Bàn giao Mầm non */}
+      <Modal
+        open={isHandoverPreviewOpen}
+        onClose={() => setIsHandoverPreviewOpen(false)}
+        title="Xem trước Email Bàn giao Danh sách Trẻ Mầm non"
+        size="xl"
+        footer={
+          <div className="flex flex-wrap items-center justify-between w-full gap-3 px-6 py-4 border-t border-slate-200 bg-slate-50">
+            <span className="text-xs text-slate-500">
+              Bản xem trước đồng bộ 100% với nội dung Email thực tế sẽ gửi qua hệ thống.
+            </span>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setIsHandoverPreviewOpen(false)}
+                className="h-10 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold transition-all cursor-pointer"
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setIsHandoverPreviewOpen(false);
+                  await submitPreschoolHandover();
+                }}
+                disabled={handoverPreviewLoading || isSubmittingHandover || !handoverPreviewData}
+                className="h-10 px-5 rounded-xl bg-[#003B3A] hover:bg-[#005854] text-white text-xs font-semibold shadow-xs inline-flex items-center gap-2 transition-all cursor-pointer disabled:opacity-50 tabular-nums"
+              >
+                <Mail className="w-4 h-4" />
+                <span>Xác nhận Gửi Email ngay ({handoverPreviewData?.studentCount ?? effectiveHandoverChildren.length} bé)</span>
+              </button>
+            </div>
+          </div>
+        }
+      >
+        {handoverPreviewLoading ? (
+          <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-500 text-xs">
+            <Loader2 className="w-6 h-6 animate-spin text-[#00A19A]" />
+            <span>Đang tạo bản xem trước Email bàn giao...</span>
+          </div>
+        ) : handoverPreviewData ? (
+          <div className="space-y-3.5">
+            <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5 space-y-2 text-xs">
+              <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-3">
+                <span className="text-slate-500 font-semibold sm:w-32 shrink-0">Tiêu đề thư:</span>
+                <span className="font-bold text-[#003B3A]">{handoverPreviewData.subject}</span>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-3">
+                <span className="text-slate-500 font-semibold sm:w-32 shrink-0">Người nhận (To):</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {handoverPreviewData.recipientEmails.length > 0 ? (
+                    handoverPreviewData.recipientEmails.map((em) => (
+                      <span
+                        key={`prev-to-${em}`}
+                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F0FDFA] text-[#003B3A] border border-[#99F6E4] font-medium"
+                      >
+                        {em}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-slate-400 italic">Chưa chọn email người nhận</span>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-start gap-1 sm:gap-3">
+                <span className="text-slate-500 font-semibold sm:w-32 shrink-0">Đồng kính gửi (CC):</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {handoverPreviewData.ccEmails.length > 0 ? (
+                    handoverPreviewData.ccEmails.map((em) => (
+                      <span
+                        key={`prev-cc-${em}`}
+                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-200 font-medium"
+                      >
+                        {em}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-slate-400 italic">Không có CC</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="border border-[#E2E8F0] rounded-xl overflow-hidden bg-[#F1F5F9]">
+              <iframe
+                title="Xem trước Email Bàn giao Danh sách Trẻ Mầm non"
+                srcDoc={handoverPreviewData.html}
+                className="w-full h-[540px] border-0 bg-white"
+                sandbox="allow-popups allow-popups-to-escape-sandbox"
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="py-12 text-center text-xs text-slate-500">Không có dữ liệu xem trước.</div>
+        )}
       </Modal>
 
       {/* Drawer Điều phối hồ sơ Mầm non B1–B13 (hợp nhất trực tiếp trong Tab 2) */}

@@ -308,6 +308,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
 
     // Productivity & Teacher UX states
     const [searchQuery, setSearchQuery] = useState<string>("");
+    const [onlyPendingFilter, setOnlyPendingFilter] = useState<boolean>(false);
     const [dirtyStudentIds, setDirtyStudentIds] = useState<Set<string>>(new Set<string>());
     const [isBulkSaving, setIsBulkSaving] = useState<boolean>(false);
     const [quickCommentTarget, setQuickCommentTarget] = useState<{ studentId: string; colIndex: number } | null>(null);
@@ -355,7 +356,22 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
             .then(res => res.json())
             .then(data => {
                 if(Array.isArray(data)) {
-                    setAssignments(data.filter((a: any) => a?.batch?.status !== "COMPLETED"));
+                    const activeList = data.filter((a: any) => a?.batch?.status !== "COMPLETED");
+                    setAssignments(activeList);
+                    const hydratedB4: Record<string, { count: number; at: string }> = {};
+                    for (const a of activeList) {
+                        if (a?.id && (a.b4Completed || (a.b4ConfirmedCount || 0) > 0)) {
+                            hydratedB4[a.id] = {
+                                count: Number(a.b4ConfirmedCount || a.studentCount || 0),
+                                at: a.b4ConfirmedAt
+                                    ? new Date(a.b4ConfirmedAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
+                                    : "Đã xác nhận",
+                            };
+                        }
+                    }
+                    if (Object.keys(hydratedB4).length > 0) {
+                        setB4ConfirmedByAssignment((prev) => ({ ...hydratedB4, ...prev }));
+                    }
                     setSelectedPeriodId("");
                     setSelectedBatchId("");
                     setSelectedAssignmentId("");
@@ -419,12 +435,12 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
             } else if (a.isPreschoolHealth || a.subjectId === "preschool-health") {
                 const key = "preschool-health";
                 if (!unique.has(key)) {
-                    unique.set(key, { ...a, id: "preschool-health-all", grade: "", overrideSystemLabel: "", subject: { ...a.subject, name: "B4A: Y tế kiểm tra thể chất (Mầm non)" } });
+                    unique.set(key, { ...a, id: "preschool-health-all", grade: "", overrideSystemLabel: "", subject: { ...a.subject, name: "Kiểm tra thể chất (Y tế Mầm non)" } });
                 }
             } else if (a.isPreschoolPsychology || a.subjectId === "preschool-psychology") {
                 const key = "preschool-psychology";
                 if (!unique.has(key)) {
-                    unique.set(key, { ...a, id: "preschool-psychology-all", grade: "", overrideSystemLabel: "", subject: { ...a.subject, name: "Khảo sát Tâm lý (Mầm non · BM.KTĐBCL.09)" } });
+                    unique.set(key, { ...a, id: "preschool-psychology-all", grade: "", overrideSystemLabel: "", subject: { ...a.subject, name: "Đánh giá Tâm lý Mầm non" } });
                 }
             } else if (a.isPreschoolProbation) {
                 const key = "preschool-probation";
@@ -1003,17 +1019,18 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
     const totalPendingStudents = totalClassStudents - totalEvaluatedStudents;
     const completionPercentage = totalClassStudents > 0 ? Math.round((totalEvaluatedStudents / totalClassStudents) * 100) : 0;
 
-    // Filter students by search term
+    // Filter students by search term & pending toggle
     const searchedStudents = useMemo(() => {
         if (!students || students.length === 0) return [];
-        if (!searchQuery.trim()) return students;
+        const base = onlyPendingFilter ? students.filter(st => !isStudentSaved(st)) : students;
+        if (!searchQuery.trim()) return base;
         const q = searchQuery.toLowerCase().trim();
-        return students.filter(st => 
+        return base.filter(st => 
             (st.fullName || "").toLowerCase().includes(q) ||
             (st.studentCode || "").toLowerCase().includes(q) ||
             (st.className || "").toLowerCase().includes(q)
         );
-    }, [students, searchQuery]);
+    }, [students, searchQuery, onlyPendingFilter, isPsychSubject, isChildDevSubject, isThinkingSkillsSubject, isPreschoolSubject, saveStatus]);
 
     const pendingStudents = useMemo(() => {
         return searchedStudents.filter(st => !isStudentSaved(st));
@@ -2034,7 +2051,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                                     )}
                                 </div>
                                 <p className="text-[11px] text-slate-500 font-medium mt-0.5">
-                                    Hệ đào tạo: <strong className="text-slate-700">{currentAssignment?.educationSystem || "HNS"}</strong> | Khối: <strong className="text-slate-700">{selectedGrade !== "all" ? `Khối ${selectedGrade}` : (availableGradeOptions.length > 0 ? availableGradeOptions.map(o => o.grade).join(", ") : "Tất cả")}</strong>
+                                    Hệ đào tạo: <strong className="text-slate-700">{currentAssignment?.educationSystem || (currentAssignment?.isPreschool ? "Mầm non" : "HNS")}</strong> | Khối: <strong className="text-slate-700">{selectedGrade !== "all" ? `Khối ${selectedGrade}` : (availableGradeOptions.length > 0 ? availableGradeOptions.map(o => o.grade).join(", ") : (currentAssignment?.isPreschool && currentAssignment?.grade ? currentAssignment.grade : "Tất cả"))}</strong>
                                 </p>
                             </div>
                         </div>
@@ -2349,8 +2366,36 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                             </button>
                         </div>
 
-                        {/* Search Input & GVCN Handover Inbox */}
-                        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        {/* Progress Pill + Pending-Only Filter + Search Input & GVCN Handover Inbox */}
+                        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto tabular-nums">
+                            {totalClassStudents > 0 && (
+                                <div className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[11px] font-semibold text-slate-700">
+                                    <span className="text-[#003B3A]">
+                                        Đã chấm <strong className="text-[#00736E]">{totalEvaluatedStudents}/{totalClassStudents}</strong>
+                                    </span>
+                                    <div className="w-12 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                                        <div
+                                            className="h-full bg-[#00A19A] rounded-full transition-all duration-300"
+                                            style={{ width: `${completionPercentage}%` }}
+                                        />
+                                    </div>
+                                    <span className="text-[#00736E] font-bold">{completionPercentage}%</span>
+                                </div>
+                            )}
+                            {totalClassStudents > 0 && (
+                                <button
+                                    type="button"
+                                    onClick={() => { setOnlyPendingFilter(prev => !prev); setCurrentPage(1); }}
+                                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                                        onlyPendingFilter
+                                            ? "bg-amber-600 text-white border-amber-600 shadow-2xs"
+                                            : "bg-white text-slate-700 border-[#E2E8F0] hover:border-amber-400 hover:bg-amber-50/60"
+                                    }`}
+                                    title="Lọc nhanh chỉ hiển thị học sinh chưa hoàn thành chấm điểm"
+                                >
+                                    <span>Chỉ hiện chưa chấm ({totalPendingStudents})</span>
+                                </button>
+                            )}
                             <button
                                 type="button"
                                 onClick={() => setIsGvcnHandoverOpen(true)}
@@ -3673,6 +3718,13 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                                     body: JSON.stringify(body)
                                 });
                                 if (res.ok) {
+                                    const savedData = await res.json().catch(() => ({}));
+                                    if (savedData?.psychologyEmailSent) {
+                                        const recText = Array.isArray(savedData.psychologyRecipients) && savedData.psychologyRecipients.length > 0
+                                            ? savedData.psychologyRecipients.join(", ")
+                                            : "GV Tâm lý & Tổ trưởng Tổ Tâm lý";
+                                        alert(`Đã lưu kết quả đánh giá và gửi email khẩn yêu cầu Khảo sát Tâm lý (B7A) tới: ${recText}`);
+                                    }
                                     setIsPreschoolModalOpen(false);
                                     const assignment = availableAssignments.find(a => a.id === selectedAssignmentId) || assignments.find(a => a.id === selectedAssignmentId);
                                     if (assignment) {

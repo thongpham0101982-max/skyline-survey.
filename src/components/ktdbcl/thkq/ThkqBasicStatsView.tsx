@@ -21,6 +21,7 @@ import type {
   BasicStatsIndicatorRow,
   ScoreDistribution8Summary,
 } from "@/lib/ktdbcl/thkqBasicStatsEngine"
+import { EmptyState } from "@/components/ui/EmptyState"
 
 interface ThkqBasicStatsViewProps {
   academicYears: Array<{ id: string; name: string; status: string }>
@@ -77,12 +78,14 @@ export default function ThkqBasicStatsView({
   defaultAcademicYearId,
   defaultActiveTab = "CHART",
 }: ThkqBasicStatsViewProps) {
-  const [academicYearId, setAcademicYearId] = useState<string>(defaultAcademicYearId)
-  const [evaluationPeriod, setEvaluationPeriod] = useState<string>("GK1")
-  const [level, setLevel] = useState<string>("TIEU_HOC")
+  const [academicYearId, setAcademicYearId] = useState<string>("")
+  const [evaluationPeriod, setEvaluationPeriod] = useState<string>("")
+  const [level, setLevel] = useState<string>("")
   const [subjectId, setSubjectId] = useState<string>("")
   const [grade, setGrade] = useState<string>("ALL")
   const [campusId, setCampusId] = useState<string>("")
+
+  const hasSelectedFilter = Boolean(academicYearId && evaluationPeriod && level)
 
   // Hai tab dùng chung bộ lọc Kỳ khảo sát · Bậc học · Môn · Khối · Cơ sở và giữ nguyên bộ lọc khi chuyển tab
   const [activeTab, setActiveTab] = useState<"CHART" | "TABLE">(defaultActiveTab)
@@ -100,7 +103,7 @@ export default function ThkqBasicStatsView({
     text: string
   } | null>(null)
 
-  const [loading, setLoading] = useState<boolean>(true)
+  const [loading, setLoading] = useState<boolean>(false)
   const [exporting, setExporting] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -151,11 +154,7 @@ export default function ThkqBasicStatsView({
     [gradePairs, levelTotalPair]
   )
 
-  useEffect(() => {
-    if (defaultAcademicYearId && !academicYearId) {
-      setAcademicYearId(defaultAcademicYearId)
-    }
-  }, [defaultAcademicYearId, academicYearId])
+  // Blank-First: không tự gán defaultAcademicYearId khi mới mở trang
 
   // Khi chọn một cơ sở cụ thể, mặc định dùng Tỷ lệ (%) để đối chiếu hai cột cạnh nhau
   useEffect(() => {
@@ -241,8 +240,9 @@ export default function ThkqBasicStatsView({
     []
   )
 
+  // Blank-First: chỉ tải dữ liệu khi người dùng đã chọn đủ Năm học, Kỳ khảo sát, Bậc học
   useEffect(() => {
-    if (!academicYearId) return
+    if (!hasSelectedFilter) return
     fetchBasicStats({
       academicYearId,
       evaluationPeriod,
@@ -251,7 +251,7 @@ export default function ThkqBasicStatsView({
       grade,
       campusId,
     })
-  }, [academicYearId, evaluationPeriod, level, subjectId, grade, campusId, fetchBasicStats])
+  }, [hasSelectedFilter, academicYearId, evaluationPeriod, level, subjectId, grade, campusId, fetchBasicStats])
 
   const handleExportExcel = async () => {
     if (!academicYearId || loading) return
@@ -817,6 +817,7 @@ export default function ThkqBasicStatsView({
               onChange={(e) => setAcademicYearId(e.target.value)}
               className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#008B85]"
             >
+              <option value="">-- Chọn năm học --</option>
               {academicYears.map((y) => (
                 <option key={y.id} value={y.id}>
                   {y.name} {y.status === "ACTIVE" ? "(Mặc định)" : ""}
@@ -837,6 +838,7 @@ export default function ThkqBasicStatsView({
               onChange={(e) => setEvaluationPeriod(e.target.value)}
               className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#008B85]"
             >
+              <option value="">-- Chọn kỳ khảo sát --</option>
               {filterOptions.periods.length > 0 ? (
                 filterOptions.periods.map((p) => (
                   <option key={p.code} value={p.code}>
@@ -870,6 +872,7 @@ export default function ThkqBasicStatsView({
               }}
               className="w-full h-9 px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#008B85]"
             >
+              <option value="">-- Chọn bậc học --</option>
               {filterOptions.levels.length > 0 ? (
                 filterOptions.levels.map((lvl) => (
                   <option key={lvl.code} value={lvl.code}>
@@ -1065,11 +1068,19 @@ export default function ThkqBasicStatsView({
         </div>
       )}
 
+      {/* Trạng thái chờ chọn bộ lọc */}
+      {!hasSelectedFilter && (
+        <EmptyState
+          variant="filter-required"
+          description="Vui lòng chọn Năm học, Kỳ khảo sát và Bậc học trên thanh bộ lọc phía trên để xem biểu đồ phổ điểm và bảng thống kê cơ bản."
+        />
+      )}
+
       {/* =====================================================================
           TAB BIỂU ĐỒ PHỔ ĐIỂM (VẼ THEO MẪU ẢNH VỚI 8 KHOẢNG ĐIỂM CHUẨN)
           Khoảng điểm: Điểm 0, 0 < điểm < 2, 2 ≤ điểm < 4, 4 ≤ điểm < 5, 5 ≤ điểm < 7, 7 ≤ điểm < 8, 8 ≤ điểm < 10, Điểm 10
          ===================================================================== */}
-      {activeTab === "CHART" && (
+      {hasSelectedFilter && activeTab === "CHART" && (
         <div
           className="space-y-4"
           data-testid="thkq-score-distribution-chart-panel"
@@ -1705,7 +1716,7 @@ export default function ThkqBasicStatsView({
       {/* =====================================================================
           TAB BẢNG SỐ LIỆU (BẢNG ĐỐI CHIẾU THEO KHỐI + BẢNG TẦN SỐ 8 KHOẢNG ĐIỂM + CHỈ SỐ CƠ BẢN)
          ===================================================================== */}
-      {activeTab === "TABLE" && (
+      {hasSelectedFilter && activeTab === "TABLE" && (
         <div className="space-y-6">
           {/* 1. Bảng Thống kê cơ bản đối chiếu theo từng Khối (11 chỉ số) */}
           <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">

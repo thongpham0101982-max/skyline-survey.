@@ -203,7 +203,7 @@ export default function StudentPortalHomePage() {
       {Number(gradeNum) >= 1 && Number(gradeNum) <= 5 && (
         <div className="bg-gradient-to-r from-teal-700 via-sky-700 to-emerald-700 rounded-3xl p-6 text-white shadow-xl border-2 border-teal-400 flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-1.5">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black uppercase tracking-wider shadow-sm">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-[11px] font-black shadow-sm">
               🐦 HÀNH TRÌNH SKY-LINE • KHỐI {gradeNum}
             </span>
             <h2 className="text-xl sm:text-2xl font-black">
@@ -240,7 +240,7 @@ export default function StudentPortalHomePage() {
           actionButton={
             <Link
               href="/hocsinh/portal/reflection"
-              className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-extrabold text-purple-950 shadow-md transition hover:bg-amber-300"
+              className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-xs font-extrabold text-teal-950 shadow-md transition hover:bg-amber-300"
             >
               <span>
                 {reflectionTaskInfo?.reflection?.status === "SUBMITTED"
@@ -262,7 +262,7 @@ export default function StudentPortalHomePage() {
                 <Award className="w-6 h-6 text-amber-300" />
               </div>
               <div>
-                <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30">
+                <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30">
                   VINH DANH HỘI NHẬP QUỐC TẾ SKY-LINE
                 </span>
                 <h2 className="text-base sm:text-lg font-black mt-0.5">
@@ -302,7 +302,7 @@ export default function StudentPortalHomePage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded bg-teal-100 text-teal-800">
+                      <span className="text-[11px] font-black px-2 py-0.5 rounded bg-teal-100 text-teal-800">
                         {r.academicYearText} • {r.examType}
                       </span>
                       <div className="text-sm font-black text-slate-900 mt-1">
@@ -382,12 +382,12 @@ export default function StudentPortalHomePage() {
                       className="w-full h-full object-contain"
                     />
                   </div>
-                  <span className="text-[10px] font-black uppercase px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                  <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
                     Đảo Game • Khối {gradeNum}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-black text-teal-700 uppercase tracking-widest block">
+                  <span className="text-[10px] font-black text-teal-700 block">
                     PHIÊU LƯU ĐẢO MÔN HỌC • HỘ CHIẾU LÔNG VŨ
                   </span>
                   <h3 className="text-lg font-black text-slate-900 group-hover:text-teal-700 transition-colors mt-0.5">
@@ -411,10 +411,10 @@ export default function StudentPortalHomePage() {
 
           {/* CARD 0: HÀNH TRÌNH TRƯỞNG THÀNH 5 PHẨM CHẤT & PRIDE NPS (KHỐI 4-12) */}
           {(reflectionTaskInfo?.eligible ?? (Number(gradeNum) >= 4 && Number(gradeNum) <= 12)) && (
-            <div className="bg-white rounded-3xl p-6 border-2 border-purple-300 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+            <div className="bg-white rounded-3xl p-6 border-2 border-teal-300 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="w-14 h-14 rounded-2xl bg-purple-50 text-purple-700 flex items-center justify-center font-bold shadow-inner border border-purple-200 group-hover:scale-105 transition-transform p-1.5">
+                  <div className="w-14 h-14 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold shadow-inner border border-teal-200 group-hover:scale-105 transition-transform p-1.5">
                     <img
                       src="/images/skyline-mascot-flag.png"
                       alt="Linh vật Sky-Line cầm cờ"
@@ -425,7 +425,7 @@ export default function StudentPortalHomePage() {
                     className={`text-[10px] font-black uppercase px-2.5 py-1 rounded-full ${
                       reflectionTaskInfo?.hasOpenTask
                         ? "bg-amber-100 text-amber-800 border border-amber-300"
-                        : "bg-purple-50 text-purple-700 border border-purple-200"
+                        : "bg-teal-50 text-teal-700 border border-teal-200"
                     }`}
                   >
                     {reflectionTaskInfo?.hasOpenTask
@@ -438,10 +438,10 @@ export default function StudentPortalHomePage() {
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-black text-purple-700 uppercase tracking-widest block">
+                  <span className="text-[10px] font-black text-teal-700 block">
                     KPI IP2.1 • 5 PHẨM CHẤT & PRIDE NPS
                   </span>
-                  <h3 className="text-lg font-black text-slate-900 group-hover:text-purple-700 transition-colors mt-0.5">
+                  <h3 className="text-lg font-black text-slate-900 group-hover:text-teal-700 transition-colors mt-0.5">
                     Hành Trình Trưởng Thành
                   </h3>
                 </div>
@@ -452,7 +452,7 @@ export default function StudentPortalHomePage() {
 
               <Link
                 href="/hocsinh/portal/reflection"
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-purple-700 to-indigo-700 hover:from-purple-800 hover:to-indigo-800 text-white text-xs font-black flex items-center justify-center gap-2 shadow-md shadow-purple-200 transition-all active:scale-95 text-center cursor-pointer"
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-teal-700 to-teal-700 hover:from-teal-800 hover:to-teal-800 text-white text-xs font-black flex items-center justify-center gap-2 shadow-md shadow-teal-200 transition-all active:scale-95 text-center cursor-pointer"
               >
                 <span>
                   {reflectionTaskInfo?.hasOpenTask
@@ -465,13 +465,13 @@ export default function StudentPortalHomePage() {
           )}
 
           {/* CARD 2: HƯỚNG NGHIỆP • SKL_PSYCH (5 BỘ CÔNG CỤ CHUẨN HÓA) */}
-          <div className="bg-white rounded-3xl p-6 border border-purple-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+          <div className="bg-white rounded-3xl p-6 border border-teal-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
             <div className="space-y-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-purple-50 text-[#5B2D8B] flex items-center justify-center font-bold shadow-inner border border-purple-100 group-hover:scale-105 transition-transform">
+              <div className="w-14 h-14 rounded-2xl bg-teal-50 text-[#5B2D8B] flex items-center justify-center font-bold shadow-inner border border-teal-100 group-hover:scale-105 transition-transform">
                 <Sparkles className="w-7 h-7" />
               </div>
               <div>
-                <span className="text-[10px] font-black text-[#5B2D8B] uppercase tracking-widest block">
+                <span className="text-[10px] font-black text-[#5B2D8B] block">
                   HƯỚNG NGHIỆP • SKL_PSYCH
                 </span>
                 <h3 className="text-lg font-black text-slate-900 group-hover:text-[#5B2D8B] transition-colors mt-0.5">
@@ -485,7 +485,7 @@ export default function StudentPortalHomePage() {
 
             <Link
               href="/hocsinh/portal/khao-sat-holland"
-              className="w-full py-3.5 rounded-2xl bg-[#5B2D8B] hover:bg-[#4A2273] text-white text-xs font-black flex items-center justify-center gap-2 shadow-md shadow-purple-200 transition-all active:scale-95 text-center cursor-pointer"
+              className="w-full py-3.5 rounded-2xl bg-[#5B2D8B] hover:bg-[#4A2273] text-white text-xs font-black flex items-center justify-center gap-2 shadow-md shadow-teal-200 transition-all active:scale-95 text-center cursor-pointer"
             >
               <span>Mở 5 Bộ Công Cụ SKL_PSYCH</span>
               <ArrowRight className="w-4 h-4" />
@@ -506,7 +506,7 @@ export default function StudentPortalHomePage() {
               </div>
               <div>
                 <span
-                  className="text-[10px] font-black uppercase tracking-widest block"
+                  className="text-[10px] font-black block"
                   style={{ color: campusTheme.primaryColor }}
                 >
                   3 GIAI ĐOẠN • SPRINT 7N
@@ -537,7 +537,7 @@ export default function StudentPortalHomePage() {
                 <BookOpen className="w-7 h-7" />
               </div>
               <div>
-                <span className="text-[10px] font-black text-sky-700 uppercase tracking-widest block">
+                <span className="text-[10px] font-black text-sky-700 block">
                   ĐỒNG HÀNH 3 CHIỀU
                 </span>
                 <h3 className="text-lg font-black text-slate-900 group-hover:text-sky-600 transition-colors mt-0.5">
@@ -565,7 +565,7 @@ export default function StudentPortalHomePage() {
                 <ClipboardCheck className="w-7 h-7" />
               </div>
               <div>
-                <span className="text-[10px] font-black text-amber-700 uppercase tracking-widest block">
+                <span className="text-[10px] font-black text-amber-700 block">
                   KHẢO SÁT TRẢI NGHIỆM
                 </span>
                 <h3 className="text-lg font-black text-slate-900 group-hover:text-amber-600 transition-colors mt-0.5">
@@ -593,7 +593,7 @@ export default function StudentPortalHomePage() {
                 <Bell className="w-7 h-7" />
               </div>
               <div>
-                <span className="text-[10px] font-black text-[#6E3D89] uppercase tracking-widest block">
+                <span className="text-[10px] font-black text-[#6E3D89] block">
                   KHẢO THÍ • GIÁO VIÊN • HỌC TẬP
                 </span>
                 <h3 className="text-lg font-black text-slate-900 group-hover:text-[#6E3D89] transition-colors mt-0.5">
@@ -607,7 +607,7 @@ export default function StudentPortalHomePage() {
 
             <Link
               href="/hocsinh/portal/thong-bao"
-              className="w-full py-3.5 rounded-2xl bg-[#6E3D89] hover:bg-[#5B3172] text-white text-xs font-black flex items-center justify-center gap-2 shadow-md shadow-purple-200 transition-all active:scale-95 text-center cursor-pointer"
+              className="w-full py-3.5 rounded-2xl bg-[#6E3D89] hover:bg-[#5B3172] text-white text-xs font-black flex items-center justify-center gap-2 shadow-md shadow-teal-200 transition-all active:scale-95 text-center cursor-pointer"
             >
               <span>Mở Hộp Thư Thông Báo</span>
               <ArrowRight className="w-4 h-4" />
@@ -621,7 +621,7 @@ export default function StudentPortalHomePage() {
                 <Camera className="w-7 h-7" />
               </div>
               <div>
-                <span className="text-[10px] font-black text-[#00A19A] uppercase tracking-widest block">
+                <span className="text-[10px] font-black text-[#00A19A] block">
                   HỒ SƠ HỌC SINH 360°
                 </span>
                 <h3 className="text-lg font-black text-slate-900 group-hover:text-[#00A19A] transition-colors mt-0.5">
@@ -649,7 +649,7 @@ export default function StudentPortalHomePage() {
                 <Heart className="w-7 h-7" />
               </div>
               <div>
-                <span className="text-[10px] font-black text-rose-700 uppercase tracking-widest block">
+                <span className="text-[10px] font-black text-rose-700 block">
                   LẮNG NGHE & CHIA SẺ
                 </span>
                 <h3 className="text-lg font-black text-slate-900 group-hover:text-rose-600 transition-colors mt-0.5">
@@ -719,7 +719,7 @@ export default function StudentPortalHomePage() {
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="text-[10px] font-black text-teal-700 uppercase tracking-wider">
+                  <span className="text-[11px] font-black text-teal-700">
                     Trụ cột phát triển Sky-Line
                   </span>
                   <h3 className="text-base font-black text-slate-800">
@@ -736,7 +736,7 @@ export default function StudentPortalHomePage() {
             </div>
 
             <div className="bg-teal-50/60 p-4 rounded-2xl border border-teal-200/80 space-y-2">
-              <span className="text-[11px] font-black text-[#003B3A] uppercase tracking-wide">
+              <span className="text-[11px] font-black text-[#003B3A] tracking-wide">
                 🎯 Định hướng rèn luyện năm học {academicYearName}:
               </span>
               <p className="text-xs text-slate-700 font-medium leading-relaxed">

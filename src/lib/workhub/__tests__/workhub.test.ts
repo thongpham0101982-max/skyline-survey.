@@ -312,26 +312,34 @@ describe("WorkHub End-to-End Verification Suite (All 8 Required Flows)", () => {
       {
         id: "u_head_a",
         fullName: "Trưởng Phòng Đào tạo A",
+        email: "heada@skylineschool.edu.vn",
+        status: "ACTIVE",
         role: "TTCM",
-        teacher: { departmentId: "dept_a", campusId: "camp_1" },
+        teacher: { departmentId: "dept_a", campusId: "camp_1", status: "ACTIVE" },
       },
       {
         id: "u_staff_a1",
         fullName: "Chuyên viên Nguyễn Văn An",
+        email: "annv@skylineschool.edu.vn",
+        status: "ACTIVE",
         role: "TEACHER",
-        teacher: { departmentId: "dept_a", campusId: "camp_1" },
+        teacher: { departmentId: "dept_a", campusId: "camp_1", status: "ACTIVE" },
       },
       {
         id: "u_staff_a2",
         fullName: "Giáo viên Lê Thị Bình",
+        email: "binhlt@skylineschool.edu.vn",
+        status: "ACTIVE",
         role: "TEACHER",
-        teacher: { departmentId: "dept_a", campusId: "camp_1" },
+        teacher: { departmentId: "dept_a", campusId: "camp_1", status: "ACTIVE" },
       },
       {
         id: "u_staff_b1",
         fullName: "Nhân sự Phòng B",
+        email: "b1@skylineschool.edu.vn",
+        status: "ACTIVE",
         role: "TEACHER",
-        teacher: { departmentId: "dept_b", campusId: "camp_2" },
+        teacher: { departmentId: "dept_b", campusId: "camp_2", status: "ACTIVE" },
       },
     ]
     memTeachers = [
@@ -904,7 +912,6 @@ describe("WorkHub End-to-End Verification Suite (All 8 Required Flows)", () => {
     expect(qaCat.modules.map((m) => m.code)).toEqual([
       "WORKHUB_OVERVIEW",
       "TASKS",
-      "WORKHUB_PLANS",
       "WEEKLY_REPORTS",
       "WORKHUB_KPIS",
     ])

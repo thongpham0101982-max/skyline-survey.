@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db";
 import { sendEmail } from "@/lib/mail";
 import { executeEntranceWorkflowAction } from "@/lib/entrance-progress/entranceProgressEngine";
 import { isOfficiallyApprovedConclusion } from "@/lib/entrance-progress/constants";
+import { buildEntranceLetterDownloadUrl } from "@/lib/entrance-letter-download";
+import { resolvePublicEmailBaseUrl } from "@/lib/preschool-approval-service";
 
 function normalizeEmailAddr(raw?: string | null): string {
   if (!raw || typeof raw !== "string") return "";
@@ -444,13 +446,27 @@ export async function POST(req: Request) {
       } catch {}
     }
 
-    // --- Danh bạ chuẩn / Cấu hình theo từng Cơ sở Sky-Line (chỉ giữ email nhân sự thực tế, loại bỏ alias ảo gdcs.cs*@ / tuyensinh.cs*@ / giaovu.cs*@ / bankhaothi@) ---
+    // --- Danh bạ chuẩn / Cấu hình theo từng Cơ sở Sky-Line (chỉ giữ email nhân sự thực tế, loại bỏ alias ảo & hòm thư chung ktdbcl@) ---
     const isPlaceholderAliasEmail = (em: string) => {
       const lower = String(em || "").trim().toLowerCase();
       return (
         /^(gdcs|tuyensinh|giaovu)\.cs\d+@skylineschool\.edu\.vn$/.test(lower) ||
-        lower === "bankhaothi@skylineschool.edu.vn"
+        lower === "bankhaothi@skylineschool.edu.vn" ||
+        lower === "ktdbcl@skylineschool.edu.vn"
       );
+    };
+
+    const parseConfiguredEmailList = (raw: unknown): string[] | null => {
+      if (Array.isArray(raw)) {
+        return raw.map((e) => String(e || "").trim()).filter(Boolean);
+      }
+      if (typeof raw === "string") {
+        return raw
+          .split(/[,;\n]+/)
+          .map((e) => e.trim())
+          .filter(Boolean);
+      }
+      return null;
     };
 
     const officialGdcsMap: Record<string, string[]> = {
@@ -493,19 +509,20 @@ export async function POST(req: Request) {
 
     for (const csCode of campusCodesList) {
       const customCampusCfg = savedEmailCfg?.campuses?.[csCode];
-      const gdcsList = Array.isArray(customCampusCfg?.gdcs) ? customCampusCfg.gdcs : (officialGdcsMap[csCode] || []);
-      const tuvanList = Array.isArray(customCampusCfg?.tuvan) ? customCampusCfg.tuvan : (officialTuvanMap[csCode] || []);
-      const giaovuList = Array.isArray(customCampusCfg?.giaovu) ? customCampusCfg.giaovu : (officialGiaovuMap[csCode] || []);
+      const gdcsList = parseConfiguredEmailList(customCampusCfg?.gdcs) ?? (officialGdcsMap[csCode] || []);
+      const tuvanList = parseConfiguredEmailList(customCampusCfg?.tuvan) ?? (officialTuvanMap[csCode] || []);
+      const giaovuList = parseConfiguredEmailList(customCampusCfg?.giaovu) ?? (officialGiaovuMap[csCode] || []);
 
       gdcsList.forEach((e: string) => !isPlaceholderAliasEmail(e) && addEmailToSet(gdcsEmails, e));
       tuvanList.forEach((e: string) => !isPlaceholderAliasEmail(e) && addEmailToSet(tuvanEmails, e));
       giaovuList.forEach((e: string) => !isPlaceholderAliasEmail(e) && addEmailToSet(giaovuEmails, e));
     }
 
-    // --- D. Ban Kiểm tra & Đảm bảo Chất lượng (Ban KT&ĐBCL) ---
-    const configuredKtdbclList = Array.isArray(savedEmailCfg?.ktdbclEmails)
-      ? savedEmailCfg.ktdbclEmails
-      : ["thangdx@skylineschool.edu.vn", "ktdbcl@skylineschool.edu.vn"];
+    // --- D. Ban Kiểm tra & Đảm bảo Chất lượng (Ban KT&ĐBCL / Nhóm Khảo thí) ---
+    const parsedKtdbclList = parseConfiguredEmailList(savedEmailCfg?.ktdbclEmails);
+    const configuredKtdbclList = parsedKtdbclList !== null
+      ? parsedKtdbclList
+      : ["thangdx@skylineschool.edu.vn"];
     configuredKtdbclList.forEach((e: string) => !isPlaceholderAliasEmail(e) && addEmailToSet(ktdbclEmails, e));
 
     // Lọc sạch mọi alias ảo nếu lỡ tồn tại trong DB / cấu hình cũ
@@ -547,8 +564,10 @@ export async function POST(req: Request) {
       ccEmails.clear();
     }
     if (toEmails.size === 0) {
-      const fb = normalizeEmailAddr(currentUserEmail) || "ktdbcl@skylineschool.edu.vn";
-      toEmails.add(fb);
+      const fb = normalizeEmailAddr(currentUserEmail);
+      if (fb && !isPlaceholderAliasEmail(fb)) {
+        toEmails.add(fb);
+      }
     }
 
     // 3. Thống kê số lượng kết quả
@@ -587,10 +606,10 @@ export async function POST(req: Request) {
 
     const host = req.headers.get("host") || "ssm.skylineschool.edu.vn";
     const protocol = req.headers.get("x-forwarded-proto") || "https";
-    const baseUrl = `${protocol}://${host}`;
+    const baseUrl = resolvePublicEmailBaseUrl(`${protocol}://${host}`);
 
-    // 4. Xây dựng Bảng HTML 10 cột chuẩn Sổ cái Học thuật Sky-Line (không hiển thị cột Thao tác, bổ sung cột Môn cam kết):
-    // Mã HS | Học sinh | Ngày sinh | Giới tính | Khối | Hệ | Cơ sở | Kết quả khảo sát | Môn cam kết | KQ đã xét duyệt
+    // 4. Xây dựng Bảng HTML 6 cột cân đối chuẩn Sổ cái Học thuật Sky-Line (trực quan, không co hẹp trên Outlook & Mobile):
+    // Học sinh (Mã HS · Ngày sinh · Giới tính) | Khối · Hệ · Cơ sở | Kết quả khảo sát | Môn cam kết | KQ đã xét duyệt | Thư / Văn bản
     const rowsHtml = students.map((s, idx) => {
       const dob = s.dateOfBirth
         ? new Date(s.dateOfBirth).toLocaleDateString("vi-VN")
@@ -649,79 +668,115 @@ export async function POST(req: Request) {
           : `<span style="font-size: 11.5px; color: #64748B; font-weight: 500;">Không</span>`;
       const studentBatchLabel = s.batch?.name || finalBatchName;
 
+      // Xây dựng liên kết tải trực tiếp Thư chúc mừng / Bản cam kết / Thư cảm ơn theo đúng đối tượng kết quả
+      const rawResLower = rawRes.toLowerCase();
+      const studentPeriodParam = encodeURIComponent(s.periodId || batchRecord?.periodId || periodId || "all");
+      const studentBatchParam = encodeURIComponent(s.batchId || batchId || "all");
+      const levelParam = isPreschool ? "preschool" : "high";
+      const buildLetterUrl = (docType: "thu_chuc_mung" | "cam_ket_hoc_tap" | "thu_cam_on") => {
+        if (docType === "thu_chuc_mung" || docType === "cam_ket_hoc_tap") {
+          const studentKey = String(s.id || s.studentCode || "").trim();
+          return buildEntranceLetterDownloadUrl({
+            originUrl: baseUrl,
+            studentId: studentKey,
+            docType,
+            level: levelParam,
+          });
+        }
+        return `${baseUrl}/admin/input-assessments/reports?tab=letters&level=${levelParam}&periodId=${studentPeriodParam}&batchId=${studentBatchParam}&studentId=${encodeURIComponent(s.id)}&docType=${docType}&autoDownload=1`;
+      };
+
+      let letterButtonsHtml = `<span style="font-size: 11px; color: #94A3B8;">—</span>`;
+      if (!s.isAbsent && rawRes && !rawResLower.includes("chờ")) {
+        if (rawResLower.includes("không đạt")) {
+          letterButtonsHtml = `
+            <a href="${buildLetterUrl("thu_cam_on")}" target="_blank" style="display: inline-block; min-width: 118px; text-align: center; padding: 6px 12px; font-size: 11px; font-weight: 700; color: #334155; background-color: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 7px; text-decoration: none; white-space: nowrap;">
+              ⬇ Thư cảm ơn
+            </a>
+          `;
+        } else if (rawResLower.includes("cam kết")) {
+          letterButtonsHtml = `
+            <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin: 0 auto;">
+              <tr>
+                <td style="padding-bottom: 5px; text-align: center;">
+                  <a href="${buildLetterUrl("thu_chuc_mung")}" target="_blank" style="display: inline-block; min-width: 118px; text-align: center; padding: 6px 12px; font-size: 11px; font-weight: 700; color: #FFFFFF; background-color: #003B3A; border: 1px solid #003B3A; border-radius: 7px; text-decoration: none; white-space: nowrap;">
+                    ⬇ Thư chúc mừng
+                  </a>
+                </td>
+              </tr>
+              <tr>
+                <td style="text-align: center;">
+                  <a href="${buildLetterUrl("cam_ket_hoc_tap")}" target="_blank" style="display: inline-block; min-width: 118px; text-align: center; padding: 5px 12px; font-size: 11px; font-weight: 700; color: #B45309; background-color: #FFFBEB; border: 1px solid #FCD34D; border-radius: 7px; text-decoration: none; white-space: nowrap;">
+                    ⬇ Bản cam kết
+                  </a>
+                </td>
+              </tr>
+            </table>
+          `;
+        } else if (rawResLower.includes("đạt") || rawResLower.includes("học thử") || rawResLower.includes("miễn")) {
+          letterButtonsHtml = `
+            <a href="${buildLetterUrl("thu_chuc_mung")}" target="_blank" style="display: inline-block; min-width: 118px; text-align: center; padding: 6px 12px; font-size: 11px; font-weight: 700; color: #FFFFFF; background-color: #003B3A; border: 1px solid #003B3A; border-radius: 7px; text-decoration: none; white-space: nowrap;">
+              ⬇ Thư chúc mừng
+            </a>
+          `;
+        }
+      }
+
       return `
         <tr style="border-bottom: 1px solid #E2E8F0; background-color: ${idx % 2 === 0 ? '#FFFFFF' : '#F8FAFC'};">
-          <!-- 1. Mã HS -->
-          <td style="padding: 10px 7px; text-align: left; white-space: nowrap; vertical-align: middle;">
-            <span class="mobile-label" style="display: none; mso-hide: all;">Mã HS:</span>
-            <span class="mobile-val">
-              <span style="font-size: 11px; font-family: SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace; font-weight: 700; color: #003B3A; background-color: #F8FAFC; border: 1px solid #E2E8F0; padding: 3px 6px; border-radius: 5px;">
-                ${s.studentCode || "—"}
-              </span>
-            </span>
-          </td>
-          <!-- 2. Học sinh -->
-          <td style="padding: 10px 8px; vertical-align: middle;">
+          <!-- 1. Học sinh & Thông tin định danh -->
+          <td style="padding: 12px 10px; vertical-align: middle; min-width: 195px;">
             <span class="mobile-label" style="display: none; mso-hide: all;">Học sinh:</span>
             <span class="mobile-val">
-              <div style="font-size: 12.5px; font-weight: 800; color: #0F172A; line-height: 1.35;">${s.fullName || "—"}</div>
-              <div style="margin-top: 2px; font-size: 10px; color: #00736E; font-weight: 600; line-height: 1.35;">
+              <div style="font-size: 13px; font-weight: 800; color: #0F172A; line-height: 1.35;">${s.fullName || "—"}</div>
+              <div style="margin-top: 4px; font-size: 11px; color: #475569; line-height: 1.4;">
+                <span style="font-family: SFMono-Regular, Consolas, 'Liberation Mono', Menlo, monospace; font-weight: 700; color: #003B3A; background-color: #F1F5F9; border: 1px solid #E2E8F0; padding: 1px 6px; border-radius: 4px; font-size: 10.5px;">${s.studentCode || "—"}</span>
+                &nbsp;&bull;&nbsp;${gender}&nbsp;&bull;&nbsp;${dob}
+              </div>
+              <div style="margin-top: 3px; font-size: 10.5px; color: #00736E; font-weight: 600; line-height: 1.35;">
                 ${studentBatchLabel}
               </div>
             </span>
           </td>
-          <!-- 3. Ngày sinh -->
-          <td style="padding: 10px 6px; font-size: 11.5px; color: #475569; text-align: center; white-space: nowrap; vertical-align: middle;">
-            <span class="mobile-label" style="display: none; mso-hide: all;">Ngày sinh:</span>
-            <span class="mobile-val">${dob}</span>
-          </td>
-          <!-- 4. Giới tính -->
-          <td style="padding: 10px 6px; font-size: 11.5px; color: #475569; text-align: center; white-space: nowrap; vertical-align: middle;">
-            <span class="mobile-label" style="display: none; mso-hide: all;">Giới tính:</span>
-            <span class="mobile-val">${gender}</span>
-          </td>
-          <!-- 5. Khối -->
-          <td style="padding: 10px 6px; font-size: 11.5px; font-weight: 700; color: #003B3A; text-align: center; white-space: nowrap; vertical-align: middle;">
-            <span class="mobile-label" style="display: none; mso-hide: all;">Khối:</span>
-            <span class="mobile-val">${grade}</span>
-          </td>
-          <!-- 6. Hệ -->
-          <td style="padding: 10px 6px; font-size: 11.5px; font-weight: 600; color: #334155; text-align: center; white-space: nowrap; vertical-align: middle;">
-            <span class="mobile-label" style="display: none; mso-hide: all;">Hệ:</span>
-            <span class="mobile-val">${system}</span>
-          </td>
-          <!-- 7. Cơ sở -->
-          <td style="padding: 10px 6px; text-align: center; white-space: nowrap; vertical-align: middle;">
-            <span class="mobile-label" style="display: none; mso-hide: all;">Cơ sở:</span>
+          <!-- 2. Khối · Hệ · Cơ sở -->
+          <td style="padding: 12px 8px; text-align: center; vertical-align: middle; white-space: nowrap;">
+            <span class="mobile-label" style="display: none; mso-hide: all;">Khối · Hệ · CS:</span>
             <span class="mobile-val">
-              <span style="display: inline-block; padding: 2px 7px; font-size: 10.5px; font-weight: 700; color: #00736E; background-color: #F0FDFA; border: 1px solid #CCFBF1; border-radius: 5px;">
-                ${rowCampusCode}
-              </span>
+              <div style="font-size: 12px; font-weight: 800; color: #003B3A; line-height: 1.35;">${grade}</div>
+              <div style="margin-top: 4px;">
+                <span style="display: inline-block; padding: 2px 7px; font-size: 10.5px; font-weight: 700; color: #334155; background-color: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 5px;">${system}</span>
+                <span style="display: inline-block; padding: 2px 7px; margin-left: 3px; font-size: 10.5px; font-weight: 700; color: #00736E; background-color: #F0FDFA; border: 1px solid #CCFBF1; border-radius: 5px;">${rowCampusCode}</span>
+              </div>
             </span>
           </td>
-          <!-- 8. Kết quả khảo sát -->
-          <td style="padding: 10px 8px; font-size: 11.5px; color: #334155; line-height: 1.5; vertical-align: middle;">
+          <!-- 3. Kết quả khảo sát -->
+          <td style="padding: 12px 10px; font-size: 11.5px; color: #334155; line-height: 1.55; vertical-align: middle; min-width: 170px;">
             <span class="mobile-label" style="display: none; mso-hide: all;">Kết quả khảo sát:</span>
             <span class="mobile-val">${scoreDetailHtml}</span>
           </td>
-          <!-- 9. Môn cam kết -->
-          <td style="padding: 10px 8px; text-align: left; vertical-align: middle;">
+          <!-- 4. Môn cam kết -->
+          <td style="padding: 12px 8px; text-align: left; vertical-align: middle;">
             <span class="mobile-label" style="display: none; mso-hide: all;">Môn cam kết:</span>
             <span class="mobile-val">${committedSubjectsHtml}</span>
           </td>
-          <!-- 10. KQ đã xét duyệt -->
-          <td style="padding: 10px 8px; text-align: center; vertical-align: middle;">
+          <!-- 5. KQ đã xét duyệt -->
+          <td style="padding: 12px 10px; text-align: center; vertical-align: middle; min-width: 130px;">
             <span class="mobile-label" style="display: none; mso-hide: all;">KQ đã xét duyệt:</span>
             <span class="mobile-val">
               <span style="display: inline-block; padding: 4px 10px; font-size: 11px; font-weight: 700; border-radius: 6px; background-color: ${badgeBg}; color: ${badgeColor}; border: 1px solid ${badgeBorder}; white-space: nowrap;">
                 ${statusLabel}
               </span>
               ${remainingNoteHtml && remainingNoteHtml !== "—" ? `
-                <div style="margin-top: 4px; font-size: 10.5px; color: #475569; font-style: italic; line-height: 1.35;">
+                <div style="margin-top: 5px; font-size: 10.5px; color: #475569; font-style: italic; line-height: 1.4;">
                   ${remainingNoteHtml}
                 </div>
               ` : ""}
             </span>
+          </td>
+          <!-- 6. Thư / Văn bản theo đối tượng -->
+          <td style="padding: 12px 10px; text-align: center; vertical-align: middle; width: 142px;">
+            <span class="mobile-label" style="display: none; mso-hide: all;">Thư / Văn bản:</span>
+            <span class="mobile-val">${letterButtonsHtml}</span>
           </td>
         </tr>
       `;
@@ -812,7 +867,7 @@ export async function POST(req: Request) {
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#F1F5F9" class="outer-wrap" style="background-color: #F1F5F9; padding: 20px 10px; min-width: 100%;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#FFFFFF" class="main-card" style="max-width: 980px; width: 100%; background-color: #FFFFFF; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 30px rgba(0, 59, 58, 0.08); border: 1px solid #CBD5E1;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#FFFFFF" class="main-card" style="max-width: 1060px; width: 100%; background-color: #FFFFFF; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 30px rgba(0, 59, 58, 0.08); border: 1px solid #CBD5E1;">
           
           <!-- BRAND HEADER -->
           <tr>
@@ -826,7 +881,7 @@ export async function POST(req: Request) {
                 </tr>
               </table>
               <h1 class="email-title" style="margin: 0; font-size: 21px; font-weight: 900; color: #FFFFFF; line-height: 1.35; letter-spacing: 0.4px; text-transform: uppercase;">
-                THÔNG BÁO KẾT QUẢ XÉT DUYỆT KHẢO SÁT ĐẦU VÀO
+                THÔNG BÁO KẾT QUẢ XÉT DUYỆT KHẢO SÁT ĐỊNH HƯỚNG
               </h1>
               <div style="margin-top: 8px; font-size: 13px; color: #CCFBF1; font-weight: 500; line-height: 1.5;">
                 Đợt: <strong style="color: #FDE047;">${finalBatchName}</strong> &bull; Cơ sở: <strong style="color: #FFFFFF;">${finalCampusName}</strong>
@@ -842,7 +897,7 @@ export async function POST(req: Request) {
                   <strong style="color: #003B3A;">Kính gửi:</strong> Giám đốc Cơ sở, Bộ phận Tư vấn Tuyển sinh Cơ sở, Bộ phận Giáo vụ Cơ sở và Ban KT&amp;ĐBCL,
                 </div>
                 <div>
-                  <strong style="color: #003B3A;">Hội đồng Tuyển sinh ${finalCampusName}</strong> đã hoàn tất xét duyệt kết quả khảo sát đầu vào cho học sinh thuộc <strong style="color: #003B3A;">${finalBatchName}</strong> (${finalPeriodName}) vào lúc <strong>${nowFormatted}</strong>.
+                  <strong style="color: #003B3A;">Hội đồng Tuyển sinh ${finalCampusName}</strong> đã hoàn tất xét duyệt kết quả khảo sát định hướng cho học sinh thuộc <strong style="color: #003B3A;">${finalBatchName}</strong> (${finalPeriodName}) vào <strong>${nowFormatted}</strong>.
                 </div>
               </div>
 
@@ -935,22 +990,21 @@ export async function POST(req: Request) {
                 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" class="responsive-table tabular-nums" style="border-collapse: collapse; width: 100%; font-size: 12px;">
                   <thead>
                     <tr bgcolor="#003B3A" style="background-color: #003B3A; border-bottom: 2px solid #00A19A;">
-                      <th style="padding: 10px 7px; font-size: 11px; font-weight: 600; color: #CCFBF1; text-align: left; white-space: nowrap;">Mã HS</th>
-                      <th style="padding: 10px 8px; font-size: 11px; font-weight: 600; color: #FFFFFF; text-align: left;">Học sinh</th>
-                      <th style="padding: 10px 6px; font-size: 11px; font-weight: 600; color: #CCFBF1; text-align: center; white-space: nowrap;">Ngày sinh</th>
-                      <th style="padding: 10px 6px; font-size: 11px; font-weight: 600; color: #CCFBF1; text-align: center; white-space: nowrap;">Giới tính</th>
-                      <th style="padding: 10px 6px; font-size: 11px; font-weight: 600; color: #CCFBF1; text-align: center; white-space: nowrap;">Khối</th>
-                      <th style="padding: 10px 6px; font-size: 11px; font-weight: 600; color: #CCFBF1; text-align: center; white-space: nowrap;">Hệ</th>
-                      <th style="padding: 10px 6px; font-size: 11px; font-weight: 600; color: #CCFBF1; text-align: center; white-space: nowrap;">Cơ sở</th>
-                      <th style="padding: 10px 8px; font-size: 11px; font-weight: 600; color: #FFFFFF; text-align: left;">Kết quả khảo sát</th>
-                      <th style="padding: 10px 8px; font-size: 11px; font-weight: 600; color: #FDE68A; text-align: left; white-space: nowrap;">Môn cam kết</th>
-                      <th style="padding: 10px 8px; font-size: 11px; font-weight: 600; color: #5EEAD4; text-align: center; white-space: nowrap;">KQ đã xét duyệt</th>
+                      <th style="padding: 11px 10px; font-size: 11px; font-weight: 600; color: #FFFFFF; text-align: left;">Học sinh</th>
+                      <th style="padding: 11px 8px; font-size: 11px; font-weight: 600; color: #CCFBF1; text-align: center; white-space: nowrap;">Khối · Hệ · CS</th>
+                      <th style="padding: 11px 10px; font-size: 11px; font-weight: 600; color: #FFFFFF; text-align: left;">Kết quả khảo sát</th>
+                      <th style="padding: 11px 8px; font-size: 11px; font-weight: 600; color: #FDE68A; text-align: left; white-space: nowrap;">Môn cam kết</th>
+                      <th style="padding: 11px 10px; font-size: 11px; font-weight: 600; color: #5EEAD4; text-align: center; white-space: nowrap;">KQ đã xét duyệt</th>
+                      <th style="padding: 11px 10px; font-size: 11px; font-weight: 600; color: #FFFFFF; text-align: center; white-space: nowrap;">Thư / Văn bản</th>
                     </tr>
                   </thead>
                   <tbody>
                     ${rowsHtml}
                   </tbody>
                 </table>
+              </div>
+              <div style="margin-top: 10px; padding: 10px 14px; background-color: #F0FDFA; border: 1px solid #CCFBF1; border-left: 3px solid #00A19A; border-radius: 8px; font-size: 11.5px; color: #334155; line-height: 1.5;">
+                <strong style="color: #003B3A;">Hướng dẫn tải nhanh văn bản:</strong> Bấm trực tiếp vào nút <strong>Thư chúc mừng</strong>, <strong>Bản cam kết</strong> hoặc <strong>Thư cảm ơn</strong> tương ứng từng học sinh để mở và tải ngay bản PDF khổ A4 chuẩn thương hiệu Sky-Line (đã gắn chữ ký số GĐCS).
               </div>
             </td>
           </tr>

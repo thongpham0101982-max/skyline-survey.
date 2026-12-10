@@ -88,7 +88,7 @@ export function PsychologicalCumulativeModal({
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 transition-all">
       <div className="bg-white rounded-3xl shadow-2xl max-w-6xl w-full overflow-hidden flex flex-col max-h-[92vh] animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
-        <div className="px-6 py-4.5 bg-gradient-to-r from-teal-600 via-purple-900 to-emerald-600 text-white flex items-center justify-between no-print">
+        <div className="px-6 py-4.5 bg-gradient-to-r from-teal-600 via-teal-900 to-emerald-600 text-white flex items-center justify-between no-print">
           <div className="flex items-center gap-3">
             <div className="p-2.5 bg-white/15 rounded-2xl backdrop-blur-xs">
               <Brain className="h-5 w-5 text-teal-700" />
@@ -138,7 +138,7 @@ export function PsychologicalCumulativeModal({
                 value={searchTerm}
                 onChange={e => setSearchTerm(e.target.value)}
                 placeholder="Tìm kiếm theo tên hoặc mã học sinh..."
-                className="w-full pl-9 pr-4 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-purple-500/20"
+                className="w-full pl-9 pr-4 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-teal-500/20"
               />
             </div>
 

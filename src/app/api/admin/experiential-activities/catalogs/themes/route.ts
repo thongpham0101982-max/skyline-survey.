@@ -14,6 +14,10 @@ export async function GET() {
     if (!session?.user) {
       return NextResponse.json({ error: 'Chưa đăng nhập' }, { status: 401 });
     }
+    const role = String((session.user as any)?.role || '').toUpperCase().trim();
+    if (['PARENT', 'STUDENT'].includes(role)) {
+      return NextResponse.json({ error: 'Không có quyền truy cập' }, { status: 403 });
+    }
 
     const config = await (prisma as any).assessmentConfig.findFirst({
       where: {
@@ -46,6 +50,10 @@ export async function POST(req: NextRequest) {
     const session = await auth();
     if (!session?.user) {
       return NextResponse.json({ error: 'Chưa đăng nhập' }, { status: 401 });
+    }
+    const role = String((session.user as any)?.role || '').toUpperCase().trim();
+    if (['PARENT', 'STUDENT'].includes(role)) {
+      return NextResponse.json({ error: 'Không có quyền truy cập' }, { status: 403 });
     }
 
     const body = await req.json();

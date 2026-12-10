@@ -84,7 +84,7 @@ export default function ThinkingSkillsForm({ student, onClose, onSave, isLocked 
                                             disabled={isLocked}
                                             className={`w-10 h-10 rounded-xl font-bold transition-all border-2 flex items-center justify-center ${
                                                 item.value === opt 
-                                                    ? "bg-[#003B3A] border-teal-200 text-white shadow-md shadow-indigo-200 scale-105" 
+                                                    ? "bg-[#003B3A] border-teal-200 text-white shadow-md shadow-teal-200 scale-105" 
                                                     : "bg-white border-slate-200 text-slate-500 hover:border-teal-200 hover:text-teal-800"
                                             }`}
                                         >
@@ -105,7 +105,7 @@ export default function ThinkingSkillsForm({ student, onClose, onSave, isLocked 
                                     value={percent}
                                     onChange={(e) => setPercent(e.target.value)}
                                     disabled={isLocked}
-                                    className="w-full text-center text-xl font-black text-teal-800 p-4 outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-50 transition-all focus:bg-white text-xs font-semibold"
+                                    className="w-full text-center text-xl font-black text-teal-800 p-4 outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-50 transition-all focus:bg-white text-xs font-semibold"
                                     placeholder="Ví dụ: 95"
                                 />
                                 <div className="absolute right-4 top-1/2 -translate-y-1/2 text-xl font-bold text-slate-400">%</div>

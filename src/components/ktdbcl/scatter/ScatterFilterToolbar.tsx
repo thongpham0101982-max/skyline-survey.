@@ -242,6 +242,7 @@ export function ScatterFilterToolbar({
             onChange={e => setSelectedYearId(e.target.value)}
             className="w-full border border-slate-200 rounded-xl px-2 py-1.5 text-xs font-semibold text-slate-800 bg-white focus:ring-2 focus:ring-[#005B58] outline-none"
           >
+            <option value="">-- Chọn năm học --</option>
             {academicYears.map(y => (
               <option key={y.id} value={y.id}>{y.name}</option>
             ))}
@@ -256,7 +257,8 @@ export function ScatterFilterToolbar({
             onChange={e => setSelectedCampusId(e.target.value)}
             className="w-full border border-slate-200 rounded-xl px-2 py-1.5 text-xs font-semibold text-slate-800 bg-white focus:ring-2 focus:ring-[#005B58] outline-none"
           >
-            <option value="ALL">-- Tất cả Cơ sở --</option>
+            <option value="">-- Chọn cơ sở --</option>
+            <option value="ALL">Tất cả Cơ sở</option>
             {campuses.map(cp => (
               <option key={cp.id} value={cp.id}>{cp.campusName || cp.campusCode}</option>
             ))}
@@ -271,7 +273,8 @@ export function ScatterFilterToolbar({
             onChange={e => setSelectedLevel(e.target.value)}
             className="w-full border border-slate-200 rounded-xl px-2 py-1.5 text-xs font-semibold text-slate-800 bg-white focus:ring-2 focus:ring-[#005B58] outline-none"
           >
-            <option value="ALL">-- Tất cả Cấp --</option>
+            <option value="">-- Chọn cấp học --</option>
+            <option value="ALL">Tất cả Cấp</option>
             <option value="TieuHoc">Tiểu học</option>
             <option value="THCS">THCS</option>
             <option value="THPT">THPT</option>
@@ -286,7 +289,8 @@ export function ScatterFilterToolbar({
             onChange={e => setSelectedGrade(e.target.value)}
             className="w-full border border-slate-200 rounded-xl px-2 py-1.5 text-xs font-semibold text-slate-800 bg-white focus:ring-2 focus:ring-[#005B58] outline-none"
           >
-            <option value="ALL">-- Tất cả Khối --</option>
+            <option value="">-- Chọn khối --</option>
+            <option value="ALL">Tất cả Khối</option>
             {GRADES.map(g => (
               <option key={g} value={g}>{g}</option>
             ))}
@@ -303,7 +307,8 @@ export function ScatterFilterToolbar({
             onChange={e => setSelectedClassId(e.target.value)}
             className="w-full border border-slate-200 rounded-xl px-2 py-1.5 text-xs font-bold text-[#005B58] bg-teal-50/40 focus:ring-2 focus:ring-[#005B58] outline-none"
           >
-            <option value="ALL">🌟 Tất cả các lớp</option>
+            <option value="">-- Chọn lớp --</option>
+            <option value="ALL">Tất cả các lớp</option>
             {classes.map(c => (
               <option key={c.id} value={c.id}>{c.className}</option>
             ))}
@@ -324,7 +329,8 @@ export function ScatterFilterToolbar({
             onChange={e => handleSemesterChange(e.target.value)}
             className="w-full border border-teal-200 rounded-xl px-2 py-1.5 text-xs font-bold text-teal-900 bg-teal-50/30 focus:ring-2 focus:ring-[#005B58] outline-none"
           >
-            <option value="ALL">-- Tất cả Học kỳ --</option>
+            <option value="">-- Chọn học kỳ --</option>
+            <option value="ALL">Tất cả Học kỳ</option>
             <option value="HK1">🍂 Học kỳ 1 (HK1)</option>
             <option value="HK2">🌱 Học kỳ 2 (HK2)</option>
           </select>
@@ -373,6 +379,7 @@ export function ScatterFilterToolbar({
             onChange={e => setSelectedSubjectId(e.target.value)}
             className="w-full border border-slate-200 rounded-xl px-2 py-1.5 text-xs font-bold text-slate-800 bg-white focus:ring-2 focus:ring-[#005B58] outline-none"
           >
+            <option value="">-- Chọn môn học --</option>
             {subjects.map(s => (
               <option key={s.id} value={s.id}>{s.subjectName}</option>
             ))}
@@ -407,7 +414,7 @@ export function ScatterFilterToolbar({
             <select
               value={compareSubjectId}
               onChange={e => setCompareSubjectId(e.target.value)}
-              className="w-full border border-teal-200 rounded-xl px-2 py-1.5 text-xs font-bold text-teal-800 bg-teal-50/50 focus:ring-2 focus:ring-indigo-500 outline-none"
+              className="w-full border border-teal-200 rounded-xl px-2 py-1.5 text-xs font-bold text-teal-800 bg-teal-50/50 focus:ring-2 focus:ring-teal-500 outline-none"
             >
               <option value="">-- Chọn môn đối sánh --</option>
               {subjects.filter(s => s.id !== selectedSubjectId).map(s => (

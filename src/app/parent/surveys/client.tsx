@@ -83,7 +83,7 @@ export function ParentSurveysClient({
         <div className="absolute left-1/3 bottom-0 -mb-20 w-64 h-64 rounded-full bg-teal-300/15 blur-2xl pointer-events-none" />
 
         <div className="relative z-10 space-y-3">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-xs font-black text-teal-100 uppercase tracking-widest shadow-xs">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-xs font-black text-teal-100 shadow-xs">
             <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
             <span>PARENT PORTAL • KHẢO SÁT ĐỊNH KỲ ĐỒNG BỘ 3 CHIỀU</span>
           </div>
@@ -110,7 +110,7 @@ export function ParentSurveysClient({
           )}
         >
           <div className="flex items-center justify-between mb-2">
-            <span className={"text-[10px] font-black uppercase tracking-widest " + (
+            <span className={"text-[10px] font-black"+ (
               activeTab === "PARENT" && filterStatus === "PENDING" ? "text-amber-100" : "text-amber-700"
             )}>PHHS Cần Làm</span>
             <Clock className={"w-5 h-5 " + (
@@ -133,7 +133,7 @@ export function ParentSurveysClient({
           )}
         >
           <div className="flex items-center justify-between mb-2">
-            <span className={"text-[10px] font-black uppercase tracking-widest " + (
+            <span className={"text-[10px] font-black"+ (
               activeTab === "PARENT" && filterStatus === "COMPLETED" ? "text-emerald-100" : "text-emerald-700"
             )}>PHHS Đã Nộp</span>
             <CheckCircle2 className={"w-5 h-5 " + (
@@ -156,7 +156,7 @@ export function ParentSurveysClient({
           )}
         >
           <div className="flex items-center justify-between mb-2">
-            <span className={"text-[10px] font-black uppercase tracking-widest " + (
+            <span className={"text-[10px] font-black"+ (
               activeTab === "STUDENT" && filterStatus === "COMPLETED" ? "text-teal-100" : "text-[#003B3A]"
             )}>Con Em Đã Nộp</span>
             <GraduationCap className={"w-5 h-5 " + (
@@ -179,7 +179,7 @@ export function ParentSurveysClient({
           )}
         >
           <div className="flex items-center justify-between mb-2">
-            <span className={"text-[10px] font-black uppercase tracking-widest " + (
+            <span className={"text-[10px] font-black"+ (
               activeTab === "STUDENT" && filterStatus === "PENDING" ? "text-sky-100" : "text-sky-700"
             )}>Con Em Đang Chờ</span>
             <Clock3 className={"w-5 h-5 " + (
@@ -594,7 +594,7 @@ export function ParentSurveysClient({
             Mọi thắc mắc về các đợt khảo sát, Quý Phụ huynh vui lòng liên hệ trực tiếp <strong className="text-slate-800">Giáo viên Chủ nhiệm</strong> hoặc Văn phòng Nhà trường Sky-Line để được hỗ trợ chu đáo nhất.
           </p>
         </div>
-        <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest shrink-0">
+        <span className="text-[11px] font-black text-slate-400 shrink-0">
           Sky-Line Education Group
         </span>
       </div>

@@ -53,7 +53,7 @@ function QuestionCard({ q, idx, total, answer, onChange, onNext, visible }: any)
         <div className="flex items-center justify-center w-10 h-10 rounded-2xl bg-[#48BFE3] text-white text-sm font-black shadow-xl shadow-teal-100 flex-shrink-0">
           {idx + 1}
         </div>
-        <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Câu hỏi {idx + 1}/{total}</span>
+        <span className="text-[11px] font-black text-slate-400">Câu hỏi {idx + 1}/{total}</span>
         {q.isRequired && <span className="ml-auto text-[10px] font-black text-white bg-[#48BFE3] px-3 py-1 rounded-full uppercase tracking-tighter">Bắt buộc</span>}
       </div>
 
@@ -223,13 +223,13 @@ function QuestionCard({ q, idx, total, answer, onChange, onNext, visible }: any)
       )}
 
       {(q.questionType === "MC_GRID" || q.questionType === "CB_GRID") && (
-        <div className="w-full overflow-x-auto -mx-1 px-1 custom-scrollbar pb-6 animate-in fade-in duration-700">
-          <table className="w-full border-collapse">
+        <div className="w-full overflow-x-auto bg-white rounded-2xl border border-[#E2E8F0] shadow-xs custom-scrollbar animate-in fade-in duration-500">
+          <table className="w-full border-collapse tabular-nums">
             <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
               <tr className="text-[11px] font-semibold whitespace-nowrap">
-                <th className="p-4 text-left text-[10px] tracking-[0.2em] text-xs font-semibold">Tiêu chí</th>
+                <th className="py-3 px-4 text-left text-white">Tiêu chí</th>
                 {opts.columns?.map((col: string, i: number) => (
-                  <th key={i} className={`p-4 text-center bg-slate-50 text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] border-b-2 border-white ${i === opts.columns.length - 1 ? "rounded-r-[1.5rem]" : ""}`}>
+                  <th key={i} className="py-3 px-3 text-center text-teal-100">
                     {col}
                   </th>
                 ))}
@@ -278,7 +278,7 @@ function QuestionCard({ q, idx, total, answer, onChange, onNext, visible }: any)
             </tbody>
           </table>
           <div className="mt-6 flex justify-center">
-             <div className="flex items-center gap-2 text-[9px] font-black text-slate-300 uppercase tracking-widest animate-pulse text-xs font-semibold">
+             <div className="flex items-center gap-2 text-[9px] font-black text-slate-300 animate-pulse text-xs font-semibold">
                <Edit3 className="w-3 h-3" /> Cuộn ngang để xem hết các mức
              </div>
           </div>

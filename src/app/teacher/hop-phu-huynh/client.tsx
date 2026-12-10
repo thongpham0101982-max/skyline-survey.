@@ -1,4 +1,5 @@
-"use client";
+"use client"
+import { SkylineBannerOverlay } from "@/components/ui/SkylineBannerOverlay";
 
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useSearchParams } from "next/navigation";
@@ -49,6 +50,7 @@ import {
     RSVP_STATUS_CONFIG,
     RsvpStatusCode,
 } from "@/lib/parent-meeting/constants";
+import { DateInput, DateTimeInput } from "@/components/ui/date-input"
 
 type TeacherTab =
     | "overview"
@@ -757,21 +759,22 @@ export default function TeacherParentMeetingClient() {
     return (
         <div className="max-w-7xl mx-auto space-y-5 pb-16 font-sans text-slate-800">
             {/* Top Header */}
-            <div className="bg-gradient-to-r from-[#003B3A] to-[#006A67] rounded-3xl p-5 sm:p-6 text-white shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                <div>
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider bg-white/15 px-3 py-1 rounded-full text-teal-200 mb-2">
-                        <QrCode className="w-3.5 h-3.5" />
-                        <span>QUẢN LÝ HỌP PHỤ HUYNH SỐ – GVCN & GVBM</span>
+            <div className="relative overflow-hidden bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] rounded-3xl p-6 text-white shadow-xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <SkylineBannerOverlay />
+                <div className="relative z-10">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium bg-white/10 backdrop-blur-md border border-white/20 px-3 py-1 rounded-full text-teal-200 mb-2">
+                        <QrCode className="w-3.5 h-3.5 text-teal-300" />
+                        <span>Quản lý họp phụ huynh số – GVCN &amp; GVBM</span>
                     </span>
-                    <h1 className="text-xl sm:text-2xl font-bold">
-                        Không Gian Điều Hành Họp Phụ Huynh Lớp
+                    <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">
+                        Không gian điều hành Họp phụ huynh lớp
                     </h1>
-                    <p className="text-xs sm:text-sm text-teal-100/90 mt-0.5">
+                    <p className="text-xs md:text-sm text-teal-100 mt-1">
                         Chuẩn bị chương trình họp, điểm danh QR trực tiếp, tiếp nhận & chuyển xử lý ý kiến, lập biên bản số và giao nhiệm vụ sau họp.
                     </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative z-10 flex flex-wrap items-center gap-2.5">
                     {meetings.length > 0 && (
                         <select
                             value={selectedMeetingId}
@@ -1865,8 +1868,7 @@ export default function TeacherParentMeetingClient() {
                                             <label className="block text-xs font-bold text-slate-700 mb-1">
                                                 Hạn hoàn thành
                                             </label>
-                                            <input
-                                                type="date"
+                                            <DateInput
                                                 value={taskDueAt}
                                                 onChange={(e) => setTaskDueAt(e.target.value)}
                                                 className="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-xs"
@@ -2039,8 +2041,7 @@ export default function TeacherParentMeetingClient() {
                                     <label className="block font-bold text-slate-700 mb-1">
                                         Thời gian bắt đầu *
                                     </label>
-                                    <input
-                                        type="datetime-local"
+                                    <DateTimeInput
                                         value={newStartTime}
                                         onChange={(e) => setNewStartTime(e.target.value)}
                                         className="w-full rounded-xl border border-slate-300 px-3 py-2"
@@ -2050,8 +2051,7 @@ export default function TeacherParentMeetingClient() {
                                     <label className="block font-bold text-slate-700 mb-1">
                                         Thời gian kết thúc *
                                     </label>
-                                    <input
-                                        type="datetime-local"
+                                    <DateTimeInput
                                         value={newEndTime}
                                         onChange={(e) => setNewEndTime(e.target.value)}
                                         className="w-full rounded-xl border border-slate-300 px-3 py-2"

@@ -69,7 +69,9 @@ export interface QaChecklistStep {
   title: string
   assigneeUserId?: string | null
   assigneeName?: string | null
+  startDate?: string | null
   dueDate?: string | null
+  note?: string | null
   completed: boolean
   completedAt?: string | null
   dependsOnStepId?: string | null

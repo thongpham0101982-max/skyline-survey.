@@ -21,6 +21,9 @@ import {
 } from "./actions"
 import { sortVietnameseStudents } from "@/lib/vietnameseSort"
 import { normalizePersonName } from "@/lib/nameNormalizer"
+import { extractGenderFromRow, parseExcelDateToIso } from "@/lib/genderNormalizer"
+import { BulkDemographicsModal } from "../BulkDemographicsModal"
+import { DateInput } from "@/components/ui/date-input"
 
 export function AdminClassStudentsClient({ classId, initialStudents, activeSurveys = [] }: any) {
   const [students, setStudents] = useState(initialStudents)
@@ -43,6 +46,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
   const [convertSyncSurvey, setConvertSyncSurvey] = useState(true)
   const [convertingLoading, setConvertingLoading] = useState(false)
   const [normalizingNames, setNormalizingNames] = useState(false)
+  const [showBulkDemographics, setShowBulkDemographics] = useState(false)
 
   // State cho Ánh xạ VNEdu
   const [uploadingMapping, setUploadingMapping] = useState(false)
@@ -338,7 +342,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
           const vnEduCode = String(findVal(row, ["mã vnedu", "mã vnedu", "vnedu", "vneducode", "ma vnedu"]) || "").trim();
           const rawName = String(findVal(row, ["họ và tên", "họ tên", "ho ten", "studentname", "full name"]) || "").trim() || "Unnamed";
           const studentName = normalizePersonName(rawName);
-          const gender = String(findVal(row, ["giới tính", "gioi tinh", "gender"]) || "Nam").trim();
+          const gender = extractGenderFromRow(row);
           const rawType = String(findVal(row, ["diện học sinh", "dien hoc sinh", "diện hs", "loại học sinh", "loai hoc sinh", "studenttype"]) || "").trim();
           const studentType = (rawType.toLowerCase().includes("giao lưu") || rawType.toLowerCase().includes("giao luu")) ? "GIAO_LUU" : "CHINH_KHOA";
 
@@ -508,7 +512,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
       studentCode: s.studentCode,
       vnEduCode: s.vnEduCode !== "—" ? s.vnEduCode || "" : "",
       studentName: s.studentName,
-      gender: s.gender || "Nam",
+      gender: s.gender || "",
       dateOfBirth: formatStudentDobYmd(s.dateOfBirth),
       status: s.status || "ACTIVE",
       studentType: s.studentType || "CHINH_KHOA",
@@ -597,7 +601,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
                   <span className={`text-xs font-extrabold px-2.5 py-0.5 rounded-full ${
                     convertTargetType === "CHINH_KHOA"
                       ? "bg-emerald-100 text-emerald-800 border border-emerald-300 ring-2 ring-emerald-400/20"
-                      : "bg-teal-50 text-teal-800 border border-teal-400 ring-2 ring-purple-400/20"
+                      : "bg-teal-50 text-teal-800 border border-teal-400 ring-2 ring-teal-400/20"
                   }`}>
                     ➔ {convertTargetType === "CHINH_KHOA" ? "Học sinh Chính khóa" : "Học sinh Giao lưu"}
                   </span>
@@ -627,7 +631,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
                     onClick={() => setConvertTargetType("GIAO_LUU")}
                     className={`p-3 rounded-xl border text-left transition-all ${
                       convertTargetType === "GIAO_LUU"
-                        ? "border-teal-400 bg-teal-50/50 text-teal-800 ring-2 ring-purple-500/20 font-bold"
+                        ? "border-teal-400 bg-teal-50/50 text-teal-800 ring-2 ring-teal-500/20 font-bold"
                         : "border-slate-200 hover:bg-slate-50 text-slate-600 font-medium"
                     }`}
                   >
@@ -648,7 +652,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
                   value={convertReason}
                   onChange={e => setConvertReason(e.target.value)}
                   placeholder="Ví dụ: Theo quyết định số 45/QĐ-BGH; Đã hoàn thành chương trình bồi dưỡng tiếng Việt; Đạt cam kết học tập chính thức..."
-                  className="w-full border border-slate-200 rounded-xl p-3 text-xs outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-teal-400 font-medium"
+                  className="w-full border border-slate-200 rounded-xl p-3 text-xs outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-400 font-medium"
                 />
               </div>
 
@@ -680,7 +684,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
                   type="button"
                   onClick={handleConvertStudentType}
                   disabled={convertingLoading || !convertReason.trim()}
-                  className="flex-[2] py-2.5 px-4 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-600 hover:to-emerald-600 text-white text-xs font-bold shadow-md shadow-purple-500/20 disabled:opacity-50 transition-all cursor-pointer"
+                  className="flex-[2] py-2.5 px-4 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-600 hover:to-emerald-600 text-white text-xs font-bold shadow-md shadow-teal-500/20 disabled:opacity-50 transition-all cursor-pointer"
                 >
                   {convertingLoading ? "Đang xử lý..." : "Xác nhận chuyển đổi"}
                 </button>
@@ -701,11 +705,11 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
                <div className="grid grid-cols-2 gap-4">
                  <div>
                    <label className="block text-sm font-semibold text-slate-700 mb-1">Mã học sinh *</label>
-                   <input required value={formData.studentCode} onChange={e => setFormData({ ...formData, studentCode: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 transition-all" />
+                   <input required value={formData.studentCode} onChange={e => setFormData({ ...formData, studentCode: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-teal-500 transition-all" />
                  </div>
                  <div>
                    <label className="block text-sm font-semibold text-slate-700 mb-1">Mã VNEdu</label>
-                   <input value={formData.vnEduCode} onChange={e => setFormData({ ...formData, vnEduCode: e.target.value })} placeholder="Ví dụ: 2500839484" className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 transition-all" />
+                   <input value={formData.vnEduCode} onChange={e => setFormData({ ...formData, vnEduCode: e.target.value })} placeholder="Ví dụ: 2500839484" className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-teal-500 transition-all" />
                  </div>
                </div>
                <div>
@@ -716,28 +720,29 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
                     onChange={e => setFormData({ ...formData, studentName: e.target.value })} 
                     onBlur={e => setFormData(prev => ({ ...prev, studentName: normalizePersonName(e.target.value) }))}
                     placeholder="Ví dụ: Nguyễn Văn A"
-                    className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 transition-all" 
+                    className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-teal-500 transition-all" 
                   />
                   <p className="text-[11px] text-slate-400 mt-1">Hệ thống tự động chuẩn hóa viết hoa chữ cái đầu mỗi từ</p>
                </div>
                <div className="grid grid-cols-2 gap-4">
                  <div>
                    <label className="block text-sm font-semibold text-slate-700 mb-1">Giới tính</label>
-                   <select value={formData.gender} onChange={e => setFormData({ ...formData, gender: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 transition-all">
+                   <select value={formData.gender} onChange={e => setFormData({ ...formData, gender: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-teal-500 transition-all">
+                     <option value="">-- Chưa cập nhật --</option>
                      <option value="Nam">Nam</option>
                      <option value="Nữ">Nữ</option>
                      <option value="Khác">Khác</option>
                    </select>
                  </div>
-                 {editingStudent && (<div><label className="block text-sm font-semibold text-slate-700 mb-1">Trạng thái</label><select value={formData.status} onChange={e => setFormData({ ...formData, status: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 transition-all"><option value="ACTIVE">⚡ Đang hoạt động</option><option value="LOCKED">🔒 Đã khóa</option></select></div>)}
+                 {editingStudent && (<div><label className="block text-sm font-semibold text-slate-700 mb-1">Trạng thái</label><select value={formData.status} onChange={e => setFormData({ ...formData, status: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-teal-500 transition-all"><option value="ACTIVE">⚡ Đang hoạt động</option><option value="LOCKED">🔒 Đã khóa</option></select></div>)}
                  <div>
                    <label className="block text-sm font-semibold text-slate-700 mb-1">Ngày sinh</label>
-                   <input type="date" value={formData.dateOfBirth} onChange={e => setFormData({ ...formData, dateOfBirth: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 transition-all" />
+                   <DateInput value={formData.dateOfBirth} onChange={e => setFormData({ ...formData, dateOfBirth: e.target.value })} className="w-full border rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-teal-500 transition-all" />
                  </div>
                </div>
                <div className="pt-4 flex gap-3">
                  <button type="button" onClick={() => setShowAddModal(false)} className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 rounded-xl transition-all">Hủy</button>
-                 <button type="submit" disabled={submitting} className="flex-1 bg-[#003B3A] hover:bg-[#003B3A] text-white font-bold py-2.5 rounded-xl transition-all shadow-lg shadow-indigo-200 disabled:opacity-50 text-xs">{submitting ? "Đang xử lý..." : "Lưu Lại"}</button>
+                 <button type="submit" disabled={submitting} className="flex-1 bg-[#003B3A] hover:bg-[#003B3A] text-white font-bold py-2.5 rounded-xl transition-all shadow-lg shadow-teal-200 disabled:opacity-50 text-xs">{submitting ? "Đang xử lý..." : "Lưu Lại"}</button>
                </div>
             </form>
           </div>
@@ -774,6 +779,14 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
           >
             <Sparkles className={`w-4 h-4 mr-1.5 text-sky-600 ${normalizingNames ? "animate-spin" : ""}`} />
             {normalizingNames ? "Đang chuẩn hóa..." : "Chuẩn hóa Họ & Tên"}
+          </button>
+          <button
+            onClick={() => setShowBulkDemographics(true)}
+            className="flex items-center bg-teal-50 hover:bg-teal-100 text-[#003B3A] border border-teal-300 font-semibold py-2 px-3.5 rounded-md transition-colors shadow-sm text-xs"
+            title="Cập nhật hàng loạt Giới tính / Ngày sinh cho học sinh lớp này từ file Excel theo Mã HS hoặc Mã VNEdu"
+          >
+            <FileSpreadsheet className="w-4 h-4 mr-1.5 text-[#008B85]" />
+            Cập nhật GT / Ngày sinh
           </button>
           <Link
             href={`/admin/yeu-cau-doi-ten?classId=${classId}&action=new`}
@@ -888,7 +901,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
                           placeholder="Nhập mã vnEdu..."
                           autoFocus
                           disabled={savingVnEdu}
-                          className="w-32 px-2 py-1 text-xs border-2 border-teal-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono shadow-sm bg-white"
+                          className="w-32 px-2 py-1 text-xs border-2 border-teal-200 rounded-md focus:outline-none focus:ring-2 focus:ring-teal-500 font-mono shadow-sm bg-white"
                         />
                         <button 
                           onClick={() => handleSaveQuickVnEdu(student)}
@@ -1035,6 +1048,12 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
           </tbody>
         </table>
       </div>
+      <BulkDemographicsModal
+        isOpen={showBulkDemographics}
+        onClose={() => setShowBulkDemographics(false)}
+        classId={classId}
+        onCompleted={() => window.location.reload()}
+      />
     </div>
   )
 }

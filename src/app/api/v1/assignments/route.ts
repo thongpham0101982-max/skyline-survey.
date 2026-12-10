@@ -157,6 +157,9 @@ export async function POST(request: Request) {
   ])
 
   if (!teacher) return apiError("NOT_FOUND", `Giáo viên ID "${teacherId}" không tồn tại`, 404, requestId)
+  if (teacher.status !== "ACTIVE") {
+    return apiError("INVALID_STATE", `Không thể phân công giảng dạy cho giáo viên đang ở trạng thái Off (ngừng hoạt động): ${teacher.teacherName} (${teacher.teacherCode})`, 400, requestId)
+  }
   if (!cls) return apiError("NOT_FOUND", `Lớp học ID "${classId}" không tồn tại`, 404, requestId)
   if (!subject) return apiError("NOT_FOUND", `Môn học ID "${subjectId}" không tồn tại`, 404, requestId)
   if (!academicYear) return apiError("NOT_FOUND", `Năm học ID "${academicYearId}" không tồn tại`, 404, requestId)

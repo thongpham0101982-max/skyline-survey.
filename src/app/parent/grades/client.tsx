@@ -130,7 +130,7 @@ export default function ParentGradesClient({
     const firstOpen = EVAL_PERIODS.find((p) => !initialLockedPeriods.includes(p.code))
     return firstOpen?.code || ""
   })
-  const [academicYearId, setAcademicYearId] = useState<string>(defaultYear?.id || "")
+  const [academicYearId, setAcademicYearId] = useState<string>("")
   
   const [loading, setLoading] = useState<boolean>(true)
   const [data, setData] = useState<GradeResponseData | null>(null)

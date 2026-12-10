@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react"
 import Link from "next/link"
+import toast from "react-hot-toast"
 import {
   AlertCircle,
   ArrowUpRight,
@@ -10,8 +11,11 @@ import {
   ClipboardList,
   FileSpreadsheet,
   Layers,
+  Link2,
   RefreshCw,
+  Target,
   Users,
+  X,
 } from "lucide-react"
 import type { DashboardMetricCard } from "@/lib/workhub/dashboardAndAiEngine"
 import { SourceDrilldownDrawer } from "./components/SourceDrilldownDrawer"
@@ -33,6 +37,8 @@ export default function WorkHubOverviewPage() {
   const [drillCard, setDrillCard] = useState<DashboardMetricCard | null>(null)
   const [customDrillTitle, setCustomDrillTitle] = useState<string | null>(null)
   const [customDrillTaskIds, setCustomDrillTaskIds] = useState<string[] | null>(null)
+  const [autoLinking, setAutoLinking] = useState<boolean>(false)
+  const [inspectGroupKpi, setInspectGroupKpi] = useState<any | null>(null)
 
   const fetchDashboard = useCallback(async () => {
     setLoading(true)
@@ -68,6 +74,33 @@ export default function WorkHubOverviewPage() {
   useEffect(() => {
     fetchDashboard()
   }, [fetchDashboard])
+
+  const handleAutoLinkKpis = async () => {
+    setAutoLinking(true)
+    try {
+      const res = await fetch("/api/workhub", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "AUTO_LINK_TASKS_TO_KPIS",
+          payload: { overwriteExisting: false },
+        }),
+      })
+      const json = await res.json()
+      if (json.success) {
+        toast.success(
+          `Đã tự gán KPI cho ${json.linkedCount} đầu việc (${json.alreadyLinkedCount} đầu việc đã có KPI).`
+        )
+        await fetchDashboard()
+      } else {
+        toast.error(json.error || "Không thể tự động gán tiêu chí KPI.")
+      }
+    } catch {
+      toast.error("Lỗi kết nối khi tự gán tiêu chí KPI.")
+    } finally {
+      setAutoLinking(false)
+    }
+  }
 
   const renderToneClasses = (tone: DashboardMetricCard["tone"]) => {
     switch (tone) {
@@ -314,7 +347,18 @@ export default function WorkHubOverviewPage() {
               Đối chiếu đồng thời tiến độ thực hiện đầu việc được giao và kỷ luật nộp báo cáo công việc của từng nhóm chuyên môn
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {isLeaderOrExec && (
+              <button
+                type="button"
+                disabled={autoLinking}
+                onClick={handleAutoLinkKpis}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#003B3A] text-white hover:bg-[#00514F] disabled:opacity-50"
+              >
+                <Link2 className={`w-3.5 h-3.5 ${autoLinking ? "animate-spin" : ""}`} />
+                {autoLinking ? "Đang gán KPI..." : "Tự gán KPI cho đầu việc"}
+              </button>
+            )}
             <Link
               href="/admin/tasks"
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#F8FAFC] border border-[#E2E8F0] text-[#003B3A] hover:border-[#00A19A]"
@@ -345,6 +389,9 @@ export default function WorkHubOverviewPage() {
                   </th>
                   <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-teal-100">
                     Tiến độ đầu việc giao
+                  </th>
+                  <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-[#5EEAD4] text-center">
+                    Tiêu chí KPI gắn kết
                   </th>
                   <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-[#5EEAD4] text-center">
                     Tỷ lệ đúng hạn
@@ -395,6 +442,25 @@ export default function WorkHubOverviewPage() {
                           style={{ width: `${g.taskCompletionPercent}%` }}
                         />
                       </div>
+                    </td>
+                    <td className="py-3 px-3 text-center whitespace-nowrap">
+                      {g.totalGroupKpis > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setInspectGroupKpi(g)}
+                          className="inline-flex flex-col items-center px-2.5 py-1 rounded-xl bg-[#F0FDFA] border border-teal-200 hover:bg-teal-100 transition-colors"
+                        >
+                          <span className="font-bold text-[#003B3A] inline-flex items-center gap-1">
+                            <Target className="w-3 h-3 text-[#008B85]" />
+                            {g.coveredKpisCount}/{g.totalGroupKpis} tiêu chí
+                          </span>
+                          <span className="text-[10px] text-[#00736E]">
+                            {g.linkedTasksCount}/{g.totalTasks} việc gắn KPI
+                          </span>
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">Chưa cấu hình</span>
+                      )}
                     </td>
                     <td className="py-3 px-3 text-center font-semibold text-[#00736E]">
                       {g.onTimeRateDisplay}
@@ -725,6 +791,116 @@ export default function WorkHubOverviewPage() {
           )}
         </div>
       </div>
+
+      {/* Modal đối chiếu Tiêu chí KPI & tiến độ đầu việc của từng Nhóm chuyên môn */}
+      {inspectGroupKpi && (
+        <div className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl max-w-3xl w-full p-5 space-y-4 text-xs my-8 tabular-nums">
+            <div className="flex items-start justify-between pb-3 border-b border-[#F1F5F9]">
+              <div className="border-l-4 border-[#003B3A] pl-3">
+                <h3 className="text-sm font-bold text-[#003B3A]">
+                  Tiêu chí KPI gắn kết – Nhóm {inspectGroupKpi.groupName}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Vị trí chuẩn: {inspectGroupKpi.positionLabel || inspectGroupKpi.groupName} •{" "}
+                  {inspectGroupKpi.coveredKpisCount}/{inspectGroupKpi.totalGroupKpis} tiêu chí có đầu việc •{" "}
+                  {inspectGroupKpi.linkedTasksCount}/{inspectGroupKpi.totalTasks} đầu việc đã gắn KPI
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setInspectGroupKpi(null)}
+                className="p-1 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-[#003B3A] border-b border-[#003B3A]">
+                      <th className="py-2.5 px-3 text-[11px] font-semibold whitespace-nowrap text-white">
+                        Mã &amp; Tiêu chí KPI
+                      </th>
+                      <th className="py-2.5 px-3 text-[11px] font-semibold whitespace-nowrap text-teal-100 text-center">
+                        Chỉ tiêu / Tỷ trọng
+                      </th>
+                      <th className="py-2.5 px-3 text-[11px] font-semibold whitespace-nowrap text-[#5EEAD4] text-center">
+                        Đầu việc gắn kết
+                      </th>
+                      <th className="py-2.5 px-3 text-[11px] font-semibold whitespace-nowrap text-white text-right">
+                        Tra cứu
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0] bg-white">
+                    {(inspectGroupKpi.kpiBreakdown || []).map((k: any) => (
+                      <tr key={k.kpiId} className="hover:bg-[#F8FAFC] align-middle">
+                        <td className="py-2.5 px-3">
+                          <div className="font-bold text-[#003B3A] flex items-center gap-1.5">
+                            <span className="shrink-0 px-1.5 py-0.5 rounded bg-[#F0FDFA] text-[#00736E] border border-teal-200 text-[10px] font-semibold">
+                              {k.kpiCode}
+                            </span>
+                            <span>{k.kpiName}</span>
+                          </div>
+                          {k.raciNote && (
+                            <div className="text-[10px] text-slate-500 mt-0.5">{k.raciNote}</div>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                          <div className="font-semibold text-slate-800">
+                            {k.targetValue}
+                            {k.unit === "%" ? "%" : ` ${k.unit}`}
+                          </div>
+                          {k.weight !== null && (
+                            <div className="text-[10px] text-slate-500">Tỷ trọng {k.weight}%</div>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                          {k.totalTasks > 0 ? (
+                            <div className="space-y-0.5">
+                              <div className="font-bold text-[#00736E]">
+                                {k.completedTasks}/{k.totalTasks} hoàn thành
+                              </div>
+                              {k.overdueTasks > 0 && (
+                                <div className="text-[10px] font-semibold text-[#E11D48]">
+                                  {k.overdueTasks} trễ hạn
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">Chưa có đầu việc</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          {k.totalTasks > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setInspectGroupKpi(null)
+                                setDrillCard(null)
+                                setCustomDrillTitle(`${k.kpiCode} • ${k.kpiName}`)
+                                setCustomDrillTaskIds(k.taskIds || [])
+                              }}
+                              className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F0FDFA] text-[#00736E] border border-teal-200"
+                            >
+                              Xem {k.totalTasks} việc
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-slate-300">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Ngăn kéo tra cứu Công thức & Dữ liệu nguồn (Drill-down) */}
       <SourceDrilldownDrawer

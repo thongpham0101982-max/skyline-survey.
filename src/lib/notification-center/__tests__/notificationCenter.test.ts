@@ -10,10 +10,6 @@ const mockStore = {
   auditLogs: [] as any[],
   attachments: [] as any[],
   approvals: [] as any[],
-  testingPeriods: [] as any[],
-  testingSubjectExams: [] as any[],
-  testingSessions: [] as any[],
-  testingCandidateResults: [] as any[],
   students: [] as any[],
 }
 
@@ -196,25 +192,6 @@ vi.mock("@/lib/db", () => {
         return app
       }),
     },
-    testingPeriod: {
-      findUnique: vi.fn(async ({ where }: any) => {
-        return mockStore.testingPeriods.find((p) => p.id === where.id) || null
-      }),
-    },
-    testingSubjectExam: {
-      findUnique: vi.fn(async ({ where }: any) => {
-        return mockStore.testingSubjectExams.find((e) => e.id === where.id) || null
-      }),
-    },
-    testingSession: {
-      findUnique: vi.fn(async ({ where }: any) => {
-        return mockStore.testingSessions.find((s) => s.id === where.id) || null
-      }),
-      findFirst: vi.fn(async () => mockStore.testingSessions[0] || null),
-    },
-    testingCandidateResult: {
-      findMany: vi.fn(async () => mockStore.testingCandidateResults),
-    },
     student: {
       findMany: vi.fn(async ({ where }: any) => {
         return mockStore.students.filter((s) => {
@@ -230,7 +207,6 @@ vi.mock("@/lib/db", () => {
 import {
   assertSenderPermissions,
   createOrPublishNotification,
-  triggerExamNotificationEvent,
   listNotificationsForViewer,
   interactWithNotification,
   transitionNotificationWorkflow,
@@ -414,29 +390,6 @@ describe("Trung tâm Thông báo & Liên lạc (Notification & Communication Cen
     mockStore.auditLogs.length = 0
     mockStore.attachments.length = 0
     mockStore.approvals.length = 0
-    mockStore.testingPeriods = [
-      {
-        id: "period_gk2",
-        code: "KT-GK2-2026",
-        name: "Kiểm tra Giữa Học kỳ II (2025-2026)",
-        semester: "HK2",
-        campusId: "campus_cs1",
-        gradeLevels: "9",
-        academicYear: { id: "ay_2526", name: "2025-2026" },
-      },
-    ]
-    mockStore.testingSubjectExams = []
-    mockStore.testingSessions = [
-      {
-        id: "sess_1",
-        classId: "class_9A1",
-        roomName: "Phòng 302 - Nhà B",
-        startTime: "07:30",
-        endTime: "09:00",
-        examDate: new Date("2026-04-25T07:30:00Z"),
-      },
-    ]
-    mockStore.testingCandidateResults = []
     mockStore.students = [
       {
         id: "student_1",
@@ -564,44 +517,26 @@ describe("Trung tâm Thông báo & Liên lạc (Notification & Communication Cen
     ).toThrow(/không được phép tự ý phát hành/)
   })
 
-  it("4. Không phát hành được thông báo điểm chưa duyệt; khi đã duyệt không lộ điểm cá nhân ngoài màn hình chi tiết", async () => {
-    // Khi chưa có kết quả nào đạt trạng thái APPROVED -> Hệ thống từ chối phát hành (400)
-    mockStore.testingCandidateResults = [
-      { id: "res_1", studentId: "student_1", classId: "class_9A1", approvalStatus: "PENDING", finalScore: 9.5 },
-    ]
-    await expect(
-      triggerExamNotificationEvent(ktdbclActor, {
-        eventType: "EVENT_EXAM_RESULT_PUBLISHED",
-        testingPeriodId: "period_gk2",
-      })
-    ).rejects.toMatchObject({
-      code: "UNAPPROVED_EXAM_RESULTS",
-      status: 400,
+  it("5. Không gửi trùng thông báo khi lặp lại Idempotency Key", async () => {
+    const firstTrigger = await createOrPublishNotification(ktdbclActor, {
+      title: "Thông báo Lịch kiểm tra định kỳ",
+      contentHtml: "<p>Nội dung lịch kiểm tra</p>",
+      category: "EXAM",
+      subType: "EXAM_SCHEDULE",
+      classIds: ["class_9A1"],
+      action: "PUBLISH",
+      idempotencyKey: "EXAM_SCHEDULE::class_9A1::HK2",
     })
+    expect(firstTrigger.deduplicated).toBeFalsy()
 
-    // Khi kết quả đã được phê duyệt (APPROVED) -> Phát hành thành công nhưng summary/content không chứa điểm số cá nhân (9.5)
-    mockStore.testingCandidateResults = [
-      { id: "res_1", studentId: "student_1", classId: "class_9A1", approvalStatus: "APPROVED", finalScore: 9.5 },
-    ]
-    const approvedRes = await triggerExamNotificationEvent(ktdbclActor, {
-      eventType: "EVENT_EXAM_RESULT_PUBLISHED",
-      testingPeriodId: "period_gk2",
-    })
-    expect(approvedRes.deduplicated).toBe(false)
-    expect(approvedRes.notification?.summary).not.toContain("9.5")
-    expect(approvedRes.notification?.deepLink).toBe("/parent/grades")
-  })
-
-  it("5. Không gửi trùng thông báo khi sự kiện khảo thí lặp lại (Idempotency Key)", async () => {
-    const firstTrigger = await triggerExamNotificationEvent(ktdbclActor, {
-      eventType: "EVENT_EXAM_SCHEDULE_PUBLISHED",
-      testingPeriodId: "period_gk2",
-    })
-    expect(firstTrigger.deduplicated).toBe(false)
-
-    const duplicateTrigger = await triggerExamNotificationEvent(ktdbclActor, {
-      eventType: "EVENT_EXAM_SCHEDULE_PUBLISHED",
-      testingPeriodId: "period_gk2",
+    const duplicateTrigger = await createOrPublishNotification(ktdbclActor, {
+      title: "Thông báo Lịch kiểm tra định kỳ",
+      contentHtml: "<p>Nội dung lịch kiểm tra</p>",
+      category: "EXAM",
+      subType: "EXAM_SCHEDULE",
+      classIds: ["class_9A1"],
+      action: "PUBLISH",
+      idempotencyKey: "EXAM_SCHEDULE::class_9A1::HK2",
     })
     expect(duplicateTrigger.deduplicated).toBe(true)
     // Đảm bảo chỉ có đúng 1 bản ghi thông báo được tạo
@@ -719,17 +654,6 @@ describe("Trung tâm Thông báo & Liên lạc (Notification & Communication Cen
       })
     ).rejects.toMatchObject({
       code: "FORBIDDEN_RECALL",
-      status: 403,
-    })
-
-    // Giáo viên cố tình gọi trigger sự kiện khảo thí tự động của Ban KT&ĐBCL -> bị chặn 403
-    await expect(
-      triggerExamNotificationEvent(gvbmActor, {
-        eventType: "EVENT_EXAM_SCHEDULE_PUBLISHED",
-        testingPeriodId: "period_gk2",
-      })
-    ).rejects.toMatchObject({
-      code: "FORBIDDEN_EVENT_TRIGGER",
       status: 403,
     })
   })

@@ -2,6 +2,7 @@ import { PageHeader } from "@/components/PageHeader"
 import { prisma } from "@/lib/db"
 import { AdminClassesClient } from "./client"
 import { getAdminSession } from "@/lib/session"
+import { getConfiguredSubjectCountByClassIds } from "@/lib/class-subject-config-db"
 
 export default async function AdminClassesPage() {
   const session = await getAdminSession()
@@ -40,6 +41,7 @@ export default async function AdminClassesPage() {
       select: {
         id: true,
         teacherName: true,
+        status: true,
         departmentRel: {
           select: {
             blockCM: true
@@ -52,11 +54,20 @@ export default async function AdminClassesPage() {
   const teacherMap: Record<string, string> = {}
   rawTeachers.forEach(t => { teacherMap[t.id] = t.teacherName })
 
-  const teachers = rawTeachers.map(t => ({
-    id: t.id,
-    teacherName: t.teacherName,
-    blockCM: t.departmentRel?.blockCM || null
-  }))
+  const teachers = rawTeachers
+    .filter(t => t.status === "ACTIVE")
+    .map(t => ({
+      id: t.id,
+      teacherName: t.teacherName,
+      blockCM: t.departmentRel?.blockCM || null
+    }))
+
+  let configuredSubjectCounts: Record<string, number> = {}
+  try {
+    configuredSubjectCounts = await getConfiguredSubjectCountByClassIds(classesData.map(c => c.id))
+  } catch (e) {
+    console.error("Failed to load configured subject counts:", e)
+  }
 
   const mappedClasses = classesData.map((c, index) => ({
     stt: index + 1,
@@ -75,7 +86,8 @@ export default async function AdminClassesPage() {
     homeroomTeacherId: c.homeroomTeacherId,
     homeroomTeacher: c.homeroomTeacherId 
       ? c.homeroomTeacherId.split(",").map(id => teacherMap[id.trim()]).filter(Boolean).join(", ") 
-      : "Chưa phân công"
+      : "Chưa phân công",
+    configuredSubjectCount: configuredSubjectCounts[c.id] || 0
   }))
 
   return (

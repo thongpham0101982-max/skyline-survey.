@@ -90,10 +90,10 @@ export const K1_PRESETS = [
     subtitle: "Tự tin & Năng động",
     theme: {
       border: "border-teal-400 hover:border-teal-400",
-      bgHeader: "bg-gradient-to-r from-teal-600 via-fuchsia-500 to-pink-500 text-white",
+      bgHeader: "bg-gradient-to-r from-teal-600 via-teal-500 to-pink-500 text-white",
       cardBg: "bg-teal-50/70",
       pill: "bg-white text-slate-800 border-teal-200 hover:border-teal-400 hover:bg-teal-50",
-      activePill: "bg-gradient-to-r from-teal-600 to-fuchsia-600 text-white border-fuchsia-600 shadow-md scale-[1.02]"
+      activePill: "bg-gradient-to-r from-teal-600 to-teal-600 text-white border-teal-600 shadow-md scale-[1.02]"
     },
     targets: [
       "Tự tin giao tiếp",
@@ -117,7 +117,7 @@ export const K1_PRESETS = [
     color: "amber",
     theme: {
       border: "border-amber-300 hover:border-amber-400",
-      bgHeader: "bg-gradient-to-r from-amber-400 via-orange-400 to-amber-500 text-white",
+      bgHeader: "bg-gradient-to-r from-amber-400 via-amber-400 to-amber-500 text-white",
       cardBg: "bg-amber-50/70",
       pill: "bg-white text-slate-800 border-amber-200 hover:border-amber-400 hover:bg-amber-50",
       activePill: "bg-gradient-to-r from-amber-500 to-amber-600 text-white border-amber-200 shadow-md scale-[1.02]"
@@ -341,7 +341,7 @@ export function K1GoalForm({
       <div className="relative bg-white rounded-3xl p-5 sm:p-7 border-3 border-sky-300 shadow-xl space-y-4 overflow-hidden">
         
         {/* Colorful top bar */}
-        <div className="h-3 bg-gradient-to-r from-amber-400 via-rose-400 via-purple-400 to-sky-400 rounded-full -mt-2 -mx-2" />
+        <div className="h-3 bg-gradient-to-r from-amber-400 via-rose-400 via-teal-400 to-sky-400 rounded-full -mt-2 -mx-2" />
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-sky-100 pb-3">
           <div className="flex items-center gap-2.5">
@@ -361,7 +361,7 @@ export function K1GoalForm({
         </div>
 
         {/* Mascot & Playful Title */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-5 bg-gradient-to-r from-sky-50 via-indigo-50/50 to-amber-50 p-4 sm:p-5 rounded-3xl border-2 border-dashed border-sky-300">
+        <div className="flex flex-col md:flex-row items-center justify-between gap-5 bg-gradient-to-r from-sky-50 via-teal-50/50 to-amber-50 p-4 sm:p-5 rounded-3xl border-2 border-dashed border-sky-300">
           
           <div className="flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
             <div className="relative shrink-0">
@@ -675,7 +675,7 @@ export function K1GoalForm({
         </div>
 
         {/* Interactive Fingerprint & Submission Box */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-amber-50 via-orange-50 to-amber-100 border-3 border-amber-300 shadow-inner">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-amber-50 via-amber-50 to-amber-100 border-3 border-amber-300 shadow-inner">
           
           {/* Large Touch Fingerprint Stamp Button */}
           <div className="md:col-span-7 flex flex-col sm:flex-row items-center gap-5 bg-white p-4 sm:p-5 rounded-2xl border-2 border-amber-300 shadow-md">

@@ -119,6 +119,7 @@ export function DashboardShell({
                 onChange={(e) => onContextChange({ academicYearId: e.target.value })}
                 className="py-0.5 text-slate-800 font-semibold bg-transparent focus:outline-none cursor-pointer"
               >
+                <option value="">-- Chọn năm học --</option>
                 {academicYears.map((y) => (
                   <option key={y.id} value={y.id}>
                     Năm học: {y.name}

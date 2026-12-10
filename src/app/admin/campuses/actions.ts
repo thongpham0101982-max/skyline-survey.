@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db"
 import { revalidatePath } from "next/cache"
 import { auth } from "@/lib/auth"
 import { z } from "zod"
+import { assertActiveUsers } from "@/lib/active-teacher-guard"
 
 const ELEVATED_ROLES = [
   "ADMIN",
@@ -110,6 +111,11 @@ export async function createCampus(code: string, name: string, address?: string,
       return { success: false, error: `Tên cơ sở "${cleanName}" đã tồn tại.` }
     }
 
+    if (parsed.data.managerId) {
+      const activeMgrCheck = await assertActiveUsers([parsed.data.managerId])
+      if (!activeMgrCheck.ok) return { success: false, error: activeMgrCheck.error }
+    }
+
     const created = await prisma.campus.create({
       data: {
         campusCode: cleanCode,
@@ -156,6 +162,11 @@ export async function updateCampus(id: string, code: string, name: string, addre
         return { success: false, error: `Mã cơ sở "${cleanCode}" đã được sử dụng ở cơ sở khác.` }
       }
       return { success: false, error: `Tên cơ sở "${cleanName}" đã được sử dụng ở cơ sở khác.` }
+    }
+
+    if (parsed.data.managerId) {
+      const activeMgrCheck = await assertActiveUsers([parsed.data.managerId])
+      if (!activeMgrCheck.ok) return { success: false, error: activeMgrCheck.error }
     }
 
     await prisma.campus.update({

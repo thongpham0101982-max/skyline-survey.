@@ -100,7 +100,7 @@ export default async function TeacherFeedbackPage() {
                   </div>
                   <div className="w-[1px] self-stretch bg-slate-100 mx-2"></div>
                   <div className="flex-1">
-                     <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">CÂU HỎI: {fb.question}</div>
+                     <div className="text-[10px] font-black text-slate-400 mb-1">CÂU HỎI: {fb.question}</div>
                      <p className="text-[14px] text-slate-800 leading-relaxed font-medium">"{fb.answer}"</p>
                   </div>
                </div>

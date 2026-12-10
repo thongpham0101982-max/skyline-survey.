@@ -8,7 +8,8 @@ import {
   Square, Users, BookOpen, Calendar, Tag, ChevronDown,
   CheckCheck, Sparkles, Award, Filter, ShieldCheck, CheckCircle, 
   Download, Upload, FileSpreadsheet, Send, AlertTriangle,
-  Info, Clock, Lock, Unlock, Check, Printer, FileText, ExternalLink, Mail, Sliders
+  Info, Clock, Lock, Unlock, Check, Printer, FileText, ExternalLink, Mail, Sliders,
+  PauseCircle, RotateCcw
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import * as XLSX from 'xlsx';
@@ -647,31 +648,83 @@ export default function ActivityResultInput() {
 
       <div className="max-w-[1700px] mx-auto px-4 sm:px-6 pt-6 space-y-4">
         
-        {/* PROMINENT MANDATORY INSTRUCTION & CREATOR BANNER */}
-        <div className="bg-gradient-to-r from-teal-50/90 via-emerald-50/80 to-sky-50/90 border border-[#00A19A]/25 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+        {/* ACADEMIC LEDGER GUIDANCE STRIP */}
+        <div className="bg-white border border-[#E2E8F0] border-l-4 border-l-[#003B3A] rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
           <div className="flex items-start sm:items-center gap-3">
-            <span className="p-2 bg-[#00A19A] text-white rounded-xl shadow-sm shrink-0">
+            <span className="p-2 bg-[#F0FDFA] text-[#00736E] rounded-xl border border-[#99F6E4] shrink-0">
               <Sparkles className="w-4 h-4" />
             </span>
             <div>
-              <div className="text-xs font-black text-[#003B3A] flex flex-wrap items-center gap-2">
-                <span>YÊU CẦU TRỌNG TÂM:</span>
-                <span className="text-teal-900 font-extrabold bg-[#00A19A]/15 px-2.5 py-0.5 rounded-lg border border-[#00A19A]/25">
-                  "Thầy cô vui lòng thực hiện đánh giá vai trò của Học sinh lớp."
-                </span>
+              <div className="text-xs font-bold text-[#003B3A]">
+                Hướng dẫn đánh giá vai trò &amp; năng lực học sinh
               </div>
-              <p className="text-[11.5px] text-slate-600 mt-1 leading-relaxed">
-                Kính nhờ Quý Thầy/Cô ghi nhận vai trò tham gia của từng học sinh (<em>Trưởng nhóm, Phó nhóm, Thành viên tích cực, v.v.</em>), chấm điểm các tiêu chí năng lực và nhấn <strong>"Nộp kết quả"</strong> khi hoàn tất.
+              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                Thầy/Cô ghi nhận điểm danh, vai trò tham gia của từng học sinh (<em>Trưởng nhóm, Thư ký, Thuyết trình, Thành viên tích cực...</em>), đánh giá tiêu chí (nếu có) và nhấn <strong>Nộp kết quả</strong> khi hoàn tất.
               </p>
             </div>
           </div>
           {activity?.creatorName && (
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-600 bg-white/95 px-3 py-1.5 rounded-xl border border-slate-200 shadow-2xs shrink-0 self-start sm:self-auto">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 bg-[#F8FAFC] px-3 py-1.5 rounded-xl border border-[#E2E8F0] shrink-0 self-start sm:self-auto">
               <Users className="w-3.5 h-3.5 text-[#00A19A]" />
-              <span>Người tạo: <strong className="text-[#003B3A] font-black">{activity.creatorName}</strong></span>
+              <span>Người tạo: <strong className="text-[#003B3A]">{activity.creatorName}</strong></span>
             </div>
           )}
         </div>
+
+        {/* NOT-DEPLOYED STATUS BANNER FOR SELECTED CLASS */}
+        {(() => {
+          const implMap = activity?.classImplementationStatus && typeof activity.classImplementationStatus === 'object'
+            ? activity.classImplementationStatus
+            : {};
+          const clsImpl =
+            (selectedClassId && implMap[selectedClassId]) ||
+            (currentClassObj?.className && implMap[currentClassObj.className]) ||
+            null;
+          const isCurrentClassNotDeployed =
+            clsImpl?.status === 'NOT_DEPLOYED' || currentClassObj?.implementationStatus === 'NOT_DEPLOYED';
+          if (!isCurrentClassNotDeployed) return null;
+
+          const reasonText = clsImpl?.reason || currentClassObj?.notDeployedReason || '';
+          return (
+            <div className="bg-slate-50 border border-slate-300 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <PauseCircle className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" />
+                <div className="text-xs text-slate-700">
+                  <strong className="text-slate-900">
+                    Lớp {currentClassObj?.className || ''} đang ở trạng thái Chưa triển khai.
+                  </strong>
+                  {reasonText && <span className="ml-1.5 text-slate-600">Lý do: {reasonText}</span>}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const res = await fetch(`/api/experiential-activities/${id}`, {
+                      method: 'PUT',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        action: 'SET_CLASS_IMPLEMENTATION_STATUS',
+                        classId: selectedClassId,
+                        className: currentClassObj?.className || '',
+                        status: 'DEPLOYED'
+                      })
+                    });
+                    if (!res.ok) throw new Error('Không thể cập nhật trạng thái');
+                    toast.success(`Đã mở lại triển khai cho lớp ${currentClassObj?.className || ''}`);
+                    loadData();
+                  } catch (e: any) {
+                    toast.error(e?.message || 'Lỗi khi mở lại triển khai');
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-[#003B3A] border border-[#003B3A]/25 hover:bg-teal-50 transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Mở lại triển khai</span>
+              </button>
+            </div>
+          );
+        })()}
         
         {/* EVIDENCE PHOTOS SECTION WITH LAZY LOADING (IMP-002) */}
         {activity?.evidenceUrls && Array.isArray(activity.evidenceUrls) && activity.evidenceUrls.filter(Boolean).length > 0 && (
@@ -709,10 +762,10 @@ export default function ActivityResultInput() {
         )}
 
         {/* BANNER WITH CLASS STATS */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-white rounded-2xl p-4 border border-[#E2E8F0] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 tabular-nums">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
             <div>
-              <label className="block text-[10px] font-black uppercase text-slate-400 mb-1">Chọn Lớp đánh giá</label>
+              <label className="block text-[11px] font-semibold text-slate-500 mb-1">Chọn lớp đánh giá</label>
               <select
                 value={selectedClassId}
                 onChange={e => setSelectedClassId(e.target.value)}
@@ -802,11 +855,55 @@ export default function ActivityResultInput() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+            {!isLocked && filteredStudents.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const visibleIds = new Set(filteredStudents.map((s: any) => s.id));
+                  setStudents(prev =>
+                    prev.map((st: any) => {
+                      if (!visibleIds.has(st.id)) return st;
+                      const nextRole =
+                        activity?.evalMode === 'ROLE_BASED' && !st.role
+                          ? 'Thành viên tham gia'
+                          : st.role;
+                      const updated = { ...st, attendance: 'PRESENT', role: nextRole };
+                      const formulaRes = calculateStudentResult({
+                        attendance: updated.attendance,
+                        evalMode: activity?.evalMode || 'CRITERIA',
+                        criteriaConfig: activity?.criteria || [],
+                        criteriaScores: updated.criteriaScores || {},
+                        formulaType: activity?.formulaType || 'EQUAL_WEIGHT',
+                        thresholds: activity?.thresholds,
+                        mandatoryRules: activity?.mandatoryRules
+                      });
+                      return {
+                        ...updated,
+                        calculatedPercent: formulaRes.percentage,
+                        finalResult: formulaRes.rating,
+                        isCompleted: formulaRes.isCompleted
+                      };
+                    })
+                  );
+                  toast.success(
+                    activity?.evalMode === 'ROLE_BASED'
+                      ? `Đã điểm danh Có mặt & gán vai trò mặc định cho ${filteredStudents.length} học sinh`
+                      : `Đã điểm danh Có mặt cho ${filteredStudents.length} học sinh`
+                  );
+                }}
+                className="px-3.5 py-2 bg-[#F0FDFA] hover:bg-teal-100 text-[#003B3A] text-xs font-semibold rounded-xl border border-[#99F6E4] flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Đánh dấu nhanh toàn bộ học sinh đang hiển thị là Có mặt"
+              >
+                <CheckCheck className="w-3.5 h-3.5 text-[#00A19A]" />
+                <span>Cả lớp có mặt</span>
+              </button>
+            )}
+
             <button
               onClick={() => setShowBulkModal(true)}
-              className="px-3.5 py-2 bg-teal-50 hover:bg-teal-50 text-teal-800 text-xs font-black rounded-xl border border-teal-200 flex items-center gap-1.5 transition-all"
+              className="px-3.5 py-2 bg-teal-50 hover:bg-teal-100/70 text-[#003B3A] text-xs font-semibold rounded-xl border border-teal-200 flex items-center gap-1.5 transition-all cursor-pointer"
             >
-              <Sparkles className="w-3.5 h-3.5 text-teal-800" />
+              <Sparkles className="w-3.5 h-3.5 text-[#00A19A]" />
               <span>Chấm hàng loạt ({selectedIds.size})</span>
             </button>
 

@@ -46,12 +46,13 @@ export function DataTable<T extends Record<string, any>>({
     })
   }, [data, searchKey, searchQuery])
 
-  // Pagination
+  // Pagination (clamp safeCurrentPage when filteredData shrinks)
   const totalPages = Math.ceil(filteredData.length / pageSize) || 1
+  const safeCurrentPage = Math.min(currentPage, totalPages)
   const paginatedData = useMemo(() => {
-    const start = (currentPage - 1) * pageSize
+    const start = (safeCurrentPage - 1) * pageSize
     return paginatedDataSlice(filteredData, start, pageSize)
-  }, [filteredData, currentPage, pageSize])
+  }, [filteredData, safeCurrentPage, pageSize])
 
   const handleSearchChange = (val: string) => {
     setSearchQuery(val)
@@ -68,6 +69,7 @@ export function DataTable<T extends Record<string, any>>({
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
               <input
                 type="text"
+                aria-label={searchPlaceholder}
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder={searchPlaceholder}
@@ -145,28 +147,30 @@ export function DataTable<T extends Record<string, any>>({
         {filteredData.length > pageSize && (
           <div className="px-4 py-3.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-3 text-xs font-semibold tabular-nums">
             <span className="text-xs text-slate-600 font-medium">
-              Hiển thị <strong className="font-bold text-[#003B3A]">{Math.min(filteredData.length, (currentPage - 1) * pageSize + 1)}–{Math.min(filteredData.length, currentPage * pageSize)}</strong> trong tổng số{" "}
+              Hiển thị <strong className="font-bold text-[#003B3A]">{Math.min(filteredData.length, (safeCurrentPage - 1) * pageSize + 1)}–{Math.min(filteredData.length, safeCurrentPage * pageSize)}</strong> trong tổng số{" "}
               <strong className="font-bold text-[#003B3A]">{filteredData.length}</strong> dòng
             </span>
             <div className="flex items-center gap-1.5">
               <button
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(1, Math.min(p, totalPages) - 1))}
+                disabled={safeCurrentPage === 1}
                 aria-label="Trang trước"
                 className="p-1.5 rounded-lg border border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-all"
               >
-                <ChevronLeft className="size-4" />
+                <ChevronLeft className="size-4" aria-hidden="true" />
               </button>
               <span className="text-xs font-bold text-[#003B3A] px-2.5 py-1 rounded-lg bg-white border border-[#E2E8F0] tabular-nums">
-                {currentPage} / {totalPages}
+                {safeCurrentPage} / {totalPages}
               </span>
               <button
+                type="button"
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
+                disabled={safeCurrentPage === totalPages}
                 aria-label="Trang sau"
                 className="p-1.5 rounded-lg border border-[#E2E8F0] bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-all"
               >
-                <ChevronRight className="size-4" />
+                <ChevronRight className="size-4" aria-hidden="true" />
               </button>
             </div>
           </div>

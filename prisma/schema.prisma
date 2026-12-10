@@ -135,6 +135,7 @@ model Campus {
   inputAssessmentSessions         InputAssessmentSession[]
   preschoolInputAssessmentSessions PreschoolInputAssessmentSession[]
   studentNameChangeRequests       StudentNameChangeRequest[]
+  rewardBatches                   RewardBatch[]
 }
 
 model AcademicYear {
@@ -158,6 +159,7 @@ model AcademicYear {
   students                        Student[]
   subjectQuotas                   SubjectQuota[]
   surveyForms                     SurveyForm[]
+  rewardBatches                   RewardBatch[]
   surveyPeriods                   SurveyPeriod[]
   teachingAssignments             TeachingAssignment[]
   studentCodeMappings             StudentCodeMapping[]
@@ -197,6 +199,7 @@ model AcademicYear {
   ctqtCompetencyEntries          CtqtCompetencyEntry[]
   signableDocuments              SignableDocument[]
   studentNameChangeRequests      StudentNameChangeRequest[]
+  classSubjectConfigs            ClassSubjectConfig[]
 }
 
 model Class {
@@ -227,6 +230,7 @@ model Class {
   signableDocuments      SignableDocument[]
   achievementRequests    StudentAchievementRequest[]
   studentNameChangeRequests StudentNameChangeRequest[]
+  subjectConfigs         ClassSubjectConfig[]
 
   @@index([campusId])
   @@index([academicYearId])
@@ -242,6 +246,7 @@ model TeacherClassAssignment {
   teacher     Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
 
   @@unique([teacherId, classId])
+  @@index([classId])
 }
 
 model Student {
@@ -300,6 +305,7 @@ model Student {
   specialProjectMembers  SpecialProjectMember[]
   signableDocuments      SignableDocument[]
   nameChangeRequests     StudentNameChangeRequest[]
+  rewardEntries          RewardEntry[]
 
   @@unique([studentCode, academicYearId])
   @@unique([vnEduCode, academicYearId])
@@ -328,6 +334,7 @@ model ParentStudentLink {
   parent       Parent? @relation(fields: [parentId], references: [id], onDelete: Cascade)
 
   @@unique([parentId, studentId])
+  @@index([studentId])
 }
 
 model SurveyPeriod {
@@ -413,6 +420,7 @@ model SurveyForm {
   // Note: For students, we might need another check or just rely on this if student surveys have parentId=null
 
   @@unique([parentId, studentId, surveyPeriodId]) // For parents
+  @@index([surveyPeriodId])
   @@index([studentId])
   @@index([classId])
   @@index([campusId])
@@ -544,6 +552,37 @@ model Subject {
   competencyAssessments      StudentCompetencyAssessment[]
   competencySummaries        StudentSubjectCompetencySummary[]
   specialSubjects            SpecialSubject[]
+  classSubjectConfigs        ClassSubjectConfig[]
+}
+
+model ClassSubjectConfig {
+  id                String       @id @default(cuid())
+  classId           String
+  subjectId         String
+  academicYearId    String
+  sortOrder         Int          @default(0)
+  moetCode          String?
+  isStudied         Boolean      @default(false)
+  isSpecialized     Boolean      @default(false)
+  customSubjectName String?
+  studyTerms        String       @default("BOTH") // "BOTH" | "HK1" | "HK2"
+  weightSem1        Float        @default(1)
+  weightSem2        Float        @default(1)
+  weightFullYear    Float        @default(1)
+  teacherSem1Id     String?
+  teacherSem2Id     String?
+  gradeEntryType    String       @default("CT_BO") // "CT_BO" | "NOI_BO" | "SONG_NGU"
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  class             Class        @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject           Subject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  academicYear      AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+
+  @@unique([classId, subjectId])
+  @@index([classId])
+  @@index([academicYearId])
+  @@index([subjectId])
 }
 
 model TeachingAssignment {
@@ -559,6 +598,9 @@ model TeachingAssignment {
   teacher        Teacher      @relation(fields: [teacherId], references: [id])
 
   @@unique([teacherId, classId, subjectId, academicYearId, semester])
+  @@index([classId])
+  @@index([academicYearId])
+  @@index([subjectId])
 }
 
 model SubjectQuota {
@@ -648,6 +690,12 @@ model WorkTask {
   assignedBy       User             @relation("TaskAssigner", fields: [assignedById], references: [id])
   academicYear     AcademicYear?    @relation(fields: [academicYearId], references: [id])
   taskGroup        TaskGroup?       @relation(fields: [taskGroupId], references: [id])
+
+  @@index([assignedToUserId, progress])
+  @@index([assignedToRole, progress])
+  @@index([academicYearId])
+  @@index([assignedById])
+  @@index([taskGroupId])
 }
 
 model TaskComment {
@@ -663,6 +711,8 @@ model TaskComment {
   createdAt        DateTime  @default(now())
   user             User      @relation("TaskComments", fields: [userId], references: [id])
   task             WorkTask  @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
 }
 
 model TaskAttachment {
@@ -676,6 +726,8 @@ model TaskAttachment {
   createdAt   DateTime @default(now())
   user        User     @relation("TaskAttachments", fields: [userId], references: [id])
   task        WorkTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
 }
 
 model InputAssessmentPeriod {
@@ -698,6 +750,9 @@ model InputAssessmentPeriod {
   students                         InputAssessmentStudent[]
   sessions                         InputAssessmentSession[]
   InputAssessmentTeacherAssignment InputAssessmentTeacherAssignment[]
+
+  @@index([academicYearId])
+  @@index([campusId])
 }
 
 model InputAssessmentBatch {
@@ -817,6 +872,7 @@ model InputAssessmentStudent {
   @@unique([studentCode, periodId, batchId])
   @@index([periodId])
   @@index([batchId])
+  @@index([enrollmentClassId])
 }
 
 model AssessmentGrade {
@@ -1320,18 +1376,45 @@ model PreschoolDevArea {
 }
 
 model PreschoolDevCriteria {
-  id        String              @id @default(cuid())
-  areaId    String
-  code      String
-  name      String
-  ageGroup  String
-  sortOrder Int                 @default(0)
-  status    String              @default("ACTIVE")
-  createdAt DateTime            @default(now())
-  area      PreschoolDevArea    @relation(fields: [areaId], references: [id], onDelete: Cascade)
-  scores    PreschoolDevScore[]
+  id           String              @id @default(cuid())
+  areaId       String
+  code         String
+  name         String
+  ageGroup     String
+  surveySystem String              @default("ALL") // "ALL" | "HE_S" | "HE_GLOBAL"
+  formCode     String?             // e.g. "BM.KTĐBCL.01", "BM.KTĐBCL.08", "BM.KTĐBCL.09"
+  sortOrder    Int                 @default(0)
+  status       String              @default("ACTIVE")
+  createdAt    DateTime            @default(now())
+  area         PreschoolDevArea    @relation(fields: [areaId], references: [id], onDelete: Cascade)
+  scores       PreschoolDevScore[]
 
   @@unique([areaId, code, ageGroup])
+  @@index([surveySystem, ageGroup])
+  @@index([formCode])
+}
+
+model PreschoolFormTemplate {
+  id               String   @id @default(cuid())
+  code             String   // e.g. BM.KTĐBCL.01, BM.KTĐBCL.08, BM.KTĐBCL.09, BM.KTĐBCL.17, BM.KTĐBCL.04, KQ_KHAO_SAT
+  category         String   // INPUT_S | INPUT_GLOBAL | PSYCHOLOGY | PROBATION | LETTER_CONGRATS | LETTER_THANK_YOU_RESULT
+  surveySystem     String   @default("ALL") // HE_S | HE_GLOBAL | ALL
+  ageGroup         String?
+  campusCode       String   @default("ALL") // ALL | CS1 | CS2 | CS3 | CS4 | CS5
+  title            String
+  subtitle         String?
+  version          String   @default("2026.2")
+  headerConfigJson String?
+  bodyTemplate     String?
+  footerTemplate   String?
+  directorName     String?
+  isActive         Boolean  @default(true)
+  updatedBy        String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([code, surveySystem, campusCode])
+  @@index([category, surveySystem])
 }
 
 model PreschoolDevScore {
@@ -1356,6 +1439,8 @@ model PreschoolInputAssessmentTeacherAssignment {
   userId          String
   delegatedUserId String?
   grade           String // e.g. "18 đến 24 tháng"
+  surveySystem    String? // "HE_S" | "HE_GLOBAL" | "ALL"
+  formCode        String? // e.g. "BM.KTĐBCL.01", "BM.KTĐBCL.08", "BM.KTĐBCL.09"
   createdAt       DateTime                       @default(now())
   user            User                           @relation(fields: [userId], references: [id], onDelete: Cascade)
   delegatedUser   User?                          @relation(name: "PreschoolAssignmentDelegated", fields: [delegatedUserId], references: [id], onDelete: SetNull)
@@ -1629,6 +1714,9 @@ model Exam {
   department     Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   grade          String?
   plan           String?
+  isCompleted    Boolean       @default(false)
+  completedAt    DateTime?
+  completedBy    String?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   students       ExamStudent[]
@@ -1923,6 +2011,10 @@ model ActivityRecord {
 
   participants ActivityParticipant[]
   evidences    ActivityEvidence[]
+
+  @@index([catalogId])
+  @@index([academicYearId])
+  @@index([teacherId])
 }
 
 model ActivityParticipant {
@@ -1941,6 +2033,7 @@ model ActivityParticipant {
   student Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([recordId, studentId])
+  @@index([studentId])
 }
 
 model ActivityEvidence {
@@ -4585,326 +4678,6 @@ model IntlStagingRecord {
 }
 
 // ============================================================================
-// PHÂN HỆ KHẢO THÍ SỐ ĐỊNH KỲ (DIGITAL TESTING & OMR / LMS PLATFORM)
-// ============================================================================
-
-model TestingPeriod {
-  id             String   @id @default(cuid())
-  code           String   @unique
-  name           String
-  academicYearId String
-  semester       String   @default("HK1")
-  examType       String   @default("MIDTERM")
-  programType    String   @default("MOET")
-  campusId       String?
-  gradeLevels    String
-  startDate      DateTime
-  endDate        DateTime
-  isMakeup       Boolean  @default(false)
-  parentPeriodId String?
-  status         String   @default("DRAFT")
-  description    String?
-  createdById    String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  subjectExams   TestingSubjectExam[]
-
-  @@index([academicYearId, semester])
-}
-
-model TestingSubjectExam {
-  id                 String    @id @default(cuid())
-  periodId           String
-  subjectId          String
-  gradeLevel         String
-  campusId           String?
-  examFormat         String    @default("PAPER_OMR")
-  durationMinutes    Int       @default(60)
-  maxScore           Float     @default(10.0)
-  mcqWeight          Float     @default(7.0)
-  essayWeight        Float     @default(3.0)
-  moodleCourseId     Int?
-  moodleQuizId       Int?
-  moodleCmId         Int?
-  moodleSyncStatus   String    @default("NOT_LINKED")
-  moodleVerifiedAt   DateTime?
-  moodleVerifiedBy   String?
-  workflowStep       Int       @default(1)
-  status             String    @default("PLANNING")
-  gradebookSyncedAt  DateTime?
-  gradebookSyncedBy  String?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
-
-  period             TestingPeriod            @relation(fields: [periodId], references: [id], onDelete: Cascade)
-  tasks              TestingTaskAssignment[]
-  matrices           TestingMatrix[]
-  papers             TestingPaperSubmission[]
-  questions          TestingQuestion[]
-  sessions           TestingSession[]
-  omrBatches         TestingOmrBatch[]
-  results            TestingCandidateResult[]
-
-  @@unique([periodId, subjectId, gradeLevel, campusId])
-}
-
-model TestingTaskAssignment {
-  id             String    @id @default(cuid())
-  subjectExamId  String
-  teacherId      String
-  role           String
-  assignedScope  String?
-  dueDate        DateTime
-  status         String    @default("PENDING")
-  completedAt    DateTime?
-  approverId     String?
-  reviewNote     String?
-  remindedCount  Int       @default(0)
-  lastRemindedAt DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-
-  subjectExam    TestingSubjectExam @relation(fields: [subjectExamId], references: [id], onDelete: Cascade)
-
-  @@index([teacherId, status])
-  @@index([subjectExamId, role])
-}
-
-model TestingMatrix {
-  id              String    @id @default(cuid())
-  subjectExamId   String
-  version         Int       @default(1)
-  title           String
-  matrixJson      String
-  specDocumentUrl String?
-  totalQuestions  Int       @default(0)
-  totalPoints     Float     @default(10.0)
-  nbPercent       Float     @default(40)
-  thPercent       Float     @default(30)
-  vdPercent       Float     @default(20)
-  vdcPercent      Float     @default(10)
-  status          String    @default("DRAFT")
-  submittedById   String
-  submittedAt     DateTime?
-  reviewedById    String?
-  reviewedAt      DateTime?
-  reviewComment   String?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  subjectExam     TestingSubjectExam @relation(fields: [subjectExamId], references: [id], onDelete: Cascade)
-
-  @@unique([subjectExamId, version])
-}
-
-model TestingPaperSubmission {
-  id               String    @id @default(cuid())
-  subjectExamId    String
-  matrixId         String?
-  version          Int       @default(1)
-  submissionMode   String    @default("PAPER_FILE")
-  paperFileUrl     String?
-  answerKeyUrl     String?
-  gradingGuideUrl  String?
-  moodleCheckJson  String?
-  isOfficial       Boolean   @default(false)
-  status           String    @default("DRAFT")
-  submittedById    String
-  submittedAt      DateTime?
-  peerReviewerId   String?
-  peerReviewNote   String?
-  peerReviewedAt   DateTime?
-  approvedById     String?
-  approvedAt       DateTime?
-  approvalComment  String?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-
-  subjectExam      TestingSubjectExam    @relation(fields: [subjectExamId], references: [id], onDelete: Cascade)
-  variants         TestingPaperVariant[]
-
-  @@index([subjectExamId, isOfficial])
-}
-
-model TestingQuestion {
-  id               String   @id @default(cuid())
-  subjectExamId    String?
-  subjectId        String
-  gradeLevel       String
-  sectionCode      String   @default("PART_I_MCQ")
-  topicName        String
-  cognitiveLevel   String   @default("NB")
-  questionType     String   @default("MCQ")
-  questionCode     String
-  stemContent      String
-  optionsJson      String?
-  correctAnswer    String
-  points           Float    @default(0.25)
-  allowShuffleOpts Boolean  @default(true)
-  questionGroupId  String?
-  authorTeacherId  String?
-  isApprovedBank   Boolean  @default(false)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-
-  subjectExam      TestingSubjectExam? @relation(fields: [subjectExamId], references: [id], onDelete: SetNull)
-
-  @@index([subjectExamId, sectionCode])
-}
-
-model TestingPaperVariant {
-  id                String   @id @default(cuid())
-  paperId           String
-  variantCode       String
-  seedValue         Int
-  questionOrderJson String
-  answerKeyMapJson  String
-  printableDocUrl   String?
-  omrTemplateUrl    String?
-  createdAt         DateTime @default(now())
-
-  paper             TestingPaperSubmission @relation(fields: [paperId], references: [id], onDelete: Cascade)
-
-  @@unique([paperId, variantCode])
-}
-
-model TestingSession {
-  id                String    @id @default(cuid())
-  subjectExamId     String
-  classId           String
-  roomName          String
-  examDate          DateTime
-  startTime         String
-  endTime           String
-  slotNumber        Int?
-  totalRegistered   Int       @default(0)
-  presentCount      Int       @default(0)
-  absentCount       Int       @default(0)
-  collectedPapers   Int       @default(0)
-  incidentSummary   String?
-  evidenceUrlsJson  String?
-  minutesStatus     String    @default("PENDING")
-  signedByProctorId String?
-  signedAt          DateTime?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-
-  subjectExam       TestingSubjectExam      @relation(fields: [subjectExamId], references: [id], onDelete: Cascade)
-  proctors          TestingSessionProctor[]
-  roster            TestingSessionRoster[]
-
-  @@index([subjectExamId, classId])
-}
-
-model TestingSessionProctor {
-  id              String    @id @default(cuid())
-  sessionId       String
-  teacherId       String
-  proctorRole     String    @default("PROCTOR_1")
-  conflictWarning String?
-  checkedInAt     DateTime?
-  createdAt       DateTime  @default(now())
-
-  session         TestingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-
-  @@unique([sessionId, teacherId])
-}
-
-model TestingSessionRoster {
-  id               String   @id @default(cuid())
-  sessionId        String
-  studentId        String
-  candidateNumber  String
-  seatNumber       String?
-  variantCode      String?
-  attendanceStatus String   @default("PRESENT")
-  paperSubmitted   Boolean  @default(true)
-  violationLevel   String?
-  violationNote    String?
-  needsMakeup      Boolean  @default(false)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-
-  session          TestingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-
-  @@unique([sessionId, studentId])
-}
-
-model TestingOmrBatch {
-  id               String   @id @default(cuid())
-  subjectExamId    String
-  sessionId        String?
-  batchName        String
-  uploadedById     String
-  totalSheets      Int      @default(0)
-  recognizedSheets Int      @default(0)
-  flaggedSheets    Int      @default(0)
-  status           String   @default("PROCESSING")
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-
-  subjectExam      TestingSubjectExam @relation(fields: [subjectExamId], references: [id], onDelete: Cascade)
-  sheets           TestingOmrSheet[]
-}
-
-model TestingOmrSheet {
-  id                String    @id @default(cuid())
-  batchId           String
-  studentId         String?
-  candidateNumber   String?
-  variantCode       String?
-  imageUrl          String
-  confidenceScore   Float     @default(0)
-  rawBubbleMapJson  String
-  verifiedMapJson   String?
-  anomalyFlagsJson  String?
-  mcqScore          Float?
-  correctCount      Int?
-  totalQuestions    Int?
-  recognitionStatus String    @default("RECOGNIZED")
-  reviewedById      String?
-  reviewedAt        DateTime?
-  reviewReason      String?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
-
-  batch             TestingOmrBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
-}
-
-model TestingCandidateResult {
-  id                  String    @id @default(cuid())
-  subjectExamId       String
-  studentId           String
-  classId             String
-  candidateNumber     String?
-  variantCode         String?
-  sourceType          String    @default("OMR_PAPER")
-  moodleAttemptId     Int?
-  omrSheetId          String?
-  mcqScore            Float?
-  essayScore          Float?
-  penaltyDeduction    Float     @default(0)
-  finalScore          Float     @default(0)
-  topicBreakdownJson  String?
-  levelBreakdownJson  String?
-  essayGradedById     String?
-  essayComment        String?
-  reconciliationFlag  String    @default("MATCHED")
-  approvalStatus      String    @default("DRAFT")
-  isLocked            Boolean   @default(false)
-  approvedById        String?
-  approvedAt          DateTime?
-  syncedGradeEntryId  String?
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
-
-  subjectExam         TestingSubjectExam @relation(fields: [subjectExamId], references: [id], onDelete: Cascade)
-
-  @@unique([subjectExamId, studentId])
-}
-
-// ============================================================================
 // PHÂN HỆ PHỐI HỢP GIÁO DỤC & CHẤT LƯỢNG PHẢN HỒI (EDUCATIONAL COORDINATION & QA)
 // ============================================================================
 
@@ -5611,10 +5384,6 @@ model SsmNotification {
   classIdsJson          String?                     // JSON array of classIds
   subjectId             String?
   subjectName           String?
-  testingPeriodId       String?
-  testingPeriodName     String?
-  testingSubjectExamId  String?
-  testingSessionId      String?
   examScheduleMetaJson  String?                     // JSON snapshot: room, date, startTime, endTime, examFormat, lmsUrl
   beforeChangeJson      String?                     // JSON snapshot before schedule change
   afterChangeJson       String?                     // JSON snapshot after schedule change
@@ -5650,7 +5419,6 @@ model SsmNotification {
 
   @@index([category, status, publishedAt])
   @@index([academicYearId, campusId, status])
-  @@index([testingPeriodId, testingSubjectExamId])
   @@index([senderUserId, status])
   @@map("ssm_notifications")
 }
@@ -5774,7 +5542,7 @@ model SsmNotificationEvent {
   id                  String                      @id @default(cuid())
   eventType           String                      // EVENT_EXAM_SCHEDULE_PUBLISHED, EVENT_EXAM_REMINDER, EVENT_EXAM_SCHEDULE_CHANGED, EVENT_EXAM_STUDENT_ABSENT, EVENT_EXAM_RESULT_PUBLISHED, EVENT_EXAM_MAKEUP_SCHEDULED
   idempotencyKey      String                      @unique
-  sourceModule        String                      @default("KHAO_THI_SO")
+  sourceModule        String                      @default("NOTIFICATION_CENTER")
   sourceId            String
   payloadJson         String
   status              String                      @default("PROCESSED") // PROCESSED, SKIPPED_DUPLICATE, FAILED
@@ -7056,6 +6824,169 @@ model TeacherRecognition {
   @@index([campusId])
   @@index([departmentId])
 }
+
+model RewardBatch {
+  id             String                @id @default(cuid())
+  batchCode      String                @unique
+  name           String
+  academicYearId String
+  academicYear   AcademicYear          @relation(fields: [academicYearId], references: [id])
+  eventDate      DateTime?
+  scopeType      String                @default("CAMPUS") // "CAMPUS" | "SYSTEM"
+  campusId       String?
+  campus         Campus?               @relation(fields: [campusId], references: [id], onDelete: SetNull)
+  description    String?
+  status         String                @default("DRAFT") // "DRAFT" | "LOCKED" | "ARCHIVED"
+  lockedVersion  Int                   @default(0)
+  lockedAt       DateTime?
+  lockedById     String?
+  lockedByName   String?
+  createdById    String?
+  createdByName  String?
+  updatedById    String?
+  updatedByName  String?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+
+  categories     RewardCategory[]
+  entries        RewardEntry[]
+  snapshots      RewardBatchSnapshot[]
+
+  @@index([academicYearId])
+  @@index([campusId])
+  @@index([status])
+  @@index([scopeType])
+}
+
+model RewardCategory {
+  id             String        @id @default(cuid())
+  batchId        String
+  batch          RewardBatch   @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  code           String
+  name           String
+  sortOrder      Int           @default(1)
+  presenterName  String?
+  presenterTitle String?
+  description    String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  entries        RewardEntry[]
+
+  @@unique([batchId, code])
+  @@index([batchId, sortOrder])
+}
+
+model RewardEntry {
+  id             String         @id @default(cuid())
+  batchId        String
+  batch          RewardBatch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  categoryId     String
+  category       RewardCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  studentId      String
+  student        Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  awardOrder     Int            @default(1) // Thứ tự trao / lượt lên sân khấu
+  awardTitle     String         // Giải thưởng hoặc danh hiệu
+  examName       String?        // Kỳ thi (nếu có)
+  examLevel      String?        // Cấp thi (nếu có)
+  achievementId  String?        // Liên kết tùy chọn với bảng Achievement
+  certificateNo  String?        // Số giấy khen
+  rewardItem     String?        // Phần thưởng kèm theo
+  presenterName  String?        // Người trao riêng (nếu khác hạng mục)
+  presenterTitle String?        // Chức danh người trao riêng
+  deliveryStatus String         @default("PENDING") // "PENDING" | "AWARDED" | "ABSENT"
+  note           String?
+  isWithdrawn    Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([batchId])
+  @@index([categoryId])
+  @@index([studentId])
+  @@index([batchId, categoryId, awardOrder])
+}
+
+model RewardBatchSnapshot {
+  id           String      @id @default(cuid())
+  batchId      String
+  batch        RewardBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  version      Int
+  isActive     Boolean     @default(true)
+  lockedById   String
+  lockedByName String
+  lockedAt     DateTime    @default(now())
+  note         String?
+  payloadJson  String      // JSON bất biến của bản chốt (metadata + hạng mục + danh sách trao)
+
+  @@unique([batchId, version])
+  @@index([batchId, isActive])
+}
+
+// =============================================================================
+// TẦNG 6: HỒ SƠ HỌC SINH — CHÂN DUNG 5 GIÁ TRỊ & KHO MINH CHỨNG
+// =============================================================================
+
+model StudentPortraitEvidence {
+  id               String    @id @default(cuid())
+  studentId        String
+  studentCode      String
+  academicYearId   String
+  academicYearName String?
+  grade            String
+  semester         String    @default("HK1") // "HK1" | "HK2"
+  valueCodesJson   String    @default("[]")  // JSON array: ["CHINH_TRUC", "TU_CHU", ...]
+  title            String
+  description      String?
+  evidenceDate     DateTime?
+  evidenceUrl      String?
+  sourceType       String    @default("MANUAL") // "MANUAL" | "ACTIVITY" | "REFLECTION" | "ACHIEVEMENT" | "GOAL" | "SKYLINE_JOURNEY"
+  sourceId         String?
+  status           String    @default("VERIFIED") // "DRAFT" | "VERIFIED" | "LOCKED"
+  createdById      String?
+  createdByName    String?
+  verifiedById     String?
+  verifiedByName   String?
+  verifiedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([studentId, academicYearId])
+  @@index([studentCode, grade, semester])
+  @@index([sourceType, sourceId])
+  @@map("student_portrait_evidences")
+}
+
+model StudentValueEvaluation {
+  id                   String    @id @default(cuid())
+  studentId            String
+  studentCode          String
+  academicYearId       String?
+  grade                String
+  checkpointKey        String    // VD: "SEMESTER:<yearId>:6:HK2" | "END_OF_LEVEL:THCS:9"
+  checkpointType       String    @default("SEMESTER") // "SEMESTER" | "END_OF_LEVEL"
+  semester             String?   // "HK1" | "HK2" | null (khi END_OF_LEVEL)
+  educationLevel       String    @default("THCS") // "TIEU_HOC" | "THCS" | "THPT"
+  valueCode            String    // "CHINH_TRUC" | "TRACH_NHIEM" | "TU_CHU" | "DOI_MOI" | "THAU_CAM"
+  comment              String    @default("")
+  portraitLevel        String?   // Bắt buộc null nếu SEMESTER; chỉ xếp mức khi END_OF_LEVEL
+  evidenceCountAtEval  Int       @default(0)
+  citedEvidenceIdsJson String    @default("[]")
+  status               String    @default("DRAFT") // "DRAFT" | "SUBMITTED" | "APPROVED"
+  evaluatedById        String?
+  evaluatedByName      String?
+  approvedById         String?
+  approvedByName       String?
+  approvedAt           DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  @@unique([studentCode, checkpointKey, valueCode])
+  @@index([studentId, checkpointKey])
+  @@index([studentCode, educationLevel, checkpointType])
+  @@map("student_value_evaluations")
+}
+
+
 
 
 

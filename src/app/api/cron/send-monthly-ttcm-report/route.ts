@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { getSafeAppBaseUrl } from "@/lib/security-guard";
 import { sendReportForDepartment } from "@/lib/services/ttcm-report";
 
 export const dynamic = "force-dynamic";
@@ -9,8 +10,8 @@ export const revalidate = 0;
 export async function GET(request: Request) {
   try {
     const authHeader = request.headers.get("authorization");
-    const cronSecret = process.env.CRON_SECRET;
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
+    const cronSecret = process.env.CRON_SECRET?.trim();
+    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -72,9 +73,7 @@ export async function GET(request: Request) {
     }
 
     // 4. Proceed to send report to all departments
-    const host = request.headers.get("host") || "skyline-survey.vercel.app";
-    const protocol = request.headers.get("x-forwarded-proto") || "https";
-    const baseUrl = `${protocol}://${host}`;
+    const baseUrl = getSafeAppBaseUrl(request);
 
     const activeYear = await prisma.academicYear.findFirst({
       where: { status: "ACTIVE" },

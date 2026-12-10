@@ -28,6 +28,7 @@ import { ScatterQuadrantSummary } from "@/components/ktdbcl/scatter/ScatterQuadr
 import { ScatterDataTable } from "@/components/ktdbcl/scatter/ScatterDataTable"
 import { ScatterDrilldownDrawer } from "@/components/ktdbcl/scatter/ScatterDrilldownDrawer"
 import { ScatterActionModal } from "@/components/ktdbcl/scatter/ScatterActionModal"
+import { EmptyState } from "@/components/ui/EmptyState"
 
 interface Props {
   academicYears: any[]
@@ -46,19 +47,29 @@ export function ScatterPlotClient({
 }: Props) {
   const router = useRouter()
 
-  // Filter States
-  const [selectedYearId, setSelectedYearId] = useState(activeYearId || (academicYears[0]?.id ?? ""))
-  const [selectedCampusId, setSelectedCampusId] = useState("ALL")
-  const [selectedLevel, setSelectedLevel] = useState("ALL")
-  const [selectedGrade, setSelectedGrade] = useState("ALL")
-  const [selectedClassId, setSelectedClassId] = useState("ALL")
-  const [selectedSubjectId, setSelectedSubjectId] = useState(subjects[0]?.id ?? "")
-  const [selectedSemester, setSelectedSemester] = useState("ALL")
+  // Filter States (Blank-First)
+  const [selectedYearId, setSelectedYearId] = useState("")
+  const [selectedCampusId, setSelectedCampusId] = useState("")
+  const [selectedLevel, setSelectedLevel] = useState("")
+  const [selectedGrade, setSelectedGrade] = useState("")
+  const [selectedClassId, setSelectedClassId] = useState("")
+  const [selectedSubjectId, setSelectedSubjectId] = useState("")
+  const [selectedSemester, setSelectedSemester] = useState("")
   const [mode, setMode] = useState<"GROWTH" | "FORMATIVE_SUMMATIVE" | "CROSS_SUBJECT" | "ADMISSION_PERFORMANCE">("GROWTH")
   const [periodX, setPeriodX] = useState("KSĐN")
   const [periodY, setPeriodY] = useState("GK1")
-  const [compareSubjectId, setCompareSubjectId] = useState(subjects[1]?.id ?? "")
+  const [compareSubjectId, setCompareSubjectId] = useState("")
   const [searchKeyword, setSearchKeyword] = useState("")
+
+  const hasSelectedFilter = Boolean(
+    selectedYearId ||
+      selectedCampusId ||
+      selectedLevel ||
+      selectedGrade ||
+      selectedClassId ||
+      selectedSubjectId ||
+      selectedSemester
+  )
 
   // View state: "STUDENT" | "CLASS"
   const [viewScope, setViewScope] = useState<"STUDENT" | "CLASS">("STUDENT")
@@ -92,10 +103,10 @@ export function ScatterPlotClient({
   // Filter classes locally for the dropdown
   const filteredClasses = useMemo(() => {
     return classes.filter(c => {
-      if (selectedCampusId !== "ALL" && c.campusId !== selectedCampusId && c.campus?.id !== selectedCampusId) {
+      if (selectedCampusId && selectedCampusId !== "ALL" && c.campusId !== selectedCampusId && c.campus?.id !== selectedCampusId) {
         return false
       }
-      if (selectedGrade !== "ALL" && c.grade !== selectedGrade) {
+      if (selectedGrade && selectedGrade !== "ALL" && c.grade !== selectedGrade) {
         return false
       }
       return true
@@ -104,23 +115,24 @@ export function ScatterPlotClient({
 
   // Reset selectedClassId if not valid
   useEffect(() => {
-    if (selectedClassId !== "ALL" && !filteredClasses.some(c => c.id === selectedClassId)) {
-      setSelectedClassId("ALL")
+    if (selectedClassId && selectedClassId !== "ALL" && !filteredClasses.some(c => c.id === selectedClassId)) {
+      setSelectedClassId("")
     }
   }, [filteredClasses, selectedClassId])
 
   // Fetch Scatter Plot Analytics API
   const fetchScatterData = async () => {
+    if (!hasSelectedFilter) return
     try {
       setLoading(true)
       const params = new URLSearchParams({
-        academicYearId: selectedYearId,
-        campusId: selectedCampusId,
-        levelFilter: selectedLevel,
-        gradeFilter: selectedGrade,
-        classId: selectedClassId,
-        subjectId: selectedSubjectId,
-        semester: selectedSemester,
+        academicYearId: selectedYearId || activeYearId || (academicYears[0]?.id ?? ""),
+        campusId: selectedCampusId || "ALL",
+        levelFilter: selectedLevel || "ALL",
+        gradeFilter: selectedGrade || "ALL",
+        classId: selectedClassId || "ALL",
+        subjectId: selectedSubjectId || (subjects[0]?.id ?? ""),
+        semester: selectedSemester || "ALL",
         mode,
         periodX,
         periodY,
@@ -290,6 +302,13 @@ export function ScatterPlotClient({
       />
 
       {/* 3. Tầng 3: Thẻ chỉ số Thống kê Tổng quan */}
+      {!hasSelectedFilter ? (
+        <EmptyState
+          variant="filter-required"
+          description="Vui lòng chọn Năm học, Môn học hoặc Cơ sở trên bộ lọc phía trên để hiển thị biểu đồ phân tán Scatter Plot."
+        />
+      ) : (
+        <>
       <ScatterMetricsBar
         metrics={scatterData.metrics}
         benchmarks={scatterData.benchmarks}
@@ -376,6 +395,8 @@ export function ScatterPlotClient({
         onSelectStudent={handleSelectStudent}
         onActionClick={handleActionClick}
       />
+        </>
+      )}
 
       {/* 7. Tầng 7: Drawer Hồ sơ học sinh 360 */}
       <ScatterDrilldownDrawer

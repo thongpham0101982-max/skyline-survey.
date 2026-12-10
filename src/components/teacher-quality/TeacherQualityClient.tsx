@@ -27,6 +27,8 @@ import { CoachingFilterKey, TeacherCoachingListTab } from "./TeacherCoachingList
 import { ReportsTab } from "./ReportsTab"
 import { TeacherProfileDrawer } from "./TeacherProfileDrawer"
 import { CoachingModalMode, CoachingPlanModal } from "./CoachingPlanModal"
+import { EmptyState } from "@/components/ui/EmptyState"
+import { useFilterCatalogs } from "@/hooks/useFilterCatalogs"
 
 function getDefaultVietnamMonth(): string {
   const now = new Date()
@@ -49,16 +51,17 @@ const SCREEN_TABS: Array<{ key: TeacherQualityScreenTab; label: string; icon: an
 ]
 
 export function TeacherQualityClient({ initialSection }: { initialSection?: string }) {
+  const { academicYears: catalogYears, campuses: catalogCampuses, departments: catalogDepartments } = useFilterCatalogs({ loadDepartments: true })
   const [activeTab, setActiveTab] = useState<TeacherQualityScreenTab>(() =>
     resolveInitialTab(initialSection)
   )
 
   // Shared Global Filter Bar: Năm học · Cơ sở · Bậc học · Tổ chuyên môn · Giáo viên (+ tìm kiếm)
   const [academicYearId, setAcademicYearId] = useState("")
-  const [campusId, setCampusId] = useState("ALL")
-  const [level, setLevel] = useState("ALL")
-  const [departmentId, setDepartmentId] = useState("ALL")
-  const [teacherId, setTeacherId] = useState("ALL")
+  const [campusId, setCampusId] = useState("")
+  const [level, setLevel] = useState("")
+  const [departmentId, setDepartmentId] = useState("")
+  const [teacherId, setTeacherId] = useState("")
   const [search, setSearch] = useState("")
 
   // Tab-specific filters
@@ -69,9 +72,9 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
 
   // Workspace data
   const [data, setData] = useState<TeacherQualityWorkspaceResponse | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const initializedRef = useRef(false)
+  const hasSelectedFilter = Boolean(academicYearId || campusId || level || departmentId || teacherId || search.trim())
 
   // Teacher Profile Drawer
   const [profileTeacherId, setProfileTeacherId] = useState<string | null>(null)
@@ -86,6 +89,11 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
   )
 
   const fetchWorkspace = useCallback(async () => {
+    if (!hasSelectedFilter) {
+      setData(null)
+      setLoading(false)
+      return
+    }
     setLoading(true)
     setError(null)
     try {
@@ -112,19 +120,13 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
         throw new Error(json.error || "Không thể tải dữ liệu Thành tích & Bồi dưỡng GV")
       }
       setData(json)
-
-      if (!initializedRef.current && json.filters) {
-        initializedRef.current = true
-        if (json.filters.academicYearId) setAcademicYearId(json.filters.academicYearId)
-        if (json.filters.campusId) setCampusId(json.filters.campusId)
-        if (json.filters.month) setMonth(json.filters.month)
-      }
     } catch (err: any) {
       setError(err?.message || "Đã xảy ra lỗi khi tải dữ liệu")
     } finally {
       setLoading(false)
     }
   }, [
+    hasSelectedFilter,
     academicYearId,
     month,
     campusId,
@@ -275,7 +277,8 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
               onChange={(e) => setAcademicYearId(e.target.value)}
               className="w-full rounded-xl border border-[#CBD5E1] bg-white px-2.5 py-2 text-xs text-slate-800 focus:border-[#00A19A] focus:outline-none"
             >
-              {(available?.academicYears || []).map((ay) => (
+              <option value="">-- Chọn năm học --</option>
+              {(available?.academicYears?.length ? available.academicYears : catalogYears).map((ay) => (
                 <option key={ay.id} value={ay.id}>
                   {ay.name}
                 </option>
@@ -291,14 +294,15 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
               disabled={isTeacherOnly || Boolean(data?.scope.isCampusRestricted && (available?.campuses.length || 0) <= 1)}
               onChange={(e) => {
                 setCampusId(e.target.value)
-                setTeacherId("ALL")
+                setTeacherId("")
               }}
               className="w-full rounded-xl border border-[#CBD5E1] bg-white px-2.5 py-2 text-xs text-slate-800 disabled:bg-slate-50 focus:border-[#00A19A] focus:outline-none"
             >
+              <option value="">-- Chọn cơ sở --</option>
               {!data?.scope.isCampusRestricted && !isTeacherOnly && (
                 <option value="ALL">Tất cả cơ sở</option>
               )}
-              {(available?.campuses || []).map((c) => (
+              {(available?.campuses?.length ? available.campuses : catalogCampuses).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.campusName}
                 </option>
@@ -315,7 +319,14 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
               onChange={(e) => setLevel(e.target.value)}
               className="w-full rounded-xl border border-[#CBD5E1] bg-white px-2.5 py-2 text-xs text-slate-800 disabled:bg-slate-50 focus:border-[#00A19A] focus:outline-none"
             >
-              {(available?.levels || [{ value: "ALL", label: "Tất cả bậc học" }]).map((l) => (
+              <option value="">-- Chọn bậc học --</option>
+              {(available?.levels || [
+                { value: "ALL", label: "Tất cả bậc học" },
+                { value: "Mầm non", label: "Mầm non" },
+                { value: "Tiểu học", label: "Tiểu học" },
+                { value: "THCS", label: "THCS" },
+                { value: "THPT", label: "THPT" },
+              ]).map((l) => (
                 <option key={l.value} value={l.value}>
                   {l.label}
                 </option>
@@ -331,12 +342,13 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
               disabled={isTeacherOnly}
               onChange={(e) => {
                 setDepartmentId(e.target.value)
-                setTeacherId("ALL")
+                setTeacherId("")
               }}
               className="w-full rounded-xl border border-[#CBD5E1] bg-white px-2.5 py-2 text-xs text-slate-800 disabled:bg-slate-50 focus:border-[#00A19A] focus:outline-none"
             >
+              <option value="">-- Chọn tổ chuyên môn --</option>
               <option value="ALL">Tất cả tổ chuyên môn</option>
-              {(available?.departments || []).map((d) => (
+              {(available?.departments?.length ? available.departments : catalogDepartments).map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
                 </option>
@@ -353,6 +365,7 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
               onChange={(e) => setTeacherId(e.target.value)}
               className="w-full rounded-xl border border-[#CBD5E1] bg-white px-2.5 py-2 text-xs text-slate-800 disabled:bg-slate-50 focus:border-[#00A19A] focus:outline-none"
             >
+              <option value="">-- Chọn giáo viên --</option>
               {!isTeacherOnly && <option value="ALL">Tất cả giáo viên</option>}
               {(available?.teachers || []).map((t) => (
                 <option key={t.id} value={t.id}>
@@ -386,8 +399,16 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
         </div>
       )}
 
+      {/* Blank Filter Prompt */}
+      {!hasSelectedFilter && (
+        <EmptyState
+          variant="filter-required"
+          description="Vui lòng chọn Năm học, Cơ sở, Tổ chuyên môn hoặc nhập từ khóa tìm kiếm trên thanh bộ lọc phía trên để xem hồ sơ chất lượng giáo viên."
+        />
+      )}
+
       {/* Active Screen */}
-      {activeTab === "overview" && (
+      {hasSelectedFilter && activeTab === "overview" && (
         <TeacherOverviewTab
           data={data}
           loading={loading}
@@ -409,11 +430,11 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
         />
       )}
 
-      {activeTab === "recognitions" && (
+      {hasSelectedFilter && activeTab === "recognitions" && (
         <RecognitionsTab data={data} loading={loading} onRefresh={fetchWorkspace} />
       )}
 
-      {activeTab === "monthly-observation" && (
+      {hasSelectedFilter && activeTab === "monthly-observation" && (
         <MonthlyObservationTab
           data={data}
           loading={loading}
@@ -429,7 +450,7 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
         />
       )}
 
-      {activeTab === "coaching" && (
+      {hasSelectedFilter && activeTab === "coaching" && (
         <TeacherCoachingListTab
           items={data?.coachingPlans || []}
           loading={loading}
@@ -446,7 +467,7 @@ export function TeacherQualityClient({ initialSection }: { initialSection?: stri
         />
       )}
 
-      {activeTab === "reports" && (
+      {hasSelectedFilter && activeTab === "reports" && (
         <ReportsTab data={data} onOpenProfile={(t) => openProfileById(t.teacherId)} />
       )}
 

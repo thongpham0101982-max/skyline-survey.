@@ -170,7 +170,12 @@ export async function getScopedDepartmentIds(session: AdminSession): Promise<str
  * Filter helper for campus scoping
  */
 export function campusFilter(field: string, session: AdminSession): Record<string, any> {
-  if (session.isFullAccess || session.isHeadOfAcademic || session.allowedCampusIds.length === 0) return {}
+  if (session.isFullAccess || session.isHeadOfAcademic) return {}
+  if (session.allowedCampusIds.length === 0) {
+    // Fail-closed for campus-scoped leadership (GĐCS) without assigned campus
+    if (session.isGDCS) return { [field]: { in: ["__NO_CAMPUS_ASSIGNED__"] } }
+    return {}
+  }
   return { [field]: { in: session.allowedCampusIds } }
 }
 

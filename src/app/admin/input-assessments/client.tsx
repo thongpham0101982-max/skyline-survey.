@@ -43,6 +43,7 @@ import {
   resolveStudentGradeConfigPeriodKey,
   normalizeStudentHocKyDisplay
 } from "@/lib/admissionRegulationEngine";
+import { DateInput } from "@/components/ui/date-input"
 
 
 // ========= TYPES =========
@@ -152,6 +153,7 @@ interface Props {
   configs: AssessmentConfig[]; teachers: Teacher[]; departments: Department[];
   giaoVuCSUsers?: User[];
   gdcsUsers?: any[];
+  activeYearId?: string;
   currentUser?: { id: string; role: string; campusIds: string[]; fullName?: string } | null;
   rolePermissions?: { module: string, canRead: boolean, canCreate: boolean, canUpdate: boolean, canDelete: boolean }[];
   mode?: "config" | "input";
@@ -164,24 +166,24 @@ interface Props {
 
 // ========= CONSTANTS =========
 const CATEGORY_TYPES = [
-  { code: "DOI_TUONG_TS",  label: "Đối tượng Tuyển sinh", color: "from-pink-500 to-rose-500" },
-  { code: "DIEN_KS",       label: "Diện Khảo sát",      color: "from-teal-600 to-emerald-600" },
-  { code: "HINH_THUC_KS",  label: "Hình thức KS",        color: "from-blue-500 to-cyan-500" },
-  { code: "HS_HT_HOC_SINH", label: "Hồ sơ/Bảng điểm",   color: "from-emerald-500 to-teal-500" },
-  { code: "HOC_KY",        label: "Học kỳ / Năm TS",     color: "from-amber-500 to-amber-600" },
-  { code: "KY_KS",          label: "Kỳ Khảo sát",         color: "from-amber-500 to-red-500" },
-  { code: "KQ_HOC_TAP",    label: "Kết quả Học tập",     color: "from-sky-500 to-blue-500" },
-  { code: "KQ_REN_LUYEN",  label: "Kết quả Rèn luyện",   color: "from-green-500 to-emerald-500" },
+  { code: "DOI_TUONG_TS", label: "Đối tượng Tuyển sinh", color: "from-pink-500 to-rose-500" },
+  { code: "DIEN_KS", label: "Diện Khảo sát", color: "from-teal-600 to-emerald-600" },
+  { code: "HINH_THUC_KS", label: "Hình thức KS", color: "from-blue-500 to-cyan-500" },
+  { code: "HS_HT_HOC_SINH", label: "Hồ sơ/Bảng điểm", color: "from-emerald-500 to-teal-500" },
+  { code: "HOC_KY", label: "Học kỳ / Năm TS", color: "from-amber-500 to-amber-600" },
+  { code: "KY_KS", label: "Kỳ Khảo sát", color: "from-amber-500 to-red-500" },
+  { code: "KQ_HOC_TAP", label: "Kết quả Học tập", color: "from-sky-500 to-blue-500" },
+  { code: "KQ_REN_LUYEN", label: "Kết quả Rèn luyện", color: "from-green-500 to-emerald-500" },
 ]
 
 const STATUS_OPTS = ["ACTIVE", "COMPLETED", "LOCKED", "DRAFT", "CLOSED"]
 const STATUS_MAP: Record<string,{label:string,cls:string}> = {
-  ACTIVE:    { label:"Đang mở",    cls:"bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full" },
+  ACTIVE:    { label:"Đang mở", cls:"bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full" },
   COMPLETED: { label:"Hoàn thành", cls:"bg-sky-50 text-sky-700 border border-sky-200 rounded-full" },
-  LOCKED:    { label:"Đã khóa",    cls:"bg-slate-100 text-slate-700 rounded-full" },
-  DRAFT:     { label:"Bản nháp",   cls:"bg-amber-50 text-amber-700 rounded-full" },
-  CLOSED:    { label:"Kết thúc",   cls:"bg-red-50 text-red-750 rounded-full" },
-  INACTIVE:  { label:"Tắt",        cls:"bg-slate-100 text-slate-500 rounded-full" },
+  LOCKED:    { label:"Đã khóa", cls:"bg-slate-100 text-slate-700 rounded-full" },
+  DRAFT:     { label:"Bản nháp", cls:"bg-amber-50 text-amber-700 rounded-full" },
+  CLOSED:    { label:"Kết thúc", cls:"bg-red-50 text-red-750 rounded-full" },
+  INACTIVE:  { label:"Tắt", cls:"bg-slate-100 text-slate-500 rounded-full" },
 }
 
 function Badge({ s }: { s: string }) {
@@ -256,7 +258,7 @@ function Empty({ icon:Icon, text, sub }: { icon:any; text:string; sub?:string })
     <div className="flex flex-col items-center justify-center py-24 text-center">
       <div className="w-20 h-20 flex items-center justify-center mb-5 text-xs font-semibold"><Icon className="w-10 h-10 text-slate-200"/></div>
       <p className="font-black text-slate-400 text-lg">{text}</p>
-      {sub && <p className="text-xs text-slate-300 mt-1 font-bold uppercase tracking-widest">{sub}</p>}
+      {sub && <p className="text-xs text-slate-300 mt-1 font-bold">{sub}</p>}
     </div>
   )
 }
@@ -549,7 +551,7 @@ const defaultDanangSchools = [
 
 // ========= MAIN =========
 export function InputAssessmentsClient({
- academicYears = [], campuses = [], examBoardUsers = [], subjects: initialSubjects = [], eduSystems = [], configs: initialConfigs = [], grades = [], teachers = [], departments = [], giaoVuCSUsers = [], gdcsUsers = [], currentUser = null, rolePermissions = [], mode = "config", forcedTab, k12Track, onK12TrackChange, viewMode = "all", destinationSchools = [] }: Props) {
+ academicYears = [], campuses = [], examBoardUsers = [], subjects: initialSubjects = [], eduSystems = [], configs: initialConfigs = [], grades = [], teachers = [], departments = [], giaoVuCSUsers = [], gdcsUsers = [], activeYearId = "", currentUser = null, rolePermissions = [], mode = "config", forcedTab, k12Track, onK12TrackChange, viewMode = "all", destinationSchools = [] }: Props) {
   const [internalDestinationSchools, setInternalDestinationSchools] = useState<any[]>(destinationSchools || []);
 
   useEffect(() => {
@@ -1335,7 +1337,38 @@ export function InputAssessmentsClient({
     setIsPrintModalOpen(true);
   };
 
-  const [yearId, setYearId] = useState(() => getDefaultAcademicYearClient(academicYears)?.id || "")
+  const [yearId, setYearId] = useState(() => {
+    if (activeYearId) return activeYearId;
+    if (typeof window !== "undefined") {
+      const stored = localStorage.getItem("selectedAcademicYear");
+      if (stored && (academicYears.length === 0 || academicYears.some(y => y.id === stored))) return stored;
+    }
+    return getDefaultAcademicYearClient(academicYears)?.id || academicYears[0]?.id || "";
+  })
+
+  useEffect(() => {
+    if (activeYearId && activeYearId !== yearId) {
+      setYearId(activeYearId);
+    }
+  }, [activeYearId, yearId])
+
+  useEffect(() => {
+    if (!yearId && academicYears.length > 0) {
+      const fallbackId = activeYearId || getDefaultAcademicYearClient(academicYears)?.id || academicYears[0]?.id || "";
+      if (fallbackId) setYearId(fallbackId);
+    }
+  }, [yearId, activeYearId, academicYears])
+
+  useEffect(() => {
+    const handleYearChange = () => {
+      const stored = localStorage.getItem("selectedAcademicYear");
+      if (stored && stored !== yearId && (academicYears.length === 0 || academicYears.some(y => y.id === stored))) {
+        setYearId(stored);
+      }
+    };
+    window.addEventListener("academicYearChanged", handleYearChange);
+    return () => window.removeEventListener("academicYearChanged", handleYearChange);
+  }, [yearId, academicYears])
   
   const [activeGrades, setActiveGrades] = useState<string[]>(grades)
   
@@ -1463,8 +1496,8 @@ export function InputAssessmentsClient({
   const [pLoading, setPLoading] = useState(false)
   const [expandedId, setExpandedId] = useState<string|null>(null)
   const [batchCampusFilter, setBatchCampusFilter] = useState("all")
-  const [batchMonthFilter, setBatchMonthFilter] = useState(() => getCurrentMonthYearKey())
-  const [sMonthFilter, setSMonthFilter] = useState(() => getCurrentMonthYearKey())
+  const [batchMonthFilter, setBatchMonthFilter] = useState("all")
+  const [sMonthFilter, setSMonthFilter] = useState("all")
   const [expandedBatchRosterIds, setExpandedBatchRosterIds] = useState<Record<string, boolean>>({})
   const [batchRosterSearchMap, setBatchRosterSearchMap] = useState<Record<string, string>>({})
   const [batchStatusFilter, setBatchStatusFilter] = useState("ACTIVE")
@@ -1667,7 +1700,7 @@ export function InputAssessmentsClient({
   // ───────── BÀN GIAO DANH SÁCH HỌC SINH TỚI GIÁO VỤ (PHÂN CÔNG KHẢO SÁT) ─────────
   const [isHandoverModalOpen, setIsHandoverModalOpen] = useState(false);
   const [handoverPeriodId, setHandoverPeriodId] = useState("");
-  const [handoverMonthFilter, setHandoverMonthFilter] = useState<string>(() => getCurrentMonthYearKey());
+  const [handoverMonthFilter, setHandoverMonthFilter] = useState<string>("all");
   const [handoverBatchId, setHandoverBatchId] = useState("");
   const [handoverCampusCode, setHandoverCampusCode] = useState<"CS1" | "CS2" | "CS3" | "CS4" | "CS5">("CS1");
   const [handoverAssignedUserId, setHandoverAssignedUserId] = useState("");
@@ -4799,7 +4832,7 @@ ${reportForm.directorNote}`;
       });
       
       if (res.ok) {
-        fetchStudents();
+        setStudents((prev: any[]) => prev.map((s: any) => s.id === student.id ? { ...s, isAbsent } : s));
       } else {
         const err = await res.json();
         alert("Lỗi: " + (err.error || "Không thể cập nhật"));
@@ -6218,6 +6251,10 @@ ${reportForm.directorNote}`;
     const scoped = students.filter(s => {
       const isBatchCompleted = (s as any).batch?.status === "COMPLETED" || (s.batchId && completedBatchIds.has(s.batchId));
       if (isBatchCompleted && !showCompletedBatches && sBatchId !== s.batchId) return false;
+      if (sMonthFilter && sMonthFilter !== "all") {
+        const stMonth = getStudentSurveyMonthKey(s, allBatchesList);
+        if (stMonth !== sMonthFilter) return false;
+      }
       if (viewMode === "transfer") return checkIsTransferStudent(s, true);
       if (viewMode === "general" && checkIsTransferStudent(s, false)) return false;
       return getStudentK12Track(s) === activeK12Track;
@@ -6317,7 +6354,7 @@ ${reportForm.directorNote}`;
       batchCounts,
       unbatchedCount
     };
-  }, [students, periods, visiblePeriods, selPeriod, sPeriodId, campuses, showCompletedBatches, sBatchId, sCampusFilter, sGradeFilter, sEduFilter, sTimingFilter, viewMode, activeK12Track, checkIsTransferStudent]);
+  }, [students, periods, visiblePeriods, selPeriod, sPeriodId, campuses, showCompletedBatches, sBatchId, sMonthFilter, sCampusFilter, sGradeFilter, sEduFilter, sTimingFilter, viewMode, activeK12Track, checkIsTransferStudent]);
 
   const studentResultKPIs = useMemo(() => {
     let datCount = 0;
@@ -6458,19 +6495,15 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
       {confirm && <ConfirmDialog open={true} onClose={()=>setConfirm(null)} onConfirm={confirm.fn} message={confirm.msg}/>}
 
       <div className="no-print flex flex-col gap-3 w-full">
-      {/* TAB NAV - icon + label, wraps to fit, no overflow */}
+      {/* TAB NAV - Pure Configuration Tabs (Operational tabs moved to B1 /admin/student-info) */}
       {mode !== "input" && (
-      <div className="bg-white border border-slate-200 shadow-sm rounded-xl px-1 py-1">
-        <div className="flex flex-wrap gap-0.5">
+      <div className="bg-white border border-[#E2E8F0] shadow-xs rounded-2xl px-1.5 py-1.5">
+        <div className="flex flex-wrap gap-1">
           {[
-            { id:"categories", permId:"categories", label:"Danh m\u1ee5c", tip:"Danh m\u1ee5c Tuy\u1ec3n sinh & C\u00e2u h\u1ecfi \u0111\u1ecbnh h\u01b0\u1edbng", icon:Settings },
-            { id:"subjects", permId:"subjects", label:"M\u00f4n KS", tip:"M\u00f4n kh\u1ea3o s\u00e1t", icon:BookOpen },
-            { id:"mapping", permId:"mapping", label:"C\u1ea5u h\u00ecnh", tip:"C\u1ea5u h\u00ecnh theo Kh\u1ed1i", icon:Layers },
-            { id:"regulation", permId:"regulation", label:"Nh\u1eadp quy ch\u1ebf tuy\u1ec3n sinh", tip:"Nh\u1eadp & C\u1ea5u h\u00ecnh Quy ch\u1ebf Tuy\u1ec3n sinh", icon:ClipboardList },
-            { id:"periods", permId:"periods", label:"T\u1ea1o \u0111\u1ee3t kh\u1ea3o s\u00e1t", tip:"K\u1ef3 & \u0110\u1ee3t kh\u1ea3o s\u00e1t", icon:Clock },
-            { id:"students_s", permId:"students", label:"Danh s\u00e1ch Kh\u1ea3o s\u00e1t H\u1ec7 S", tip:"Danh s\u00e1ch Kh\u1ea3o s\u00e1t \u0111\u1ed9c l\u1eadp H\u1ec7 H\u1ed9i nh\u1eadp S (HNS)", icon:Users },
-            { id:"students_i", permId:"students", label:"Danh s\u00e1ch Kh\u1ea3o s\u00e1t H\u1ec7 I", tip:"Danh s\u00e1ch Kh\u1ea3o s\u00e1t \u0111\u1ed9c l\u1eadp H\u1ec7 Global, Song b\u1eb1ng, Compass (HNG, SB, HNC)", icon:GraduationCap },
-
+            { id:"categories", permId:"categories", label:"Danh mục tuyển sinh", tip:"Danh mục Tuyển sinh & Câu hỏi định hướng", icon:Settings },
+            { id:"subjects", permId:"subjects", label:"Môn khảo sát", tip:"Danh mục Môn khảo sát K-12", icon:BookOpen },
+            { id:"mapping", permId:"mapping", label:"Cấu hình theo khối", tip:"Gán môn khảo sát theo Khối & Hệ đào tạo", icon:Layers },
+            { id:"regulation", permId:"regulation", label:"Quy chế tuyển sinh", tip:"Nhập & Cấu hình Quy chế Tuyển sinh", icon:ClipboardList },
           ].filter(t => !(mode === "input" && ["categories", "subjects", "mapping", "regulation"].includes(t.permId))).map(t => {
             const p = getTabPermissions(t.permId);
             const canRead = p.canRead;
@@ -6524,7 +6557,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
       {tab==="assignments" && (
         <div className={"space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-500 " + (isReadOnly ? "select-none" : "")}>
           {latestBatchInfo && (
-            <div className="no-print relative overflow-hidden p-4 rounded-2xl shadow-md animate-in fade-in slide-in-from-top-4 duration-500 mb-6 bg-gradient-to-br from-amber-50/90 via-orange-50/50 to-amber-100/60 border border-amber-200/80 ring-1 ring-amber-900/5 group hover:shadow-lg transition-all">
+            <div className="no-print relative overflow-hidden p-4 rounded-2xl shadow-md animate-in fade-in slide-in-from-top-4 duration-500 mb-6 bg-gradient-to-br from-amber-50/90 via-amber-50/50 to-amber-100/60 border border-amber-200/80 ring-1 ring-amber-900/5 group hover:shadow-lg transition-all">
             <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/15 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none transition-transform duration-700 group-hover:scale-110"></div>
             <div className="absolute bottom-0 left-0 w-40 h-40 bg-amber-500/15 rounded-full blur-2xl -ml-10 -mb-10 pointer-events-none"></div>
             
@@ -6534,7 +6567,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
             </div>
             <div className="flex-1 min-w-0 flex flex-col justify-center">
             <div className="text-[13px] font-semibold text-slate-700 leading-relaxed flex flex-wrap items-center gap-y-1.5 gap-x-1">
-            <span className="font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-700 to-amber-600 uppercase tracking-widest text-xs py-0.5 px-2.5 rounded-lg bg-white/80 border border-amber-200/50 shadow-sm mr-2 flex items-center gap-1.5">
+            <span className="font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-700 to-amber-600 text-xs py-0.5 px-2.5 rounded-lg bg-white/80 border border-amber-200/50 shadow-sm mr-2 flex items-center gap-1.5">
             Thông báo
             </span>
             <span className="opacity-90">Đợt khảo sát mới nhất:</span> 
@@ -6563,7 +6596,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
              </div>
              <div>
                 <h2 className="text-lg font-black text-slate-800">Phân công Giáo viên Khảo sát</h2>
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-0.5">Giao nhiệm vụ phụ trách môn thi cho giáo viên từ Tổ chuyên môn</p>
+                <p className="text-xs font-bold text-slate-400 mt-0.5">Giao nhiệm vụ phụ trách môn thi cho giáo viên từ Tổ chuyên môn</p>
              </div>
           </div>
 
@@ -6574,7 +6607,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               <div className="p-8 space-y-8 flex-1">
                 <div>
                   <div className="flex items-center gap-3 mb-6">
-                    <div className="w-7 h-7 flex items-center justify-center text-[11px] font-black text-white shadow-lg shadow-indigo-100 text-xs font-semibold">1</div>
+                    <div className="w-7 h-7 flex items-center justify-center text-[11px] font-black text-white shadow-lg shadow-teal-100 text-xs font-semibold">1</div>
                     <span className="font-black text-slate-800 tracking-tight">Kỳ Khảo sát & Người phụ trách</span>
                   </div>
 
@@ -6625,7 +6658,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     {/* Subjects Tags */}
                     <div>
                       <div className="flex items-center justify-between mb-3 px-1">
-                        <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2"><BookOpen className="w-3.5 h-3.5"/> Môn khảo sát *</label>
+                        <label className="text-[10px] font-black text-slate-400 flex items-center gap-2"><BookOpen className="w-3.5 h-3.5"/> Môn khảo sát *</label>
                         <button onClick={() => setAsSelSubjects(asSelSubjects.length === subjectsList.length ? [] : subjectsList.map(s=>s.id))} className={"text-[10px] font-black text-teal-700 hover:bg-teal-50 px-2 py-1 rounded-xl uppercase tracking-wider transition-colors " + (isReadOnly ? "pointer-events-none opacity-40 cursor-not-allowed" : "")} disabled={isReadOnly}>
                           {asSelSubjects.length === subjectsList.length ? "Bỏ chọn hết" : "Chọn tất cả"}
                         </button>
@@ -6635,7 +6668,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                           <button
                             key={sub.id}
                             onClick={() => setAsSelSubjects(p => p.includes(sub.id) ? p.filter(x=>x!==sub.id) : [...p, sub.id])}
-                            className={`px-4 py-2.5 rounded-2xl text-xs font-bold border-2 transition-all ${asSelSubjects.includes(sub.id) ? "bg-[#003B3A] border-teal-200 text-white shadow-md shadow-indigo-100" : "bg-white border-slate-100 text-slate-500 hover:border-teal-200 hover:text-teal-700"} ${isReadOnly ? "pointer-events-none opacity-40 cursor-not-allowed" : ""}`} disabled={isReadOnly}
+                            className={`px-4 py-2.5 rounded-2xl text-xs font-bold border-2 transition-all ${asSelSubjects.includes(sub.id) ? "bg-[#003B3A] border-teal-200 text-white shadow-md shadow-teal-100" : "bg-white border-slate-100 text-slate-500 hover:border-teal-200 hover:text-teal-700"} ${isReadOnly ? "pointer-events-none opacity-40 cursor-not-allowed" : ""}`} disabled={isReadOnly}
                           >
                             {sub.name}
                           </button>
@@ -6647,7 +6680,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                       {/* Grades Tags */}
                       <div className="p-6 text-xs font-semibold">
                         <div className="flex items-center justify-between mb-4">
-                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2"><Layers className="w-3.5 h-3.5"/> Khối *</label>
+                          <label className="text-[10px] font-black text-slate-400 flex items-center gap-2"><Layers className="w-3.5 h-3.5"/> Khối *</label>
                           <button onClick={() => setAsSelGrades(asSelGrades.length === activeGrades.length ? [] : activeGrades)} className={"text-[9px] font-black text-emerald-600 bg-emerald-50 px-2 py-1 rounded-xl " + (isReadOnly ? "pointer-events-none opacity-40 cursor-not-allowed" : "")} disabled={isReadOnly}>Chọn hết</button>
                         </div>
                         <div className="grid grid-cols-4 gap-2">
@@ -6666,7 +6699,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                       {/* System Tags */}
                       <div className="p-6 text-xs font-semibold">
                         <div className="flex items-center justify-between mb-4">
-                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2"><GraduationCap className="w-3.5 h-3.5"/> Hệ học *</label>
+                          <label className="text-[10px] font-black text-slate-400 flex items-center gap-2"><GraduationCap className="w-3.5 h-3.5"/> Hệ học *</label>
                           <button onClick={() => setAsSelSystems(asSelSystems.length === currentEduSystems.length ? [] : currentEduSystems.map(es=>es.code))} className={"text-[9px] font-black text-amber-600 bg-amber-50 px-2 py-1 rounded-xl " + (isReadOnly ? "pointer-events-none opacity-40 cursor-not-allowed" : "")} disabled={isReadOnly}>Chọn hết</button>
                         </div>
                         <div className="flex flex-wrap gap-2">
@@ -6693,7 +6726,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
              <button
                onClick={submitAssignment}
                disabled={asSubmitting || cannotCreate}
-               className={"group flex items-center gap-3 px-12 py-5 bg-slate-900 text-white rounded-[2rem] font-black text-base hover:bg-black hover:scale-105 transition-all shadow-2xl shadow-indigo-200 disabled:opacity-50 " + (cannotCreate ? "pointer-events-none opacity-40" : "")}
+               className={"group flex items-center gap-3 px-12 py-5 bg-slate-900 text-white rounded-[2rem] font-black text-base hover:bg-black hover:scale-105 transition-all shadow-2xl shadow-teal-200 disabled:opacity-50 " + (cannotCreate ? "pointer-events-none opacity-40" : "")}
              >
                {asSubmitting ? <Loader2 className="w-6 h-6 animate-spin"/> : <UserPlus className="w-6 h-6 group-hover:rotate-12 transition-all"/>}
                Xác nhận Phân công cho Giáo viên
@@ -6713,11 +6746,11 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                    <div className="flex flex-wrap items-center gap-3 self-end sm:self-auto text-xs font-semibold">
                       <div className="flex items-center gap-2">
                          <Filter className="w-4 h-4 text-teal-700" />
-                         <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">Lọc đợt:</span>
+                         <span className="text-[11px] font-black text-slate-400">Lọc đợt:</span>
                          <select 
                             value={asFilterBatchId} 
                             onChange={e=>setAsFilterBatchId(e.target.value)} 
-                            className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-100 focus:border-teal-200 transition-all shadow-sm cursor-pointer min-w-[150px]"
+                            className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-teal-100 focus:border-teal-200 transition-all shadow-sm cursor-pointer min-w-[150px]"
                          >
                             <option value="">-- Tất cả đợt & Khảo sát lẻ --</option>
                             <option value="none">-- Chỉ Khảo sát lẻ / Toàn kỳ --</option>
@@ -6764,7 +6797,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                             <td className="px-3 py-2 text-slate-400 font-bold">{idx + 1}</td>
                             <td className="px-3 py-2">
                               <p className="font-black text-slate-700">{a.user?.fullName}</p>
-                              <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mt-0.5">{a.batch?.name || "Áp dụng toàn kỳ / Khảo sát lẻ"}</p>
+                              <p className="text-[11px] font-semibold text-slate-400 mt-0.5">{a.batch?.name || "Áp dụng toàn kỳ / Khảo sát lẻ"}</p>
                             </td>
                             <td className="px-3 py-2">
                               <div className="flex flex-wrap gap-1">
@@ -6783,7 +6816,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                             <td className="px-3 py-2">
                               <div className="flex flex-wrap gap-1">
                                 {a.educationSystems.map((sys: string) => (
-                                  <span key={sys} className="text-[10px] font-black uppercase text-amber-700 bg-amber-50 border border-amber-100 px-2 py-0.5 rounded-md">{sys}</span>
+                                  <span key={sys} className="text-[11px] font-black text-amber-700 bg-amber-50 border border-amber-100 px-2 py-0.5 rounded-md">{sys}</span>
                                 ))}
                               </div>
                             </td>
@@ -7043,7 +7076,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 <div className="bg-gradient-to-r from-[#003B3A] via-[#005854] to-[#00736E] rounded-2xl p-4 sm:p-5 text-white shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30 text-[10px] font-black uppercase tracking-wider">
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30 text-[11px] font-black">
                         Trung tâm Điều phối Khảo sát lẻ (KSL)
                       </span>
                       <span className="text-xs text-teal-100 font-semibold">
@@ -7060,19 +7093,19 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                   <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                     <div className="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2 text-center min-w-[95px]">
-                      <span className="block text-[10px] font-bold uppercase text-teal-200">Tổng đợt KSL</span>
+                      <span className="block text-[11px] font-bold text-teal-200">Tổng đợt KSL</span>
                       <span className="text-base font-black text-white">{kslBatchesAll.length}</span>
                     </div>
                     <div className="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2 text-center min-w-[95px]">
-                      <span className="block text-[10px] font-bold uppercase text-teal-200">Đang mở</span>
+                      <span className="block text-[11px] font-bold text-teal-200">Đang mở</span>
                       <span className="text-base font-black text-emerald-300">{activeKslBatchesCount}</span>
                     </div>
                     <div className="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2 text-center min-w-[95px]">
-                      <span className="block text-[10px] font-bold uppercase text-teal-200">Hoàn thành</span>
+                      <span className="block text-[11px] font-bold text-teal-200">Hoàn thành</span>
                       <span className="text-base font-black text-sky-300">{completedKslBatchesCount}</span>
                     </div>
                     <div className="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2 text-center min-w-[95px]">
-                      <span className="block text-[10px] font-bold uppercase text-teal-200">Tổng HS KS lẻ</span>
+                      <span className="block text-[11px] font-bold text-teal-200">Tổng HS KS lẻ</span>
                       <span className="text-base font-black text-amber-300">{totalKslStudents} HS</span>
                     </div>
                     {kslPeriod && (
@@ -7321,7 +7354,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                       {highlightContent}
                                     </span>
                                     {isCompleted && (
-                                      <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[10px] font-black uppercase tracking-wider">
+                                      <span className="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-black">
                                         ✓ Hoàn thành
                                       </span>
                                     )}
@@ -7406,23 +7439,37 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                 <td className="px-4 py-3 text-right pr-5 whitespace-nowrap">
                                   <div className="flex items-center justify-end gap-1.5">
                                     {!isCompleted ? (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          if (cannotCreate) return;
-                                          openAddStudent({
-                                            periodId: kslPeriod.id,
-                                            batchId: b.id,
-                                            registeredCampus: selectedCampus?.campusName || ""
-                                          });
-                                        }}
-                                        disabled={cannotCreate}
-                                        className="h-8 px-2.5 bg-[#003B3A] hover:bg-[#005854] text-white rounded-lg text-[11px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0"
-                                        title="Thêm học sinh mới vào đợt khảo sát lẻ này"
-                                      >
-                                        <UserPlus className="w-3.5 h-3.5 shrink-0" />
-                                        <span>+ Thêm HS</span>
-                                      </button>
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            openHandoverGiaoVuModal(kslPeriod.id, b.id);
+                                          }}
+                                          className="h-8 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200 transition-all text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                                          title="Bàn giao & Gửi thông tin danh sách học sinh đợt này tới Giáo vụ cơ sở để Phân công Khảo sát"
+                                        >
+                                          <Mail className="w-3.5 h-3.5 shrink-0" />
+                                          <span>Bàn giao GV</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            if (cannotCreate) return;
+                                            openAddStudent({
+                                              periodId: kslPeriod.id,
+                                              batchId: b.id,
+                                              registeredCampus: selectedCampus?.campusName || ""
+                                            });
+                                          }}
+                                          disabled={cannotCreate}
+                                          className="h-8 px-2.5 bg-[#003B3A] hover:bg-[#005854] text-white rounded-lg text-[11px] font-semibold transition-all cursor-pointer inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                                          title="Thêm học sinh mới vào đợt khảo sát lẻ này"
+                                        >
+                                          <UserPlus className="w-3.5 h-3.5 shrink-0" />
+                                          <span>+ Thêm HS</span>
+                                        </button>
+                                      </>
                                     ) : (
                                       <span className="text-[11px] font-medium text-slate-400 mr-1">
                                         Đã hoàn thành
@@ -7589,7 +7636,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 <div className="bg-gradient-to-r from-[#003B3A] via-[#005854] to-[#00736E] rounded-2xl p-4 sm:p-5 text-white shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30 text-[10px] font-black uppercase tracking-wider">
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-200 border border-amber-300/30 text-[11px] font-black">
                         Điều phối Phiên / Lịch Ca Thi
                       </span>
                       <span className="text-xs text-teal-100 font-semibold">
@@ -7606,19 +7653,19 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                   <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                     <div className="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2 text-center min-w-[92px]">
-                      <span className="block text-[10px] font-bold uppercase text-teal-200">Tổng phiên</span>
+                      <span className="block text-[11px] font-bold text-teal-200">Tổng phiên</span>
                       <span className="text-base font-black text-white">{sessions.length}</span>
                     </div>
                     <div className="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2 text-center min-w-[92px]">
-                      <span className="block text-[10px] font-bold uppercase text-teal-200">Đang mở</span>
+                      <span className="block text-[11px] font-bold text-teal-200">Đang mở</span>
                       <span className="text-base font-black text-emerald-300">{openSessionsCount}</span>
                     </div>
                     <div className="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2 text-center min-w-[92px]">
-                      <span className="block text-[10px] font-bold uppercase text-teal-200">Hoàn thành</span>
+                      <span className="block text-[11px] font-bold text-teal-200">Hoàn thành</span>
                       <span className="text-base font-black text-sky-300">{completedSessionsCount}</span>
                     </div>
                     <div className="bg-white/10 border border-white/15 rounded-xl px-3.5 py-2 text-center min-w-[92px]">
-                      <span className="block text-[10px] font-bold uppercase text-teal-200">HS trong ca</span>
+                      <span className="block text-[11px] font-bold text-teal-200">HS trong ca</span>
                       <span className="text-base font-black text-amber-300">{totalSessionStudents} HS</span>
                     </div>
                   </div>
@@ -7696,8 +7743,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                       <label className="text-xs font-bold text-slate-500 flex items-center gap-1 whitespace-nowrap">
                         <Calendar className="w-3.5 h-3.5 text-[#00736E]" /> Ngày:
                       </label>
-                      <input
-                        type="date"
+                      <DateInput
                         value={sessionDateFilter}
                         onChange={e => setSessionDateFilter(e.target.value)}
                         className="raw-input h-9 py-1 bg-slate-50 border border-slate-200 rounded-xl px-2.5 text-xs font-semibold text-slate-700 outline-none focus:border-[#00A19A] cursor-pointer"
@@ -8205,7 +8251,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 mb-4">
             <div className="flex items-center gap-2">
               <Filter className="w-4 h-4 text-teal-700" />
-              <span className="text-xs font-black text-slate-700 uppercase tracking-wider">Bộ lọc Đợt khảo sát</span>
+              <span className="text-xs font-black text-slate-700">Bộ lọc Đợt khảo sát</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -8319,7 +8365,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                           <span className="font-black text-slate-800 text-lg">{p.name}</span>
                           <Badge s={p.status}/>
                         </div>
-                        <div className="flex items-center gap-3 mt-1 text-[11px] text-slate-400 font-black uppercase tracking-widest">
+                        <div className="flex items-center gap-3 mt-1 text-[11px] text-slate-400 font-black">
                           <span className="flex items-center gap-1"><Calendar className="w-3.5 h-3.5"/> {p.startDate?.slice(0,10)} → {p.endDate?.slice(0,10)||"?"}</span>
                           <span className="w-1 h-1 bg-slate-200 rounded-full"/>
                           <span className="text-teal-700">{p.batches?.length||0} đợt ghi nhận</span>
@@ -8365,7 +8411,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                   {expandedId===p.id && (
                     <div className="p-6 text-xs font-semibold">
                        {(!p.batches || p.batches.length === 0) ? (
-                         <div className="text-center py-8 text-slate-400 font-bold text-xs uppercase tracking-wider bg-white rounded-2xl border-2 border-dashed border-slate-200">Chưa có Đợt khảo sát nào ghi nhận</div>
+                         <div className="text-center py-8 text-slate-400 font-bold text-xs bg-white rounded-2xl border-2 border-dashed border-slate-200">Chưa có Đợt khảo sát nào ghi nhận</div>
                        ) : (
                          <div className="overflow-x-auto bg-white border border-slate-150 rounded-2xl shadow-none">
                            <table className="w-full text-left border-collapse">
@@ -8605,25 +8651,39 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                      <td className="px-4 py-3 border-b border-slate-100 text-right pr-6">
                                        <div className="flex items-center justify-end gap-1.5">
                                          {!isCompleted && (
-                                           <button
-                                             type="button"
-                                             onClick={(e) => {
-                                               e.stopPropagation();
-                                               if (cannotCreate) return;
-                                               const selectedCampus = campuses.find(c => c.id === b.campusId);
-                                               openAddStudent({
-                                                 periodId: p.id,
-                                                 batchId: b.id,
-                                                 registeredCampus: selectedCampus?.campusName || ""
-                                               });
-                                             }}
-                                             disabled={cannotCreate}
-                                             className={"h-8 px-2.5 bg-[#003B3A] hover:bg-[#005854] text-white rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-all cursor-pointer " + (cannotCreate ? "pointer-events-none opacity-40" : "")}
-                                             title="Thêm học sinh mới vào đợt này"
-                                           >
-                                             <UserPlus className="w-3.5 h-3.5" />
-                                             <span>+ Thêm HS</span>
-                                           </button>
+                                           <>
+                                             <button
+                                               type="button"
+                                               onClick={(e) => {
+                                                 e.stopPropagation();
+                                                 openHandoverGiaoVuModal(p.id, b.id);
+                                               }}
+                                               className="h-8 px-2.5 rounded-lg bg-amber-50 hover:bg-amber-600 text-amber-800 hover:text-white border border-amber-200 transition-all text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                                               title="Bàn giao & Gửi thông tin danh sách học sinh đợt này tới Giáo vụ cơ sở để Phân công Khảo sát"
+                                             >
+                                               <Mail className="w-3.5 h-3.5 shrink-0" />
+                                               <span>Bàn giao GV</span>
+                                             </button>
+                                             <button
+                                               type="button"
+                                               onClick={(e) => {
+                                                 e.stopPropagation();
+                                                 if (cannotCreate) return;
+                                                 const selectedCampus = campuses.find(c => c.id === b.campusId);
+                                                 openAddStudent({
+                                                   periodId: p.id,
+                                                   batchId: b.id,
+                                                   registeredCampus: selectedCampus?.campusName || ""
+                                                 });
+                                               }}
+                                               disabled={cannotCreate}
+                                               className={"h-8 px-2.5 bg-[#003B3A] hover:bg-[#005854] text-white rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 transition-all cursor-pointer " + (cannotCreate ? "pointer-events-none opacity-40" : "")}
+                                               title="Thêm học sinh mới vào đợt này"
+                                             >
+                                               <UserPlus className="w-3.5 h-3.5" />
+                                               <span>+ Thêm HS</span>
+                                             </button>
+                                           </>
                                          )}
                                          <details className="relative inline-block text-left" onClick={e => e.stopPropagation()}>
                                            <summary
@@ -8896,14 +8956,14 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Cột trái: Chọn Kỳ, Đợt, Giáo vụ & Ghi chú */}
             <div className="lg:col-span-5 bg-white border border-slate-200/80 rounded-2xl p-5 space-y-4 shadow-2xs">
-              <div className="text-xs font-black text-[#005854] uppercase tracking-wider flex items-center gap-1.5 pb-2 border-b border-slate-100">
+              <div className="text-xs font-black text-[#005854] flex items-center gap-1.5 pb-2 border-b border-slate-100">
                 <Layers className="w-4 h-4" />
                 <span>1. Chọn Đợt khảo sát &amp; Giáo vụ tiếp nhận</span>
               </div>
 
               <div className="space-y-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Kỳ khảo sát *</label>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Kỳ khảo sát *</label>
                   <select
                     value={handoverPeriodId}
                     onChange={(e) => {
@@ -9006,7 +9066,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 })()}
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Tài khoản Giáo vụ phụ trách trên hệ thống</label>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Tài khoản Giáo vụ phụ trách trên hệ thống</label>
                   <select
                     value={handoverAssignedUserId}
                     onChange={(e) => {
@@ -9029,7 +9089,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Tiêu đề Email bàn giao</label>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Tiêu đề Email bàn giao</label>
                   <input
                     type="text"
                     value={handoverSubject}
@@ -9040,7 +9100,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Ghi chú bàn giao gửi Giáo vụ (Tùy chọn)</label>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Ghi chú bàn giao gửi Giáo vụ (Tùy chọn)</label>
                   <textarea
                     rows={3}
                     value={handoverNote}
@@ -9055,7 +9115,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
             {/* Cột phải: Chọn Email Giáo vụ Cơ sở & CC */}
             <div className="lg:col-span-7 bg-white border border-slate-200/80 rounded-2xl p-5 space-y-4 shadow-2xs">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                <div className="text-xs font-black text-[#005854] uppercase tracking-wider flex items-center gap-1.5">
+                <div className="text-xs font-black text-[#005854] flex items-center gap-1.5">
                   <Users className="w-4 h-4" />
                   <span>2. Chọn Email Giáo vụ &amp; Các bộ phận nhận danh sách</span>
                 </div>
@@ -9090,7 +9150,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {/* Giáo vụ CS */}
                 <div className="border border-teal-200 bg-teal-50/40 rounded-xl p-3.5 space-y-2">
-                  <div className="text-[11px] font-black text-[#005854] uppercase">Giáo vụ Cơ sở (Nhận chính)</div>
+                  <div className="text-[11px] font-black text-[#005854]">Giáo vụ Cơ sở (Nhận chính)</div>
                   {(["CS1", "CS2", "CS3", "CS4", "CS5"] as const).map(cs => {
                     const em = (EMAIL_MAP.giaovu as any)[cs];
                     if (!em) return null;
@@ -9118,7 +9178,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                 {/* GĐCS */}
                 <div className="border border-slate-200 bg-slate-50/50 rounded-xl p-3.5 space-y-2">
-                  <div className="text-[11px] font-black text-slate-600 uppercase">Ban Giám đốc Cơ sở (CC)</div>
+                  <div className="text-[11px] font-black text-slate-600">Ban Giám đốc Cơ sở (CC)</div>
                   {(["CS1", "CS2", "CS3", "CS4", "CS5"] as const).map(cs => {
                     const em = (EMAIL_MAP.gdcs as any)[cs];
                     if (!em) return null;
@@ -9146,7 +9206,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                 {/* Tư vấn */}
                 <div className="border border-slate-200 bg-slate-50/50 rounded-xl p-3.5 space-y-2">
-                  <div className="text-[11px] font-black text-slate-600 uppercase">Tư vấn Tuyển sinh (CC)</div>
+                  <div className="text-[11px] font-black text-slate-600">Tư vấn Tuyển sinh (CC)</div>
                   {(["CS1", "CS2", "CS3", "CS4", "CS5"] as const).map(cs => {
                     const em = (EMAIL_MAP.tuvan as any)[cs];
                     if (!em) return null;
@@ -9174,7 +9234,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Email nhận bổ sung (Cách nhau bằng dấu phẩy)</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Email nhận bổ sung (Cách nhau bằng dấu phẩy)</label>
                 <input
                   type="text"
                   value={handoverCustomEmail}
@@ -9189,7 +9249,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
           {/* Bảng Danh sách Học sinh theo Đợt khảo sát sẽ gửi tới Giáo vụ */}
           <div className="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3.5 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-black text-[#005854] uppercase tracking-wider flex items-center gap-1.5">
+              <div className="text-xs font-black text-[#005854] flex items-center gap-1.5">
                 <ClipboardList className="w-4 h-4" />
                 <span>3. Danh sách Học sinh thuộc Đợt khảo sát ({effectiveHandoverStudents.length} học sinh)</span>
               </div>
@@ -10760,7 +10820,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                           {/* Chi tiết Kết quả học tập trên Mobile */}
                           <div className="col-span-2 pt-2 border-t border-slate-100 space-y-1.5">
                             <div className="flex items-center justify-between gap-1 flex-wrap">
-                              <span className="text-slate-400 text-[10px] uppercase font-medium">Kết quả học tập đầu vào:</span>
+                              <span className="text-slate-400 text-[11px] font-medium">Kết quả học tập đầu vào:</span>
                               <div className="flex items-center gap-1.5">
                                 <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${details.programBadgeCls}`}>
                                   {details.programLabel}
@@ -10938,7 +10998,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                   <div className="p-5 border-b border-slate-50 flex items-center justify-between">
                     <div>
                       <h4 className="text-sm font-black text-slate-800 tracking-tight">{type.label}</h4>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{type.code}</span>
+                      <span className="text-[10px] font-bold text-slate-400">{type.code}</span>
                     </div>
                     <button
                       onClick={() => openAddConfig(type.code)}
@@ -10987,7 +11047,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
             </div>
           )}
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-black text-slate-600 uppercase tracking-widest flex items-center gap-2"><BookOpen className="w-4 h-4"/> Danh sách Môn Khảo sát</h2>
+            <h2 className="text-sm font-black text-slate-600 flex items-center gap-2"><BookOpen className="w-4 h-4"/> Danh sách Môn Khảo sát</h2>
             <button
               onClick={() => { setEditingSubjectId(null); setSubjectForm({ code:"", name:"", subjectType:"", scoreColumns:1, commentColumns:1, status:"ACTIVE", exemptCriteria:[] as string[] }); setIsSubjectOpen(true) }}
               className={"flex items-center gap-2 px-5 py-2.5 bg-[#00A19A] text-white text-[13px] font-bold rounded-xl hover:bg-[#008B85] transition-all shadow-md shadow-[#00A19A]/20 " + (cannotCreate ? "pointer-events-none opacity-40" : "")} disabled={cannotCreate}
@@ -11080,7 +11140,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               <div className="lg:col-span-5 space-y-6 p-5 text-xs font-semibold">
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="block font-black text-slate-850 text-xs uppercase tracking-wider">Khối:</span>
+                    <span className="block font-black text-slate-850 text-xs">Khối:</span>
                     <button onClick={() => setSelGrades(selGrades.length === activeGrades.length ? [] : [...activeGrades])} className={"text-[10px] font-black uppercase tracking-wider text-[#00A19A] bg-[#00A19A]/10 hover:bg-[#00A19A]/20 px-2.5 py-1 rounded-md transition-colors border border-[#00A19A]/20 " + (isReadOnly ? "pointer-events-none opacity-40" : "")} disabled={isReadOnly}>Chọn tất cả</button>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -11094,7 +11154,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <span className="block font-black text-slate-850 text-xs uppercase tracking-wider">Hệ học:</span>
+                    <span className="block font-black text-slate-850 text-xs">Hệ học:</span>
                     <button onClick={() => setSelEdus(selEdus.length === currentEduSystems.length ? [] : currentEduSystems.map((e: any) => e.code))} className={"text-[10px] font-black uppercase tracking-wider text-[#00A19A] bg-[#00A19A]/10 hover:bg-[#00A19A]/20 px-2.5 py-1 rounded-md transition-colors border border-[#00A19A]/20 " + (isReadOnly ? "pointer-events-none opacity-40" : "")} disabled={isReadOnly}>Chọn tất cả</button>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -11110,7 +11170,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               {/* Right: Subjects to Assign */}
               <div className="lg:col-span-7 p-5 flex flex-col text-xs font-semibold">
                 <div className="flex items-center justify-between mb-3">
-                  <span className="block font-black text-slate-855 text-xs uppercase tracking-wider">Chọn Môn Khảo Sát:</span>
+                  <span className="block font-black text-slate-855 text-xs">Chọn Môn Khảo Sát:</span>
                   <button onClick={() => setAssignSelSubjects(assignSelSubjects.length === subjectsList.length ? [] : subjectsList.map((s:any)=>s.id))} className={"text-[10px] font-black uppercase tracking-wider text-[#00A19A] bg-[#00A19A]/10 hover:bg-[#00A19A]/20 px-2.5 py-1 rounded-md transition-colors border border-[#00A19A]/20 " + (isReadOnly ? "pointer-events-none opacity-40" : "")} disabled={isReadOnly}>Chọn tất cả</button>
                 </div>
                 <div className="flex flex-wrap gap-2 mb-4 max-h-[150px] overflow-y-auto pr-1">
@@ -11151,7 +11211,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                       notify(wasEditing ? "Cập nhật cấu hình thành công!" : "Lưu cấu hình thành công!");
                     }}
                     disabled={mappingLoading || (!selGrades.length || !selEdus.length || !assignSelSubjects.length) || cannotCreate || cannotUpdate}
-                    className={"w-full py-3.5 bg-[#00A19A] text-white rounded-xl font-black text-sm uppercase tracking-widest hover:bg-[#1E8B87] transition-colors disabled:opacity-50 disabled:shadow-none flex justify-center items-center gap-2 " + ((cannotCreate || cannotUpdate) ? "pointer-events-none opacity-40" : "")}
+                    className={"w-full py-3.5 bg-[#00A19A] text-white rounded-xl font-black text-sm hover:bg-[#1E8B87] transition-colors disabled:opacity-50 disabled:shadow-none flex justify-center items-center gap-2"+ ((cannotCreate || cannotUpdate) ?"pointer-events-none opacity-40":"")}
                   >
                     {mappingLoading ? <FileSpreadsheet className="w-4 h-4 animate-spin"/> : <Check className="w-4 h-4"/>}
                     {editingMappingSubjectId ? "Cập Nhật Cấu Hình" : "Lưu Cấu Hình"}
@@ -11212,7 +11272,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                 <span className="font-bold text-slate-800 text-base">{g.subject?.name}</span>
                                 {g.subject?.code && <span className="text-xs font-mono text-slate-400">{g.subject.code}</span>}
                                 {g.subject?.subjectType && g.subject.subjectType === "VIET_NAM" && (
-                                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#00A19A]/10 text-[#00A19A] border border-[#00A19A]/20 font-bold uppercase">
+                                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#00A19A]/10 text-[#00A19A] border border-[#00A19A]/20 font-bold">
                                     GV VN
                                   </span>
                                 )}
@@ -11278,20 +11338,17 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
       {tab === "admission_documents" && (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
           {/* Header Card */}
-          <div className="bg-gradient-to-r from-slate-900 via-teal-950 to-slate-900 text-white p-6 rounded-3xl shadow-xl border border-teal-500/20 flex flex-wrap items-center justify-between gap-4 relative overflow-hidden">
-            <div className="absolute -right-10 -top-10 w-48 h-48 bg-teal-500/15 rounded-full blur-3xl pointer-events-none" />
+          <div className="bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] text-white p-6 rounded-3xl shadow-xl flex flex-wrap items-center justify-between gap-4 relative overflow-hidden">
             <div className="flex items-center gap-4 relative z-10">
-              <div className="w-13 h-13 rounded-2xl bg-gradient-to-tr from-teal-500 to-emerald-400 p-0.5 shadow-lg shadow-teal-500/30 flex items-center justify-center">
-                <div className="w-full h-full bg-slate-900 rounded-[14px] flex items-center justify-center text-teal-400">
-                  <ClipboardList className="w-6 h-6" />
-                </div>
+              <div className="w-12 h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center text-[#5EEAD4]">
+                <ClipboardList className="w-6 h-6" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-xl font-black text-white tracking-tight">Danh mục Hồ sơ nhập học</h2>
-                  <span className="px-2.5 py-0.5 bg-teal-500/20 text-teal-300 border border-teal-500/30 rounded-full text-[10px] font-black uppercase tracking-wider">Khổ A4 Chuẩn</span>
+                  <h2 className="text-xl font-extrabold text-white tracking-tight">Danh mục Hồ sơ nhập học</h2>
+                  <span className="px-2.5 py-0.5 bg-white/15 text-teal-100 border border-white/20 rounded-full text-xs font-medium">Khổ A4 chuẩn</span>
                 </div>
-                <p className="text-xs text-slate-300 font-medium mt-0.5">Cấu hình danh sách giấy tờ cần nộp theo từng đối tượng tuyển sinh & hiển thị trực quan bản in A4</p>
+                <p className="text-xs text-teal-100 mt-0.5">Cấu hình danh sách giấy tờ cần nộp theo từng đối tượng tuyển sinh &amp; hiển thị trực quan bản in A4</p>
               </div>
             </div>
 
@@ -11336,7 +11393,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               {/* Card 1: Select & Manage Doc Group */}
               <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-4">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                  <label className="text-xs font-black text-slate-700 flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-teal-500"></span>
                     Chọn Đối tượng Hồ sơ
                   </label>
@@ -11423,7 +11480,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               {/* Card 2: Admission Target Association */}
               <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                  <span className="text-[11px] font-black text-slate-500">
                     Áp dụng cho Đối tượng Tuyển sinh:
                   </span>
                   <button
@@ -11476,7 +11533,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               {/* Card 3: Grade Level Association */}
               <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
+                  <span className="text-[11px] font-black text-slate-500">
                     Áp dụng cho Khối lớp học:
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -11541,7 +11598,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               {/* Card 4: Document Items Table */}
               <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-5 space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                  <span className="text-[11px] font-black text-slate-700 flex items-center gap-2">
                     <ClipboardList className="w-4 h-4 text-teal-600" />
                     Danh sách Hồ sơ ({filteredDocList.length})
                   </span>
@@ -11624,7 +11681,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               <div className="flex items-center justify-between pb-4 border-b border-slate-200/80 mb-4">
                 <div className="flex items-center gap-2">
                   <div className="w-2.5 h-2.5 rounded-full bg-teal-500 animate-pulse" />
-                  <span className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                  <span className="text-xs font-black text-slate-800">
                     Khung Xem trước thiết kế A4 thực tế
                   </span>
                 </div>
@@ -11657,14 +11714,14 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     {/* School Brand Header */}
                     <div className="pb-3 border-b-2 border-teal-700 flex flex-col items-start gap-1">
                       <img src={rcLogo || "/logo.png"} alt="Logo" className="h-9 object-contain mb-1" />
-                      <h4 className="font-extrabold text-[10px] sm:text-xs uppercase tracking-wider text-slate-900" style={{ fontFamily: '"Open Sans", sans-serif' }}>
+                      <h4 className="font-extrabold text-[11px] sm:text-xs text-slate-900" style={{ fontFamily: '"Open Sans", sans-serif' }}>
                         TRƯỜNG TH, THCS, THPT SKY-LINE
                       </h4>
                     </div>
 
                     {/* Title */}
                     <div className="text-center my-5">
-                      <h2 className="text-sm sm:text-base font-black tracking-widest text-slate-900 uppercase" style={{ fontFamily: '"Open Sans", sans-serif' }}>
+                      <h2 className="text-sm sm:text-base font-black text-slate-900"style={{ fontFamily: '"Open Sans", sans-serif' }}>
                         DANH MỤC HỒ SƠ NHẬP HỌC
                       </h2>
                       <div className="w-12 h-0.5 bg-teal-600 mx-auto mt-1.5 rounded-full" />
@@ -11725,7 +11782,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 </div>
                 <div>
                   <h3 className="text-base font-black text-slate-800">{editingDoc ? "Cập nhật Hồ sơ" : "Thêm Hồ sơ Mới"}</h3>
-                  <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Đối tượng: {selectedDocGroup === "khoi_1" ? "Khối 1" : selectedDocGroup === "khoi_2_5" ? "Khối 2 đến 5" : selectedDocGroup === "khoi_6" ? "Khối 6" : selectedDocGroup === "khoi_7_9" ? "Khối 7 đến 9" : selectedDocGroup === "khoi_10" ? "Khối 10" : selectedDocGroup === "khoi_11_12" ? "Khối 11 đến 12" : "Đối tượng Tuyển sinh"}</p>
+                  <p className="text-[11px] text-slate-400 font-bold">Đối tượng: {selectedDocGroup === "khoi_1" ? "Khối 1" : selectedDocGroup === "khoi_2_5" ? "Khối 2 đến 5" : selectedDocGroup === "khoi_6" ? "Khối 6" : selectedDocGroup === "khoi_7_9" ? "Khối 7 đến 9" : selectedDocGroup === "khoi_10" ? "Khối 10" : selectedDocGroup === "khoi_11_12" ? "Khối 11 đến 12" : "Đối tượng Tuyển sinh"}</p>
                 </div>
               </div>
               <button onClick={() => setIsDocModalOpen(false)} className="w-8 h-8 rounded-xl bg-slate-200/50 hover:bg-slate-200 text-slate-500 flex items-center justify-center transition-colors">
@@ -11735,7 +11792,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
             <div className="p-6 space-y-4">
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 ml-1">Tên Hồ sơ yêu cầu <span className="text-rose-500">*</span></label>
+                <label className="block text-xs font-bold text-slate-500 mb-2 ml-1">Tên Hồ sơ yêu cầu <span className="text-rose-500">*</span></label>
                 <input 
                   type="text" 
                   value={docFormName} 
@@ -11747,7 +11804,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 ml-1">Số lượng</label>
+                  <label className="block text-xs font-bold text-slate-500 mb-2 ml-1">Số lượng</label>
                   <input 
                     type="text" 
                     value={docFormQty} 
@@ -11757,7 +11814,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 ml-1">Ghi chú</label>
+                  <label className="block text-xs font-bold text-slate-500 mb-2 ml-1">Ghi chú</label>
                   <input 
                     type="text" 
                     value={docFormNote} 
@@ -11768,7 +11825,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 </div>
               </div>
               <div className="pt-2">
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 ml-1">Áp dụng cho Khối lớp học</label>
+                <label className="block text-xs font-bold text-slate-500 mb-2 ml-1">Áp dụng cho Khối lớp học</label>
                 <div className="flex flex-wrap gap-2 mb-3">
                   {["Khối 1", "Khối 2", "Khối 3", "Khối 4", "Khối 5", "Khối 6", "Khối 7", "Khối 8", "Khối 9", "Khối 10", "Khối 11", "Khối 12"].map(g => {
                     const isChecked = docFormSelectedGrades.includes(g);
@@ -11780,7 +11837,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     );
                   })}
                 </div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2 ml-1">Áp dụng cho Đối tượng Tuyển sinh</label>
+                <label className="block text-xs font-bold text-slate-500 mb-2 ml-1">Áp dụng cho Đối tượng Tuyển sinh</label>
                 <div className="flex flex-wrap gap-2">
                   {configs.filter(c => c.categoryType === "DOI_TUONG_TS").map(c => {
                     const isChecked = docFormSelectedTargets.includes(c.name);
@@ -11796,7 +11853,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                               setDocFormSelectedTargets(p => p.filter(x => x !== c.name));
                             }
                           }}
-                          className="w-4 h-4 rounded text-teal-800 focus:ring-indigo-500 border-slate-300"
+                          className="w-4 h-4 rounded text-teal-800 focus:ring-teal-500 border-slate-300"
                         />
                         <span className="text-xs font-bold text-slate-600">{c.name}</span>
                       </label>
@@ -11832,7 +11889,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                   localStorage.setItem(getDocStorageKey(selectedDocGroup), JSON.stringify(updated));
                   setIsDocModalOpen(false);
                 }} 
-                className="hover:bg-[#003B3A] text-white text-xs font-black transition-colors shadow-lg shadow-indigo-100 text-xs font-semibold"
+                className="hover:bg-[#003B3A] text-white text-xs font-black transition-colors shadow-lg shadow-teal-100 text-xs font-semibold"
               >
                 Lưu hồ sơ
               </button>
@@ -11870,7 +11927,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
           {/* TOP SELECTORS BAR */}
           <div className={`bg-white/80 backdrop-blur-md p-6 rounded-3xl shadow-sm border border-slate-200/60 grid grid-cols-1 ${reportsSubTab === "stats" ? "md:grid-cols-2" : "md:grid-cols-3"} gap-6`}>
             <div className="group">
-              <label className="block text-xs font-bold tracking-widest uppercase mb-2 text-teal-800/70 flex items-center gap-2 ml-1">
+              <label className="block text-xs font-bold mb-2 text-teal-800/70 flex items-center gap-2 ml-1">
                 <Calendar className="w-3.5 h-3.5 text-teal-700"/> Kỳ Khảo sát
               </label>
               <div className="relative">
@@ -11881,7 +11938,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     setReportBatchId("all");
                     setReportStudentId("");
                   }}
-                  className="w-full bg-white border border-slate-200 rounded-2xl pl-5 pr-10 py-3.5 outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-500/10 appearance-none font-semibold text-slate-700 shadow-sm transition-all group-hover:shadow-md cursor-pointer"
+                  className="w-full bg-white border border-slate-200 rounded-2xl pl-5 pr-10 py-3.5 outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-500/10 appearance-none font-semibold text-slate-700 shadow-sm transition-all group-hover:shadow-md cursor-pointer"
                 >
                   {visiblePeriods.map(p => (
                     <option key={p.id} value={p.id}>{p.name}</option>
@@ -11895,7 +11952,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
             </div>
 
             <div className="group">
-              <label className="block text-xs font-bold tracking-widest uppercase mb-2 text-teal-800/70 flex items-center gap-2 ml-1">
+              <label className="block text-xs font-bold mb-2 text-teal-800/70 flex items-center gap-2 ml-1">
                 <Layers className="w-3.5 h-3.5 text-teal-700"/> Đợt khảo sát
               </label>
               <div className="relative">
@@ -11905,7 +11962,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     setReportBatchId(e.target.value);
                     setReportStudentId("");
                   }}
-                  className="w-full bg-white border border-slate-200 rounded-2xl pl-5 pr-10 py-3.5 outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-500/10 appearance-none font-semibold text-slate-700 shadow-sm transition-all group-hover:shadow-md cursor-pointer"
+                  className="w-full bg-white border border-slate-200 rounded-2xl pl-5 pr-10 py-3.5 outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-500/10 appearance-none font-semibold text-slate-700 shadow-sm transition-all group-hover:shadow-md cursor-pointer"
                 >
                   <option value="all">Tất cả các đợt & Khảo sát lẻ</option>
                   <option value="none">Khảo sát lẻ (Không thuộc đợt)</option>
@@ -11921,14 +11978,14 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
             {reportsSubTab === "results" && (
               <div className="group">
-                <label className="block text-xs font-bold tracking-widest uppercase mb-2 text-teal-800/70 flex items-center gap-2 ml-1">
+                <label className="block text-xs font-bold mb-2 text-teal-800/70 flex items-center gap-2 ml-1">
                   <Users className="w-3.5 h-3.5 text-teal-700"/> Chọn Học sinh ({filteredReportStudents.length})
                 </label>
                 <div className="relative">
                   <select 
                     value={reportStudentId} 
                     onChange={e => setReportStudentId(e.target.value)}
-                    className="w-full bg-white border border-slate-200 rounded-2xl pl-5 pr-10 py-3.5 outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-500/10 appearance-none font-semibold text-slate-700 shadow-sm transition-all group-hover:shadow-md cursor-pointer"
+                    className="w-full bg-white border border-slate-200 rounded-2xl pl-5 pr-10 py-3.5 outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-500/10 appearance-none font-semibold text-slate-700 shadow-sm transition-all group-hover:shadow-md cursor-pointer"
                   >
                     {filteredReportStudents.map(s => (
                       <option key={s.id} value={s.id}>{s.studentCode} - {s.fullName} {s.className ? `(${s.className})` : ""} {s.admissionResult ? `[✓ Đã duyệt: ${s.admissionResult}]` : "[⏳ Chưa duyệt]"}</option>
@@ -11951,11 +12008,11 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
             {/* KPI Cards Grid */}
             <div className="xl:col-span-4 grid grid-cols-2 gap-4">
               {/* Card 1: Tổng Học sinh */}
-              <div className="relative overflow-hidden bg-gradient-to-br from-white to-slate-50/50 p-6 rounded-[2rem] border border-slate-100 shadow-sm flex flex-col justify-between group hover:border-teal-200 hover:shadow-lg hover:shadow-indigo-50/30 transition-all duration-300">
+              <div className="relative overflow-hidden bg-gradient-to-br from-white to-slate-50/50 p-6 rounded-[2rem] border border-slate-100 shadow-sm flex flex-col justify-between group hover:border-teal-200 hover:shadow-lg hover:shadow-teal-50/30 transition-all duration-300">
                 <div className="absolute top-0 right-0 w-24 h-24 -mt-8 -mr-8 mix-blend-multiply filter blur-xl opacity-70 group-hover:scale-110 transition-transform duration-300 text-xs font-semibold"></div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-450">Tổng Học sinh</span>
-                  <div className="p-2.5 text-teal-800 group-hover:scale-115 transition-all duration-300 shadow-sm shadow-indigo-100 text-xs font-semibold">
+                  <span className="text-[10px] font-black text-slate-450">Tổng Học sinh</span>
+                  <div className="p-2.5 text-teal-800 group-hover:scale-115 transition-all duration-300 shadow-sm shadow-teal-100 text-xs font-semibold">
                     <Users className="w-5 h-5" />
                   </div>
                 </div>
@@ -11966,11 +12023,11 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               </div>
 
               {/* Card 2: Đã xét duyệt */}
-              <div className="relative overflow-hidden bg-gradient-to-br from-white to-slate-50/50 p-6 rounded-[2rem] border border-slate-100 shadow-sm flex flex-col justify-between group hover:border-teal-200 hover:shadow-lg hover:shadow-violet-50/30 transition-all duration-300">
+              <div className="relative overflow-hidden bg-gradient-to-br from-white to-slate-50/50 p-6 rounded-[2rem] border border-slate-100 shadow-sm flex flex-col justify-between group hover:border-teal-200 hover:shadow-lg hover:shadow-teal-50/30 transition-all duration-300">
                 <div className="absolute top-0 right-0 w-24 h-24 -mt-8 -mr-8 mix-blend-multiply filter blur-xl opacity-70 group-hover:scale-110 transition-transform duration-300 text-xs font-semibold"></div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-455">Đã xét duyệt</span>
-                  <div className="p-2.5 text-teal-800 group-hover:scale-115 transition-all duration-300 shadow-sm shadow-violet-100 text-xs font-semibold">
+                  <span className="text-[10px] font-black text-slate-455">Đã xét duyệt</span>
+                  <div className="p-2.5 text-teal-800 group-hover:scale-115 transition-all duration-300 shadow-sm shadow-teal-100 text-xs font-semibold">
                     <CheckCircle2 className="w-5 h-5" />
                   </div>
                 </div>
@@ -11984,7 +12041,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               <div className="relative overflow-hidden bg-gradient-to-br from-emerald-50/35 to-emerald-50/10 p-6 rounded-[2rem] border border-emerald-100 shadow-sm flex flex-col justify-between group hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-50/30 transition-all duration-300">
                 <div className="absolute top-0 right-0 w-24 h-24 -mt-8 -mr-8 mix-blend-multiply filter blur-xl opacity-70 group-hover:scale-110 transition-transform duration-300 text-xs font-semibold"></div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-emerald-600">Tổng Đạt</span>
+                  <span className="text-[10px] font-black text-emerald-600">Tổng Đạt</span>
                   <div className="p-2.5 text-emerald-700 group-hover:scale-115 transition-all duration-300 shadow-sm shadow-emerald-100 text-xs font-semibold">
                     <GraduationCap className="w-5 h-5" />
                   </div>
@@ -11999,7 +12056,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               <div className="relative overflow-hidden bg-gradient-to-br from-amber-50/35 to-amber-50/10 p-6 rounded-[2rem] border border-amber-100 shadow-sm flex flex-col justify-between group hover:border-amber-300 hover:shadow-lg hover:shadow-amber-50/30 transition-all duration-300">
                 <div className="absolute top-0 right-0 w-24 h-24 -mt-8 -mr-8 mix-blend-multiply filter blur-xl opacity-70 group-hover:scale-110 transition-transform duration-300 text-xs font-semibold"></div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-amber-600">Đạt Cam kết</span>
+                  <span className="text-[10px] font-black text-amber-600">Đạt Cam kết</span>
                   <div className="p-2.5 text-amber-700 group-hover:scale-115 transition-all duration-300 shadow-sm shadow-amber-100 text-xs font-semibold">
                     <ClipboardCheck className="w-5 h-5" />
                   </div>
@@ -12014,14 +12071,14 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
             {/* Campus Breakdown Table Card */}
             <div className="xl:col-span-8 bg-white rounded-[2rem] border border-slate-100 shadow-sm p-6 overflow-hidden flex flex-col justify-between group hover:shadow-md transition-all duration-300">
               <div className="flex items-center justify-between mb-5 border-b border-slate-100/80 pb-4">
-                <h4 className="font-black text-slate-800 text-sm tracking-tight uppercase flex items-center gap-2.5">
+                <h4 className="font-black text-slate-800 text-sm tracking-tight flex items-center gap-2.5">
                   <span className="flex h-2.5 w-2.5 relative">
-                    <span className="animate-ping absolute inline-flex h-full w-full opacity-75 text-xs font-semibold"></span>
+                    <span className=" absolute inline-flex h-full w-full opacity-75 text-xs font-semibold"></span>
                     <span className="relative inline-flex h-2.5 w-2.5 text-xs font-semibold"></span>
                   </span>
                   Số liệu phân theo Cơ sở tuyển sinh
                 </h4>
-                <span className="text-[9px] font-black text-teal-800 uppercase tracking-wider text-xs font-semibold">Chi tiết các cơ sở</span>
+                <span className="text-[11px] font-black text-teal-800 text-xs font-semibold">Chi tiết các cơ sở</span>
               </div>
               
               <div className="overflow-x-auto">
@@ -12124,7 +12181,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                   <div className="absolute top-0 right-0 w-32 h-32 -mt-10 -mr-10 mix-blend-multiply filter blur-2xl opacity-70 text-xs font-semibold"></div>
                   
                   <div className="flex flex-col items-center text-center pb-6 border-b border-slate-100">
-                    <div className="w-20 h-20 bg-gradient-to-tr from-teal-600 to-emerald-600 rounded-3xl flex items-center justify-center text-white font-black text-2xl shadow-lg shadow-indigo-100 mb-4">
+                    <div className="w-20 h-20 bg-gradient-to-tr from-teal-600 to-emerald-600 rounded-3xl flex items-center justify-center text-white font-black text-2xl shadow-lg shadow-teal-100 mb-4">
                       {selectedReportStudent.fullName?.charAt(0)}
                     </div>
                     <h3 className="font-black text-slate-800 text-lg leading-snug">{selectedReportStudent.fullName}</h3>
@@ -12133,38 +12190,38 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                   <div className="py-5 border-t border-slate-100 mt-4 grid grid-cols-2 gap-x-3 gap-y-4 text-sm">
                     <div className="flex flex-col">
-                      <span className="text-slate-400 font-black uppercase text-[9px] tracking-widest mb-0.5">Ngày sinh</span>
+                      <span className="text-slate-400 font-black text-[9px] mb-0.5">Ngày sinh</span>
                       <span className="font-bold text-slate-800 text-[13px]">{selectedReportStudent.dateOfBirth ? new Date(selectedReportStudent.dateOfBirth).toLocaleDateString("vi-VN") : "—"}</span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-slate-400 font-black uppercase text-[9px] tracking-widest mb-0.5">Giới tính</span>
+                      <span className="text-slate-400 font-black text-[9px] mb-0.5">Giới tính</span>
                       <span className="font-bold text-slate-800 text-[13px]">{selectedReportStudent.gender === "M" || selectedReportStudent.gender === "Nam" ? "Nam" : selectedReportStudent.gender === "F" || selectedReportStudent.gender === "Nữ" ? "Nữ" : selectedReportStudent.gender || "—"}</span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-slate-400 font-black uppercase text-[9px] tracking-widest mb-0.5">Khối học</span>
+                      <span className="text-slate-400 font-black text-[9px] mb-0.5">Khối học</span>
                       <span className="font-black text-slate-900 text-sm">K{selectedReportStudent.grade || "—"}</span>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-slate-400 font-black uppercase text-[9px] tracking-widest mb-0.5">Đối tượng TS</span>
+                      <span className="text-slate-400 font-black text-[9px] mb-0.5">Đối tượng TS</span>
                       <span className="font-bold text-slate-800 text-[13px] truncate" title={selectedReportStudent.targetType}>{selectedReportStudent.targetType || "—"}</span>
                     </div>
                     
                     <div className="col-span-2 h-px bg-slate-100/50 my-0.5"></div>
                     
                     <div className="flex flex-col">
-                      <span className="text-slate-400 font-black uppercase text-[9px] tracking-widest mb-0.5">Hệ Khảo sát</span>
+                      <span className="text-slate-400 font-black text-[9px] mb-0.5">Hệ Khảo sát</span>
                       <div>
                         <span className="font-black text-amber-700 text-[11px] inline-block text-xs font-semibold">{selectedReportStudent.surveyFormType || "—"}</span>
                       </div>
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-slate-400 font-black uppercase text-[9px] tracking-widest mb-0.5">Diện Khảo sát</span>
+                      <span className="text-slate-400 font-black text-[9px] mb-0.5">Diện Khảo sát</span>
                       <span className="font-bold text-slate-700 text-[13px]">{selectedReportStudent.admissionCriteria || "—"}</span>
                     </div>
 
                     <div className="col-span-2 p-3 space-y-2 mt-1 text-xs font-semibold">
                       <div className="flex items-center justify-between">
-                        <span className="text-slate-500 font-black uppercase text-[9px] tracking-widest">Trạng thái duyệt</span>
+                        <span className="text-slate-500 font-black text-[9px]">Trạng thái duyệt</span>
                         {selectedReportStudent.admissionResult ? (
                           <span className="font-black text-emerald-700 text-[10px] flex items-center gap-1 shadow-sm shadow-emerald-100/50 animate-fade-in text-xs font-semibold">
                             <span className="w-1 h-1 animate-pulse text-xs font-semibold"></span>
@@ -12200,12 +12257,12 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                       Xét duyệt Tuyển sinh
                     </span>
                     {selectedReportStudent.admissionResult ? (
-                      <span className="text-[10px] font-black text-emerald-700 uppercase tracking-wider flex items-center gap-1 shadow-sm text-xs font-semibold">
+                      <span className="text-[11px] font-black text-emerald-700 flex items-center gap-1 shadow-sm text-xs font-semibold">
                         <span className="w-1.5 h-1.5 animate-pulse text-xs font-semibold"></span>
                         Đã duyệt ({selectedReportStudent.admissionResult})
                       </span>
                     ) : (
-                      <span className="px-2.5 py-1 text-[10px] font-black bg-slate-100 text-slate-500 rounded-full border border-slate-200 uppercase tracking-wider">
+                      <span className="px-2.5 py-1 text-[11px] font-black bg-slate-100 text-slate-500 rounded-full border border-slate-200">
                         Chưa duyệt
                       </span>
                     )}
@@ -12266,12 +12323,12 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                           return { ...f, committedSubjects: next };
                                         });
                                       }}
-                                      className="rounded border-slate-300 text-teal-800 focus:ring-indigo-500 w-3.5 h-3.5 shrink-0 cursor-pointer"
+                                      className="rounded border-slate-300 text-teal-800 focus:ring-teal-500 w-3.5 h-3.5 shrink-0 cursor-pointer"
                                     />
                                     <span className="truncate" title={sub.name}>{sub.name}</span>
                                   </div>
                                   {sub.isSurveySubject && (
-                                    <span className="shrink-0 text-[8px] font-bold uppercase px-1 py-0.2 bg-teal-100 text-teal-700 rounded border border-teal-200">
+                                    <span className="shrink-0 text-[8px] font-bold px-1 py-0.2 bg-teal-100 text-teal-700 rounded border border-teal-200">
                                       Môn KS
                                     </span>
                                   )}
@@ -12341,7 +12398,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                     <span className="truncate" title={sub.name}>{sub.name}</span>
                                   </div>
                                   {sub.isSurveySubject && (
-                                    <span className="shrink-0 text-[8px] font-bold uppercase px-1 py-0.2 bg-teal-100 text-teal-700 rounded border border-teal-200">
+                                    <span className="shrink-0 text-[8px] font-bold px-1 py-0.2 bg-teal-100 text-teal-700 rounded border border-teal-200">
                                       Môn KS
                                     </span>
                                   )}
@@ -12418,7 +12475,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                   <button
                     onClick={handleSaveReportResult}
                     disabled={saveReportLoading || !canApprove}
-                    className="w-full hover:bg-[#003B3A] text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-indigo-100 disabled:opacity-50 transition-all flex justify-center items-center gap-2 text-xs font-semibold"
+                    className="w-full hover:bg-[#003B3A] text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-teal-100 disabled:opacity-50 transition-all flex justify-center items-center gap-2 text-xs font-semibold"
                   >
                     {saveReportLoading ? <Loader2 className="w-4 h-4 animate-spin"/> : <Check className="w-4 h-4"/>}
                     Lưu kết quả tổng hợp
@@ -12428,7 +12485,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     <button
                       onClick={handleSendGdcsApprovalRequest}
                       disabled={sendingApproval || !canApprove}
-                      className="w-full mt-3 py-3.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-600 text-white rounded-2xl font-black text-xs uppercase tracking-wider shadow-lg shadow-orange-100 hover:shadow-orange-200 active:scale-[0.98] disabled:opacity-50 disabled:scale-100 transition-all flex justify-center items-center gap-2"
+                      className="w-full mt-3 py-3.5 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-600 text-white rounded-2xl font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-100 hover:shadow-amber-200 active:scale-[0.98] disabled:opacity-50 disabled:scale-100 transition-all flex justify-center items-center gap-2"
                     >
                       {sendingApproval ? <Loader2 className="w-4 h-4 animate-spin"/> : <Mail className="w-4 h-4"/>}
                       Gửi yêu cầu Phê duyệt đến GĐCS
@@ -12466,7 +12523,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                           <div key={hist?.id || idx} className="relative group text-left">
                             {/* Timeline node dot */}
                             <span className={`absolute -left-[23px] top-1.5 w-3 h-3 rounded-full border-2 ${
-                              isCurrent ? "bg-[#003B3A] border-teal-200 scale-125 ring-4 ring-indigo-50 animate-pulse" : "bg-slate-300 border-white group-hover:bg-[#003B3A] group-hover:scale-110 transition-all duration-300"
+                              isCurrent ? "bg-[#003B3A] border-teal-200 scale-125 ring-4 ring-teal-50 animate-pulse" : "bg-slate-300 border-white group-hover:bg-[#003B3A] group-hover:scale-110 transition-all duration-300"
                             }`} />
                             
                             <div className="space-y-1.5">
@@ -12508,7 +12565,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                               {/* Retest subjects warning */}
                               {retestMuns.length > 0 && (
                                 <div className="text-[10px] p-2.5 mt-1.5 space-y-1.5 text-xs font-semibold">
-                                  <span className="font-black text-teal-800 uppercase tracking-wider text-[8px] block">Môn cần thi lại/cam kết:</span>
+                                  <span className="font-black text-teal-800 text-[8px] block">Môn cần thi lại/cam kết:</span>
                                   <div className="flex flex-wrap gap-1">
                                     {retestMuns.map(m => (
                                       <span key={m} className="text-white text-[8px] font-black shadow-sm text-xs font-semibold">
@@ -12522,7 +12579,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                               {/* Brief scores list from past attempt */}
                               {!isCurrent && (parsedScores.length > 0 || hist.psychologyScore != null || hist.mathScore != null || hist.literatureScore != null || hist.writtenEnglishScore != null || hist.oralEnglishScore != null) && (
                                 <div className="text-[10px] p-2.5 mt-1.5 space-y-1.5 text-xs font-semibold">
-                                  <span className="font-black text-slate-400 uppercase tracking-wider text-[8px] block">Bảng điểm đợt thi cũ:</span>
+                                  <span className="font-black text-slate-400 text-[8px] block">Bảng điểm đợt thi cũ:</span>
                                   <div className="grid grid-cols-2 gap-x-2.5 gap-y-1 text-[9px] font-bold text-slate-600">
                                     {hist.psychologyScore != null && <div><span className="text-slate-400 font-normal">Tâm lý:</span> {hist.psychologyScore}đ</div>}
                                     {hist.mathScore != null && <div><span className="text-slate-400 font-normal">Toán:</span> {hist.mathScore}đ</div>}
@@ -12790,7 +12847,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                       {sName}
                                     </span>
                                     {subject.subjectType === "VIET_NAM" && sc.id !== "tong_diem_tieng_anh" && (
-                                      <span className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md border shrink-0 ${isActive ? "bg-white/20 text-white border-white/20" : "bg-[#00A19A]/5 text-[#00A19A] border-[#00A19A]/20"}`}>
+                                      <span className={`text-[8px] font-black px-2 py-0.5 rounded-md border shrink-0 ${isActive ?"bg-white/20 text-white border-white/20":"bg-[#00A19A]/5 text-[#00A19A] border-[#00A19A]/20"}`}>
                                         GV Việt Nam
                                       </span>
                                     )}
@@ -12840,19 +12897,19 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                       <div className="space-y-4">
                                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
                                           <div className="text-center shadow-sm flex flex-col justify-between text-slate-600 text-xs font-semibold">
-                                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 truncate block leading-tight">Tiếng Anh (Vấn đáp)</span>
+                                            <span className="text-[11px] font-black text-slate-400 truncate block leading-tight">Tiếng Anh (Vấn đáp)</span>
                                             <div className="text-xl font-black mt-2 leading-none text-slate-800">
                                               {oralScoreText !== "—" ? `${oralScoreText}/30` : "—/30"}
                                             </div>
                                           </div>
                                           <div className="text-center shadow-sm flex flex-col justify-between text-slate-600 text-xs font-semibold">
-                                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 truncate block leading-tight">Tiếng Anh (Viết)</span>
+                                            <span className="text-[11px] font-black text-slate-400 truncate block leading-tight">Tiếng Anh (Viết)</span>
                                             <div className="text-xl font-black mt-2 leading-none text-slate-800">
                                               {writtenScoreText !== "—" ? `${writtenScoreText}/70` : "—/70"}
                                             </div>
                                           </div>
                                           <div className="text-center shadow-sm flex flex-col justify-between text-teal-800 text-xs font-semibold">
-                                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 truncate block leading-tight">Tổng điểm</span>
+                                            <span className="text-[11px] font-black text-slate-400 truncate block leading-tight">Tổng điểm</span>
                                             <div className="text-xl font-black mt-2 leading-none text-teal-800">
                                               {totalVal !== "—" ? `${totalVal}/100` : "—/100"}
                                             </div>
@@ -12912,7 +12969,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                           <h4 className="font-black text-slate-800 text-lg leading-none">{subject.name}</h4>
                                           {subject.code && <span className="font-mono text-[10px] font-black text-slate-400 select-none text-xs font-semibold">{subject.code}</span>}
                                           {subject.subjectType === "VIET_NAM" && (
-                                            <span className={`text-[9px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full border shadow-sm bg-[#00A19A]/5 text-[#00A19A] border-[#00A19A]/20`}>
+                                            <span className={`text-[9px] font-black px-2.5 py-0.5 rounded-full border shadow-sm bg-[#00A19A]/5 text-[#00A19A] border-[#00A19A]/20`}>
                                               Giáo viên Việt Nam
                                             </span>
                                           )}
@@ -12950,7 +13007,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                               {/* Diagnosis Badge Box */}
                                               <div className="flex items-center justify-between p-4 shadow-inner text-xs font-semibold">
                                                 <div>
-                                                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Tổng điểm đánh giá</span>
+                                                  <span className="text-[10px] font-black text-slate-400">Tổng điểm đánh giá</span>
                                                   <div className="text-2xl font-black text-teal-800 mt-1">{score} Điểm</div>
                                                 </div>
                                                 <div className={`px-4 py-2.5 rounded-2xl border font-black text-xs uppercase tracking-wider shadow-sm flex items-center gap-2 ${activeLvl.bg}`}>
@@ -12962,7 +13019,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                               {/* Interactive Diagnostic Gauge Scale */}
                                               <div className="space-y-2">
                                                 <div className="flex items-center justify-between">
-                                                  <span className="text-[10px] font-black uppercase tracking-widest text-slate-455">Thang đo chẩn đoán lâm sàng</span>
+                                                  <span className="text-[10px] font-black text-slate-455">Thang đo chẩn đoán lâm sàng</span>
                                                   <span className="text-[10px] font-bold text-slate-400">Điểm tối đa: 80</span>
                                                 </div>
                                                 <div className="grid grid-cols-5 gap-1.5">
@@ -12970,7 +13027,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                                     const isActive = activeLvl.name === l.name;
                                                     return (
                                                       <div key={l.name} className="space-y-1">
-                                                        <div className={`h-2.5 rounded-full ${isActive ? l.activeBg : l.scaleBg} transition-all duration-500 ${isActive ? "shadow-md shadow-indigo-100 scale-y-110" : ""}`}></div>
+                                                        <div className={`h-2.5 rounded-full ${isActive ? l.activeBg : l.scaleBg} transition-all duration-500 ${isActive ? "shadow-md shadow-teal-100 scale-y-110" : ""}`}></div>
                                                         <div className="text-center">
                                                           <span className={`text-[8px] leading-tight font-black block truncate ${isActive ? "text-slate-800 font-bold scale-[1.02]" : "text-slate-400"}`}>
                                                             {l.name}
@@ -12989,7 +13046,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                         {/* Comments / Recommendations */}
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-left">
                                           <div className="space-y-1.5 p-4 text-xs font-semibold">
-                                            <span className="text-[10px] font-black uppercase tracking-widest text-slate-455 flex items-center gap-1.5">
+                                            <span className="text-[10px] font-black text-slate-455 flex items-center gap-1.5">
                                               <span className="w-1.5 h-1.5 text-xs font-semibold"></span>
                                               Kết luận sơ bộ từ chuyên viên
                                             </span>
@@ -12999,7 +13056,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                           </div>
                                           
                                           <div className="space-y-1.5 p-4 text-xs font-semibold">
-                                            <span className="text-[10px] font-black uppercase tracking-widest text-amber-600 flex items-center gap-1.5">
+                                            <span className="text-[10px] font-black text-amber-600 flex items-center gap-1.5">
                                               <Info className="w-3.5 h-3.5 text-amber-500" />
                                               Khuyến nghị dành cho phụ huynh
                                             </span>
@@ -13015,15 +13072,15 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                         {/* Segmented Metrics Row */}
                                         <div className="grid grid-cols-3 gap-3 tabular-nums">
                                           <div className="p-3.5 text-center shadow-inner text-xs font-semibold">
-                                            <div className="text-[10px] font-black uppercase tracking-wider text-emerald-600 flex items-center justify-center gap-1"><Check className="w-3.5 h-3.5"/> Đạt</div>
+                                            <div className="text-[11px] font-black text-emerald-600 flex items-center justify-center gap-1"><Check className="w-3.5 h-3.5"/> Đạt</div>
                                             <div className="text-2xl font-black text-emerald-700 mt-1">{(Array.isArray(scoreVals) ? scoreVals : []).filter(v => ["3", "Đạt", "DAT"].includes(String(v ?? "").trim())).length}</div>
                                           </div>
                                           <div className="p-3.5 text-center shadow-inner text-xs font-semibold">
-                                            <div className="text-[10px] font-black uppercase tracking-wider text-rose-600 flex items-center justify-center gap-1"><AlertCircle className="w-3.5 h-3.5"/> Không đạt</div>
+                                            <div className="text-[11px] font-black text-rose-600 flex items-center justify-center gap-1"><AlertCircle className="w-3.5 h-3.5"/> Không đạt</div>
                                             <div className="text-2xl font-black text-rose-700 mt-1">{(Array.isArray(scoreVals) ? scoreVals : []).filter(v => ["2", "Không đạt", "KHONG_DAT"].includes(String(v ?? "").trim())).length}</div>
                                           </div>
                                           <div className="p-3.5 text-center shadow-inner text-xs font-semibold">
-                                            <div className="text-[10px] font-black uppercase tracking-wider text-slate-500 flex items-center justify-center gap-1"><Info className="w-3.5 h-3.5"/> Không làm</div>
+                                            <div className="text-[11px] font-black text-slate-500 flex items-center justify-center gap-1"><Info className="w-3.5 h-3.5"/> Không làm</div>
                                             <div className="text-2xl font-black text-slate-600 mt-1">{(Array.isArray(scoreVals) ? scoreVals : []).filter(v => ["1", "Không làm", "KHONG_LAM"].includes(String(v ?? "").trim())).length}</div>
                                           </div>
                                         </div>
@@ -13032,7 +13089,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-left">
                                           {scoreVals.some(v => ["2", "Không đạt", "KHONG_DAT"].includes(String(v ?? "").trim())) ? (
                                             <div className="p-4 text-xs font-semibold">
-                                              <span className="text-[10px] font-black uppercase tracking-widest text-rose-600 mb-3 block flex items-center gap-1.5"><AlertCircle className="w-4 h-4 text-rose-500"/> Chi tiết tiêu chí Không đạt</span>
+                                              <span className="text-[10px] font-black text-rose-600 mb-3 block flex items-center gap-1.5"><AlertCircle className="w-4 h-4 text-rose-500"/> Chi tiết tiêu chí Không đạt</span>
                                               <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1 scrollbar-thin">
                                                 {scoreVals.map((v, idx) => ["2", "Không đạt", "KHONG_DAT"].includes(String(v ?? "").trim()) ? (
                                                   <div key={idx} className="flex items-start gap-2.5 text-xs font-bold text-rose-800 leading-normal bg-white border border-rose-100/50 p-2.5 rounded-xl shadow-sm">
@@ -13064,14 +13121,14 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                           ) : (
                                             <div className="p-5 text-center flex flex-col justify-center items-center gap-2 text-xs font-semibold">
                                               <CheckCircle2 className="w-8 h-8 text-emerald-500" />
-                                              <p className="text-xs font-black text-emerald-800 uppercase tracking-wider">Hoàn thành tốt!</p>
+                                              <p className="text-xs font-black text-emerald-800">Hoàn thành tốt!</p>
                                               <p className="text-xs text-slate-555 font-semibold">Học sinh hoàn thành xuất sắc, không có tiêu chí nào Không Đạt.</p>
                                             </div>
                                           )}
 
                                           {scoreVals.some(v => ["1", "Không làm", "KHONG_LAM"].includes(String(v ?? "").trim())) && (
                                             <div className="bg-slate-55 border border-slate-200 rounded-2xl p-4">
-                                              <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 mb-3 block flex items-center gap-1.5"><Info className="w-4 h-4 text-slate-400"/> Chi tiết tiêu chí Không làm</span>
+                                              <span className="text-[10px] font-black text-slate-500 mb-3 block flex items-center gap-1.5"><Info className="w-4 h-4 text-slate-400"/> Chi tiết tiêu chí Không làm</span>
                                               <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1 scrollbar-thin">
                                                 {scoreVals.map((v, idx) => ["1", "Không làm", "KHONG_LAM"].includes(String(v ?? "").trim()) ? (
                                                   <div key={idx} className="flex items-start gap-2.5 text-xs font-bold text-slate-750 leading-normal bg-white border border-slate-200/65 p-2.5 rounded-xl shadow-sm">
@@ -13109,7 +13166,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                           );
                                           return cleanText ? (
                                             <div className="p-4 relative text-left text-xs font-semibold">
-                                              <span className="block text-[10px] font-black uppercase tracking-widest text-slate-455 mb-1.5">Nhận xét tổng quan từ giáo viên</span>
+                                              <span className="block text-[10px] font-black text-slate-455 mb-1.5">Nhận xét tổng quan từ giáo viên</span>
                                               <p className="text-sm font-semibold text-slate-700 italic leading-relaxed">"{cleanText}"</p>
                                             </div>
                                           ) : null;
@@ -13141,7 +13198,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                             
                                             return (
                                               <div key={item.label} className={`border rounded-2xl p-3.5 text-center flex flex-col justify-between shadow-sm relative overflow-hidden group ${item.color}`}>
-                                                <span className="text-[10px] font-black uppercase tracking-wider text-slate-555 block leading-tight">{item.label}</span>
+                                                <span className="text-[11px] font-black text-slate-555 block leading-tight">{item.label}</span>
                                                 <div className="text-lg font-black text-slate-800 mt-2 mb-2 leading-none">{item.val || "—"}</div>
                                                 
                                                 {/* Micro Progress Bar */}
@@ -13156,11 +13213,11 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                         {/* Premium overall challenge completion indicator */}
                                         <div className="bg-gradient-to-r from-teal-600 to-emerald-600/50 border border-teal-200 rounded-2xl p-4 flex items-center justify-between shadow-sm text-left">
                                           <div className="flex items-center gap-2">
-                                            <div className="p-2.5 text-white shadow-md shadow-indigo-100 shrink-0 text-xs font-semibold">
+                                            <div className="p-2.5 text-white shadow-md shadow-teal-100 shrink-0 text-xs font-semibold">
                                               <BarChart3 className="w-4 h-4"/>
                                             </div>
                                             <div>
-                                              <span className="text-[10px] font-black uppercase tracking-widest text-teal-700">Tỷ lệ hoàn thành thử thách</span>
+                                              <span className="text-[10px] font-black text-teal-700">Tỷ lệ hoàn thành thử thách</span>
                                               <p className="text-xs text-slate-555 font-bold mt-0.5">Mức độ hoàn thành các nhiệm vụ tư duy</p>
                                             </div>
                                           </div>
@@ -13174,7 +13231,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                                         {commentVals[0] && (
                                           <div className="p-4 relative text-left text-xs font-semibold">
-                                            <span className="block text-[10px] font-black uppercase tracking-widest text-slate-455 mb-1.5">Nhận xét tổng quan</span>
+                                            <span className="block text-[10px] font-black text-slate-455 mb-1.5">Nhận xét tổng quan</span>
                                             <p className="text-sm font-semibold text-slate-700 italic leading-relaxed">"{commentVals[0]}"</p>
                                           </div>
                                         )}
@@ -13206,7 +13263,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                             
                                             return (
                                               <div key={colIdx} className={`border rounded-2xl px-4 py-3 text-center shadow-sm flex flex-col justify-between ${isTotal ? "bg-teal-50/50 border-teal-200 text-teal-800" : "bg-slate-50 border-slate-200/60 text-slate-600"}`}>
-                                                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 truncate block leading-tight">{colName}</span>
+                                                <span className="text-[11px] font-black text-slate-400 truncate block leading-tight">{colName}</span>
                                                 <div className={`text-xl font-black mt-2 leading-none ${isTotal ? "text-teal-800" : "text-slate-800"}`}>
                                                   {displayVal}
                                                 </div>
@@ -13218,7 +13275,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                         {/* Display standard comments comments columns */}
                                         {commentVals.length > 0 && commentVals.some(v => v) && (
                                           <div className="space-y-3 p-5 text-left text-xs font-semibold">
-                                            <span className="block text-[10px] font-black uppercase tracking-widest text-slate-455 mb-2">Ý kiến nhận xét từ Giáo viên bộ môn</span>
+                                            <span className="block text-[10px] font-black text-slate-455 mb-2">Ý kiến nhận xét từ Giáo viên bộ môn</span>
                                             <div className="space-y-3">
                                               {Array.from({length: (subject.commentColumns ?? 1)}).map((_, colIdx) => {
                                                 let colName = "Nhận xét";
@@ -13232,7 +13289,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                                       {colName.charAt(0)}
                                                     </div>
                                                     <div className="flex-1">
-                                                      <span className="text-[9px] font-black uppercase tracking-wider text-teal-800 block mb-0.5">{colName}</span>
+                                                      <span className="text-[11px] font-black text-teal-800 block mb-0.5">{colName}</span>
                                                       <p className="text-sm font-semibold text-slate-700 italic leading-relaxed">"{val}"</p>
                                                     </div>
                                                   </div>
@@ -13268,7 +13325,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
       {/* ============= MODALS ============= */}
 
-      <Modal open={isSubjectOpen} onClose={()=>setIsSubjectOpen(false)} title="Thông tin Môn Khảo sát" footer={<><button onClick={()=>setIsSubjectOpen(false)} className="flex-1 py-3 text-xs font-black uppercase text-slate-400">Hủy</button> <button onClick={handleSubjectSubmit} className="flex-1 text-white text-xs font-black uppercase tracking-widest shadow-lg shadow-indigo-100 text-xs font-semibold">Hoàn tất</button></>}>
+      <Modal open={isSubjectOpen} onClose={()=>setIsSubjectOpen(false)} title="Thông tin Môn Khảo sát"footer={<><button onClick={()=>setIsSubjectOpen(false)} className="flex-1 py-3 text-xs font-black text-slate-400">Hủy</button> <button onClick={handleSubjectSubmit} className="flex-1 text-white text-xs font-black shadow-lg shadow-teal-100 text-xs font-semibold">Hoàn tất</button></>}>
         <div className="space-y-4">
            <Field label="Mã Môn" required><input value={subjectForm.code} onChange={e=>setSubjectForm(f=>({...f,code:e.target.value.toUpperCase()}))} className={inp}/></Field>
            <Field label="Tên Môn" required><input value={subjectForm.name} onChange={e=>setSubjectForm(f=>({...f,name:e.target.value}))} className={inp}/></Field>
@@ -13279,7 +13336,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
              <div className="flex flex-wrap gap-2 p-3 text-xs font-semibold">
                {configs.filter(c => c.categoryType === "DIEN_KS").map(c => (
                  <button type="button" key={c.code} onClick={() => setSubjectForm(f => ({...f, exemptCriteria: f.exemptCriteria.includes(c.name) ? f.exemptCriteria.filter(x => x !== c.name) : [...f.exemptCriteria, c.name]}))}
-                   className={`text-xs px-3 py-1.5 rounded-xl font-bold border transition-all ${subjectForm.exemptCriteria.includes(c.name) ? 'bg-teal-500 text-white border-teal-200 shadow-md shadow-violet-200' : 'bg-white text-slate-600 border-slate-200 hover:border-teal-200'}`}
+                   className={`text-xs px-3 py-1.5 rounded-xl font-bold border transition-all ${subjectForm.exemptCriteria.includes(c.name) ? 'bg-teal-500 text-white border-teal-200 shadow-md shadow-teal-200' : 'bg-white text-slate-600 border-slate-200 hover:border-teal-200'}`}
                  >{subjectForm.exemptCriteria.includes(c.name) && <span className="mr-1">✓</span>}{c.name}</button>
                ))}
                {configs.filter(c => c.categoryType === "DIEN_KS").length === 0 && <span className="text-xs text-slate-400">Chưa có Diện KS nào trong Danh mục</span>}
@@ -13289,14 +13346,14 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
         </div>
       </Modal>
 
-      <Modal open={isColumnConfigOpen} onClose={()=>setIsColumnConfigOpen(false)} title={`Cấu hình cột: ${columnConfigForm.name}`} footer={<><button onClick={()=>setIsColumnConfigOpen(false)} className="flex-1 py-3 text-xs font-black uppercase text-slate-400">Hủy</button> <button onClick={handleColumnConfigSubmit} className="flex-1 text-white text-xs font-black uppercase tracking-widest shadow-lg shadow-indigo-100 text-xs font-semibold">Lưu cấu hình</button></>}>
+      <Modal open={isColumnConfigOpen} onClose={()=>setIsColumnConfigOpen(false)} title={`Cấu hình cột: ${columnConfigForm.name}`} footer={<><button onClick={()=>setIsColumnConfigOpen(false)} className="flex-1 py-3 text-xs font-black text-slate-400">Hủy</button> <button onClick={handleColumnConfigSubmit} className="flex-1 text-white text-xs font-black shadow-lg shadow-teal-100 text-xs font-semibold">Lưu cấu hình</button></>}>
         <div className="space-y-6 max-h-[70vh] overflow-y-auto">
            <div>
               <h4 className="text-sm font-black text-slate-700 mb-3 border-b pb-2">Tên cột Điểm (Tối đa {columnConfigForm.scoreColumns})</h4>
               <div className="space-y-3">
                  {Array.from({length: columnConfigForm.scoreColumns}).map((_, i) => (
                     <div key={i} className="flex items-center gap-3">
-                       <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 w-16">Cột {i+1}</span>
+                       <span className="text-[10px] font-black text-slate-400 w-16">Cột {i+1}</span>
                        <input value={columnConfigForm.scoreNames[i]||""} onChange={e=>{const n=[...columnConfigForm.scoreNames];n[i]=e.target.value;setColumnConfigForm(f=>({...f,scoreNames:n}))}} placeholder="Vd: Điểm viết" className={inp}/>
                        <label className="flex items-center gap-1 text-[10px] font-black text-teal-800 whitespace-nowrap"><input type="checkbox" checked={columnConfigForm.showScoreInReport[i]||false} onChange={e=>{const r=[...columnConfigForm.showScoreInReport];r[i]=e.target.checked;setColumnConfigForm(f=>({...f,showScoreInReport:r}))}} className="rounded text-teal-800"/> Lên Phiếu</label>
                     </div>
@@ -13308,7 +13365,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               <div className="space-y-3">
                  {Array.from({length: columnConfigForm.commentColumns}).map((_, i) => (
                     <div key={i} className="flex items-center gap-3">
-                       <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 w-16">NX {i+1}</span>
+                       <span className="text-[10px] font-black text-slate-400 w-16">NX {i+1}</span>
                        <input value={columnConfigForm.commentNames[i]||""} onChange={e=>{const n=[...columnConfigForm.commentNames];n[i]=e.target.value;setColumnConfigForm(f=>({...f,commentNames:n}))}} placeholder="Vd: Nhận xét chung" className={inp}/>
                        <label className="flex items-center gap-1 text-[10px] font-black text-teal-800 whitespace-nowrap"><input type="checkbox" checked={columnConfigForm.showCommentInReport[i]||false} onChange={e=>{const r=[...columnConfigForm.showCommentInReport];r[i]=e.target.checked;setColumnConfigForm(f=>({...f,showCommentInReport:r}))}} className="rounded text-teal-800"/> Lên Phiếu</label>
                     </div>
@@ -13318,7 +13375,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
         </div>
       </Modal>
 
-      <Modal open={pModal} onClose={()=>setPModal(false)} title="Thông tin Kỳ khảo sát" footer={<><button onClick={()=>setPModal(false)} className="flex-1 py-3 font-black text-xs uppercase tracking-widest text-slate-500 hover:text-slate-700">Hủy</button> <button onClick={savePeriod} className="flex-1 py-4 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-slate-200">Lưu thông tin</button></>}>
+      <Modal open={pModal} onClose={()=>setPModal(false)} title="Thông tin Kỳ khảo sát"footer={<><button onClick={()=>setPModal(false)} className="flex-1 py-3 font-black text-xs text-slate-500 hover:text-slate-700">Hủy</button> <button onClick={savePeriod} className="flex-1 py-4 bg-slate-900 text-white rounded-2xl font-black text-xs shadow-xl shadow-slate-200">Lưu thông tin</button></>}>
         <div className="space-y-4">
            <Field label="Mã định danh" required><input value={pForm.code} onChange={e=>setPForm(f=>({...f,code:e.target.value.toUpperCase()}))} className={inp}/></Field>
            <Field label="Kỳ Khảo sát" required>
@@ -13336,7 +13393,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                ))}
              </select>
            </Field>
-           <div className="grid grid-cols-2 gap-3"><Field label="Ngày bắt đầu"><input type="date" value={pForm.startDate} onChange={e=>setPForm(f=>({...f,startDate:e.target.value}))} className={inp}/></Field><Field label="Ngày kết thúc"><input type="date" value={pForm.endDate} onChange={e=>setPForm(f=>({...f,endDate:e.target.value}))} className={inp}/></Field></div>
+           <div className="grid grid-cols-2 gap-3"><Field label="Ngày bắt đầu"><DateInput value={pForm.startDate} onChange={e=>setPForm(f=>({...f,startDate:e.target.value}))} className={inp}/></Field><Field label="Ngày kết thúc"><DateInput value={pForm.endDate} onChange={e=>setPForm(f=>({...f,endDate:e.target.value}))} className={inp}/></Field></div>
            <Field label="Người phụ trách">
                 <select value={pForm.assignedUserId} onChange={e=>setPForm(f=>({...f,assignedUserId:e.target.value}))} className={inp}>
                    <option value="">-- Chưa gán --</option>
@@ -13429,16 +13486,14 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
           {/* Hàng 3: Thời gian (Từ ngày - Đến ngày) */}
           <div className="grid grid-cols-2 gap-3.5">
             <Field label="Từ ngày" required>
-              <input 
-                type="date" 
+              <DateInput 
                 value={bForm.startDate} 
                 onChange={e => setBForm(f => ({ ...f, startDate: e.target.value }))} 
                 className={inp}
               />
             </Field>
             <Field label="Đến ngày" required>
-              <input 
-                type="date" 
+              <DateInput 
                 value={bForm.endDate} 
                 onChange={e => setBForm(f => ({ ...f, endDate: e.target.value }))} 
                 className={inp}
@@ -13522,7 +13577,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                   type="button" 
                   onClick={saveStudent} 
                   disabled={selectedStudentIds.length === 0 || !targetSystem || isSavingStudent} 
-                  className="flex items-center gap-1.5 px-6 py-2.5 bg-[#003B3A] hover:bg-[#003B3A] text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/25 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  className="flex items-center gap-1.5 px-6 py-2.5 bg-[#003B3A] hover:bg-[#003B3A] text-white rounded-xl text-xs font-bold shadow-md shadow-teal-600/25 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   {isSavingStudent ? (
                     <>
@@ -13600,10 +13655,10 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
         {isChuyenHe && !editS ? (
           <div className="space-y-4 pt-1 text-left animate-in fade-in duration-200">
             {/* Top Banner */}
-            <div className="p-3.5 bg-gradient-to-r from-teal-600 via-indigo-800 to-teal-900 rounded-2xl text-white shadow-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="p-3.5 bg-gradient-to-r from-teal-600 via-teal-800 to-teal-900 rounded-2xl text-white shadow-xs flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-teal-500/30 text-teal-700 border border-teal-400/30 text-[10px] font-black uppercase tracking-wider">
+                  <span className="px-2.5 py-0.5 rounded-full bg-teal-500/30 text-teal-700 border border-teal-400/30 text-[11px] font-black">
                     Chuyển hệ học sinh
                   </span>
                   <span className="text-xs text-teal-700 font-bold">
@@ -13615,7 +13670,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 </p>
               </div>
               <div className="text-right bg-white/10 px-3.5 py-1.5 rounded-xl border border-white/15">
-                <span className="text-[10px] text-teal-700 uppercase font-bold block">Tổng đã chọn</span>
+                <span className="text-[11px] text-teal-700 font-bold block">Tổng đã chọn</span>
                 <span className="text-base font-black text-emerald-300">
                   {selectedStudentIds.length} học sinh
                 </span>
@@ -13903,7 +13958,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                           onClick={() => toggleStudent(s)}
                           className={`flex items-start gap-2.5 p-3 rounded-xl border transition-all cursor-pointer select-none ${
                             isChecked
-                              ? "bg-teal-50/70 border-teal-200 shadow-sm ring-1 ring-indigo-500/20"
+                              ? "bg-teal-50/70 border-teal-200 shadow-sm ring-1 ring-teal-500/20"
                               : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/50"
                           }`}
                         >
@@ -13911,7 +13966,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                             type="checkbox"
                             checked={isChecked}
                             onChange={() => {}} // Handled by container onClick
-                            className="mt-0.5 rounded border-slate-300 text-teal-800 focus:ring-indigo-500 w-4 h-4 cursor-pointer pointer-events-none"
+                            className="mt-0.5 rounded border-slate-300 text-teal-800 focus:ring-teal-500 w-4 h-4 cursor-pointer pointer-events-none"
                           />
 
                           <div className="flex-1 min-w-0 text-left">
@@ -14139,8 +14194,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                       <label className="block text-[11px] font-semibold text-slate-700 mb-1.5">
                         Ngày sinh
                       </label>
-                      <input
-                        type="date"
+                      <DateInput
                         value={sForm.dateOfBirth}
                         onChange={e => setSForm(f => ({ ...f, dateOfBirth: e.target.value }))}
                         className={`${inp} tabular-nums`}
@@ -14588,7 +14642,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
         )}
       </Modal>
 
-      <Modal open={cModal} onClose={()=>setCModal(false)} title="Giá trị Danh mục" size="sm" footer={<><button onClick={()=>setCModal(false)} className="flex-1 text-xs font-black uppercase text-slate-400">Hủy</button> <button onClick={saveConfig} className="flex-1 text-white text-xs font-black uppercase tracking-widest text-xs font-semibold">Lưu</button></>}>
+      <Modal open={cModal} onClose={()=>setCModal(false)} title="Giá trị Danh mục"size="sm"footer={<><button onClick={()=>setCModal(false)} className="flex-1 text-xs font-black text-slate-400">Hủy</button> <button onClick={saveConfig} className="flex-1 text-white text-xs font-black text-xs font-semibold">Lưu</button></>}>
         <div className="space-y-4">
            <Field label="Loại"><input value={cForm.categoryType} disabled className={inp}/></Field>
            <Field label="Mã (Code)"><input value={cForm.code} onChange={e=>setCForm(f=>({...f,code:e.target.value.toUpperCase()}))} className={inp}/></Field>
@@ -15131,7 +15185,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                       <img crossOrigin={(studentCampusConfig?.logo || "/logo.png").startsWith("data:") ? undefined : "anonymous"} src={studentCampusConfig?.logo || "/logo.png"} alt="Logo" className="h-10 object-contain" />
                     </div>
                     <div className="text-left">
-                      <h4 className="font-extrabold text-[10.5pt] uppercase tracking-wide text-slate-900" style={{ fontFamily: '"Open Sans", Arial, sans-serif' }}>{studentSchoolName}</h4>
+                      <h4 className="font-extrabold text-[10.5pt] tracking-wide text-slate-900" style={{ fontFamily: '"Open Sans", Arial, sans-serif' }}>{studentSchoolName}</h4>
                     </div>
                   </div>
 
@@ -15148,7 +15202,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     const hasSub = !isInvitation && !isCommitment && rawLines.length > 0 && /^về\s+kết\s+quả\b/i.test(rawLines[0]);
                     return (
                       <div className="text-center my-2.5">
-                        <h2 className="text-[17pt] font-extrabold tracking-wide text-slate-900 uppercase mb-0.5" style={{ fontFamily: '"Open Sans", Arial, sans-serif' }}>
+                        <h2 className="text-[17pt] font-extrabold tracking-wide text-slate-900 mb-0.5" style={{ fontFamily: '"Open Sans", Arial, sans-serif' }}>
                           {isInvitation ? (studentCampusConfig?.title || "THƯ MỜI") : isCommitment ? (studentCampusConfig?.title || "BẢN CAM KẾT HỌC TẬP") : (studentCampusConfig?.title || "THƯ CHÚC MỪNG")}
                         </h2>
                         {hasSub && (
@@ -15254,7 +15308,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 {isCommitment ? (
                   <div className="grid grid-cols-2 gap-8 mt-2 text-center">
                     <div className="flex flex-col items-center">
-                      <p className="font-bold uppercase text-slate-700 text-xs tracking-wider">ĐẠI DIỆN GIA ĐÌNH</p>
+                      <p className="font-bold text-slate-700 text-xs">ĐẠI DIỆN GIA ĐÌNH</p>
                       <p className="italic text-[10px] text-slate-400 mt-1">(Ký và ghi rõ họ tên)</p>
                       <div className="h-12 flex items-end justify-center">
                         <span className="text-slate-300 italic text-xs">Ký tên</span>
@@ -15263,12 +15317,12 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     
                     <div className="flex flex-col items-center">
                       <p className="italic text-slate-600 mb-0.5 text-xs">{formattedLetterDate}</p>
-                      <p className="font-bold uppercase text-slate-900 text-xs tracking-wide">TM. HỘI ĐỒNG TUYỂN SINH</p>
-                      <p className="font-bold uppercase text-slate-700 text-[10px] tracking-wide mb-2">GIÁM ĐỐC ĐIỀU HÀNH SKY-LINE {campusTitleSuffix}</p>
+                      <p className="font-bold text-slate-900 text-xs tracking-wide">TM. HỘI ĐỒNG TUYỂN SINH</p>
+                      <p className="font-bold text-slate-700 text-[11px] tracking-wide mb-2">GIÁM ĐỐC ĐIỀU HÀNH SKY-LINE {campusTitleSuffix}</p>
                       
                       <div className="h-12 flex items-center justify-center">
                         {studentCampusConfig?.signature ? (
-                          <img crossOrigin={studentCampusConfig.signature?.startsWith("data:") ? undefined : "anonymous"}  src={studentCampusConfig.signature} alt="Signature" className="max-h-full object-contain" />
+                          <img crossOrigin={studentCampusConfig.signature?.startsWith("data:") ? undefined : "anonymous"} src={studentCampusConfig.signature} alt="Signature" className="max-h-full object-contain" />
                         ) : null}
                       </div>
                       
@@ -15281,12 +15335,12 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                   <div className="flex flex-col items-end mt-2 pr-2">
                     <div className="flex flex-col items-center text-center" style={{ minWidth: "240px" }}>
                       <p className="italic text-slate-600 text-[10.5pt] mb-0.5">{formattedLetterDate}</p>
-                      <p className="font-bold uppercase text-slate-900 text-[10.5pt] tracking-wide">TM. HỘI ĐỒNG TUYỂN SINH</p>
-                      <p className="font-bold uppercase text-slate-700 text-[9.5pt] tracking-wide mb-2">GIÁM ĐỐC ĐIỀU HÀNH SKY-LINE {campusTitleSuffix}</p>
+                      <p className="font-bold text-slate-900 text-[10.5pt] tracking-wide">TM. HỘI ĐỒNG TUYỂN SINH</p>
+                      <p className="font-bold text-slate-700 text-[9.5pt] tracking-wide mb-2">GIÁM ĐỐC ĐIỀU HÀNH SKY-LINE {campusTitleSuffix}</p>
                       
                       <div className="h-11 flex items-center justify-center">
                         {studentCampusConfig?.signature ? (
-                          <img crossOrigin="anonymous"  src={studentCampusConfig.signature} alt="Signature" className="max-h-full object-contain" />
+                          <img crossOrigin="anonymous" src={studentCampusConfig.signature} alt="Signature" className="max-h-full object-contain" />
                         ) : null}
                       </div>
                       
@@ -15321,13 +15375,13 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                           <img crossOrigin={(studentCampusConfig?.logo || "/logo.png").startsWith("data:") ? undefined : "anonymous"} src={studentCampusConfig?.logo || "/logo.png"} alt="Logo" className="h-12 object-contain" />
                         </div>
                         <div className="text-left">
-                          <h4 className="font-extrabold text-sm uppercase tracking-wider text-slate-800" style={{ fontFamily: "Arial, sans-serif" }}>{studentSchoolName}</h4>
+                          <h4 className="font-extrabold text-sm text-slate-800" style={{ fontFamily: "Arial, sans-serif" }}>{studentSchoolName}</h4>
                         </div>
                       </div>
 
                       {/* Page Title */}
                       <div className="text-center my-6">
-                        <h2 className="text-xl font-bold tracking-widest text-teal-800 uppercase mb-4" style={{ fontFamily: "'Times New Roman', Times, serif" }}>
+                        <h2 className="text-xl font-bold text-teal-800 mb-4"style={{ fontFamily:"'Times New Roman', Times, serif"}}>
                           DANH MỤC HỒ SƠ NHẬP HỌC
                         </h2>
                       </div>
@@ -15339,7 +15393,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                             <tr className="bg-white border-b border-slate-950">
                               <th className="px-3 py-2.5 font-bold border-r border-slate-950 text-center uppercase text-slate-950 w-16" style={{ borderRightWidth: '1px', borderColor: '#000' }}>STT</th>
                               <th className="px-5 py-2.5 font-bold border-r border-slate-950 text-center uppercase text-slate-950" style={{ borderRightWidth: '1px', borderColor: '#000' }}>Tên hồ sơ</th>
-                              <th className="p-2 p-2 font-bold text-center uppercase text-slate-950 w-32 border border-slate-200">Số lượng</th>
+                              <th className="p-2 p-2 font-bold text-center text-slate-950 w-32 border border-slate-200">Số lượng</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white">
@@ -15436,19 +15490,19 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                             <img crossOrigin={(studentCampusConfig?.logo || "/logo.png").startsWith("data:") ? undefined : "anonymous"} src={studentCampusConfig?.logo || "/logo.png"} alt="Logo" className="h-12 object-contain" />
                           </div>
                           <div className="text-left">
-                            <h4 className="font-extrabold text-sm uppercase tracking-wider text-slate-800" style={{ fontFamily: "Arial, sans-serif" }}>{studentSchoolName}</h4>
+                            <h4 className="font-extrabold text-sm text-slate-800" style={{ fontFamily: "Arial, sans-serif" }}>{studentSchoolName}</h4>
                           </div>
                         </div>
 
                         <div className="text-center my-6">
-                          <h2 className="text-xl font-bold tracking-widest text-teal-800 uppercase mb-2">CHI TIẾT ĐÁNH GIÁ</h2>
-                          <h3 className="text-lg font-bold text-slate-700 uppercase">{subject.name}</h3>
+                          <h2 className="text-xl font-bold text-teal-800 mb-2">CHI TIẾT ĐÁNH GIÁ</h2>
+                          <h3 className="text-lg font-bold text-slate-700">{subject.name}</h3>
                         </div>
 
                         <div className="space-y-8 mt-4">
                           {failedCriteria.length > 0 && (
                             <div className="space-y-3">
-                              <h4 className="text-base font-bold text-rose-700 border-b border-rose-200 pb-1 uppercase tracking-wide">Các tiêu chí chưa đạt</h4>
+                              <h4 className="text-base font-bold text-rose-700 border-b border-rose-200 pb-1 tracking-wide">Các tiêu chí chưa đạt</h4>
                               <ul className="space-y-2 list-none">
                                 {failedCriteria.map((name, i) => (
                                   <li key={i} className="flex items-start gap-3 text-[14px]">
@@ -15462,7 +15516,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                           {skippedCriteria.length > 0 && (
                             <div className="space-y-3">
-                              <h4 className="text-base font-bold text-slate-600 border-b border-slate-200 pb-1 uppercase tracking-wide">Các tiêu chí chưa thực hiện</h4>
+                              <h4 className="text-base font-bold text-slate-600 border-b border-slate-200 pb-1 tracking-wide">Các tiêu chí chưa thực hiện</h4>
                               <ul className="space-y-2 list-none">
                                 {skippedCriteria.map((name, i) => (
                                   <li key={i} className="flex items-start gap-3 text-[14px]">
@@ -15527,7 +15581,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               <div className="bg-white p-6 rounded-3xl border-2 border-rose-100/80 shadow-sm space-y-4">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-100">
                   <div>
-                    <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest block">
+                    <span className="text-[11px] font-black text-slate-400 block">
                       THIẾT LẬP CHECK EMAIL NHẬN
                     </span>
                     <span className="text-[10px] text-slate-400 font-semibold mt-0.5 block">
@@ -15578,7 +15632,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 <div className="divide-y divide-slate-50 text-xs">
                   {/* Row 1: Tư vấn */}
                   <div className="grid grid-cols-1 md:grid-cols-6 items-center gap-2 py-3">
-                    <span className="text-[11px] font-bold text-slate-500 md:col-span-1 tracking-wider uppercase">Tư vấn:</span>
+                    <span className="text-[11px] font-bold text-slate-500 md:col-span-1">Tư vấn:</span>
                     <div className="md:col-span-5 flex flex-wrap gap-x-6 gap-y-3">
                       {['CS1', 'CS2', 'CS3', 'CS4', 'CS5'].map(cs => (
                         <label key={`tuvan-${cs}`} className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-600 hover:text-[#0c363f] transition-colors select-none">
@@ -15596,7 +15650,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                   {/* Row 2: Giáo vụ */}
                   <div className="grid grid-cols-1 md:grid-cols-6 items-center gap-2 py-3">
-                    <span className="text-[11px] font-bold text-slate-500 md:col-span-1 tracking-wider uppercase">Giáo vụ:</span>
+                    <span className="text-[11px] font-bold text-slate-500 md:col-span-1">Giáo vụ:</span>
                     <div className="md:col-span-5 flex flex-wrap gap-x-6 gap-y-3">
                       {['CS1', 'CS2', 'CS3', 'CS4', 'CS5'].map(cs => (
                         <label key={`giaovu-${cs}`} className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-600 hover:text-[#0c363f] transition-colors select-none">
@@ -15614,7 +15668,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                   {/* Row 3: GĐCS */}
                   <div className="grid grid-cols-1 md:grid-cols-6 items-center gap-2 py-3">
-                    <span className="text-[11px] font-bold text-slate-500 md:col-span-1 tracking-wider uppercase">GĐCS:</span>
+                    <span className="text-[11px] font-bold text-slate-500 md:col-span-1">GĐCS:</span>
                     <div className="md:col-span-5 flex flex-wrap gap-x-6 gap-y-3">
                       {['CS1', 'CS2', 'CS3', 'CS4', 'CS5'].map(cs => (
                         <label key={`gdcs-${cs}`} className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-600 hover:text-[#0c363f] transition-colors select-none">
@@ -15632,7 +15686,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                   {/* Row 4: CC */}
                   <div className="grid grid-cols-1 md:grid-cols-6 items-center gap-2 py-3">
-                    <span className="text-[11px] font-bold text-slate-500 md:col-span-1 tracking-wider uppercase">CC:</span>
+                    <span className="text-[11px] font-bold text-slate-500 md:col-span-1">CC:</span>
                     <div className="md:col-span-5">
                       <label className="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-600 hover:text-[#0c363f] transition-colors select-none">
                         <input
@@ -15651,7 +15705,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               {/* Form Config Card */}
               <div className="bg-white p-6 rounded-3xl border-2 border-amber-200/70 shadow-sm grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="flex flex-col gap-2">
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                  <label className="text-[11px] font-black text-slate-400 ml-1">
                     NGƯỜI NHẬN (EMAIL)
                   </label>
                   <input
@@ -15667,7 +15721,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 </div>
                 
                 <div className="flex flex-col gap-2">
-                  <label className="text-[11px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                  <label className="text-[11px] font-black text-slate-400 ml-1">
                     TIÊU ĐỀ THƯ
                   </label>
                   <input
@@ -15682,7 +15736,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               {/* Attach Letters Option Switch */}
               <div className="bg-white p-5 rounded-3xl border-2 border-blue-100/80 shadow-sm flex items-center justify-between transition-all hover:shadow-md">
                 <div className="flex flex-col gap-0.5">
-                  <span className="text-xs font-black text-slate-800 uppercase tracking-widest">Có đính kèm File PDF (Thư chúc mừng & Bản cam kết)</span>
+                  <span className="text-xs font-black text-slate-800">Có đính kèm File PDF (Thư chúc mừng & Bản cam kết)</span>
                   <span className="text-[11px] text-slate-400 font-semibold leading-relaxed">Tự động tạo và đính kèm liên kết tệp PDF Thư chúc mừng / Bản cam kết cho từng học sinh đạt yêu cầu</span>
                 </div>
                 <label className="relative inline-flex items-center cursor-pointer select-none">
@@ -15699,7 +15753,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               {/* Table Card */}
               <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
                 <div className="px-6 py-5 border-b border-slate-100 flex justify-between items-center bg-white">
-                  <span className="text-xs font-black text-slate-800 uppercase tracking-widest">
+                  <span className="text-xs font-black text-slate-800">
                     DANH SÁCH HỌC SINH GỬI ĐI ({emailStudents.length} HỌC SINH)
                   </span>
                   <span className="text-[10px] font-black text-[#14b8a6] bg-[#14b8a6]/10 px-3 py-1 rounded-full">
@@ -15815,7 +15869,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                       {/* Live Iframe Preview if SMTP failed */}
                       {!emailResult.sent && emailResult.html && (
                         <div className="mt-4 space-y-3">
-                          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 bg-white/60 px-2 py-1 rounded border">Xem trước Thư & Sao chép:</span>
+                          <span className="text-[11px] font-black text-slate-400 bg-white/60 px-2 py-1 rounded border">Xem trước Thư & Sao chép:</span>
                           <div className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-inner">
                             <iframe 
                               srcDoc={emailResult.html}
@@ -15982,7 +16036,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
         {discussStudent && (
           <div className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
             {/* Header Thẻ học sinh */}
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50/50 to-teal-50 border border-amber-200/80 flex flex-wrap items-center justify-between gap-3">
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-50 via-amber-50/50 to-teal-50 border border-amber-200/80 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-base font-black text-slate-800">{discussStudent.fullName}</h3>
@@ -16041,7 +16095,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                   value={discussNotes.homeroomTeacherNote || ""}
                   onChange={e => setDiscussNotes(prev => ({ ...prev, homeroomTeacherNote: e.target.value }))}
                   placeholder="Nhận xét của GVCN về năng lực tiếp thu, nề nếp, khả năng thích ứng khi đổi hệ..."
-                  className="w-full text-xs p-3 rounded-xl border border-slate-200 bg-white outline-none focus:border-teal-200 focus:ring-2 focus:ring-indigo-200 leading-relaxed"
+                  className="w-full text-xs p-3 rounded-xl border border-slate-200 bg-white outline-none focus:border-teal-200 focus:ring-2 focus:ring-teal-200 leading-relaxed"
                 />
               </div>
 
@@ -16127,7 +16181,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
           <div className="bg-white border border-slate-200 p-4 sm:p-5 rounded-xl space-y-4 shadow-2xs">
             <div className="flex items-center justify-between pb-2.5 border-b border-slate-100">
               <div className="border-l-3 border-[#00736E] pl-2.5">
-                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                <h4 className="text-xs font-bold text-slate-800">
                   Mục 1. Thông tin Học sinh
                 </h4>
               </div>
@@ -16178,13 +16232,13 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 {/* 1.1 THÔNG TIN ĐỊNH DANH HỌC SINH */}
                 <div className="bg-slate-50/70 border border-slate-200 p-4 rounded-xl space-y-3.5">
                   <div className="border-l-3 border-[#00736E] pl-2.5">
-                    <h5 className="text-[11px] font-bold text-slate-800 uppercase tracking-wider">Thông tin định danh học sinh</h5>
+                    <h5 className="text-[11px] font-bold text-slate-800">Thông tin định danh học sinh</h5>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
                     <div className="sm:col-span-3">
                       <div className="flex items-center justify-between mb-1.5">
-                        <label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Mã HS KS *</label>
+                        <label className="text-[11px] font-bold text-slate-700">Mã HS KS *</label>
                         <button
                           type="button"
                           onClick={async () => {
@@ -16211,7 +16265,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     </div>
 
                     <div className="sm:col-span-4">
-                      <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Họ và Tên *</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Họ và Tên *</label>
                       <input
                         type="text"
                         value={quickNewStudent.fullName}
@@ -16223,9 +16277,8 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     </div>
 
                     <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Ngày sinh</label>
-                      <input
-                        type="date"
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Ngày sinh</label>
+                      <DateInput
                         value={quickNewStudent.dateOfBirth}
                         onChange={e => setQuickNewStudent(f => ({ ...f, dateOfBirth: e.target.value }))}
                         className={inp}
@@ -16233,7 +16286,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     </div>
 
                     <div className="sm:col-span-3">
-                      <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Giới tính</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Giới tính</label>
                       <div className="grid grid-cols-2 gap-1.5 bg-white p-1 rounded-lg border border-slate-200 h-10">
                         <button
                           type="button"
@@ -16265,12 +16318,12 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 {/* 1.2 NGUYỆN VỌNG & ĐĂNG KÝ KHẢO SÁT */}
                 <div className="bg-slate-50/70 border border-slate-200 p-4 rounded-xl space-y-3.5">
                   <div className="border-l-3 border-[#00736E] pl-2.5">
-                    <h5 className="text-[11px] font-bold text-slate-800 uppercase tracking-wider">Nguyện vọng &amp; Đăng ký khảo sát</h5>
+                    <h5 className="text-[11px] font-bold text-slate-800">Nguyện vọng &amp; Đăng ký khảo sát</h5>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Khối đăng ký *</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Khối đăng ký *</label>
                       <select
                         value={quickNewStudent.grade}
                         onChange={e => setQuickNewStudent(f => ({ ...f, grade: e.target.value }))}
@@ -16284,7 +16337,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Hệ Khảo sát</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Hệ Khảo sát</label>
                       <select
                         value={quickNewStudent.surveyFormType}
                         onChange={e => setQuickNewStudent(f => ({ ...f, surveyFormType: e.target.value }))}
@@ -16298,7 +16351,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Diện Khảo sát</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Diện Khảo sát</label>
                       <select
                         value={quickNewStudent.admissionCriteria}
                         onChange={e => setQuickNewStudent(f => ({ ...f, admissionCriteria: e.target.value }))}
@@ -16314,7 +16367,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Hình thức KS</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Hình thức KS</label>
                       <select
                         value={quickNewStudent.surveySystem}
                         onChange={e => setQuickNewStudent(f => ({ ...f, surveySystem: e.target.value }))}
@@ -16328,7 +16381,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Đăng ký Cơ sở</label>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Đăng ký Cơ sở</label>
                       <select
                         value={quickNewStudent.registeredCampus}
                         onChange={e => setQuickNewStudent(f => ({ ...f, registeredCampus: e.target.value }))}
@@ -16344,7 +16397,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                   {/* Đối tượng tuyển sinh - Khử trùng lặp 100% bằng Map */}
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Đối tượng tuyển sinh</label>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Đối tượng tuyển sinh</label>
                     <div className="flex flex-wrap gap-2">
                       {Array.from(new Map(configs.filter(c => c.categoryType === "DOI_TUONG_TS" && !c.name.toLowerCase().includes("home")).map(c => [c.name.trim(), c])).values()).map(c => {
                         const selectedTargets = quickNewStudent.targetType ? quickNewStudent.targetType.split(",").map(t => t.trim()).filter(Boolean) : [];
@@ -16373,11 +16426,11 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                   {/* CONDITIONAL LOCATION INPUTS */}
                   {quickLocationType && (
                     <div className="p-4 bg-white border border-slate-200 rounded-xl space-y-3">
-                      <h5 className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">Thông tin trường học cũ ({quickLocationType})</h5>
+                      <h5 className="text-[11px] font-bold text-slate-700">Thông tin trường học cũ ({quickLocationType})</h5>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {quickLocationType === "Nội tỉnh" && (
                           <div>
-                            <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tỉnh / Thành phố *</label>
+                            <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Tỉnh / Thành phố *</label>
                             <input
                               readOnly
                               type="text"
@@ -16389,7 +16442,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                         {quickLocationType === "Ngoại tỉnh" && (
                           <div>
-                            <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tỉnh / Thành phố *</label>
+                            <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Tỉnh / Thành phố *</label>
                             <select
                               value={quickProvince}
                               onChange={(e) => {
@@ -16408,7 +16461,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                         {quickLocationType === "Nước ngoài" && (
                           <div>
-                            <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Quốc gia *</label>
+                            <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Quốc gia *</label>
                             <select
                               value={quickCountry}
                               onChange={(e) => {
@@ -16426,7 +16479,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                         )}
 
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Loại hình trường *</label>
+                          <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Loại hình trường *</label>
                           <select
                             value={quickNewStudent.oldSchoolType}
                             onChange={(e) => setQuickNewStudent(f => ({ ...f, oldSchoolType: e.target.value }))}
@@ -16442,7 +16495,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                         </div>
 
                         <div className="sm:col-span-2">
-                          <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1.5">Tên trường học cũ *</label>
+                          <label className="block text-[11px] font-bold text-slate-700 mb-1.5">Tên trường học cũ *</label>
                           {(quickLocationType === "Nội tỉnh" || quickLocationType === "Ngoại tỉnh" || quickProvince === "Thành phố Đà Nẵng" || (quickProvince && quickProvince.includes("Đà Nẵng"))) ? (
                             <div className="space-y-2">
                               {(() => {
@@ -16535,15 +16588,14 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
           {/* Section 2: Session Schedule Info */}
           <div className="bg-white border border-slate-200 p-4 sm:p-5 rounded-xl space-y-4 shadow-2xs">
             <div className="border-l-3 border-[#00736E] pl-2.5 pb-2 border-b border-slate-100">
-              <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+              <h4 className="text-xs font-bold text-slate-800">
                 Mục 2. Thời gian, Cơ sở &amp; Đợt Khảo sát lẻ
               </h4>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
               <Field label="Ngày khảo sát" required>
-                <input
-                  type="date"
+                <DateInput
                   value={quickSessionData.sessionDate}
                   onChange={e => setQuickSessionData(prev => ({ ...prev, sessionDate: e.target.value }))}
                   className={inp}
@@ -16630,7 +16682,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               return (
                 <div className="p-3 rounded-lg bg-teal-50/70 border border-teal-200 flex items-center justify-between gap-2 text-xs">
                   <div>
-                    <span className="text-[10px] font-bold text-[#005854] uppercase tracking-wider block">
+                    <span className="text-[11px] font-bold text-[#005854] block">
                       Tên Đợt Khảo sát lẻ sẽ tự động khởi tạo:
                     </span>
                     <span className="font-mono font-bold text-[#003B3A] text-xs">
@@ -16687,7 +16739,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
           <div className="bg-white border border-slate-200/80 p-4 sm:p-5 rounded-2xl space-y-4 shadow-2xs">
             <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
               <span className="w-1.5 h-4 bg-teal-600 inline-block rounded-full"></span>
-              <h4 className="text-xs font-medium text-slate-800 uppercase tracking-wider">
+              <h4 className="text-xs font-medium text-slate-800">
                 Thông tin ca / phiên khảo sát
               </h4>
             </div>
@@ -16756,8 +16808,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               </Field>
 
               <Field label="Ngày khảo sát" required>
-                <input
-                  type="date"
+                <DateInput
                   value={sessionForm.sessionDate}
                   onChange={e => setSessionForm(prev => ({ ...prev, sessionDate: e.target.value }))}
                   className={inp}
@@ -16894,7 +16945,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                       type="button"
                       onClick={handleConfirmAddStudentsToSession}
                       disabled={selectedCandidateIds.length === 0 || isSavingSessionStudents}
-                      className="flex items-center gap-1.5 px-5 py-2 bg-[#003B3A] hover:bg-[#003B3A] text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/25 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex items-center gap-1.5 px-5 py-2 bg-[#003B3A] hover:bg-[#003B3A] text-white rounded-xl text-xs font-bold shadow-md shadow-teal-600/25 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {isSavingSessionStudents ? (
                         <>
@@ -16953,25 +17004,25 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               {/* Session Summary Card */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-white p-3.5 rounded-xl border border-slate-200 text-xs shadow-2xs">
                 <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Ngày:</span>
+                  <span className="text-[11px] text-slate-400 font-bold block">Ngày:</span>
                   <span className="font-black text-slate-700">
                     {selectedSessionForDetail.sessionDate ? new Date(selectedSessionForDetail.sessionDate).toLocaleDateString("vi-VN") : "--"}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Thời gian:</span>
+                  <span className="text-[11px] text-slate-400 font-bold block">Thời gian:</span>
                   <span className="font-black text-slate-700">
                     {selectedSessionForDetail.startTime || "--"} → {selectedSessionForDetail.endTime || "--"}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Phòng:</span>
+                  <span className="text-[11px] text-slate-400 font-bold block">Phòng:</span>
                   <span className="font-black text-teal-800">
                     {selectedSessionForDetail.room || "Chưa xếp"}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Cơ sở:</span>
+                  <span className="text-[11px] text-slate-400 font-bold block">Cơ sở:</span>
                   <span className="font-black text-slate-700">
                     {selectedSessionForDetail.campus?.campusName || "--"}
                   </span>
@@ -16982,10 +17033,10 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               {isAddingStudentsToSession ? (
                 <div className="space-y-3.5 animate-in fade-in duration-150">
                   {/* Banner Header for Candidate Selection */}
-                  <div className="p-3.5 bg-gradient-to-r from-teal-600 via-indigo-800 to-teal-900 rounded-xl text-white shadow-xs flex flex-wrap items-center justify-between gap-3">
+                  <div className="p-3.5 bg-gradient-to-r from-teal-600 via-teal-800 to-teal-900 rounded-xl text-white shadow-xs flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-full bg-teal-500/30 text-teal-700 border border-teal-400/30 text-[10px] font-black uppercase tracking-wider">
+                        <span className="px-2 py-0.5 rounded-full bg-teal-500/30 text-teal-700 border border-teal-400/30 text-[11px] font-black">
                           Bổ sung học sinh vào ca
                         </span>
                         <span className="text-xs text-teal-700 font-bold">
@@ -16999,7 +17050,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                     <div className="flex items-center gap-3">
                       <div className="text-right bg-white/10 px-3 py-1.5 rounded-xl border border-white/15">
-                        <span className="text-[10px] text-teal-700 uppercase font-bold block">Sĩ số ca hiện tại</span>
+                        <span className="text-[11px] text-teal-700 font-bold block">Sĩ số ca hiện tại</span>
                         <span className="text-sm font-black text-emerald-300">
                           {currentStCount} học sinh
                         </span>
@@ -17069,7 +17120,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                             type="checkbox"
                             checked={sessionCandidateUnassignedOnly}
                             onChange={(e) => setSessionCandidateUnassignedOnly(e.target.checked)}
-                            className="w-4 h-4 rounded text-teal-800 focus:ring-indigo-500 cursor-pointer"
+                            className="w-4 h-4 rounded text-teal-800 focus:ring-teal-500 cursor-pointer"
                           />
                           <span className="text-[11px] font-bold text-slate-700">
                             Chỉ hiện HS chưa xếp ca
@@ -17126,7 +17177,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                     setSelectedCandidateIds(selectedCandidateIds.filter(id => !selectableCandidateIds.includes(id)));
                                   }
                                 }}
-                                className="w-4 h-4 rounded text-teal-800 focus:ring-indigo-500 cursor-pointer"
+                                className="w-4 h-4 rounded text-teal-800 focus:ring-teal-500 cursor-pointer"
                               />
                             </th>
                             <th className="p-2.5 text-[10px] font-semibold">Mã HS</th>
@@ -17162,7 +17213,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                         setSelectedCandidateIds(prev => prev.filter(id => id !== st.id));
                                       }
                                     }}
-                                    className="w-4 h-4 rounded text-teal-800 focus:ring-indigo-500 cursor-pointer disabled:cursor-not-allowed"
+                                    className="w-4 h-4 rounded text-teal-800 focus:ring-teal-500 cursor-pointer disabled:cursor-not-allowed"
                                   />
                                 </td>
                                 <td className="p-2.5 font-mono font-bold text-slate-700">{st.studentCode}</td>
@@ -17226,7 +17277,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                   {/* Action toolbar for enrolled students */}
                   <div className="flex flex-wrap items-center justify-between gap-2.5 py-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                      <span className="text-xs font-black text-slate-800">
                         Danh sách Thí sinh trong ca ({currentStCount} học sinh)
                       </span>
                     </div>
@@ -17234,7 +17285,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     <button
                       type="button"
                       onClick={() => handleOpenAddStudentsToSession()}
-                      className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#003B3A] hover:bg-[#003B3A] text-white rounded-xl text-xs font-bold shadow-sm shadow-indigo-600/20 transition-all cursor-pointer"
+                      className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#003B3A] hover:bg-[#003B3A] text-white rounded-xl text-xs font-bold shadow-sm shadow-teal-600/20 transition-all cursor-pointer"
                     >
                       <UserPlus className="w-3.5 h-3.5" />
                       <span>+ Bổ sung học sinh vào ca</span>
@@ -17245,7 +17296,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                     <div className="text-center py-10 bg-white rounded-2xl border-2 border-dashed border-slate-200 space-y-3">
                       <Users className="w-9 h-9 text-slate-300 mx-auto" />
                       <div>
-                        <p className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                        <p className="text-xs font-bold text-slate-600">
                           Chưa có học sinh nào trong phiên khảo sát này
                         </p>
                         <p className="text-[11px] text-slate-400 mt-0.5">
@@ -17256,7 +17307,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                         <button
                           type="button"
                           onClick={() => handleOpenAddStudentsToSession()}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#003B3A] hover:bg-[#003B3A] text-white rounded-xl text-xs font-bold shadow-md shadow-indigo-600/20 transition-all cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#003B3A] hover:bg-[#003B3A] text-white rounded-xl text-xs font-bold shadow-md shadow-teal-600/20 transition-all cursor-pointer"
                         >
                           <UserPlus className="w-4 h-4" />
                           <span>Bổ sung học sinh vào phiên ngay</span>
@@ -17444,7 +17495,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
           >
             <div className="space-y-5">
               {/* TOP HEADER SUMMARY */}
-              <div className="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl p-5 shadow-sm border border-slate-800">
+              <div className="bg-gradient-to-br from-slate-900 via-teal-950 to-slate-900 text-white rounded-2xl p-5 shadow-sm border border-slate-800">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
@@ -17469,7 +17520,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                   </div>
 
                   <div className="text-left sm:text-right text-xs space-y-1 bg-white/5 p-3 rounded-xl border border-white/10 sm:min-w-[200px]">
-                    <div className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">Địa điểm & Ca thi</div>
+                    <div className="text-slate-400 text-[11px] font-bold">Địa điểm & Ca thi</div>
                     <div className="font-semibold text-teal-300">{registeredCampusObj?.campusName || s.registeredCampus || "Chưa xác định cơ sở"}</div>
                     <div className="text-slate-300">{batchObj?.name || periodObj?.name || "Đợt khảo sát"}</div>
                     {sessionInfo && (
@@ -17495,7 +17546,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                   </div>
                   {avgScore !== null && !isNaN(avgScore) && (
                     <div className="text-right">
-                      <div className="text-[10px] text-slate-400 font-bold uppercase">Điểm TB khảo sát</div>
+                      <div className="text-[11px] text-slate-400 font-bold">Điểm TB khảo sát</div>
                       <div className="text-lg font-black text-teal-700">{avgScore.toFixed(2)}</div>
                     </div>
                   )}
@@ -17504,25 +17555,25 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 {/* Score Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                   <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-center">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Toán</span>
+                    <span className="text-[11px] font-bold text-slate-500 block mb-1">Toán</span>
                     <span className="text-xl font-black text-slate-800">
                       {mathScore}
                     </span>
                   </div>
                   <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-center">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Tiếng Việt / Văn</span>
+                    <span className="text-[11px] font-bold text-slate-500 block mb-1">Tiếng Việt / Văn</span>
                     <span className="text-xl font-black text-slate-800">
                       {vietScore}
                     </span>
                   </div>
                   <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-center">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Tiếng Anh</span>
+                    <span className="text-[11px] font-bold text-slate-500 block mb-1">Tiếng Anh</span>
                     <span className="text-xl font-black text-slate-800">
                       {engScore}
                     </span>
                   </div>
                   <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 text-center">
-                    <span className="text-[11px] font-bold text-slate-500 uppercase block mb-1">Tâm lý / Kỹ năng</span>
+                    <span className="text-[11px] font-bold text-slate-500 block mb-1">Tâm lý / Kỹ năng</span>
                     <span className="text-xl font-black text-slate-800">
                       {psyScore}
                     </span>
@@ -17576,14 +17627,14 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs mb-4">
                   <div className="space-y-1.5 bg-slate-50/60 p-3 rounded-xl border border-slate-100">
-                    <div className="text-slate-400 font-semibold text-[10px] uppercase">Đơn vị học tập cũ</div>
+                    <div className="text-slate-400 font-semibold text-[11px]">Đơn vị học tập cũ</div>
                     <div className="font-bold text-slate-800">{s.oldSchoolName || "Chưa cập nhật trường cũ"}</div>
                     <div className="text-slate-500 text-[11px]">
                       {s.targetType || "—"} • {s.cityName || s.provinceName || ""} {s.districtName ? `• ${s.districtName}` : ""}
                     </div>
                   </div>
                   <div className="space-y-1.5 bg-slate-50/60 p-3 rounded-xl border border-slate-100">
-                    <div className="text-slate-400 font-semibold text-[10px] uppercase">Đánh giá chung</div>
+                    <div className="text-slate-400 font-semibold text-[11px]">Đánh giá chung</div>
                     <div className="text-slate-700">
                       Học lực: <strong className="text-slate-900">{details.overallRating || details.hocLuc || "—"}</strong> • Hạnh kiểm: <strong className="text-slate-900">{details.conductRating || details.hanhKiem || "—"}</strong>
                     </div>
@@ -17735,13 +17786,13 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
           {/* Bước 1: Chọn Kỳ khảo sát, Đợt khảo sát, Cơ sở & Giáo vụ phụ trách */}
           <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3.5 shadow-2xs">
-            <div className="text-xs font-black text-[#005854] uppercase tracking-wider flex items-center gap-1.5">
+            <div className="text-xs font-black text-[#005854] flex items-center gap-1.5">
               <Layers className="w-3.5 h-3.5" />
               <span>1. Thông tin Đợt khảo sát &amp; Giáo vụ tiếp nhận</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
               <div className="md:col-span-4">
-                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Kỳ khảo sát *</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Kỳ khảo sát *</label>
                 <select
                   value={handoverPeriodId}
                   onChange={(e) => {
@@ -17764,7 +17815,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               </div>
 
               <div className="md:col-span-4">
-                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Đợt khảo sát bàn giao *</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Đợt khảo sát bàn giao *</label>
                 <select
                   value={handoverBatchId}
                   onChange={(e) => {
@@ -17787,7 +17838,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
               </div>
 
               <div className="md:col-span-4">
-                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Tài khoản Giáo vụ phụ trách</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Tài khoản Giáo vụ phụ trách</label>
                 <select
                   value={handoverAssignedUserId}
                   onChange={(e) => {
@@ -17830,7 +17881,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
           {/* Bước 2: Chọn Email Giáo vụ & Các bộ phận nhận thông tin */}
           <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-black text-[#005854] uppercase tracking-wider flex items-center gap-1.5">
+              <div className="text-xs font-black text-[#005854] flex items-center gap-1.5">
                 <Users className="w-3.5 h-3.5" />
                 <span>2. Chọn Email Giáo vụ &amp; Người nhận thông tin</span>
               </div>
@@ -17865,7 +17916,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {/* Cột Giáo vụ CS */}
               <div className="border border-teal-200 bg-teal-50/40 rounded-xl p-3 space-y-1.5">
-                <div className="text-[11px] font-black text-[#005854] uppercase">Giáo vụ Cơ sở (Nhận chính)</div>
+                <div className="text-[11px] font-black text-[#005854]">Giáo vụ Cơ sở (Nhận chính)</div>
                 {(["CS1", "CS2", "CS3", "CS4", "CS5"] as const).map(cs => {
                   const em = (EMAIL_MAP.giaovu as any)[cs];
                   if (!em) return null;
@@ -17893,7 +17944,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
               {/* Cột GĐCS */}
               <div className="border border-slate-200 bg-slate-50/50 rounded-xl p-3 space-y-1.5">
-                <div className="text-[11px] font-black text-slate-600 uppercase">Ban Giám đốc Cơ sở (CC)</div>
+                <div className="text-[11px] font-black text-slate-600">Ban Giám đốc Cơ sở (CC)</div>
                 {(["CS1", "CS2", "CS3", "CS4", "CS5"] as const).map(cs => {
                   const em = (EMAIL_MAP.gdcs as any)[cs];
                   if (!em) return null;
@@ -17921,7 +17972,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
               {/* Cột Tư vấn & CC */}
               <div className="border border-slate-200 bg-slate-50/50 rounded-xl p-3 space-y-1.5">
-                <div className="text-[11px] font-black text-slate-600 uppercase">Tư vấn Tuyển sinh / CC</div>
+                <div className="text-[11px] font-black text-slate-600">Tư vấn Tuyển sinh / CC</div>
                 {(["CS1", "CS2", "CS3", "CS4", "CS5"] as const).map(cs => {
                   const em = (EMAIL_MAP.tuvan as any)[cs];
                   if (!em) return null;
@@ -17950,7 +18001,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Email người nhận khác (cách nhau dấu phẩy)</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Email người nhận khác (cách nhau dấu phẩy)</label>
                 <input
                   type="text"
                   value={handoverCustomEmail}
@@ -17960,7 +18011,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Tiêu đề Email bàn giao</label>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">Tiêu đề Email bàn giao</label>
                 <input
                   type="text"
                   value={handoverSubject}
@@ -17972,7 +18023,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">Ghi chú bàn giao gửi Giáo vụ (Tùy chọn)</label>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Ghi chú bàn giao gửi Giáo vụ (Tùy chọn)</label>
               <textarea
                 rows={2}
                 value={handoverNote}
@@ -17986,7 +18037,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
           {/* Bước 3: Xem trước Danh sách Học sinh theo Đợt khảo sát sẽ gửi tới Giáo vụ */}
           <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3 shadow-2xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-black text-[#005854] uppercase tracking-wider flex items-center gap-1.5">
+              <div className="text-xs font-black text-[#005854] flex items-center gap-1.5">
                 <ClipboardList className="w-3.5 h-3.5" />
                 <span>3. Danh sách Học sinh bàn giao ({effectiveHandoverStudents.length} học sinh)</span>
               </div>

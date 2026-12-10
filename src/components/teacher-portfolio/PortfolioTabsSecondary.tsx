@@ -18,6 +18,7 @@ import {
 import { formatDecimalVi, formatPercentVi } from "@/lib/department-quality/calculations"
 import { formatNpsSigned } from "@/lib/teacher-portfolio/calculations"
 import type {
+  PortfolioAdvisoryClassRow,
   PortfolioQualityClassSubjectRow,
   TeacherPortfolioTab,
   TeacherPortfolioDetailResponse,
@@ -44,11 +45,27 @@ export function PortfolioTabsSecondary({
   onSummarySaved,
   onOpenProfileEdit,
 }: PortfolioTabsSecondaryProps) {
-  const { profile, assignments, tasks, kpis, competency, quality, nps, achievements, summary, permissions } = data
+  const {
+    profile,
+    assignments,
+    tasks,
+    kpis,
+    competency,
+    quality,
+    advisoryProgress,
+    nps,
+    achievements,
+    summary,
+    permissions,
+  } = data
 
   const [taskGroupFilter, setTaskGroupFilter] = useState("ALL")
   const [expandedObsId, setExpandedObsId] = useState<string | null>(null)
   const [drilldownRow, setDrilldownRow] = useState<PortfolioQualityClassSubjectRow | null>(null)
+  const [advisoryDrilldownRow, setAdvisoryDrilldownRow] = useState<PortfolioAdvisoryClassRow | null>(null)
+  const [advisoryStudentFilter, setAdvisoryStudentFilter] = useState<
+    "ALL" | "CONSULTED" | "PROGRESSED" | "NO_PROGRESS" | "INSUFFICIENT_DATA"
+  >("ALL")
 
   // Summary editor state
   const [strengths, setStrengths] = useState(summary.strengths || "")
@@ -201,6 +218,7 @@ export function PortfolioTabsSecondary({
                   <th className="py-2.5 px-3 text-[11px] font-semibold text-white whitespace-nowrap">Lớp chủ nhiệm</th>
                   <th className="py-2.5 px-3 text-[11px] font-semibold text-teal-100 whitespace-nowrap">Cơ sở & Bậc</th>
                   <th className="py-2.5 px-3 text-[11px] font-semibold text-teal-100 whitespace-nowrap">Vai trò</th>
+                  <th className="py-2.5 px-3 text-[11px] font-semibold text-[#5EEAD4] whitespace-nowrap">Cố vấn học tập</th>
                   <th className="py-2.5 px-3 text-[11px] font-semibold text-teal-100 whitespace-nowrap">Thời gian hiệu lực</th>
                   <th className="py-2.5 px-3 text-[11px] font-semibold text-white whitespace-nowrap text-right">Bản ghi gốc</th>
                 </tr>
@@ -208,7 +226,7 @@ export function PortfolioTabsSecondary({
               <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
                 {assignments.homeroom.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-6 px-3 text-center text-slate-500">
+                    <td colSpan={6} className="py-6 px-3 text-center text-slate-500">
                       Không có phân công chủ nhiệm trong năm học {data.academicYear.name}.
                     </td>
                   </tr>
@@ -218,6 +236,15 @@ export function PortfolioTabsSecondary({
                       <td className="py-2.5 px-3 font-semibold text-slate-900">{hr.className}</td>
                       <td className="py-2.5 px-3 text-slate-700">{hr.campusName} • {hr.level}</td>
                       <td className="py-2.5 px-3 text-[#00736E] font-medium">{hr.roleLabel}</td>
+                      <td className="py-2.5 px-3">
+                        {hr.isAdvisoryAssigned ? (
+                          <span className="inline-flex px-2 py-0.5 rounded-full text-[10.5px] font-semibold bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1]">
+                            Được phân công CVHT
+                          </span>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">Không thuộc diện CVHT</span>
+                        )}
+                      </td>
                       <td className="py-2.5 px-3 text-slate-600">{hr.effectiveFrom} – {hr.effectiveTo}</td>
                       <td className="py-2.5 px-3 text-right">
                         <Link href={hr.sourceRoute} className="inline-flex items-center gap-1 text-[#00736E] font-semibold hover:underline">
@@ -874,6 +901,288 @@ export function PortfolioTabsSecondary({
             </table>
           </div>
         </div>
+
+        {/* GVCN Academic Advisory Progress Section (Only for GVCN assigned CVHT) */}
+        {advisoryProgress?.isAssigned && (
+          <div className="space-y-4 pt-2">
+            {/* Section Masthead + Unified Ledger Strip */}
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#003B3A] p-4 sm:p-5 shadow-xs space-y-4 tabular-nums">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-[#003B3A]">
+                    Cố vấn học tập (GVCN) — Tỷ lệ HS tiến bộ sau khi cố vấn
+                  </h3>
+                  <p className="text-[11.5px] text-slate-500 mt-0.5">
+                    Tổng hợp bằng chứng tiến bộ thực tế từ Mục tiêu SMART, Nhật ký theo dõi và Rubric đánh giá kỳ ({advisoryProgress.appliedTermLabel}).
+                  </p>
+                </div>
+                <Link
+                  href={advisoryProgress.sourceRoute}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F0FDFA] hover:bg-[#003B3A] text-[#00736E] hover:text-white border border-[#CCFBF1] text-xs font-semibold transition-colors"
+                >
+                  <span>Mở Cố vấn học tập</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="p-3.5 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1]">
+                  <div className="text-[11px] font-medium text-[#00736E]">
+                    Tỷ lệ HS tiến bộ sau cố vấn 1:1
+                  </div>
+                  <div className="text-xl font-bold text-[#003B3A] mt-1">
+                    {advisoryProgress.progressRateAfterConsultation !== null
+                      ? formatPercentVi(advisoryProgress.progressRateAfterConsultation)
+                      : "—"}
+                  </div>
+                  <div className="text-[11px] text-[#00736E] mt-0.5">
+                    {advisoryProgress.consultedEvaluatedCount > 0
+                      ? `${advisoryProgress.consultedProgressedCount}/${advisoryProgress.consultedEvaluatedCount} HS đã cố vấn & có ĐG`
+                      : "Chưa có HS đã cố vấn được chốt ĐG"}
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                  <div className="text-[11px] text-slate-500">Học sinh đã cố vấn 1:1</div>
+                  <div className="text-xl font-bold text-[#003B3A] mt-1">
+                    {advisoryProgress.consultedStudentsCount}/{advisoryProgress.totalStudents}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {advisoryProgress.consultedRate !== null ? formatPercentVi(advisoryProgress.consultedRate) : "—"} •{" "}
+                    {advisoryProgress.totalConsultationSessions} phiên 1:1
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                  <div className="text-[11px] text-slate-500">Tiến bộ toàn lớp CVHT (đã ĐG)</div>
+                  <div className="text-xl font-bold text-emerald-700 mt-1">
+                    {advisoryProgress.overallProgressRate !== null
+                      ? formatPercentVi(advisoryProgress.overallProgressRate)
+                      : "—"}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {advisoryProgress.evaluatedCount > 0
+                      ? `${advisoryProgress.progressedCount}/${advisoryProgress.evaluatedCount} HS đã đánh giá`
+                      : "Chưa có phiếu đánh giá tiến bộ"}
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                  <div className="text-[11px] text-slate-500">Thiết lập mục tiêu SMART</div>
+                  <div className="text-xl font-bold text-[#003B3A] mt-1">
+                    {advisoryProgress.withGoalsCount}/{advisoryProgress.totalStudents}
+                  </div>
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {advisoryProgress.withGoalsRate !== null ? formatPercentVi(advisoryProgress.withGoalsRate) : "—"} sĩ số lớp CVHT
+                  </div>
+                </div>
+              </div>
+
+              {advisoryProgress.note && (
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900">
+                  {advisoryProgress.note}
+                </div>
+              )}
+            </div>
+
+            {/* Per-Class Academic Ledger Table */}
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="bg-[#003B3A] border-b border-[#003B3A]">
+                      <th className="py-3 px-3 text-[11px] font-semibold text-white whitespace-nowrap">Lớp chủ nhiệm (CVHT)</th>
+                      <th className="py-3 px-3 text-[11px] font-semibold text-teal-100 whitespace-nowrap text-right">Sĩ số</th>
+                      <th className="py-3 px-3 text-[11px] font-semibold text-teal-100 whitespace-nowrap text-right">Có mục tiêu SMART</th>
+                      <th className="py-3 px-3 text-[11px] font-semibold text-teal-100 whitespace-nowrap text-right">Đã cố vấn 1:1 (Phiên)</th>
+                      <th className="py-3 px-3 text-[11px] font-semibold text-[#5EEAD4] whitespace-nowrap text-right">Tỷ lệ tiến bộ sau cố vấn</th>
+                      <th className="py-3 px-3 text-[11px] font-semibold text-teal-100 whitespace-nowrap text-right">Đạt / Tiến bộ / Chưa TB / Chưa ĐG</th>
+                      <th className="py-3 px-3 text-[11px] font-semibold text-teal-100 whitespace-nowrap text-right">Tiến bộ toàn lớp ĐG</th>
+                      <th className="py-3 px-3 text-[11px] font-semibold text-white whitespace-nowrap text-right">Chi tiết HS</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
+                    {advisoryProgress.rows.map((row) => (
+                      <tr key={row.classId} className="hover:bg-[#F8FAFC] align-middle">
+                        <td className="py-3 px-3">
+                          <div className="font-semibold text-slate-900">{row.className}</div>
+                          <div className="text-[11px] text-slate-500">
+                            {row.campusCode || row.campusName} • {row.level || `Khối ${row.grade}`}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-right font-medium text-slate-800">{row.totalStudents}</td>
+                        <td className="py-3 px-3 text-right text-slate-700">
+                          {row.withGoalsCount}/{row.totalStudents}{" "}
+                          <span className="text-[11px] text-slate-500">
+                            ({row.withGoalsRate !== null ? formatPercentVi(row.withGoalsRate) : "—"})
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-right text-slate-800 font-medium">
+                          {row.consultedStudentsCount}/{row.totalStudents}{" "}
+                          <span className="text-[11px] text-slate-500">({row.totalConsultationSessions} phiên)</span>
+                        </td>
+                        <td className="py-3 px-3 text-right font-bold text-emerald-700">
+                          {row.progressDisplayAfterConsultation}
+                        </td>
+                        <td className="py-3 px-3 text-right text-slate-600">
+                          <span className="text-emerald-700 font-semibold">{row.consultedAchievedCount}</span> /{" "}
+                          <span className="text-[#00736E] font-semibold">{row.consultedMakingProgressCount}</span> /{" "}
+                          <span className="text-rose-600 font-semibold">{row.consultedNoProgressCount}</span> /{" "}
+                          <span className="text-amber-700">{row.consultedInsufficientDataCount}</span>
+                        </td>
+                        <td className="py-3 px-3 text-right font-semibold text-slate-800">
+                          {row.overallProgressDisplay}
+                        </td>
+                        <td className="py-3 px-3 text-right">
+                          {advisoryProgress.canViewStudentDetails ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAdvisoryStudentFilter("ALL")
+                                setAdvisoryDrilldownRow(row)
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1] hover:bg-[#003B3A] hover:text-white text-[11px] font-semibold transition-colors"
+                            >
+                              <Users className="w-3 h-3" />
+                              <span>Xem HS</span>
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-slate-400">Hạn chế quyền</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Advisory Student Drilldown Modal */}
+        {advisoryDrilldownRow && (() => {
+          const filteredStudents = advisoryDrilldownRow.students.filter((st) => {
+            if (advisoryStudentFilter === "CONSULTED") return st.isConsulted
+            if (advisoryStudentFilter === "PROGRESSED") {
+              return st.progressOutcome === "ACHIEVED" || st.progressOutcome === "MAKING_PROGRESS"
+            }
+            if (advisoryStudentFilter === "NO_PROGRESS") return st.progressOutcome === "NO_PROGRESS"
+            if (advisoryStudentFilter === "INSUFFICIENT_DATA") {
+              return st.progressOutcome === "INSUFFICIENT_DATA"
+            }
+            return true
+          })
+
+          return (
+            <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xl max-w-4xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+                <div className="px-5 py-3.5 bg-[#003B3A] text-white flex items-center justify-between gap-3">
+                  <div>
+                    <h4 className="font-bold text-sm">
+                      Theo dõi tiến bộ sau cố vấn — Lớp {advisoryDrilldownRow.className}
+                    </h4>
+                    <p className="text-[11px] text-teal-100 mt-0.5 tabular-nums">
+                      Tiến bộ sau cố vấn 1:1: {advisoryDrilldownRow.progressDisplayAfterConsultation} • Đã cố vấn:{" "}
+                      {advisoryDrilldownRow.consultedStudentsCount}/{advisoryDrilldownRow.totalStudents} HS (
+                      {advisoryDrilldownRow.totalConsultationSessions} phiên)
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAdvisoryDrilldownRow(null)}
+                    className="p-1.5 rounded-lg hover:bg-white/10"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Filter pills */}
+                <div className="px-4 py-2.5 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap items-center gap-1.5 tabular-nums">
+                  {[
+                    { id: "ALL" as const, label: `Tất cả (${advisoryDrilldownRow.students.length})` },
+                    { id: "CONSULTED" as const, label: `Đã cố vấn 1:1 (${advisoryDrilldownRow.consultedStudentsCount})` },
+                    { id: "PROGRESSED" as const, label: `Đạt / Tiến bộ (${advisoryDrilldownRow.progressedCount})` },
+                    { id: "NO_PROGRESS" as const, label: `Chưa tiến bộ (${advisoryDrilldownRow.noProgressCount})` },
+                    { id: "INSUFFICIENT_DATA" as const, label: `Chưa đánh giá (${advisoryDrilldownRow.insufficientDataCount})` },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setAdvisoryStudentFilter(f.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                        advisoryStudentFilter === f.id
+                          ? "bg-[#003B3A] text-white"
+                          : "bg-white text-slate-600 border border-[#E2E8F0] hover:text-[#003B3A]"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="overflow-y-auto p-4">
+                  <table className="w-full border-collapse text-left text-xs tabular-nums">
+                    <thead>
+                      <tr className="border-b border-[#E2E8F0] text-slate-600">
+                        <th className="py-2 px-2 font-semibold">Mã HS</th>
+                        <th className="py-2 px-2 font-semibold">Họ và tên</th>
+                        <th className="py-2 px-2 font-semibold text-right">Mục tiêu</th>
+                        <th className="py-2 px-2 font-semibold text-right">Phiên 1:1 (Gần nhất)</th>
+                        <th className="py-2 px-2 font-semibold">Minh chứng đánh giá</th>
+                        <th className="py-2 px-2 font-semibold text-right">Kết quả tiến bộ</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#F1F5F9]">
+                      {filteredStudents.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="py-8 text-center text-slate-500">
+                            Không có học sinh nào khớp bộ lọc đang chọn.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredStudents.map((st) => (
+                          <tr key={st.studentId} className="hover:bg-[#F8FAFC]">
+                            <td className="py-2 px-2 text-slate-500">{st.studentCode}</td>
+                            <td className="py-2 px-2 font-medium text-slate-900">{st.studentName}</td>
+                            <td className="py-2 px-2 text-right text-slate-700">
+                              {st.hasGoals ? `${st.goalCount} MT` : "Chưa có"}
+                            </td>
+                            <td className="py-2 px-2 text-right">
+                              {st.isConsulted ? (
+                                <span className="font-semibold text-[#00736E]">
+                                  {st.consultationCount} phiên
+                                  {st.latestConsultationDateVi ? ` (${st.latestConsultationDateVi})` : ""}
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">Chưa 1:1</span>
+                              )}
+                            </td>
+                            <td className="py-2 px-2 text-slate-600">{st.evidenceSummary}</td>
+                            <td className="py-2 px-2 text-right">
+                              <span
+                                className={`inline-flex px-2 py-0.5 rounded-full text-[10.5px] font-semibold ${
+                                  st.progressOutcome === "ACHIEVED"
+                                    ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                    : st.progressOutcome === "MAKING_PROGRESS"
+                                      ? "bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1]"
+                                      : st.progressOutcome === "NO_PROGRESS"
+                                        ? "bg-rose-50 text-rose-700 border border-rose-200"
+                                        : "bg-slate-100 text-slate-600"
+                                }`}
+                              >
+                                {st.progressOutcomeLabel}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )
+        })()}
 
         {/* Student Drilldown Modal */}
         {drilldownRow && (

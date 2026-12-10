@@ -14,10 +14,12 @@ import {
   CheckCircle2,
   Clock,
   Calendar,
+  BarChart3,
 } from "lucide-react"
 import { getAchievementRequestStatsAction } from "@/app/admin/ktdbcl/results/actions"
 
 export type ExamTabId =
+  | "dashboard"
   | "categories"
   | "rounds"
   | "achievements"
@@ -135,6 +137,13 @@ export function ExamTabs({
     alwaysShowBadge?: boolean
     otherYearsBadge?: number
   }[] = [
+    {
+      id: "dashboard",
+      label: "Dashboard kỳ thi",
+      href: "/admin/ktdbcl/dashboard",
+      icon: BarChart3,
+      isActive: activeTab === "dashboard",
+    },
     {
       id: "categories",
       label: "Danh mục",

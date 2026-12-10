@@ -30,6 +30,7 @@ import {
 } from "lucide-react"
 import { ALL_API_PERMISSIONS, ApiPermission } from "@/types/api-integration"
 import { ApiGuideModal } from "./ApiGuideModal"
+import { DateInput } from "@/components/ui/date-input"
 
 interface ApiKeyItem {
   id: string
@@ -1406,8 +1407,7 @@ export default function ApiIntegrationsPage() {
                 </div>
                 <div>
                   <label className="block font-medium text-slate-700 mb-1">Ngày hết hạn ứng dụng (Để trống nếu vô thời hạn)</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={formData.expiresAt}
                     onChange={(e) => setFormData({ ...formData, expiresAt: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded focus:border-[#00A19A]"

@@ -68,7 +68,7 @@ export default async function AdminSurveysPage() {
           <div className="bg-white px-4 py-2.5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4">
             <CalendarDays className="w-5 h-5 text-[#00A19A]" />
             <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none mb-1">Năm học</p>
+              <p className="text-[10px] font-black text-slate-400 leading-none mb-1">Năm học</p>
               <p className="text-sm font-black text-slate-800">{activeYear}</p>
             </div>
           </div>

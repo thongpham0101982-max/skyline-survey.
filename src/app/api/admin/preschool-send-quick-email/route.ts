@@ -9,6 +9,7 @@ import {
   extractCommittedSubjectsFromStudent,
   formatShortDate,
 } from "@/lib/quick-report-email";
+import { resolvePublicEmailBaseUrl } from "@/lib/preschool-approval-service";
 
 export async function POST(req: Request) {
   const session = await auth();
@@ -20,13 +21,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Missing required parameters" }, { status: 400 });
     }
 
-    const originUrl = String(
+    const originUrl = resolvePublicEmailBaseUrl(
       baseUrl ||
       process.env.NEXTAUTH_URL ||
       process.env.NEXT_PUBLIC_APP_URL ||
       req.headers.get("origin") ||
       "https://ssm.skylineschool.edu.vn"
-    ).replace(/\/+$/, "");
+    );
 
     const uniqueStudentPeriodNames = Array.from(
       new Set(students.map((s: any) => s?.period?.name || s?.periodName || "").filter(Boolean))

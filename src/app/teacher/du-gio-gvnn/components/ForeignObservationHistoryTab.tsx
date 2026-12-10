@@ -87,7 +87,7 @@ const OVERALL_RATING_STYLES: Record<string, { label: string; icon: string; badge
   "Strong Practice": {
     label: "Strong Practice (Thực hành xuất sắc)",
     icon: "🌟",
-    badgeClass: "bg-teal-50 text-teal-800 border-teal-400 ring-1 ring-purple-400/30",
+    badgeClass: "bg-teal-50 text-teal-800 border-teal-400 ring-1 ring-teal-400/30",
     bgSoft: "bg-teal-50"
   },
   "Effective": {
@@ -361,7 +361,7 @@ export function ForeignObservationHistoryTab({
             <button
               type="button"
               onClick={onOpenWalkthroughForm}
-              className="px-4 py-2.5 rounded-xl bg-[#003B3A] hover:bg-[#003B3A] text-white font-black text-xs flex items-center gap-2 shadow-md shadow-indigo-700/20 transition-all cursor-pointer hover:scale-105 active:scale-95"
+              className="px-4 py-2.5 rounded-xl bg-[#003B3A] hover:bg-[#003B3A] text-white font-black text-xs flex items-center gap-2 shadow-md shadow-teal-700/20 transition-all cursor-pointer hover:scale-105 active:scale-95"
             >
               <Sparkles className="w-4 h-4" />
               <span>{t.newObservationBtn}</span>
@@ -466,7 +466,7 @@ export function ForeignObservationHistoryTab({
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder={t.searchPlaceholder}
-              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 hover:bg-slate-100/80 focus:bg-white rounded-xl border border-slate-200 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500 transition"
+              className="w-full pl-10 pr-4 py-2.5 bg-slate-50 hover:bg-slate-100/80 focus:bg-white rounded-xl border border-slate-200 text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-teal-500 transition"
             />
             {searchQuery && (
               <button
@@ -613,7 +613,7 @@ export function ForeignObservationHistoryTab({
             <button
               type="button"
               onClick={onOpenWalkthroughForm}
-              className="mt-2 px-4 py-2 rounded-xl bg-[#003B3A] text-white font-bold text-xs shadow-md shadow-indigo-600/30 hover:bg-[#003B3A] transition cursor-pointer"
+              className="mt-2 px-4 py-2 rounded-xl bg-[#003B3A] text-white font-bold text-xs shadow-md shadow-teal-600/30 hover:bg-[#003B3A] transition cursor-pointer"
             >
               {t.newObservationBtn}
             </button>
@@ -884,13 +884,13 @@ function WalkthroughDetailModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-200">
       <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden my-auto">
         {/* Modal Header */}
-        <div className="p-5 sm:p-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex items-center justify-between gap-4 border-b border-white/10 shrink-0">
+        <div className="p-5 sm:p-6 bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#00736E] text-white flex items-center justify-between gap-4 border-b border-white/10 shrink-0">
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-0.5 rounded-full bg-teal-500/30 text-teal-700 border border-teal-400/40 text-[10px] font-black uppercase tracking-wider">
+              <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-teal-100 border border-white/20 text-xs font-medium">
                 SY2026-2027 • Official Walkthrough
               </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-white text-[10px] font-bold">
+              <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-white text-xs font-medium">
                 {campusDisplay}
               </span>
             </div>

@@ -12,7 +12,7 @@ export default async function KetQuaKhaoSatPage(props: {
 }) {
   const resolvedParams = props.searchParams ? await props.searchParams : {};
   const initialTab =
-    resolvedParams?.tab === "preschool"
+    resolvedParams?.tab === "preschool" || resolvedParams?.tab === "mam-non"
       ? "preschool"
       : resolvedParams?.tab === "transfer"
       ? "transfer"

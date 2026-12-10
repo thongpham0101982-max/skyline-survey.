@@ -17,6 +17,8 @@ export async function GET(req: Request) {
   try {
     const session = await auth()
     if (!session) return jsonResponse({ error: "Chưa đăng nhập" }, 401)
+    const role = String((session.user as any)?.role || "").toUpperCase().trim()
+    if (["PARENT", "STUDENT"].includes(role)) return jsonResponse({ error: "Không có quyền truy cập" }, 403)
 
     const { searchParams } = new URL(req.url)
     const gradeGroup = searchParams.get("gradeGroup")
@@ -52,6 +54,8 @@ export async function POST(req: Request) {
   try {
     const session = await auth()
     if (!session) return jsonResponse({ error: "Chưa đăng nhập" }, 401)
+    const role = String((session.user as any)?.role || "").toUpperCase().trim()
+    if (["PARENT", "STUDENT"].includes(role)) return jsonResponse({ error: "Không có quyền truy cập" }, 403)
 
     const body = await req.json()
     if (body.items && Array.isArray(body.items)) {
@@ -103,6 +107,8 @@ export async function PUT(req: Request) {
   try {
     const session = await auth()
     if (!session) return jsonResponse({ error: "Chưa đăng nhập" }, 401)
+    const role = String((session.user as any)?.role || "").toUpperCase().trim()
+    if (["PARENT", "STUDENT"].includes(role)) return jsonResponse({ error: "Không có quyền truy cập" }, 403)
 
     const body = await req.json()
     const { id, gradeGroup, category, goalText, actionPreset, sortOrder, status } = body
@@ -133,6 +139,8 @@ export async function DELETE(req: Request) {
   try {
     const session = await auth()
     if (!session) return jsonResponse({ error: "Chưa đăng nhập" }, 401)
+    const role = String((session.user as any)?.role || "").toUpperCase().trim()
+    if (["PARENT", "STUDENT"].includes(role)) return jsonResponse({ error: "Không có quyền truy cập" }, 403)
 
     const { searchParams } = new URL(req.url)
     const id = searchParams.get("id")

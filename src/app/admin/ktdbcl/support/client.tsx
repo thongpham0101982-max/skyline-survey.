@@ -12,6 +12,7 @@ import { OverviewDashboard } from "./overview"
 import { exportTrackingBookExcel } from "@/lib/support/exportTrackingBookExcel"
 import { TeacherProgressPdfModal } from "./TeacherProgressPdfModal"
 import { SchoolCampusArtwork } from "@/components/UserWelcomeCard"
+import { DateInput } from "@/components/ui/date-input"
 
 interface Props {
   academicYears: any[]
@@ -165,15 +166,7 @@ export function SupportClient({
   const [duyetTargetId, setDuyetTargetId] = useState("")
   const [duyetOutcome, setDuyetOutcome] = useState("Hoàn thành bồi dưỡng")
 
-  // Load configuration & targets on selectYearId change
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const storedYear = localStorage.getItem("academicYearId")
-      if (storedYear && academicYears.some(y => y.id === storedYear)) {
-        setSelectedYearId(storedYear)
-      }
-    }
-  }, [academicYears])
+  // Blank-First: không tự động nạp academicYearId từ localStorage khi mới mở trang
 
   const safeFetchJson = async (url: string) => {
     try {
@@ -1796,6 +1789,7 @@ export function SupportClient({
                   }}
                   className="rounded-lg bg-slate-50 border border-slate-200 py-0.5 px-2 focus:outline-none focus:ring-2 focus:ring-teal-500 text-xs font-extrabold text-[#003B3A]"
                 >
+                  <option value="">-- Chọn năm học --</option>
                   {academicYears.map((year) => (
                     <option key={year.id} value={year.id}>
                       {year.name}
@@ -1896,7 +1890,7 @@ export function SupportClient({
       {activeTab === "commitments" && (
         <div className="space-y-6">
           {/* Header & Overview Stats */}
-          <div className="bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-transparent border border-amber-200/50 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 shadow-[0_2px_8px_rgba(0,0,0,0.01)]">
+          <div className="bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-200/50 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 shadow-[0_2px_8px_rgba(0,0,0,0.01)]">
             <div className="space-y-1">
               <h2 className="text-base font-black text-slate-800 flex items-center gap-2">
                 <UserCheck className="h-5 w-5 text-amber-500" />
@@ -1958,7 +1952,7 @@ export function SupportClient({
                   }}
                   className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
                     isActive
-                      ? "bg-[#003B3A] text-white shadow-sm ring-2 ring-indigo-300"
+                      ? "bg-[#003B3A] text-white shadow-sm ring-2 ring-teal-300"
                       : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
                   }`}
                 >
@@ -1981,7 +1975,7 @@ export function SupportClient({
                 placeholder="Tìm kiếm theo mã học sinh hoặc họ tên..."
                 value={commitmentSearch}
                 onChange={(e) => setCommitmentSearch(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition-all"
+                className="w-full pl-10 pr-4 py-2 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white transition-all"
               />
             </div>
 
@@ -2043,7 +2037,7 @@ export function SupportClient({
                                     prev.includes(sub) ? prev.filter(s => s !== sub) : [...prev, sub]
                                   )
                                 }}
-                                className="rounded text-teal-800 focus:ring-indigo-500 h-3.5 w-3.5"
+                                className="rounded text-teal-800 focus:ring-teal-500 h-3.5 w-3.5"
                               />
                               <span>{sub}</span>
                             </div>
@@ -2064,7 +2058,7 @@ export function SupportClient({
                 <select
                   value={commitmentLevelFilter}
                   onChange={(e) => setCommitmentLevelFilter(e.target.value)}
-                  className="rounded-lg border-slate-200 border py-1.5 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs font-semibold text-slate-700 bg-slate-50/50"
+                  className="rounded-lg border-slate-200 border py-1.5 px-3 focus:outline-none focus:ring-2 focus:ring-teal-500 text-xs font-semibold text-slate-700 bg-slate-50/50"
                 >
                   <option value="ALL">Tất cả Bậc học ({flattenedCommitments.length})</option>
                   {uniqueCommitmentLevels.map(lvl => (
@@ -2129,7 +2123,7 @@ export function SupportClient({
                                     prev.includes(g) ? prev.filter(item => item !== g) : [...prev, g]
                                   )
                                 }}
-                                className="rounded text-teal-800 focus:ring-indigo-500 h-3.5 w-3.5"
+                                className="rounded text-teal-800 focus:ring-teal-500 h-3.5 w-3.5"
                               />
                               <span>{g}</span>
                             </div>
@@ -2150,7 +2144,7 @@ export function SupportClient({
                 <select
                   value={commitmentCampusFilter}
                   onChange={(e) => setCommitmentCampusFilter(e.target.value)}
-                  className="rounded-lg border-slate-200 border py-1.5 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs font-semibold text-slate-700 bg-slate-50/50"
+                  className="rounded-lg border-slate-200 border py-1.5 px-3 focus:outline-none focus:ring-2 focus:ring-teal-500 text-xs font-semibold text-slate-700 bg-slate-50/50"
                 >
                   <option value="ALL">Tất cả Cơ sở</option>
                   {campuses.map(c => (
@@ -2165,7 +2159,7 @@ export function SupportClient({
                 <select
                   value={commitmentStatusFilter}
                   onChange={(e) => setCommitmentStatusFilter(e.target.value)}
-                  className="rounded-lg border-slate-200 border py-1.5 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs font-semibold text-slate-700 bg-slate-50/50"
+                  className="rounded-lg border-slate-200 border py-1.5 px-3 focus:outline-none focus:ring-2 focus:ring-teal-500 text-xs font-semibold text-slate-700 bg-slate-50/50"
                 >
                   <option value="ALL">Tất cả tình trạng</option>
                   <option value="PROPOSED">Đã đề xuất</option>
@@ -2472,7 +2466,7 @@ export function SupportClient({
                 }
                 value={targetSearch}
                 onChange={e => setTargetSearch(e.target.value)}
-                className="pl-9 pr-4 py-2 w-full rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50/50"
+                className="pl-9 pr-4 py-2 w-full rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50/50"
               />
             </div>
             
@@ -3526,8 +3520,7 @@ export function SupportClient({
 
               <div className="space-y-1">
                 <label className="text-sm font-semibold text-slate-700">Ngày bắt đầu bồi dưỡng:</label>
-                <input
-                  type="date"
+                <DateInput
                   value={newTargetStartDate}
                   onChange={e => setNewTargetStartDate(e.target.value)}
                   className="w-full rounded-lg border-slate-300 border py-2 px-3 text-sm focus:outline-none"
@@ -3594,7 +3587,7 @@ export function SupportClient({
                             if (e.target.checked) setSelectedDuyetIds([...selectedDuyetIds, t.id])
                             else setSelectedDuyetIds(selectedDuyetIds.filter(id => id !== t.id))
                           }}
-                          className="mt-1 w-4 h-4 text-teal-800 rounded border-slate-300 focus:ring-indigo-500"
+                          className="mt-1 w-4 h-4 text-teal-800 rounded border-slate-300 focus:ring-teal-500"
                         />
                         <div className="flex-1">
                           <div className="font-bold text-sm text-slate-800">{t.student?.studentName} <span className="text-slate-500 font-normal">({t.student?.studentCode})</span></div>
@@ -3656,7 +3649,7 @@ export function SupportClient({
                 <select
                   value={assignTargetId}
                   onChange={e => setAssignTargetId(e.target.value)}
-                  className="w-full rounded-lg border-slate-300 border py-2.5 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm bg-slate-50"
+                  className="w-full rounded-lg border-slate-300 border py-2.5 px-3 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm bg-slate-50"
                 >
                   <option value="">-- Chọn đối tượng hỗ trợ --</option>
                   {targets
@@ -3674,7 +3667,7 @@ export function SupportClient({
                 <select
                   value={assignTeacherId}
                   onChange={e => setAssignTeacherId(e.target.value)}
-                  className="w-full rounded-lg border-slate-300 border py-2.5 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+                  className="w-full rounded-lg border-slate-300 border py-2.5 px-3 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm"
                 >
                   <option value="">-- Chọn giáo viên --</option>
                   {teachers.map((t: any) => (
@@ -3690,7 +3683,7 @@ export function SupportClient({
                   value={assignNotes}
                   onChange={e => setAssignNotes(e.target.value)}
                   placeholder="Nhập ghi chú, nhiệm vụ cụ thể cho giáo viên..."
-                  className="w-full rounded-lg border-slate-300 border py-2.5 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm min-h-[80px]"
+                  className="w-full rounded-lg border-slate-300 border py-2.5 px-3 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm min-h-[80px]"
                 />
               </div>
             </div>
@@ -4449,14 +4442,18 @@ export function SupportClient({
         onClose={() => setIsPdfModalOpen(false)}
         targets={targets.filter((t: any) => {
           if (pdfSupportType === "PSYCHOLOGICAL") {
-            return t.supportType === "PSYCHOLOGICAL" || t.sourceType === "TAM_LY"
+            return (
+              t.supportType === "PSYCHOLOGICAL" ||
+              t.supportType === "CAREER_INTENSIVE" ||
+              t.sourceType === "TAM_LY"
+            )
           }
-          return t.supportType === "ACADEMIC" || t.sourceType !== "TAM_LY"
+          return t.supportType === "ACADEMIC" || (t.supportType !== "PSYCHOLOGICAL" && t.supportType !== "CAREER_INTENSIVE" && t.sourceType !== "TAM_LY")
         })}
         teacherStats={[]}
         campuses={campuses}
         selectedTeacherId={pdfTeacherId}
-        selectedCampusId={selectedCampusId || "ALL"}
+        selectedCampusId="ALL"
         academicYearName={academicYears.find(y => y.id === selectedYearId)?.name || "2026-2027"}
         supportType={pdfSupportType}
       />

@@ -26,7 +26,7 @@ export function SyncButton({ syncAction }: { syncAction: any }) {
           {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : done ? <CheckCircle2 className="w-5 h-5" /> : <RefreshCcw className="w-5 h-5" />}
           {loading ? "Đang xử lý..." : done ? "Đã hoàn thành" : "Đồng bộ Ngay"}
        </button>
-       {done && <p className="text-[10px] font-black text-emerald-500 uppercase tracking-widest animate-in fade-in slide-in-from-top-1">Tài khoản đã sẵn sàng</p>}
+       {done && <p className="text-[10px] font-black text-emerald-500 animate-in fade-in slide-in-from-top-1">Tài khoản đã sẵn sàng</p>}
     </div>
   )
 }

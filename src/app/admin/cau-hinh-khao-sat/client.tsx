@@ -1,21 +1,19 @@
 "use client"
 
+import Link from "next/link"
 import { useSearchParams, useRouter, usePathname } from "next/navigation"
-import { Baby, ClipboardList, ShieldAlert } from "lucide-react"
+import { FileSpreadsheet, ShieldAlert } from "lucide-react"
 import { InputAssessmentsClient } from "../input-assessments/client"
-import { PreschoolInputAssessmentsClient } from "../preschool-input-assessments/client"
-import {
-  isSuperAdminRole,
-  isKtdbclEntranceRole,
-  isGdcsOrBghEntranceRole,
-  isGiaoVuEntranceRole,
-} from "@/lib/entrance-progress/constants"
+import { PreschoolTemplatesConfigHub } from "@/components/preschool/PreschoolTemplatesConfigHub"
+import { EntranceLevelSwitcher } from "@/components/entrance/EntranceLevelSwitcher"
+import { resolveEntrancePermissions } from "@/lib/entrance-progress/permissions"
 
 interface SurveyConfigClientProps {
   initialTab: string
   academicYears: any[]
   campuses: any[]
   giaoVuCSUsers: any[]
+  nhomTruongUsers?: any[]
   teachers: any[]
   departments: any[]
   
@@ -41,6 +39,7 @@ export function SurveyConfigClient({
   academicYears,
   campuses,
   giaoVuCSUsers,
+  nhomTruongUsers = [],
   teachers,
   departments,
   examBoardUsers,
@@ -58,41 +57,24 @@ export function SurveyConfigClient({
   const router = useRouter()
   const pathname = usePathname()
 
-  const userRole = (currentUser?.role || "").toUpperCase().trim()
-  const isAdminOrExamBoard = isSuperAdminRole(userRole) || isKtdbclEntranceRole(userRole)
-  const isGDCSOrGiaoVu = isGdcsOrBghEntranceRole(userRole) || isGiaoVuEntranceRole(userRole)
-
-  // Kiểm tra quyền truy cập dựa trên permission module code và vai trò
-  const hasK12Permission = isAdminOrExamBoard || 
-                           isGDCSOrGiaoVu || 
-                           rolePermissions.some((p: any) => p.canRead && (
-                             p.module === "CAU_HINH_KHAO_SAT" ||
-                             p.module === "INPUT_ASSESSMENTS" ||
-                             p.module?.startsWith("INPUT_ASSESSMENTS_")
-                           ))
-
-  const hasPreschoolPermission = isAdminOrExamBoard || 
-                                 isGDCSOrGiaoVu || 
-                                 rolePermissions.some((p: any) => p.canRead && (
-                                   p.module === "CAU_HINH_KHAO_SAT" ||
-                                   p.module === "PRESCHOOL_INPUT_ASSESSMENTS"
-                                 ))
+  const perms = resolveEntrancePermissions(currentUser?.role, rolePermissions)
+  const hasK12Permission = perms.canConfig && perms.canAccessK12
+  const hasPreschoolPermission = perms.canConfig && perms.canAccessPreschool
 
   // Xác định tab đang hoạt động
   const paramTab = searchParams.get("tab") || initialTab
-  let activeTab = ""
+  let activeTab: "k12" | "preschool" | "" = ""
 
   if (paramTab === "preschool" && hasPreschoolPermission) {
     activeTab = "preschool"
   } else if (paramTab === "k12" && hasK12Permission) {
     activeTab = "k12"
   } else {
-    // Fallback sang tab đầu tiên có quyền
     if (hasK12Permission) activeTab = "k12"
     else if (hasPreschoolPermission) activeTab = "preschool"
   }
 
-  const handleTabChange = (tabName: string) => {
+  const handleTabChange = (tabName: "k12" | "preschool") => {
     const params = new URLSearchParams(searchParams.toString())
     params.set("tab", tabName)
     router.replace(`${pathname}?${params.toString()}`)
@@ -102,7 +84,7 @@ export function SurveyConfigClient({
   if (!hasK12Permission && !hasPreschoolPermission) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] px-4">
-        <div className="w-16 h-16 flex items-center justify-center mb-4 animate-bounce text-xs font-semibold">
+        <div className="w-16 h-16 flex items-center justify-center mb-4 text-xs font-semibold">
           <ShieldAlert className="w-8 h-8 text-rose-500" />
         </div>
         <h2 className="text-xl font-bold text-slate-800 mb-2">Không có quyền truy cập</h2>
@@ -114,52 +96,52 @@ export function SurveyConfigClient({
   }
 
   return (
-    <div className="space-y-6 max-w-[1440px] mx-auto">
-      {/* Tab Selector Header */}
-      <div className="bg-white border border-[#E2E8F0] border-l-4 border-l-[#003B3A] shadow-2xs rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+    <div className="space-y-4 max-w-[1440px] mx-auto">
+      {/* Sky-Line Academic Ledger Masthead */}
+      <header className="bg-white border border-[#E2E8F0] border-l-4 border-l-[#003B3A] shadow-2xs rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-base font-bold text-[#003B3A] tracking-tight">
-            Cấu hình khảo sát đầu vào
-          </h1>
-          <p className="text-xs text-slate-500">
-            Thiết lập môn khảo sát, hệ đào tạo, khung năng lực và tiêu chí đánh giá theo bậc học
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-md bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1] text-[11px] font-semibold whitespace-nowrap">
+              Thiết lập hệ thống
+            </span>
+            <h1 className="text-base sm:text-lg font-bold text-[#003B3A] tracking-tight">
+              Cấu hình khảo sát đầu vào
+            </h1>
+          </div>
+          <p className="text-xs text-slate-500 mt-0.5">
+            {activeTab === "k12"
+              ? "Thiết lập danh mục, môn khảo sát, cấu hình theo khối, quy chế tuyển sinh và file điểm KSĐV (Phổ thông K-12)"
+              : "Thiết lập tiêu chí đánh giá phát triển, lĩnh vực và danh mục hệ đào tạo bậc Mầm non"}
           </p>
         </div>
-        <div className="flex flex-wrap p-1 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl gap-1 shrink-0">
-          {hasK12Permission && (
-            <button
-              onClick={() => handleTabChange("k12")}
-              className={`flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                activeTab === "k12"
-                  ? "bg-[#003B3A] text-white shadow-2xs"
-                  : "text-slate-600 hover:bg-white hover:text-[#003B3A]"
-              }`}
-            >
-              <ClipboardList className={`w-3.5 h-3.5 ${activeTab === "k12" ? "text-[#00A19A]" : "text-slate-500"}`} />
-              <span>Phổ thông (K-12)</span>
-            </button>
-          )}
 
-          {hasPreschoolPermission && (
-            <button
-              onClick={() => handleTabChange("preschool")}
-              className={`flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                activeTab === "preschool"
-                  ? "bg-[#003B3A] text-white shadow-2xs"
-                  : "text-slate-600 hover:bg-white hover:text-[#003B3A]"
-              }`}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {activeTab === "k12" && hasK12Permission && (
+            <Link
+              href="/admin/cau-hinh-file-diem-ksdv"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#003B3A] bg-[#F0FDFA] border border-[#99F6E4] hover:bg-[#CCFBF1] transition-colors whitespace-nowrap"
+              title="Thiết lập cấu trúc cột điểm, công thức & mapping xuất file điểm KSĐV cho Phổ thông K-12"
             >
-              <Baby className={`w-3.5 h-3.5 ${activeTab === "preschool" ? "text-[#00A19A]" : "text-slate-500"}`} />
-              <span>Mầm non</span>
-            </button>
+              <FileSpreadsheet className="w-3.5 h-3.5 text-[#008B85]" />
+              <span>Cấu hình file điểm KSĐV</span>
+            </Link>
           )}
+          <EntranceLevelSwitcher
+            activeLevel={activeTab === "preschool" ? "preschool" : "k12"}
+            onChange={handleTabChange}
+            canAccessK12={hasK12Permission}
+            canAccessPreschool={hasPreschoolPermission}
+            k12Label="Phổ thông K-12"
+            preschoolLabel="Mầm non"
+          />
         </div>
-      </div>
+      </header>
 
       {/* Tab Contents */}
-      <div className="transition-all duration-300 animate-in fade-in duration-300">
+      <div className="transition-all duration-200">
         {activeTab === "k12" && hasK12Permission && (
           <InputAssessmentsClient
+            mode="config"
             academicYears={academicYears}
             campuses={campuses}
             examBoardUsers={examBoardUsers}
@@ -178,14 +160,9 @@ export function SurveyConfigClient({
         )}
 
         {activeTab === "preschool" && hasPreschoolPermission && (
-          <PreschoolInputAssessmentsClient
-            academicYears={academicYears}
+          <PreschoolTemplatesConfigHub
             campuses={campuses}
-            giaoVuCSUsers={giaoVuCSUsers}
             grades={gradesPreschool}
-            teachers={teachers}
-            departments={departments}
-            currentUser={currentUser}
           />
         )}
       </div>

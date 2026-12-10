@@ -3,7 +3,7 @@ import { redirect } from "next/navigation"
 import { auth } from "@/lib/auth"
 import { TeacherPortfolioView } from "@/components/teacher-portfolio/TeacherPortfolioView"
 
-export const metadata = { title: "Chi tiết Hồ sơ giáo viên | Sky-Line SSM" }
+export const metadata = { title: "Chi tiết Hồ sơ năng lực Giáo viên | Sky-Line SSM" }
 export const dynamic = "force-dynamic"
 
 export default async function AdminTeacherPortfolioDetailPage(props: {

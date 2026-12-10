@@ -4,17 +4,23 @@ import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/db';
 import { getAdminSession } from '@/lib/session';
 import { logActivity } from '@/lib/audit';
+import { getDefaultAcademicYear } from '@/lib/academicYear';
 import {
   CHECKPOINT_50_BANDS,
   ExamFamilyCode,
   ExamTypeCode,
   IELTS_BAND_GROUPS,
   YLE_SKYLINE_GROUPS,
+  auditCamMainResult,
   classifyCheckpoint50Score,
   classifyCheckpointLegacy6Score,
   evaluateCamMainSuiteResult,
   evaluateIeltsResult,
   evaluateYleResult,
+  formatCamCefrLabel,
+  formatCamGradeShortLabel,
+  hasSavedCertificateDocument,
+  hasSavedStatementDocument,
   inferEduSystemFromClassName,
   inferGradeFromClassName,
   normalizePearsonBand,
@@ -46,6 +52,33 @@ export interface IntlExamFilterInput {
   examFamily?: string;
   examType?: string;
   search?: string;
+  needsReviewOnly?: boolean;
+}
+
+function computeResultAudit(r: any) {
+  if (r.examFamily === 'CAMBRIDGE_MAIN') {
+    return auditCamMainResult({
+      examType: r.examType,
+      overallScale: r.camOverallScale,
+      sittingStatus: r.sittingStatus,
+      recordedGrade: r.camOfficialGrade,
+      recordedCefr: r.camCefrLevel,
+      rawStatement: r.camOfficialStatement,
+      skillScores: r.skillResults,
+    });
+  }
+  const isCompleted = r.sittingStatus === 'COMPLETED';
+  return {
+    needsReview: false,
+    isValidForTargetRate: isCompleted,
+    status: 'VALID' as const,
+    reasons: [] as string[],
+    suggestedExamType: null as 'KET' | 'PET' | null,
+    expectedGradeCode: null,
+    expectedGradeLabel: null,
+    expectedCefr: null,
+    meetsTargetLevel: false,
+  };
 }
 
 function resolveExamMonthAndSemester(r: any): {
@@ -89,13 +122,19 @@ function resolveExamMonthAndSemester(r: any): {
 export async function getIntlExamsWorkspaceData(filters: IntlExamFilterInput = {}) {
   await ensureDefaultRuleSetsSeeded();
 
+  const defaultActiveYear = await getDefaultAcademicYear(prisma);
+  const effectiveAcademicYear =
+    filters.academicYear !== undefined
+      ? filters.academicYear
+      : defaultActiveYear?.name || 'ALL';
+
   // Strictly display ONLY records belonging to students existing in SSM
   const whereClause: any = {
     studentId: { not: null },
     isStudentVerified: true,
   };
-  if (filters.academicYear && filters.academicYear !== 'ALL') {
-    whereClause.academicYearText = filters.academicYear;
+  if (effectiveAcademicYear && effectiveAcademicYear !== 'ALL') {
+    whereClause.academicYearText = effectiveAcademicYear;
   }
   if (filters.campusCode && filters.campusCode !== 'ALL') {
     whereClause.campusCodeSnapshot = filters.campusCode;
@@ -135,7 +174,7 @@ export async function getIntlExamsWorkspaceData(filters: IntlExamFilterInput = {
     }),
     prisma.academicYear.findMany({
       orderBy: { startDate: 'desc' },
-      select: { id: true, name: true, status: true },
+      select: { id: true, name: true, status: true, isOff: true },
     }),
     prisma.campus.findMany({
       where: { status: 'ACTIVE' },
@@ -235,7 +274,7 @@ export async function getIntlExamsWorkspaceData(filters: IntlExamFilterInput = {
 
   // Apply search, semester, and examMonth filter in memory if provided
   const searchNorm = filters.search ? stripVietnameseAccents(filters.search) : '';
-  const results = filteredResults.filter((r) => {
+  const resultsBeforeReviewFilter = filteredResults.filter((r) => {
     const timeInfo = resolveExamMonthAndSemester(r);
     if (filters.semester && filters.semester !== 'ALL' && timeInfo.semesterCode !== filters.semester) {
       return false;
@@ -260,13 +299,44 @@ export async function getIntlExamsWorkspaceData(filters: IntlExamFilterInput = {
     );
   });
 
+  const auditMap = new Map<string, ReturnType<typeof computeResultAudit>>();
+  let needsReviewCount = 0;
+  for (const r of resultsBeforeReviewFilter) {
+    const audit = computeResultAudit(r);
+    auditMap.set(r.id, audit);
+    if (audit.needsReview) needsReviewCount++;
+  }
+
+  const results = filters.needsReviewOnly
+    ? resultsBeforeReviewFilter.filter((r) => auditMap.get(r.id)?.needsReview)
+    : resultsBeforeReviewFilter;
+
+  const currentAcademicYearObj =
+    (defaultActiveYear && ssmAcademicYears.find((y) => y.id === defaultActiveYear.id)) ||
+    ssmAcademicYears.find((y) => y.status === 'ACTIVE' && !y.isOff) ||
+    ssmAcademicYears.find((y) => !y.isOff) ||
+    ssmAcademicYears[0] ||
+    null;
+  const currentAcademicYearName = currentAcademicYearObj?.name || '';
+
+  // Chỉ lấy danh sách lớp thuộc năm học hiện tại
+  const currentYearSsmClasses = currentAcademicYearObj
+    ? ssmClasses.filter(
+        (cl) =>
+          cl.academicYearId === currentAcademicYearObj.id ||
+          cl.academicYear?.name === currentAcademicYearName
+      )
+    : ssmClasses;
+
   // Distinct filter options directly from SSM master tables + verified results
-  const academicYears = Array.from(
-    new Set<string>([
-      ...ssmAcademicYears.map((y) => y.name),
-      ...allResultsForOptions.map((r: any) => String(r.academicYearText || '')).filter(Boolean),
-    ])
-  ).sort((a: string, b: string) => b.localeCompare(a));
+  const academicYears = currentAcademicYearName
+    ? [currentAcademicYearName]
+    : Array.from(
+        new Set<string>([
+          ...ssmAcademicYears.map((y) => y.name),
+          ...allResultsForOptions.map((r: any) => String(r.academicYearText || '')).filter(Boolean),
+        ])
+      ).sort((a: string, b: string) => b.localeCompare(a));
 
   const campuses = Array.from(
     new Set<string>([
@@ -275,11 +345,11 @@ export async function getIntlExamsWorkspaceData(filters: IntlExamFilterInput = {
     ])
   ).sort();
 
-  const classesMatchingYearAndCampus = ssmClasses.filter((c) => {
+  const classesMatchingYearAndCampus = currentYearSsmClasses.filter((c) => {
     if (
-      filters.academicYear &&
-      filters.academicYear !== 'ALL' &&
-      c.academicYear?.name !== filters.academicYear
+      effectiveAcademicYear &&
+      effectiveAcademicYear !== 'ALL' &&
+      c.academicYear?.name !== effectiveAcademicYear
     ) {
       return false;
     }
@@ -295,9 +365,9 @@ export async function getIntlExamsWorkspaceData(filters: IntlExamFilterInput = {
 
   const resultsMatchingYearAndCampus = allResultsForOptions.filter((r: any) => {
     if (
-      filters.academicYear &&
-      filters.academicYear !== 'ALL' &&
-      r.academicYearText !== filters.academicYear
+      effectiveAcademicYear &&
+      effectiveAcademicYear !== 'ALL' &&
+      r.academicYearText !== effectiveAcademicYear
     ) {
       return false;
     }
@@ -363,24 +433,72 @@ export async function getIntlExamsWorkspaceData(filters: IntlExamFilterInput = {
   const completedResults = results.filter((r) => r.sittingStatus === 'COMPLETED');
   const absentResults = results.filter((r) => r.sittingStatus === 'ABSENT');
 
+  const yleRuleForTarget = ruleSets.find((rs) => rs.examFamily === 'CAMBRIDGE_YLE');
+  const yleTargetShieldsGlobal = yleRuleForTarget?.skylineTargetsJson
+    ? JSON.parse(yleRuleForTarget.skylineTargetsJson).targetTotalShields || 10
+    : 10;
+  const ieltsRuleForTarget = ruleSets.find((rs) => rs.examFamily === 'IELTS');
+  const ieltsTargetBandGlobal = ieltsRuleForTarget?.skylineTargetsJson
+    ? JSON.parse(ieltsRuleForTarget.skylineTargetsJson).defaultTargetBand || 6.5
+    : 6.5;
+
   const uniqueStudentKeys = new Set<string>();
   let totalComponentEntriesCount = 0;
   let awardedCertificatesCount = 0;
+  let savedCertificatesCount = 0;
+  let savedStatementsCount = 0;
   let verifiedStudentsSittingsCount = 0;
+  let validSittingsForTargetCount = 0;
+  let targetMetCount = 0;
+  let needsReviewInViewCount = 0;
 
   for (const r of completedResults) {
+    const audit = auditMap.get(r.id) || computeResultAudit(r);
     const key = r.studentId
       ? `ID:${r.studentId}`
       : `NAME:${stripVietnameseAccents(r.studentNameSnapshot)}|${r.campusCodeSnapshot || ''}`;
     uniqueStudentKeys.add(key);
     totalComponentEntriesCount += r.skillResults.length;
-    if (r.camAwardedCertificate !== false) {
+    if (r.camAwardedCertificate !== false && !audit.needsReview) {
       awardedCertificatesCount++;
+    }
+    if (hasSavedCertificateDocument(r.certificate, r.sittingStatus)) {
+      savedCertificatesCount++;
+    }
+    if (hasSavedStatementDocument(r.certificate)) {
+      savedStatementsCount++;
     }
     if (r.isStudentVerified) {
       verifiedStudentsSittingsCount++;
     }
+    if (audit.needsReview) {
+      needsReviewInViewCount++;
+    } else if (audit.isValidForTargetRate) {
+      validSittingsForTargetCount++;
+      let met = false;
+      if (r.examFamily === 'CAMBRIDGE_MAIN') {
+        met = audit.meetsTargetLevel;
+      } else if (r.examFamily === 'CAMBRIDGE_YLE') {
+        met = (r.yleTotalShields ?? 0) >= yleTargetShieldsGlobal;
+      } else if (r.examFamily === 'IELTS') {
+        met = (r.ieltsOverallBand ?? 0) >= ieltsTargetBandGlobal;
+      } else if (r.examFamily === 'PEARSON_EDEXCEL') {
+        met = (r.skillResults || []).some(
+          (sk: any) => sk.officialBandCode && !String(sk.officialBandCode).startsWith('BELOW_')
+        );
+      } else if (r.examFamily === 'CAMBRIDGE_CHECKPOINT') {
+        met = (r.skillResults || []).some((sk: any) =>
+          ['GOOD', 'HIGH', 'OUTSTANDING'].includes(String(sk.officialBandCode || ''))
+        );
+      }
+      if (met) targetMetCount++;
+    }
   }
+
+  const targetMetRate =
+    validSittingsForTargetCount > 0
+      ? Number(((targetMetCount / validSittingsForTargetCount) * 100).toFixed(1))
+      : 0;
 
   const denominators = {
     uniqueStudentsCount: uniqueStudentKeys.size,
@@ -389,6 +507,13 @@ export async function getIntlExamsWorkspaceData(filters: IntlExamFilterInput = {
     absentSittingsCount: absentResults.length,
     totalComponentEntriesCount,
     awardedCertificatesCount,
+    savedCertificatesCount,
+    savedStatementsCount,
+    validSittingsForTargetCount,
+    targetMetCount,
+    targetMetRate,
+    needsReviewCount,
+    needsReviewInViewCount,
     verifiedStudentsSittingsCount,
     unverifiedSittingsCount: completedResults.length - verifiedStudentsSittingsCount,
   };
@@ -481,7 +606,7 @@ export async function getIntlExamsWorkspaceData(filters: IntlExamFilterInput = {
         s?.academicYear?.name ||
         s?.class?.academicYear?.name ||
         sr.academicYearText ||
-        '2026-2027';
+        currentAcademicYearName;
 
       studentRosterMap.set(key, {
         id: s?.id || sr.studentId || sr.id,
@@ -523,6 +648,7 @@ export async function getIntlExamsWorkspaceData(filters: IntlExamFilterInput = {
     },
     ssmStudentRoster,
     filterOptions: {
+      currentAcademicYear: currentAcademicYearName,
       academicYears,
       campuses,
       grades,
@@ -533,7 +659,7 @@ export async function getIntlExamsWorkspaceData(filters: IntlExamFilterInput = {
         campusCode: c.campusCode,
         campusName: c.campusName,
       })),
-      ssmClasses: ssmClasses.map((cl) => ({
+      ssmClasses: currentYearSsmClasses.map((cl) => ({
         id: cl.id,
         classCode: cl.classCode,
         className: cl.className,
@@ -607,7 +733,15 @@ function formatSummaryScoreLabel(r: any): string {
     return `${r.yleTotalShields ?? 0}/15 khiên${r.yleResultCode ? ` (${r.yleResultCode})` : ''}`;
   }
   if (r.examFamily === 'CAMBRIDGE_MAIN') {
-    return `${r.camOverallScale ?? '-'} Scale • ${r.camOfficialGrade || ''} (${r.camCefrLevel || ''})`;
+    const audit = computeResultAudit(r);
+    if (audit.needsReview) {
+      return `${r.camOverallScale ?? '-'} điểm · Cần đối chiếu`;
+    }
+    const gradeLabel = formatCamGradeShortLabel(audit.expectedGradeCode || r.camOfficialGrade);
+    const cefrLabel = formatCamCefrLabel(audit.expectedCefr || r.camCefrLevel);
+    return `${r.camOverallScale ?? '-'} điểm${gradeLabel ? ` · ${gradeLabel}` : ''}${
+      cefrLabel ? ` · ${cefrLabel}` : ''
+    }`;
   }
   if (r.examFamily === 'IELTS') {
     return `Band ${r.ieltsOverallBand?.toFixed(1) ?? '-'}${r.ieltsCefrLevel ? ` (${r.ieltsCefrLevel})` : ''}`;
@@ -624,6 +758,7 @@ function serializeExamResult(r: any) {
   const ssmStudent = r.student;
   const ssmClass = ssmStudent?.class;
   const ssmCampus = ssmClass?.campus || ssmStudent?.campus;
+  const audit = computeResultAudit(r);
 
   const liveStudentCode = ssmStudent?.studentCode || r.studentCodeSnapshot;
   const liveStudentName = ssmStudent?.studentName || r.studentNameSnapshot;
@@ -673,8 +808,8 @@ function serializeExamResult(r: any) {
     camOfficialStatement: r.camOfficialStatement,
     camCefrLevel: r.camCefrLevel,
     camAwardedCertificate: r.camAwardedCertificate,
-    camMeetsTargetLevel: r.camMeetsTargetLevel,
-    camExceedsLevel: r.camExceedsLevel,
+    camMeetsTargetLevel: audit.needsReview ? false : r.camMeetsTargetLevel,
+    camExceedsLevel: audit.needsReview ? false : r.camExceedsLevel,
     ieltsOverallBand: r.ieltsOverallBand,
     ieltsCalculatedOverall: r.ieltsCalculatedOverall,
     ieltsBandGroup: r.ieltsBandGroup,
@@ -689,6 +824,12 @@ function serializeExamResult(r: any) {
     isStudentVerified: r.isStudentVerified,
     remarks: r.remarks,
     summaryScoreLabel: formatSummaryScoreLabel(r),
+    needsReview: audit.needsReview,
+    reviewReasons: audit.reasons,
+    suggestedExamType: audit.suggestedExamType,
+    isValidForTargetRate: audit.isValidForTargetRate,
+    hasSavedCertificate: hasSavedCertificateDocument(r.certificate, r.sittingStatus),
+    hasSavedStatement: hasSavedStatementDocument(r.certificate),
     skillResults: (r.skillResults || []).map((s: any) => ({
       id: s.id,
       componentType: s.componentType,
@@ -883,8 +1024,19 @@ function buildYleAnalytics(rows: any[], targetShields: number) {
 function buildCamMainAnalytics(rows: any[]) {
   const buildForType = (sub: any[], examType: 'KET' | 'PET') => {
     const n = sub.length;
-    const scales = sub.map((r) => r.camOverallScale).filter((v): v is number => typeof v === 'number');
-    const avgScale = scales.length > 0 ? Number((scales.reduce((a, b) => a + b, 0) / scales.length).toFixed(1)) : 0;
+    const uniqueStudents = new Set(
+      sub.map((r) => r.studentId || stripVietnameseAccents(r.studentNameSnapshot))
+    ).size;
+    const auditedRows = sub.map((r) => ({ row: r, audit: computeResultAudit(r) }));
+    const validRows = auditedRows.filter((item) => !item.audit.needsReview);
+    const needsReviewCount = n - validRows.length;
+    const validN = validRows.length;
+
+    const scales = validRows
+      .map((item) => item.row.camOverallScale)
+      .filter((v): v is number => typeof v === 'number');
+    const avgScale =
+      scales.length > 0 ? Number((scales.reduce((a, b) => a + b, 0) / scales.length).toFixed(1)) : 0;
 
     const gradeCounts: Record<string, number> = {
       GRADE_A: 0,
@@ -905,6 +1057,7 @@ function buildCamMainAnalytics(rows: any[]) {
     let targetMetCount = 0;
     let exceedsCount = 0;
     let certAwardedCount = 0;
+    let savedCertificatesCount = 0;
 
     const skillSums: Record<string, { sum: number; count: number }> = {
       READING: { sum: 0, count: 0 },
@@ -914,19 +1067,25 @@ function buildCamMainAnalytics(rows: any[]) {
     };
 
     for (const r of sub) {
-      const g = r.camOfficialGrade || 'BELOW_THRESHOLD';
+      if (hasSavedCertificateDocument(r.certificate, r.sittingStatus)) {
+        savedCertificatesCount++;
+      }
+    }
+
+    for (const { row: r, audit } of validRows) {
+      const g = audit.expectedGradeCode || r.camOfficialGrade || 'BELOW_THRESHOLD';
       gradeCounts[g] = (gradeCounts[g] || 0) + 1;
 
-      const c = r.camCefrLevel || 'BELOW_THRESHOLD';
+      const c = audit.expectedCefr || r.camCefrLevel || 'BELOW_THRESHOLD';
       if (c === 'BELOW_A1' || c === 'BELOW_A2') {
         cefrCounts.BELOW_THRESHOLD += 1;
       } else {
         cefrCounts[c] = (cefrCounts[c] || 0) + 1;
       }
 
-      if (r.camMeetsTargetLevel) targetMetCount++;
-      if (r.camExceedsLevel) exceedsCount++;
-      if (r.camAwardedCertificate) certAwardedCount++;
+      if (audit.meetsTargetLevel) targetMetCount++;
+      if (g === 'GRADE_A') exceedsCount++;
+      if (r.camAwardedCertificate !== false) certAwardedCount++;
 
       for (const sk of r.skillResults || []) {
         if (skillSums[sk.componentCode] && typeof sk.numericScore === 'number') {
@@ -939,13 +1098,17 @@ function buildCamMainAnalytics(rows: any[]) {
     return {
       examType,
       totalSittings: n,
+      uniqueStudents,
+      validSittings: validN,
+      needsReviewCount,
+      savedCertificatesCount,
       avgScale,
       targetMetCount,
-      targetMetRate: n > 0 ? Number(((targetMetCount / n) * 100).toFixed(1)) : 0,
+      targetMetRate: validN > 0 ? Number(((targetMetCount / validN) * 100).toFixed(1)) : 0,
       exceedsCount,
-      exceedsRate: n > 0 ? Number(((exceedsCount / n) * 100).toFixed(1)) : 0,
+      exceedsRate: validN > 0 ? Number(((exceedsCount / validN) * 100).toFixed(1)) : 0,
       certAwardedCount,
-      certAwardedRate: n > 0 ? Number(((certAwardedCount / n) * 100).toFixed(1)) : 0,
+      certAwardedRate: validN > 0 ? Number(((certAwardedCount / validN) * 100).toFixed(1)) : 0,
       belowThresholdCount: gradeCounts.BELOW_THRESHOLD || 0,
       gradeDistribution:
         examType === 'KET'
@@ -1402,6 +1565,7 @@ export interface SaveExamResultInput {
   centerNumber?: string | null;
   certificateStatus?: string;
   certificateFileUrl?: string | null;
+  statementFileUrl?: string | null;
   issueDate?: string | null;
   remarks?: string | null;
   autoNotifyStakeholders?: boolean;
@@ -1445,7 +1609,8 @@ export async function saveIntlExamResultAction(input: SaveExamResultInput) {
     throw new Error(`Không tìm thấy bộ quy chuẩn cho kỳ thi ${input.examType}.`);
   }
 
-  const academicYearText = input.academicYearText.trim() || '2026-2027';
+  const defaultActiveYear = await getDefaultAcademicYear(prisma);
+  const academicYearText = input.academicYearText.trim() || defaultActiveYear?.name || '';
   const parsedExamDate = input.examDate ? new Date(input.examDate) : null;
   const resolvedMonth =
     input.examMonth ||
@@ -1505,20 +1670,61 @@ export async function saveIntlExamResultAction(input: SaveExamResultInput) {
   let dataCompleteness: 'FULL_COMPONENTS' | 'HISTORICAL_OVERALL_ONLY' | 'PARTIAL_SUBJECTS' = 'FULL_COMPONENTS';
   const skillCreates: any[] = [];
 
-  // Family-specific evaluation
-  let yleFields: any = {};
-  let camFields: any = {};
-  let ieltsFields: any = {};
+  // Family-specific evaluation (explicitly default all family fields to null so switching examFamily or sittingStatus=ABSENT clears stale data on update)
+  let yleFields: any = {
+    yleTotalShields: null,
+    yleResultCode: null,
+    yleSkylineGroup: null,
+    yleMeetsInternalTarget: null,
+  };
+  let camFields: any = {
+    camOverallScale: null,
+    camCalculatedAverage: null,
+    camOfficialGrade: null,
+    camOfficialStatement: null,
+    camCefrLevel: null,
+    camAwardedCertificate: null,
+    camMeetsTargetLevel: null,
+    camExceedsLevel: null,
+  };
+  let ieltsFields: any = {
+    ieltsOverallBand: null,
+    ieltsCalculatedOverall: null,
+    ieltsBandGroup: null,
+    ieltsCefrLevel: null,
+    ieltsStrongestSkill: null,
+    ieltsWeakestSkill: null,
+  };
 
+  let camNeedsReview = false;
   if (sittingStatus === 'COMPLETED') {
     if (input.examFamily === 'CAMBRIDGE_YLE') {
+      const activeRuleSet = await prisma.intlExamRuleSet.findUnique({
+        where: { id: ruleSetId },
+        select: { skylineTargetsJson: true },
+      });
+      let internalTargetShields = 10;
+      if (activeRuleSet?.skylineTargetsJson) {
+        try {
+          const parsedTargets = JSON.parse(activeRuleSet.skylineTargetsJson);
+          if (typeof parsedTargets?.targetTotalShields === 'number') {
+            internalTargetShields = parsedTargets.targetTotalShields;
+          }
+        } catch {
+          // fallback to default 10
+        }
+      }
       const evalRes = input.isHistoricalOverallOnly
-        ? evaluateYleResult({ historicalTotalOnly: input.yleTotalOnly })
+        ? evaluateYleResult({
+            historicalTotalOnly: input.yleTotalOnly,
+            internalTargetShields,
+          })
         : evaluateYleResult({
             rw: input.yleRw,
             listening: input.yleListening,
             speaking: input.yleSpeaking,
             historicalTotalOnly: input.yleTotalOnly,
+            internalTargetShields,
           });
       if (!evalRes) {
         throw new Error('Vui lòng nhập số khiên hợp lệ (0–5 khiên mỗi kỹ năng hoặc Tổng 0–15 khiên).');
@@ -1587,6 +1793,7 @@ export async function saveIntlExamResultAction(input: SaveExamResultInput) {
       if (!evalRes) {
         throw new Error('Vui lòng nhập điểm Cambridge Scale hợp lệ.');
       }
+      camNeedsReview = evalRes.needsReview;
       dataCompleteness = evalRes.dataCompleteness;
       camFields = {
         camOverallScale: evalRes.camOverallScale,
@@ -1729,6 +1936,11 @@ export async function saveIntlExamResultAction(input: SaveExamResultInput) {
     }
   }
 
+  const resolvedCertificateStatus =
+    sittingStatus === 'ABSENT' || (!camNeedsReview && camFields.camAwardedCertificate === false)
+      ? 'NOT_AWARDED'
+      : input.certificateStatus || 'PENDING';
+
   let savedResult;
   if (input.id) {
     await prisma.intlExamSkillResult.deleteMany({ where: { resultId: input.id } });
@@ -1755,6 +1967,7 @@ export async function saveIntlExamResultAction(input: SaveExamResultInput) {
         ...camFields,
         ...ieltsFields,
         dataCompleteness,
+        isHistoricalImport: Boolean(input.isHistoricalOverallOnly),
         isStudentVerified: true,
         remarks: input.remarks || null,
         skillResults: {
@@ -1768,8 +1981,9 @@ export async function saveIntlExamResultAction(input: SaveExamResultInput) {
               candidateNumber: input.candidateNumber || null,
               centerNumber: input.centerNumber || null,
               issueDate: input.issueDate ? new Date(input.issueDate) : null,
-              certificateStatus: input.certificateStatus || 'RECEIVED_AT_SCHOOL',
+              certificateStatus: resolvedCertificateStatus,
               fileUrl: input.certificateFileUrl || null,
+              statementFileUrl: input.statementFileUrl || null,
             },
             update: {
               studentId: verifiedStudentId,
@@ -1777,8 +1991,9 @@ export async function saveIntlExamResultAction(input: SaveExamResultInput) {
               candidateNumber: input.candidateNumber || null,
               centerNumber: input.centerNumber || null,
               issueDate: input.issueDate ? new Date(input.issueDate) : null,
-              certificateStatus: input.certificateStatus || 'RECEIVED_AT_SCHOOL',
+              certificateStatus: resolvedCertificateStatus,
               fileUrl: input.certificateFileUrl || null,
+              statementFileUrl: input.statementFileUrl || null,
             },
           },
         },
@@ -1821,11 +2036,9 @@ export async function saveIntlExamResultAction(input: SaveExamResultInput) {
             candidateNumber: input.candidateNumber || null,
             centerNumber: input.centerNumber || null,
             issueDate: input.issueDate ? new Date(input.issueDate) : null,
-            certificateStatus:
-              sittingStatus === 'ABSENT' || camFields.camAwardedCertificate === false
-                ? 'NOT_AWARDED'
-                : input.certificateStatus || 'RECEIVED_AT_SCHOOL',
+            certificateStatus: resolvedCertificateStatus,
             fileUrl: input.certificateFileUrl || null,
+            statementFileUrl: input.statementFileUrl || null,
           },
         },
       },
@@ -1839,6 +2052,7 @@ export async function saveIntlExamResultAction(input: SaveExamResultInput) {
   // Automatically notify Homeroom Teacher (GVCN), Parent, and Student Portal when certificate/result is achieved
   let notificationResult: any = null;
   if (
+    !camNeedsReview &&
     input.autoNotifyStakeholders !== false &&
     sittingStatus === 'COMPLETED' &&
     camFields.camAwardedCertificate !== false &&
@@ -2035,9 +2249,13 @@ export async function searchStudentsForIntlExamAction(query: string, academicYea
   if (!q || q.length < 2) return [];
   const normQ = stripVietnameseAccents(q);
 
+  const activeAcademicYear = await getDefaultAcademicYear(prisma);
+  const activeYearWhere = activeAcademicYear ? { academicYearId: activeAcademicYear.id } : {};
+
   const students = await prisma.student.findMany({
     where: {
       status: 'ACTIVE',
+      ...activeYearWhere,
       OR: [
         { studentCode: { contains: q } },
         { studentName: { contains: q } },
@@ -2056,7 +2274,10 @@ export async function searchStudentsForIntlExamAction(query: string, academicYea
   let list = students;
   if (list.length < 5) {
     const allActive = await prisma.student.findMany({
-      where: { status: 'ACTIVE' },
+      where: {
+        status: 'ACTIVE',
+        ...activeYearWhere,
+      },
       include: {
         academicYear: true,
         class: { include: { campus: true, academicYear: true } },
@@ -2078,18 +2299,18 @@ export async function searchStudentsForIntlExamAction(query: string, academicYea
     }
   }
 
-  // Filter / sort by requested academicYearText so the student's class matches the selected academic year
-  const targetYear = academicYearText && academicYearText !== 'ALL' ? academicYearText : null;
+  // Filter / sort by requested academicYearText (or active academic year)
+  const targetYear =
+    academicYearText && academicYearText !== 'ALL'
+      ? academicYearText
+      : activeAcademicYear?.name || null;
   if (targetYear) {
     const exactYearMatches = list.filter((s) => {
       const ay = s.academicYear?.name || s.class?.academicYear?.name || '';
       return ay === targetYear;
     });
-    if (exactYearMatches.length > 0) {
-      list = exactYearMatches;
-    }
+    list = exactYearMatches;
   } else {
-    // Prefer latest academic year (2026-2027) first
     list.sort((a, b) => {
       const ayA = a.academicYear?.name || a.class?.academicYear?.name || '';
       const ayB = b.academicYear?.name || b.class?.academicYear?.name || '';
@@ -2107,6 +2328,7 @@ export async function searchStudentsForIntlExamAction(query: string, academicYea
     className: string;
     grade: string;
     campusCode: string;
+    eduSystem: string;
     academicYearName: string;
     dateOfBirth: string | null;
   }> = [];
@@ -2122,6 +2344,7 @@ export async function searchStudentsForIntlExamAction(query: string, academicYea
       className: s.class?.className || '',
       grade: inferGradeFromClassName(s.class?.className, s.class?.grade),
       campusCode: s.class?.campus?.campusCode || '',
+      eduSystem: s.class?.educationSystem || '',
       academicYearName: s.academicYear?.name || s.class?.academicYear?.name || '',
       dateOfBirth: s.dateOfBirth ? s.dateOfBirth.toISOString().slice(0, 10) : null,
     });

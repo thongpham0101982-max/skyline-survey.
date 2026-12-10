@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { auth } from "@/lib/auth";
+import { staffAuth as auth, isPrivilegedGradebookRole } from "@/lib/security-guard";
 
 export async function GET(req: Request) {
   try {
@@ -59,6 +59,41 @@ export async function POST(req: Request) {
 
     if (!classId || !academicYearId || !semester || !Array.isArray(competencies)) {
       return NextResponse.json({ success: false, error: "Dữ liệu không hợp lệ" }, { status: 400 });
+    }
+
+    // Chỉ vai trò quản lý sổ điểm hoặc GV có phân công CTQT tại lớp mới được đánh giá
+    const sUser = session.user as any;
+    if (!isPrivilegedGradebookRole(sUser?.role, Array.isArray(sUser?.roles) ? sUser.roles : [])) {
+      const teacher = sUser?.id
+        ? await prisma.teacher.findUnique({ where: { userId: sUser.id }, select: { id: true } })
+        : null;
+      const assigned = teacher
+        ? await prisma.ctqtTeachingAssignment.findFirst({
+            where: {
+              classId,
+              academicYearId,
+              OR: [{ primaryTeacherId: teacher.id }, { delegatedTeacherId: teacher.id }],
+            },
+            select: { id: true },
+          })
+        : null;
+      const isHomeroom = teacher
+        ? await prisma.class.count({
+            where: {
+              id: classId,
+              OR: [{ homeroomTeacherId: teacher.id }, { homeroomTeacherId: { contains: teacher.id } }],
+            },
+          })
+        : 0;
+      if (!assigned && !isHomeroom) {
+        return NextResponse.json({ success: false, error: "Bạn không được phân công lớp này" }, { status: 403 });
+      }
+    }
+    const classStudentIds = new Set(
+      (await prisma.student.findMany({ where: { classId }, select: { id: true } })).map((s) => s.id)
+    );
+    if (competencies.some((c: any) => !c.studentId || !classStudentIds.has(c.studentId))) {
+      return NextResponse.json({ success: false, error: "Danh sách có học sinh không thuộc lớp này" }, { status: 400 });
     }
 
     const evaluatorName = session?.user?.name || "GV Đánh giá";

@@ -5,10 +5,12 @@ import {
   type RawGradeEntryCandidate,
 } from "@/lib/department-quality/calculations"
 import { extractGradeNumber } from "@/lib/grading/vnedu-config-types"
+import { getAdvisoryDeploymentConfig, normalizeGradeToken } from "@/lib/advisory/deployment-config"
 import { ensureTeacherQualitySchema } from "@/lib/teacher-quality/schemaEnsure"
 import { getConfirmedAchievementsForPortfolio } from "@/lib/teacher-achievements/service"
 import { ensureWorkHubSchema, safeJsonParse } from "@/lib/workhub/schemaInit"
 import {
+  computeAdvisoryProgressSection,
   computeNpsMetrics,
   computeObservationMonthlyAndGrowth,
   computePortfolioTasksSummary,
@@ -17,8 +19,11 @@ import {
   deduplicateByKey,
   evaluateKpiStatusByDirection,
   getTeacherInitials,
+  isPreschoolAdvisoryClass,
   summarizePortfolioKpis,
   type PairedScoreInput,
+  type RawAdvisoryClassInput,
+  type RawAdvisoryStudentInput,
   type RawPortfolioTaskInput,
 } from "./calculations"
 import { canAccessTeacherPortfolio } from "./permissions"
@@ -1093,6 +1098,210 @@ export async function getTeacherPortfolioDetail(params: {
   const overallQuality = computeQualityProgressMetrics(dedupedOverallInputs, 5.0)
 
   // -------------------------------------------------------------------------
+  // SECTION 5B: GVCN ACADEMIC ADVISORY PROGRESS (Tỷ lệ HS tiến bộ sau cố vấn)
+  // -------------------------------------------------------------------------
+  const nonPreschoolHomerooms = homeroomClasses.filter((cls) => !isPreschoolAdvisoryClass(cls))
+  const deployCfg =
+    nonPreschoolHomerooms.length > 0
+      ? await getAdvisoryDeploymentConfig(academicYearId).catch(() => null)
+      : null
+  const deployedGrades = deployCfg?.deployedGrades || []
+
+  const advisoryClassIds = new Set<string>()
+  let advisoryRawStudents: RawAdvisoryStudentInput[] = []
+
+  if (nonPreschoolHomerooms.length > 0) {
+    const candidateHrClassIds = nonPreschoolHomerooms.map((c) => c.id)
+    const hrStudents = await prisma.student
+      .findMany({
+        where: {
+          academicYearId,
+          classId: { in: candidateHrClassIds },
+          status: "ACTIVE",
+        },
+        select: { id: true, studentCode: true, studentName: true, classId: true },
+        orderBy: { studentName: "asc" },
+      })
+      .catch(() => [])
+
+    const hrStudentIds = hrStudents.map((s) => s.id)
+    const hrPlaceholders = hrStudentIds.map(() => "?").join(",")
+
+    const [
+      advGoals,
+      advGoalMetaRows,
+      advTrackingLogs,
+      advTermEvals,
+      advConsultLogs,
+      advStatuses,
+    ] =
+      hrStudentIds.length > 0
+        ? await Promise.all([
+            prisma.studentGoal
+              .findMany({
+                where: { studentId: { in: hrStudentIds }, academicYearId },
+                select: { id: true, studentId: true, achievementLevel: true },
+              })
+              .catch(() => []),
+            prisma
+              .$queryRawUnsafe<Array<{ goalId?: string | null; studentId?: string | null; progressOutcome?: string | null }>>(
+                `SELECT "goalId", "studentId", "progressOutcome" FROM "StudentGoalMeta" WHERE "studentId" IN (${hrPlaceholders})`,
+                ...hrStudentIds
+              )
+              .catch(() => []),
+            prisma.studentGoalTrackingLog
+              .findMany({
+                where: { studentId: { in: hrStudentIds }, academicYearId },
+                select: { studentId: true, progressStatus: true },
+              })
+              .catch(() => []),
+            prisma.studentTermEvaluation
+              .findMany({
+                where: { studentId: { in: hrStudentIds }, academicYearId },
+                select: { studentId: true, term: true, goalCompletionLevel: true },
+                orderBy: { updatedAt: "desc" },
+              })
+              .catch(() => []),
+            prisma.academicConsultationLog
+              .findMany({
+                where: { studentId: { in: hrStudentIds }, academicYearId },
+                select: {
+                  studentId: true,
+                  meetingDate: true,
+                  notes: true,
+                  content: true,
+                  status: true,
+                },
+                orderBy: { meetingDate: "desc" },
+              })
+              .catch(() => []),
+            prisma.studentAdvisoryStatus
+              .findMany({
+                where: { studentId: { in: hrStudentIds }, academicYearId },
+                select: { studentId: true, statusColor: true },
+              })
+              .catch(() => []),
+          ])
+        : [[], [], [], [], [], []]
+
+    const goalMetaByGoalId = new Map<string, string | null>()
+    for (const m of advGoalMetaRows || []) {
+      if (m?.goalId) goalMetaByGoalId.set(String(m.goalId), m.progressOutcome || null)
+    }
+
+    const goalsBySt = new Map<string, Array<{ achievementLevel?: string | null; progressOutcome?: string | null }>>()
+    for (const g of advGoals) {
+      const arr = goalsBySt.get(g.studentId) || []
+      arr.push({
+        achievementLevel: g.achievementLevel,
+        progressOutcome: goalMetaByGoalId.get(g.id) || null,
+      })
+      goalsBySt.set(g.studentId, arr)
+    }
+
+    const trackingBySt = new Map<string, Array<{ progressStatus?: string | null }>>()
+    for (const t of advTrackingLogs || []) {
+      const arr = trackingBySt.get(t.studentId) || []
+      arr.push({ progressStatus: t.progressStatus })
+      trackingBySt.set(t.studentId, arr)
+    }
+
+    const evalsBySt = new Map<string, Array<{ term?: string | null; goalCompletionLevel?: number | null }>>()
+    for (const ev of advTermEvals) {
+      const arr = evalsBySt.get(ev.studentId) || []
+      arr.push({ term: ev.term, goalCompletionLevel: ev.goalCompletionLevel })
+      evalsBySt.set(ev.studentId, arr)
+    }
+
+    const consultsBySt = new Map<
+      string,
+      Array<{ meetingDate?: Date | string | null; notes?: string | null; content?: string | null; status?: string | null }>
+    >()
+    for (const c of advConsultLogs) {
+      const arr = consultsBySt.get(c.studentId) || []
+      arr.push({
+        meetingDate: c.meetingDate,
+        notes: c.notes,
+        content: c.content,
+        status: c.status,
+      })
+      consultsBySt.set(c.studentId, arr)
+    }
+
+    const statusBySt = new Map<string, string>()
+    for (const s of advStatuses) {
+      statusBySt.set(s.studentId, s.statusColor)
+    }
+
+    const classHasAdvisoryActivity = new Set<string>()
+    for (const st of hrStudents) {
+      if (
+        (goalsBySt.get(st.id)?.length || 0) > 0 ||
+        (consultsBySt.get(st.id)?.length || 0) > 0 ||
+        (trackingBySt.get(st.id)?.length || 0) > 0 ||
+        (evalsBySt.get(st.id)?.length || 0) > 0
+      ) {
+        classHasAdvisoryActivity.add(st.classId)
+      }
+    }
+
+    for (const cls of nonPreschoolHomerooms) {
+      const gradeTok = normalizeGradeToken(cls.grade, cls.className)
+      const inDeployedScope =
+        deployedGrades.length === 0 ||
+        deployedGrades.includes(gradeTok) ||
+        classHasAdvisoryActivity.has(cls.id)
+      if (inDeployedScope) {
+        advisoryClassIds.add(cls.id)
+      }
+    }
+
+    advisoryRawStudents = hrStudents
+      .filter((st) => advisoryClassIds.has(st.classId))
+      .map((st) => ({
+        studentId: st.id,
+        studentCode: st.studentCode,
+        studentName: st.studentName,
+        classId: st.classId,
+        goals: goalsBySt.get(st.id) || [],
+        trackingLogs: trackingBySt.get(st.id) || [],
+        termEvaluations: evalsBySt.get(st.id) || [],
+        consultationLogs: consultsBySt.get(st.id) || [],
+        statusColor: statusBySt.get(st.id) || null,
+      }))
+  }
+
+  // Enrich homeroomRows with isAdvisoryAssigned flag
+  const enrichedHomeroomRows = homeroomRows.map((hr) => ({
+    ...hr,
+    isAdvisoryAssigned: advisoryClassIds.has(hr.classId),
+  }))
+
+  const advisoryClassesInput: RawAdvisoryClassInput[] = nonPreschoolHomerooms
+    .filter((cls) => advisoryClassIds.has(cls.id))
+    .map((cls) => ({
+      classId: cls.id,
+      className: cls.className,
+      campusId: cls.campusId,
+      campusCode: cls.campus?.campusCode || "",
+      campusName: cls.campus?.campusName || "",
+      grade: cls.grade || "",
+      level: cls.level || "",
+    }))
+
+  const advisoryProgress = computeAdvisoryProgressSection({
+    classes: advisoryClassesInput,
+    students: advisoryRawStudents,
+    deployedGrades,
+    appliedTerm: semester === "ALL" ? "" : semester,
+    appliedTermLabel:
+      semester === "HK1" ? "Học kỳ I" : semester === "HK2" ? "Học kỳ II" : `Cả năm ${selectedYear.name}`,
+    canViewStudentDetails: scope.canViewStudentDetails,
+    sourceRoute:
+      scope.actorTeacherId === teacher.id ? "/teacher/co-van-hoc-tap" : "/admin/co-van-hoc-tap",
+  })
+
+  // -------------------------------------------------------------------------
   // SECTION 6: NPS & HOMEROOM FEEDBACK
   // -------------------------------------------------------------------------
   const npsResponsesByAssignment = new Map<string, typeof npsResponses>()
@@ -1186,6 +1395,7 @@ export async function getTeacherPortfolioDetail(params: {
         id: u.id,
         groupType: u.groupType,
         groupLabel: u.groupLabel,
+        achievementType: u.achievementType || null,
         title: u.title,
         issuingAuthority: u.recognizingUnit || null,
         awardScope: u.recognitionLevel || u.applicationScope || null,
@@ -1390,7 +1600,7 @@ export async function getTeacherPortfolioDetail(params: {
       historyNote,
     },
     assignments: {
-      homeroom: homeroomRows,
+      homeroom: enrichedHomeroomRows,
       subjectTeaching: subjectTeachingRows,
       totalWeeklyPeriods: timetableSlots.length > 0 ? Number(totalWeeklyPeriods.toFixed(1)) : null,
       historyStatusNote:
@@ -1435,6 +1645,7 @@ export async function getTeacherPortfolioDetail(params: {
           ? "Chưa có dữ liệu điểm KSĐN đối chiếu cùng học sinh; hệ thống vẫn hiển thị phổ điểm kỳ hiện tại."
           : null,
     },
+    advisoryProgress,
     nps: {
       sourceConnected: true,
       overallNps: overallNpsMetrics.npsScore,
@@ -1535,6 +1746,8 @@ export async function saveOrLockTeacherSummary(params: {
     kpisEvaluated: detail.kpis.evaluatedCount,
     observationsApproved: detail.competency.observations.taughtApprovedCount,
     qualityImprovedDisplay: detail.quality.overallImprovedDisplay,
+    advisoryProgressAssigned: detail.advisoryProgress.isAssigned,
+    advisoryProgressAfterConsultation: detail.advisoryProgress.progressDisplayAfterConsultation,
     overallNps: detail.nps.overallNps,
     overallNpsResponses: detail.nps.overallResponses,
   }

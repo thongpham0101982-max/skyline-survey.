@@ -17,6 +17,7 @@ import {
   Sparkles,
   Info
 } from "lucide-react";
+import { DateInput } from "@/components/ui/date-input"
 
 interface KnowledgeDoc {
   id: string;
@@ -347,8 +348,7 @@ export default function KnowledgeAdminPage() {
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
                     Ngày hiệu lực
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={editingDoc.effectiveDate || ""}
                     onChange={e => setEditingDoc({ ...editingDoc, effectiveDate: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"

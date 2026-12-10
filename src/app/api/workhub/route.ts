@@ -30,11 +30,14 @@ import {
   saveOrSubmitWorkHubReport,
 } from "@/lib/workhub/reportEngine"
 import {
+  autoLinkWorkHubTasksToKpis,
   evaluateTargetWorkHubKpis,
   listWorkHubKpiDefinitions,
   recordOrConfirmKpiEvaluation,
   saveWorkHubKpiDefinition,
+  seedKtdbclKpiCatalog2026_2027,
 } from "@/lib/workhub/kpiEngine"
+import { KTDBCL_KPI_POSITIONS } from "@/lib/workhub/ktdbclKpiCatalog2627"
 import {
   buildWorkHubDashboardData,
   dispatchWorkHubDigestReminders,
@@ -301,6 +304,8 @@ export async function GET(req: NextRequest) {
 
     if (resource === "kpis") {
       const targetScope = (sp.get("targetScope") as any) || "INDIVIDUAL"
+      const positionKey = sp.get("positionKey") || "ALL"
+      const periodMode = (sp.get("periodMode") || "DOT_1").toUpperCase()
       const targetEntityId =
         sp.get("targetEntityId") ||
         (targetScope === "INDIVIDUAL"
@@ -311,10 +316,28 @@ export async function GET(req: NextRequest) {
 
       const year = Number(sp.get("year")) || new Date().getFullYear()
       const month = Number(sp.get("month")) || new Date().getMonth() + 1
-      const periodKey = `${year}-M${String(month).padStart(2, "0")}`
-      const periodLabel = `Tháng ${month}/${year}`
-      const periodStart = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0)).toISOString()
-      const periodEnd = new Date(Date.UTC(year, month, 0, 23, 59, 59)).toISOString()
+
+      let periodKey = `${year}-M${String(month).padStart(2, "0")}`
+      let periodLabel = `Tháng ${month}/${year}`
+      let periodStart = new Date(Date.UTC(year, month - 1, 1, 0, 0, 0)).toISOString()
+      let periodEnd = new Date(Date.UTC(year, month, 0, 23, 59, 59)).toISOString()
+
+      if (periodMode === "DOT_1") {
+        periodKey = "2026-2027-DOT1"
+        periodLabel = "Đợt 1 (01/09/2026 – 31/01/2027)"
+        periodStart = new Date(Date.UTC(2026, 8, 1, 0, 0, 0)).toISOString()
+        periodEnd = new Date(Date.UTC(2027, 0, 31, 23, 59, 59)).toISOString()
+      } else if (periodMode === "DOT_2") {
+        periodKey = "2026-2027-DOT2"
+        periodLabel = "Đợt 2 (01/02/2027 – 31/05/2027)"
+        periodStart = new Date(Date.UTC(2027, 1, 1, 0, 0, 0)).toISOString()
+        periodEnd = new Date(Date.UTC(2027, 4, 31, 23, 59, 59)).toISOString()
+      } else if (periodMode === "DOT_HE") {
+        periodKey = "2026-2027-DOTHE"
+        periodLabel = "Đợt Hè (01/06/2027 – 31/08/2027)"
+        periodStart = new Date(Date.UTC(2027, 5, 1, 0, 0, 0)).toISOString()
+        periodEnd = new Date(Date.UTC(2027, 7, 31, 23, 59, 59)).toISOString()
+      }
 
       const [definitions, ktUnits, campuses] = await Promise.all([
         listWorkHubKpiDefinitions(actor),
@@ -334,6 +357,7 @@ export async function GET(req: NextRequest) {
         ? await evaluateTargetWorkHubKpis(actor, {
             targetScope,
             targetEntityId: resolvedTargetId,
+            positionKey,
             periodKey,
             periodLabel,
             periodStart,
@@ -345,8 +369,10 @@ export async function GET(req: NextRequest) {
         success: true,
         actor,
         definitions,
+        positions: KTDBCL_KPI_POSITIONS,
         evaluations: evalData.evaluations,
         scorecard: evalData.scorecard,
+        periodMeta: { periodMode, periodKey, periodLabel, periodStart, periodEnd },
         users,
         departments,
         campuses,
@@ -468,6 +494,18 @@ export async function POST(req: NextRequest) {
 
     if (action === "SAVE_KPI_DEFINITION") {
       const res = await saveWorkHubKpiDefinition(actor, body.payload)
+      return NextResponse.json({ success: true, ...res })
+    }
+
+    if (action === "SEED_KTDBCL_KPI_CATALOG") {
+      const res = await seedKtdbclKpiCatalog2026_2027(actor, body.payload?.departmentId)
+      return NextResponse.json({ success: true, ...res })
+    }
+
+    if (action === "AUTO_LINK_TASKS_TO_KPIS") {
+      const res = await autoLinkWorkHubTasksToKpis(actor, {
+        overwriteExisting: Boolean(body.payload?.overwriteExisting),
+      })
       return NextResponse.json({ success: true, ...res })
     }
 

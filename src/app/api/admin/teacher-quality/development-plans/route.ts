@@ -2,6 +2,7 @@ import crypto from "crypto"
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/db"
+import { assertActiveTeachers } from "@/lib/active-teacher-guard"
 import { getAdminSession } from "@/lib/session"
 import { resolveCampusQualityScope } from "@/lib/campus-quality/scope"
 import { ensureTeacherQualitySchema } from "@/lib/teacher-quality/schemaEnsure"
@@ -179,8 +180,16 @@ export async function POST(req: NextRequest) {
       academicYearId = activeAy?.id || null
     }
 
+    const activeTeacherCheck = await assertActiveTeachers([
+      ...targetTeacherIds,
+      mentorTeacherId,
+    ])
+    if (!activeTeacherCheck.ok) {
+      return NextResponse.json({ error: activeTeacherCheck.error }, { status: 400 })
+    }
+
     const teachers = await prisma.teacher.findMany({
-      where: { id: { in: targetTeacherIds } },
+      where: { id: { in: targetTeacherIds }, status: "ACTIVE" },
       select: { id: true, campusId: true, departmentId: true },
     })
     const teacherMap = new Map(teachers.map((t) => [t.id, t]))

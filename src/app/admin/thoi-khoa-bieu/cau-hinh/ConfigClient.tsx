@@ -29,6 +29,7 @@ import {
   saveTimetableRoomAction,
   saveTimetableTravelRuleAction,
 } from "../actions"
+import { DateInput } from "@/components/ui/date-input"
 
 type ConfigPageData = Extract<
   Awaited<ReturnType<typeof getTimetableConfigPageAction>>,
@@ -346,8 +347,7 @@ export function ConfigClient({ initialData }: { initialData: ConfigPageData }) {
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Mốc Thứ Hai tuần 1 (Tuần lẻ)
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   value={cycleAnchorDate}
                   onChange={(e) => {
                     setCycleAnchorDate(e.target.value)
@@ -361,8 +361,7 @@ export function ConfigClient({ initialData }: { initialData: ConfigPageData }) {
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Hiệu lực từ ngày
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   value={effectiveFrom}
                   onChange={(e) => {
                     setEffectiveFrom(e.target.value)
@@ -376,8 +375,7 @@ export function ConfigClient({ initialData }: { initialData: ConfigPageData }) {
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Đến ngày
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   value={effectiveTo}
                   onChange={(e) => {
                     setEffectiveTo(e.target.value)

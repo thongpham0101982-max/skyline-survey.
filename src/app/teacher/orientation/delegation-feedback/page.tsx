@@ -18,6 +18,7 @@ import {
   GraduationCap,
   Sparkles
 } from "lucide-react"
+import { DateTimeInput } from "@/components/ui/date-input"
 
 export default function DelegationFeedbackPage() {
   const searchParams = useSearchParams()
@@ -203,7 +204,7 @@ export default function DelegationFeedbackPage() {
               <ArrowLeft className="w-4 h-4" />
             </button>
             <div>
-              <div className="text-[10px] font-bold tracking-widest uppercase text-teal-300">
+              <div className="text-[10px] font-bold text-teal-300">
                 Hệ Thống Giáo Dục Sky-Line • Sky-Line SSM
               </div>
               <h1 className="text-base sm:text-lg font-extrabold flex items-center gap-2">
@@ -313,8 +314,7 @@ export default function DelegationFeedbackPage() {
                 <Calendar className="w-3.5 h-3.5 text-teal-700" />
                 <span>Thời gian trao đổi / làm việc (*):</span>
               </label>
-              <input
-                type="datetime-local"
+              <DateTimeInput
                 value={feedbackDate}
                 onChange={e => setFeedbackDate(e.target.value)}
                 required

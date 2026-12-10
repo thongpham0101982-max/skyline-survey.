@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react"
 import { ChevronDown } from "lucide-react"
 import type { LevelFilterCode, ScopeGroup } from "@/lib/timetable/types"
 import { VERSION_STATUS_BADGE } from "./TimetableShell"
+import { DateInput } from "@/components/ui/date-input"
 
 const SCOPE_FILTER_MEMORY_KEY = "ssm_tkb_scope_filter_memory_v2"
 
@@ -184,12 +185,19 @@ export function TimetableFilterBar({
 
   const activeVersion = context.versions.find((v) => v.id === context.selectedVersionId)
 
+  const selectCls =
+    "w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:border-[#00A19A] focus:outline-none tabular-nums"
+
   return (
-    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-xs space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-3">
+    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-3 shadow-xs space-y-2">
+      <div
+        className={`grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 ${
+          showGradeAndClass ? "xl:grid-cols-9" : "xl:grid-cols-6"
+        } gap-2`}
+      >
         {/* Năm học */}
         <div>
-          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+          <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
             Năm học
           </label>
           <select
@@ -204,7 +212,7 @@ export function TimetableFilterBar({
                 versionId: mem?.versionId || "",
               })
             }}
-            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#00A19A] focus:outline-none tabular-nums"
+            className={selectCls}
           >
             {context.academicYears.map((y) => (
               <option key={y.id} value={y.id}>
@@ -216,7 +224,7 @@ export function TimetableFilterBar({
 
         {/* Học kỳ */}
         <div>
-          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+          <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
             Học kỳ
           </label>
           <select
@@ -231,7 +239,7 @@ export function TimetableFilterBar({
                 versionId: mem?.versionId || "",
               })
             }}
-            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#00A19A] focus:outline-none tabular-nums"
+            className={selectCls}
           >
             <option value={1}>Học kỳ 1</option>
             <option value={2}>Học kỳ 2</option>
@@ -240,7 +248,7 @@ export function TimetableFilterBar({
 
         {/* Bộ Thời khóa biểu */}
         <div>
-          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+          <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
             Bộ thời khóa biểu
           </label>
           <select
@@ -259,7 +267,7 @@ export function TimetableFilterBar({
                 versionId: mem?.versionId || "",
               })
             }}
-            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#00A19A] focus:outline-none"
+            className={selectCls}
           >
             {context.validScopes.map((sc) => (
               <option key={sc.code} value={sc.code}>
@@ -271,7 +279,7 @@ export function TimetableFilterBar({
 
         {/* Cơ sở đào tạo (Chọn hết / Chọn gộp nhiều cơ sở / Chọn riêng lẻ) */}
         <div className="relative" ref={campusDropdownRef}>
-          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+          <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
             Cơ sở đào tạo
           </label>
           {(() => {
@@ -297,11 +305,11 @@ export function TimetableFilterBar({
                 : isAll
                 ? allScopeCampuses.length === 1
                   ? allScopeCampuses[0].displayName
-                  : `Tất cả cơ sở (${allScopeCampuses.length}) — ${selectedShortCodes.join(", ")}`
+                  : `Tất cả (${allScopeCampuses.length}): ${selectedShortCodes.join(", ")}`
                 : activeSet.size === 1
                 ? allScopeCampuses.find((c) => activeSet.has(c.id))?.displayName ||
                   selectedShortCodes[0]
-                : `Đã chọn ${activeSet.size}/${allScopeCampuses.length} (${selectedShortCodes.join(", ")})`
+                : `${activeSet.size}/${allScopeCampuses.length}: ${selectedShortCodes.join(", ")}`
 
             const applyCampusIds = (nextIds: string[]) => {
               const allIds = allScopeCampuses.map((c) => c.id)
@@ -324,7 +332,7 @@ export function TimetableFilterBar({
                   disabled={loading || allScopeCampuses.length === 0}
                   onClick={() => setCampusDropdownOpen((v) => !v)}
                   title={buttonLabel}
-                  className="w-full flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-slate-800 hover:border-[#00A19A] focus:border-[#00A19A] focus:outline-none tabular-nums cursor-pointer"
+                  className="w-full flex items-center justify-between gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:border-[#00A19A] focus:border-[#00A19A] focus:outline-none tabular-nums cursor-pointer"
                 >
                   <span className="truncate text-left">{buttonLabel}</span>
                   <ChevronDown className="w-3.5 h-3.5 text-slate-500 shrink-0" />
@@ -424,7 +432,7 @@ export function TimetableFilterBar({
 
         {/* Cấp học */}
         <div>
-          <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+          <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
             Cấp học
           </label>
           <select
@@ -437,7 +445,7 @@ export function TimetableFilterBar({
                 classId: "ALL",
               })
             }
-            className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#00A19A] focus:outline-none"
+            className={selectCls}
           >
             {context.levelOptions.length === 0 ? (
               <option value="ALL">Không có lớp thuộc cấp này</option>
@@ -451,17 +459,125 @@ export function TimetableFilterBar({
           </select>
         </div>
 
+        {/* Hệ chương trình, Khối lớp, Lớp học gộp chung 1 hàng gọn */}
+        {showGradeAndClass && (
+          <>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                Hệ đào tạo
+              </label>
+              <select
+                value={context.selectedStudyProgram || "ALL"}
+                disabled={loading}
+                onChange={(e) =>
+                  onChange({
+                    studyProgram: e.target.value,
+                    grade: "ALL",
+                    classId: "ALL",
+                  })
+                }
+                className={selectCls}
+              >
+                <option value="ALL">
+                  Tất cả hệ (
+                  {(context.availableStudyPrograms || []).reduce(
+                    (s, p) => s + p.count,
+                    0
+                  ) || context.classes.length}
+                  )
+                </option>
+                {(context.availableStudyPrograms || []).map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {p.code} ({p.count})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                Khối lớp
+              </label>
+              <select
+                value={context.selectedGrade}
+                disabled={loading}
+                onChange={(e) => onChange({ grade: e.target.value, classId: "ALL" })}
+                className={selectCls}
+              >
+                <option value="ALL">Tất cả khối ({context.availableGrades.length})</option>
+                {context.availableGrades.map((g) => (
+                  <option key={g} value={g}>
+                    Khối {g}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
+                Lớp học
+              </label>
+              <select
+                value={context.selectedClassId}
+                disabled={loading}
+                onChange={(e) => onChange({ classId: e.target.value })}
+                className={selectCls}
+              >
+                <option value="ALL">Tất cả lớp ({context.classes.length})</option>
+                {(() => {
+                  const inferSys = (c: (typeof context.classes)[0]) =>
+                    c.studyProgram ||
+                    (/INT|UK|COMPASS|HNG|SB/i.test(
+                      `${c.educationSystem || ""} ${c.className}`
+                    )
+                      ? "Hệ I"
+                      : "Hệ S")
+                  const heSList = context.classes.filter((c) => inferSys(c) === "Hệ S")
+                  const heIList = context.classes.filter((c) => inferSys(c) === "Hệ I")
+
+                  if (heSList.length > 0 && heIList.length > 0) {
+                    return (
+                      <>
+                        <optgroup label={`Hệ S (${heSList.length} lớp)`}>
+                          {heSList.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              Lớp {c.className} (Hệ S)
+                            </option>
+                          ))}
+                        </optgroup>
+                        <optgroup label={`Hệ I (${heIList.length} lớp)`}>
+                          {heIList.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              Lớp {c.className} (Hệ I)
+                            </option>
+                          ))}
+                        </optgroup>
+                      </>
+                    )
+                  }
+
+                  return context.classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      Lớp {c.className} ({inferSys(c)})
+                    </option>
+                  ))
+                })()}
+              </select>
+            </div>
+          </>
+        )}
+
         {/* Phiên bản */}
         {showVersion && (
           <div>
-            <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+            <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">
               Phiên bản lịch
             </label>
             <select
               value={context.selectedVersionId}
               disabled={loading || context.versions.length === 0}
               onChange={(e) => guardAndEmit({ versionId: e.target.value })}
-              className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-medium text-slate-800 focus:border-[#00A19A] focus:outline-none tabular-nums"
+              className={selectCls}
             >
               {context.versions.length === 0 ? (
                 <option value="">Chưa có phiên bản</option>
@@ -480,126 +596,16 @@ export function TimetableFilterBar({
         )}
       </div>
 
-      {(showGradeAndClass || showViewedWeek || activeVersion || extraSlot) && (
-        <div className="pt-2 border-t border-[#F1F5F9] flex flex-wrap items-end justify-between gap-3">
-          <div className="flex flex-wrap items-end gap-3">
-            {showGradeAndClass && (
-              <>
-                <div className="min-w-[140px]">
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    Hệ chương trình
-                  </label>
-                  <select
-                    value={context.selectedStudyProgram || "ALL"}
-                    disabled={loading}
-                    onChange={(e) =>
-                      onChange({
-                        studyProgram: e.target.value,
-                        grade: "ALL",
-                        classId: "ALL",
-                      })
-                    }
-                    className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-[#00A19A] focus:outline-none tabular-nums"
-                  >
-                    <option value="ALL">
-                      Tất cả hệ (
-                      {(context.availableStudyPrograms || []).reduce(
-                        (s, p) => s + p.count,
-                        0
-                      ) || context.classes.length}{" "}
-                      lớp)
-                    </option>
-                    {(context.availableStudyPrograms || []).map((p) => (
-                      <option key={p.code} value={p.code}>
-                        {p.code} ({p.count} lớp)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="min-w-[130px]">
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    Khối lớp
-                  </label>
-                  <select
-                    value={context.selectedGrade}
-                    disabled={loading}
-                    onChange={(e) => onChange({ grade: e.target.value, classId: "ALL" })}
-                    className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-[#00A19A] focus:outline-none tabular-nums"
-                  >
-                    <option value="ALL">Tất cả khối ({context.availableGrades.length})</option>
-                    {context.availableGrades.map((g) => (
-                      <option key={g} value={g}>
-                        Khối {g}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="min-w-[175px]">
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    Lớp học
-                  </label>
-                  <select
-                    value={context.selectedClassId}
-                    disabled={loading}
-                    onChange={(e) => onChange({ classId: e.target.value })}
-                    className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-[#00A19A] focus:outline-none tabular-nums"
-                  >
-                    <option value="ALL">Tất cả lớp ({context.classes.length})</option>
-                    {(() => {
-                      const inferSys = (c: (typeof context.classes)[0]) =>
-                        c.studyProgram ||
-                        (/INT|UK|COMPASS|HNG|SB/i.test(
-                          `${c.educationSystem || ""} ${c.className}`
-                        )
-                          ? "Hệ I"
-                          : "Hệ S")
-                      const heSList = context.classes.filter((c) => inferSys(c) === "Hệ S")
-                      const heIList = context.classes.filter((c) => inferSys(c) === "Hệ I")
-
-                      if (heSList.length > 0 && heIList.length > 0) {
-                        return (
-                          <>
-                            <optgroup label={`Hệ S (${heSList.length} lớp)`}>
-                              {heSList.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  Lớp {c.className} (Hệ S)
-                                </option>
-                              ))}
-                            </optgroup>
-                            <optgroup label={`Hệ I (${heIList.length} lớp)`}>
-                              {heIList.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                  Lớp {c.className} (Hệ I)
-                                </option>
-                              ))}
-                            </optgroup>
-                          </>
-                        )
-                      }
-
-                      return context.classes.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          Lớp {c.className} ({inferSys(c)})
-                        </option>
-                      ))
-                    })()}
-                  </select>
-                </div>
-              </>
-            )}
-
+      {(showViewedWeek || activeVersion || extraSlot) && (
+        <div className="pt-1.5 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {showViewedWeek && (
-              <div className="min-w-[165px]">
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                  Tuần đang xem
-                </label>
-                <input
-                  type="date"
+              <div className="inline-flex items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-600">Tuần xem:</span>
+                <DateInput
                   value={viewedWeekDate || ""}
                   onChange={(e) => onChange({ viewedWeekDate: e.target.value })}
-                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-[#00A19A] focus:outline-none tabular-nums"
+                  className="w-[140px] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-slate-800 focus:border-[#00A19A] focus:outline-none tabular-nums"
                 />
               </div>
             )}
@@ -608,9 +614,9 @@ export function TimetableFilterBar({
           </div>
 
           {activeVersion && (
-            <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums">
               <span
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold ${
+                className={`px-2 py-0.5 rounded-md font-semibold ${
                   VERSION_STATUS_BADGE[activeVersion.status]?.className ||
                   "bg-slate-100 text-slate-700"
                 }`}
@@ -621,8 +627,8 @@ export function TimetableFilterBar({
                 Mã: <strong className="text-slate-700">{activeVersion.code}</strong>
               </span>
               {(activeVersion.effectiveFrom || activeVersion.effectiveTo) && (
-                <span className="text-slate-500">
-                  Hiệu lực:{" "}
+                <span className="text-slate-500 hidden sm:inline">
+                  •{" "}
                   <strong className="text-slate-700">
                     {activeVersion.effectiveFrom || "Đầu kỳ"} →{" "}
                     {activeVersion.effectiveTo || "Cuối kỳ"}

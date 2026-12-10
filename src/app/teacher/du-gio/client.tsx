@@ -4773,28 +4773,24 @@ export function ObservationClient(props: ObservationClientProps) {
             </button>
           </div>
         ) : (
-          /* TEACHER MODE TAB BAR (UP TO 6 TABS) - UNIFIED NON-RAINBOW THEME */
-          <div className={`grid grid-cols-2 sm:grid-cols-3 ${(isAdminUser && isTTCM) ? "lg:grid-cols-6" : (isAdminUser || isTTCM || isTBP) ? "lg:grid-cols-5" : "lg:grid-cols-4"} gap-1.5`}>
-            
+          /* TEACHER MODE TAB BAR — Clean Sky-Line Academic Ledger Navigation */
+          <div className="flex items-center gap-1 overflow-x-auto scrollbar-none tabular-nums">
             {/* Tab 1: My Schedule & Tasks */}
             <button
               type="button"
               onClick={() => setActiveMainTab("my_schedule")}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs transition-all duration-200 cursor-pointer ${
+              className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs transition-colors cursor-pointer shrink-0 ${
                 activeMainTab === "my_schedule"
-                  ? (campusTheme.type === "HILL"
-                      ? "bg-gradient-to-r from-[#01A49D] to-[#AE882E] text-white shadow-md shadow-[#AE882E]/25 scale-[1.01] border border-white/20 font-black"
-                      : campusTheme.type === "GLOBAL"
-                      ? "bg-gradient-to-r from-[#01A49D] to-[#003B3A] text-white shadow-md shadow-[#003B3A]/25 scale-[1.01] border border-white/20 font-black"
-                      : "bg-gradient-to-r from-[#003B3A] to-[#00A19A] text-white shadow-md shadow-teal-900/25 scale-[1.01] border border-white/20 font-black")
-                  : "text-slate-700 bg-slate-100/90 hover:bg-slate-200/90 border border-slate-200/90 font-bold hover:text-slate-900"
+                  ? "bg-[#003B3A] text-white font-semibold shadow-2xs"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-[#003B3A] font-medium"
               }`}
             >
-              <span className="truncate">1. Lịch & Việc của tôi</span>
-              <span className={`px-2 py-0.5 text-[10px] rounded-full font-bold shrink-0 ${
-                activeMainTab === "my_schedule" 
-                  ? "bg-white/25 text-white border border-white/30" 
-                  : "bg-white text-slate-700 border border-slate-300/80"
+              <Calendar className="w-3.5 h-3.5" />
+              <span>Lịch & Việc của tôi</span>
+              <span className={`px-1.5 py-0.5 text-[10px] rounded-md font-semibold ${
+                activeMainTab === "my_schedule"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-100 text-slate-600"
               }`}>
                 {myTaughtSlots.length + myObservedSlots.length}
               </span>
@@ -4804,23 +4800,20 @@ export function ObservationClient(props: ObservationClientProps) {
             <button
               type="button"
               onClick={() => setActiveMainTab("overview_slots")}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs transition-all duration-200 cursor-pointer ${
+              className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs transition-colors cursor-pointer shrink-0 ${
                 activeMainTab === "overview_slots"
-                  ? (campusTheme.type === "HILL"
-                      ? "bg-gradient-to-r from-[#01A49D] to-[#AE882E] text-white shadow-md shadow-[#AE882E]/25 scale-[1.01] border border-white/20 font-black"
-                      : campusTheme.type === "GLOBAL"
-                      ? "bg-gradient-to-r from-[#01A49D] to-[#003B3A] text-white shadow-md shadow-[#003B3A]/25 scale-[1.01] border border-white/20 font-black"
-                      : "bg-gradient-to-r from-[#003B3A] to-[#00A19A] text-white shadow-md shadow-teal-900/25 scale-[1.01] border border-white/20 font-black")
-                  : "text-slate-700 bg-slate-100/90 hover:bg-slate-200/90 border border-slate-200/90 font-bold hover:text-slate-900"
+                  ? "bg-[#003B3A] text-white font-semibold shadow-2xs"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-[#003B3A] font-medium"
               }`}
             >
-              <span className="truncate">2. Danh sách tiết dạy</span>
-              <span className={`px-2 py-0.5 text-[10px] rounded-full font-bold shrink-0 ${
-                activeMainTab === "overview_slots" 
-                  ? "bg-white/25 text-white border border-white/30" 
-                  : "bg-white text-slate-700 border border-slate-300/80"
+              <ClipboardList className="w-3.5 h-3.5" />
+              <span>Danh sách tiết dạy</span>
+              <span className={`px-1.5 py-0.5 text-[10px] rounded-md font-semibold ${
+                activeMainTab === "overview_slots"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-100 text-slate-600"
               }`}>
-                {slots.length}
+                {slots.length.toLocaleString("vi-VN")}
               </span>
             </button>
 
@@ -4828,21 +4821,18 @@ export function ObservationClient(props: ObservationClientProps) {
             <button
               type="button"
               onClick={() => setActiveMainTab("evaluations")}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs transition-all duration-200 cursor-pointer ${
+              className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs transition-colors cursor-pointer shrink-0 ${
                 activeMainTab === "evaluations"
-                  ? (campusTheme.type === "HILL"
-                      ? "bg-gradient-to-r from-[#01A49D] to-[#AE882E] text-white shadow-md shadow-[#AE882E]/25 scale-[1.01] border border-white/20 font-black"
-                      : campusTheme.type === "GLOBAL"
-                      ? "bg-gradient-to-r from-[#01A49D] to-[#003B3A] text-white shadow-md shadow-[#003B3A]/25 scale-[1.01] border border-white/20 font-black"
-                      : "bg-gradient-to-r from-[#003B3A] to-[#00A19A] text-white shadow-md shadow-teal-900/25 scale-[1.01] border border-white/20 font-black")
-                  : "text-slate-700 bg-slate-100/90 hover:bg-slate-200/90 border border-slate-200/90 font-bold hover:text-slate-900"
+                  ? "bg-[#003B3A] text-white font-semibold shadow-2xs"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-[#003B3A] font-medium"
               }`}
             >
-              <span className="truncate">3. Kết quả đánh giá</span>
-              <span className={`px-2 py-0.5 text-[10px] rounded-full font-bold shrink-0 ${
-                activeMainTab === "evaluations" 
-                  ? "bg-white/25 text-white border border-white/30" 
-                  : "bg-white text-slate-700 border border-slate-300/80"
+              <Award className="w-3.5 h-3.5" />
+              <span>Kết quả đánh giá</span>
+              <span className={`px-1.5 py-0.5 text-[10px] rounded-md font-semibold ${
+                activeMainTab === "evaluations"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-100 text-slate-600"
               }`}>
                 {receivedEvaluations.length}
               </span>
@@ -4852,21 +4842,18 @@ export function ObservationClient(props: ObservationClientProps) {
             <button
               type="button"
               onClick={() => setActiveMainTab("teacher_report")}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs transition-all duration-200 cursor-pointer ${
+              className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs transition-colors cursor-pointer shrink-0 ${
                 activeMainTab === "teacher_report"
-                  ? (campusTheme.type === "HILL"
-                      ? "bg-gradient-to-r from-[#01A49D] to-[#AE882E] text-white shadow-md shadow-[#AE882E]/25 scale-[1.01] border border-white/20 font-black"
-                      : campusTheme.type === "GLOBAL"
-                      ? "bg-gradient-to-r from-[#01A49D] to-[#003B3A] text-white shadow-md shadow-[#003B3A]/25 scale-[1.01] border border-white/20 font-black"
-                      : "bg-gradient-to-r from-[#003B3A] to-[#00A19A] text-white shadow-md shadow-teal-900/25 scale-[1.01] border border-white/20 font-black")
-                  : "text-slate-700 bg-slate-100/90 hover:bg-slate-200/90 border border-slate-200/90 font-bold hover:text-slate-900"
+                  ? "bg-[#003B3A] text-white font-semibold shadow-2xs"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-[#003B3A] font-medium"
               }`}
             >
-              <span className="truncate">4. Báo cáo thống kê</span>
-              <span className={`px-2 py-0.5 text-[10px] rounded-full font-bold shrink-0 ${
-                activeMainTab === "teacher_report" 
-                  ? "bg-white/25 text-white border border-white/30" 
-                  : "bg-white text-slate-700 border border-slate-300/80"
+              <BarChart3 className="w-3.5 h-3.5" />
+              <span>Báo cáo thống kê</span>
+              <span className={`px-1.5 py-0.5 text-[10px] rounded-md font-semibold ${
+                activeMainTab === "teacher_report"
+                  ? "bg-white/20 text-white"
+                  : "bg-slate-100 text-slate-600"
               }`}>
                 {myTaughtCount} dạy • {myObservedCount} dự
               </span>
@@ -4877,24 +4864,14 @@ export function ObservationClient(props: ObservationClientProps) {
               <button
                 type="button"
                 onClick={() => setActiveMainTab("ttcm_summary")}
-                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs transition-all duration-200 cursor-pointer ${
+                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs transition-colors cursor-pointer shrink-0 ${
                   activeMainTab === "ttcm_summary"
-                    ? (campusTheme.type === "HILL"
-                        ? "bg-gradient-to-r from-[#01A49D] to-[#AE882E] text-white shadow-md shadow-[#AE882E]/25 scale-[1.01] border border-white/20 font-black"
-                        : campusTheme.type === "GLOBAL"
-                        ? "bg-gradient-to-r from-[#01A49D] to-[#003B3A] text-white shadow-md shadow-[#003B3A]/25 scale-[1.01] border border-white/20 font-black"
-                        : "bg-gradient-to-r from-[#003B3A] to-[#00A19A] text-white shadow-md shadow-teal-900/25 scale-[1.01] border border-white/20 font-black")
-                    : "text-slate-700 bg-slate-100/90 hover:bg-slate-200/90 border border-slate-200/90 font-bold hover:text-slate-900"
+                    ? "bg-[#003B3A] text-white font-semibold shadow-2xs"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-[#003B3A] font-medium"
                 }`}
               >
-                <span className="truncate">{isTBP ? "5. Báo cáo TBP & Tổ CM" : "5. Báo cáo TTCM"}</span>
-                <span className={`px-2 py-0.5 text-[10px] rounded-full font-bold shrink-0 ${
-                  activeMainTab === "ttcm_summary" 
-                    ? "bg-white/25 text-white border border-white/30" 
-                    : "bg-white text-slate-700 border border-slate-300/80"
-                }`}>
-                  {isTBP ? "TBP" : "TTCM"}
-                </span>
+                <Layers className="w-3.5 h-3.5" />
+                <span>{isTBP ? "Báo cáo TBP & Tổ CM" : "Báo cáo TTCM"}</span>
               </button>
             )}
 
@@ -4903,19 +4880,16 @@ export function ObservationClient(props: ObservationClientProps) {
               <button
                 type="button"
                 onClick={() => setActiveMainTab("re_evaluations")}
-                className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs transition-all duration-200 cursor-pointer ${
+                className={`flex items-center gap-2 py-2 px-3.5 rounded-xl text-xs transition-colors cursor-pointer shrink-0 ${
                   activeMainTab === "re_evaluations"
-                    ? (campusTheme.type === "HILL"
-                        ? "bg-gradient-to-r from-[#01A49D] to-[#AE882E] text-white shadow-md shadow-[#AE882E]/25 scale-[1.01] border border-white/20 font-black"
-                        : campusTheme.type === "GLOBAL"
-                        ? "bg-gradient-to-r from-[#01A49D] to-[#003B3A] text-white shadow-md shadow-[#003B3A]/25 scale-[1.01] border border-white/20 font-black"
-                        : "bg-gradient-to-r from-[#003B3A] to-[#00A19A] text-white shadow-md shadow-teal-900/25 scale-[1.01] border border-white/20 font-black")
-                    : "text-slate-700 bg-slate-100/90 hover:bg-slate-200/90 border border-slate-200/90 font-bold hover:text-slate-900"
+                    ? "bg-[#003B3A] text-white font-semibold shadow-2xs"
+                    : "text-slate-600 hover:bg-slate-100 hover:text-[#003B3A] font-medium"
                 }`}
               >
-                <span className="truncate">6. Duyệt chấm lại</span>
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Duyệt chấm lại</span>
                 {pendingReEvalCount > 0 && (
-                  <span className="px-2 py-0.5 text-[10px] rounded-full font-bold shrink-0 bg-red-500 text-white border border-white animate-pulse">
+                  <span className="px-1.5 py-0.5 text-[10px] rounded-md font-semibold bg-rose-600 text-white">
                     {pendingReEvalCount}
                   </span>
                 )}
@@ -8838,338 +8812,463 @@ export function ObservationClient(props: ObservationClientProps) {
       })()}
 
       {/* ======================================================== */}
-      {/* TAB 5: 5. XÉT DUYỆT ĐÁNH GIÁ LẠI (ADMIN / BGH / QUẢN LÝ) */}
+      {/* TAB 5: XÉT DUYỆT ĐÁNH GIÁ LẠI (SKY-LINE ACADEMIC LEDGER) */}
       {/* ======================================================== */}
-      {activeMainTab === "re_evaluations" && isAdminUser && (
-        <div className="w-full space-y-6 animate-in fade-in duration-300">
-          {/* Header & Filter Card */}
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 flex flex-col gap-5 border-t-4 border-t-rose-500">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-              <div>
-                <h3 className="text-base font-black text-slate-800 flex items-center gap-2">
-                  <RotateCcw className="w-5 h-5 text-rose-600" />
-                  DANH SÁCH YÊU CẦU XÉT DUYỆT MỞ LẠI PHIẾU ĐÁNH GIÁ
-                </h3>
-                <p className="text-xs text-slate-500 mt-1 font-medium">
-                  Tiếp nhận thông tin yêu cầu từ GVBM, phê duyệt mở lại phiếu và hệ thống tự động gửi Email thông báo tới GVBM.
-                </p>
+      {activeMainTab === "re_evaluations" && isAdminUser && (() => {
+        const totalCount = allReEvalRequests.length;
+        const approvedCount = allReEvalRequests.filter(r => r.evaluation.reEvaluationStatus === "APPROVED").length;
+        const completedCount = allReEvalRequests.filter(r => r.evaluation.reEvaluationStatus === "COMPLETED").length;
+        const rejectedCount = allReEvalRequests.filter(r => r.evaluation.reEvaluationStatus === "REJECTED").length;
+
+        const ledgerItems: {
+          id: "ALL" | "REQUESTED" | "APPROVED" | "COMPLETED" | "REJECTED";
+          label: string;
+          count: number;
+          dotColor: string;
+          activeRing: string;
+          valueColor: string;
+        }[] = [
+          {
+            id: "ALL",
+            label: "Tất cả yêu cầu",
+            count: totalCount,
+            dotColor: "bg-[#003B3A]",
+            activeRing: "bg-[#F0FDFA]/70 border-b-2 border-b-[#003B3A]",
+            valueColor: "text-[#003B3A]"
+          },
+          {
+            id: "REQUESTED",
+            label: "Chờ xét duyệt",
+            count: pendingReEvalCount,
+            dotColor: "bg-[#D97706]",
+            activeRing: "bg-amber-50/70 border-b-2 border-b-[#D97706]",
+            valueColor: pendingReEvalCount > 0 ? "text-[#D97706]" : "text-slate-700"
+          },
+          {
+            id: "APPROVED",
+            label: "Đã phê duyệt",
+            count: approvedCount,
+            dotColor: "bg-[#059669]",
+            activeRing: "bg-emerald-50/70 border-b-2 border-b-[#059669]",
+            valueColor: "text-[#059669]"
+          },
+          {
+            id: "COMPLETED",
+            label: "Đã nộp lại",
+            count: completedCount,
+            dotColor: "bg-[#00A19A]",
+            activeRing: "bg-[#F0FDFA]/80 border-b-2 border-b-[#00A19A]",
+            valueColor: "text-[#00736E]"
+          },
+          {
+            id: "REJECTED",
+            label: "Đã từ chối",
+            count: rejectedCount,
+            dotColor: "bg-[#E11D48]",
+            activeRing: "bg-rose-50/70 border-b-2 border-b-[#E11D48]",
+            valueColor: rejectedCount > 0 ? "text-[#E11D48]" : "text-slate-700"
+          }
+        ];
+
+        const getRatingBadgeClass = (rating?: string | null) => {
+          const r = (rating || "").toLowerCase();
+          if (r.includes("giỏi") || r.includes("tốt")) return "bg-emerald-50 text-emerald-700 border-emerald-200";
+          if (r.includes("khá")) return "bg-sky-50 text-sky-700 border-sky-200";
+          if (r.includes("trung bình") || r.includes("đạt")) return "bg-amber-50 text-amber-700 border-amber-200";
+          if (r.includes("không")) return "bg-rose-50 text-rose-700 border-rose-200";
+          return "bg-slate-100 text-slate-600 border-slate-200";
+        };
+
+        return (
+          <div className="w-full space-y-4">
+            {/* Unified Academic Ledger Header + Interactive KPI Strip + Search */}
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+              {/* Top Masthead */}
+              <div className="px-5 py-4 border-b border-[#F1F5F9] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-1 h-9 rounded-full bg-[#003B3A] shrink-0" />
+                  <div>
+                    <h3 className="text-sm font-bold text-[#003B3A] flex items-center gap-2">
+                      <span>Danh sách yêu cầu mở lại phiếu đánh giá</span>
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Tiếp nhận đề xuất từ GVBM, phê duyệt mở khóa phiếu và tự động gửi Email thông báo.
+                    </p>
+                  </div>
+                </div>
+
+                {/* Search Box inline on right for desktop */}
+                <div className="relative w-full sm:w-80 lg:w-96 shrink-0">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Tìm GVBM, GV dạy, môn, lớp, tên bài dạy..."
+                    value={reEvalSearchQuery}
+                    onChange={(e) => setReEvalSearchQuery(e.target.value)}
+                    className="w-full pl-9 pr-8 py-2 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:bg-white focus:border-[#00A19A] focus:ring-2 focus:ring-[#00A19A]/15 outline-none transition-all"
+                  />
+                  {reEvalSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setReEvalSearchQuery("")}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer p-0.5"
+                      title="Xóa tìm kiếm"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {/* Status Filter Badges */}
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {[
-                  { id: "ALL", label: "Tất cả", count: allReEvalRequests.length, color: "bg-slate-100 text-slate-700 border-slate-200" },
-                  { id: "REQUESTED", label: "Chờ xét duyệt", count: allReEvalRequests.filter(r => r.evaluation.reEvaluationStatus === "REQUESTED").length, color: "bg-amber-50 text-amber-800 border-amber-300" },
-                  { id: "APPROVED", label: "Đã phê duyệt", count: allReEvalRequests.filter(r => r.evaluation.reEvaluationStatus === "APPROVED").length, color: "bg-emerald-50 text-emerald-800 border-emerald-300" },
-                  { id: "REJECTED", label: "Đã từ chối", count: allReEvalRequests.filter(r => r.evaluation.reEvaluationStatus === "REJECTED").length, color: "bg-rose-50 text-rose-800 border-rose-300" },
-                  { id: "COMPLETED", label: "Đã nộp lại", count: allReEvalRequests.filter(r => r.evaluation.reEvaluationStatus === "COMPLETED").length, color: "bg-teal-50 text-teal-800 border-teal-300" }
-                ].map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => setReEvalFilterStatus(item.id as any)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all flex items-center gap-1.5 border cursor-pointer ${
-                      reEvalFilterStatus === item.id
-                        ? "bg-slate-900 text-white border-slate-900 shadow-sm"
-                        : `${item.color} hover:bg-slate-200/70`
-                    }`}
-                  >
-                    <span>{item.label}</span>
-                    <span className={`px-1.5 py-0.2 text-[10px] rounded-md font-bold ${
-                      reEvalFilterStatus === item.id ? "bg-white/20 text-white" : "bg-white text-slate-800"
-                    }`}>
-                      {item.count}
-                    </span>
-                  </button>
-                ))}
+              {/* Unified Clickable Ledger Strip (5 states, tabular-nums, acts as both KPI summary & filter) */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] bg-white tabular-nums">
+                {ledgerItems.map((item) => {
+                  const isActive = reEvalFilterStatus === item.id;
+                  const pct = totalCount > 0 ? Math.round((item.count / totalCount) * 100) : 0;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setReEvalFilterStatus(item.id)}
+                      className={`px-4 py-3 text-left transition-colors cursor-pointer group ${
+                        isActive
+                          ? item.activeRing
+                          : "hover:bg-[#F8FAFC] border-b-2 border-b-transparent"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 group-hover:text-slate-700">
+                          <span className={`w-2 h-2 rounded-full shrink-0 ${item.dotColor}`} />
+                          <span>{item.label}</span>
+                        </span>
+                        {item.id !== "ALL" && totalCount > 0 && (
+                          <span className="text-[10px] font-medium text-slate-400">{pct}%</span>
+                        )}
+                      </div>
+                      <div className={`text-xl font-bold mt-1 leading-none ${item.valueColor}`}>
+                        {item.count.toLocaleString("vi-VN")}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
-            </div>
 
-            {/* Search Input Bar */}
-            <div className="flex items-center gap-3">
-              <input
-                type="text"
-                placeholder="🔍 Tìm kiếm theo tên GVBM, GV Dạy, Môn học, Lớp, Tiết dạy..."
-                value={reEvalSearchQuery}
-                onChange={(e) => setReEvalSearchQuery(e.target.value)}
-                className="flex-1 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-medium focus:ring-2 focus:ring-rose-500 focus:bg-white outline-none"
-              />
-              {reEvalSearchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setReEvalSearchQuery("")}
-                  className="px-3 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 cursor-pointer"
-                >
-                  Xóa tìm kiếm
-                </button>
+              {/* Subtle 3px Distribution Bar */}
+              {totalCount > 0 && (
+                <div className="h-1 w-full bg-slate-100 flex overflow-hidden">
+                  {completedCount > 0 && (
+                    <div
+                      className="bg-[#00A19A] h-full transition-all duration-300"
+                      style={{ width: `${(completedCount / totalCount) * 100}%` }}
+                      title={`Đã nộp lại: ${completedCount}`}
+                    />
+                  )}
+                  {approvedCount > 0 && (
+                    <div
+                      className="bg-[#059669] h-full transition-all duration-300"
+                      style={{ width: `${(approvedCount / totalCount) * 100}%` }}
+                      title={`Đã phê duyệt: ${approvedCount}`}
+                    />
+                  )}
+                  {pendingReEvalCount > 0 && (
+                    <div
+                      className="bg-[#D97706] h-full transition-all duration-300"
+                      style={{ width: `${(pendingReEvalCount / totalCount) * 100}%` }}
+                      title={`Chờ xét duyệt: ${pendingReEvalCount}`}
+                    />
+                  )}
+                  {rejectedCount > 0 && (
+                    <div
+                      className="bg-[#E11D48] h-full transition-all duration-300"
+                      style={{ width: `${(rejectedCount / totalCount) * 100}%` }}
+                      title={`Đã từ chối: ${rejectedCount}`}
+                    />
+                  )}
+                </div>
               )}
             </div>
-          </div>
 
-          {/* Stat Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 bg-white rounded-3xl border border-slate-200/80 shadow-xs flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-bold text-slate-500">Tổng số yêu cầu</p>
-                <p className="text-2xl font-black text-slate-900 mt-1">{allReEvalRequests.length}</p>
+            {/* Active filter status line (only when filtered) */}
+            {(reEvalFilterStatus !== "ALL" || reEvalSearchQuery.trim() !== "") && (
+              <div className="flex items-center justify-between px-1 text-xs text-slate-500 tabular-nums">
+                <span>
+                  Đang hiển thị <strong className="text-[#003B3A]">{filteredReEvalRequests.length}</strong> / {totalCount} yêu cầu
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReEvalFilterStatus("ALL");
+                    setReEvalSearchQuery("");
+                  }}
+                  className="text-[#00736E] hover:text-[#003B3A] font-semibold flex items-center gap-1 cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Đặt lại bộ lọc</span>
+                </button>
               </div>
-              <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-600">
-                <Layers className="w-6 h-6" />
-              </div>
-            </div>
+            )}
 
-            <div className="p-4 bg-gradient-to-br from-amber-50 to-amber-600 rounded-3xl border border-amber-200 shadow-xs flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-black text-amber-800">Chờ xét duyệt</p>
-                <p className="text-2xl font-black text-amber-950 mt-1">{pendingReEvalCount}</p>
-              </div>
-              <div className="w-12 h-12 rounded-2xl bg-amber-200/80 flex items-center justify-center text-amber-800">
-                <Clock className="w-6 h-6" />
-              </div>
-            </div>
+            {/* Sky-Line Academic Ledger Table */}
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+              {filteredReEvalRequests.length === 0 ? (
+                <div className="p-12 text-center">
+                  <div className="w-11 h-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <RotateCcw className="w-5 h-5" />
+                  </div>
+                  <p className="font-semibold text-sm text-slate-700">Không có yêu cầu đánh giá lại nào</p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {reEvalSearchQuery || reEvalFilterStatus !== "ALL"
+                      ? "Thử xóa bộ lọc hoặc thay đổi từ khóa tìm kiếm để xem các yêu cầu khác."
+                      : "Chưa có yêu cầu mở lại phiếu đánh giá nào từ giáo viên."}
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse tabular-nums">
+                    <thead className="bg-[#003B3A] border-b border-[#003B3A]">
+                      <tr className="text-[11px] font-semibold whitespace-nowrap">
+                        <th className="py-3 px-3 text-white font-semibold w-12 text-center">STT</th>
+                        <th className="py-3 px-3 text-white font-semibold">GVBM đánh giá</th>
+                        <th className="py-3 px-3 text-teal-100 font-semibold">Tiết dạy & GV dạy</th>
+                        <th className="py-3 px-3 text-teal-100 font-semibold">Thời gian dạy</th>
+                        <th className="py-3 px-3 text-teal-100 font-semibold">Điểm / Xếp loại cũ</th>
+                        <th className="py-3 px-3 text-teal-100 font-semibold">Lý do xin mở lại</th>
+                        <th className="py-3 px-3 text-[#5EEAD4] font-semibold">Trạng thái</th>
+                        <th className="py-3 px-3 text-white font-semibold text-center">Thao tác</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
+                      {filteredReEvalRequests.map((req, idx) => {
+                        const status = req.evaluation.reEvaluationStatus;
+                        const statusMap: Record<string, { label: string; badge: string; dot: string }> = {
+                          REQUESTED: {
+                            label: "Chờ xét duyệt",
+                            badge: "bg-amber-50 text-amber-800 border-amber-200",
+                            dot: "bg-[#D97706]"
+                          },
+                          APPROVED: {
+                            label: "Đã phê duyệt",
+                            badge: "bg-emerald-50 text-emerald-800 border-emerald-200",
+                            dot: "bg-[#059669]"
+                          },
+                          REJECTED: {
+                            label: "Đã từ chối",
+                            badge: "bg-rose-50 text-rose-800 border-rose-200",
+                            dot: "bg-[#E11D48]"
+                          },
+                          COMPLETED: {
+                            label: "Đã nộp lại",
+                            badge: "bg-[#F0FDFA] text-[#00736E] border-[#99F6E4]",
+                            dot: "bg-[#00A19A]"
+                          }
+                        };
+                        const statusInfo = (status && statusMap[status])
+                          ? statusMap[status]
+                          : { label: status || "Chưa rõ", badge: "bg-slate-100 text-slate-700 border-slate-200", dot: "bg-slate-400" };
 
-            <div className="p-4 bg-gradient-to-br from-emerald-50 to-teal-50 rounded-3xl border border-emerald-200 shadow-xs flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-black text-emerald-800">Đã phê duyệt</p>
-                <p className="text-2xl font-black text-emerald-950 mt-1">
-                  {allReEvalRequests.filter(r => r.evaluation.reEvaluationStatus === "APPROVED").length}
-                </p>
-              </div>
-              <div className="w-12 h-12 rounded-2xl bg-emerald-200/80 flex items-center justify-center text-emerald-800">
-                <CheckCircle2 className="w-6 h-6" />
-              </div>
-            </div>
+                        return (
+                          <tr key={req.evaluation.id} className="transition-colors align-middle hover:bg-[#F8FAFC]">
+                            <td className="py-3 px-3 text-center text-slate-400 font-medium align-middle">
+                              {idx + 1}
+                            </td>
 
-            <div className="p-4 bg-gradient-to-br from-rose-50 to-red-50 rounded-3xl border border-rose-200 shadow-xs flex items-center justify-between">
-              <div>
-                <p className="text-[11px] font-black text-rose-800">Đã từ chối</p>
-                <p className="text-2xl font-black text-rose-950 mt-1">
-                  {allReEvalRequests.filter(r => r.evaluation.reEvaluationStatus === "REJECTED").length}
-                </p>
-              </div>
-              <div className="w-12 h-12 rounded-2xl bg-rose-200/80 flex items-center justify-center text-rose-800">
-                <XCircle className="w-6 h-6" />
-              </div>
-            </div>
-          </div>
+                            {/* GVBM đánh giá */}
+                            <td className="py-3 px-3 align-middle">
+                              <div className="font-semibold text-slate-900">{req.evaluator?.teacherName || "Chưa rõ"}</div>
+                              {req.evaluator?.email && (
+                                <div className="text-[11px] text-slate-500 mt-0.5">{req.evaluator.email}</div>
+                              )}
+                              {req.evaluator?.departmentRel?.name && (
+                                <span className="inline-block mt-1 px-2 py-0.5 bg-slate-100 text-slate-600 rounded-md text-[10px] font-medium">
+                                  {req.evaluator.departmentRel.name}
+                                </span>
+                              )}
+                            </td>
 
-          {/* Table List of Requests */}
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
-            {filteredReEvalRequests.length === 0 ? (
-              <div className="p-12 text-center text-slate-400">
-                <RotateCcw className="w-12 h-12 mx-auto text-slate-300 mb-3 opacity-60" />
-                <p className="font-bold text-sm text-slate-600">Không có yêu cầu đánh giá lại nào</p>
-                <p className="text-xs text-slate-400 mt-1">Hiện không có yêu cầu nào phù hợp với bộ lọc hiện tại</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
-                    <tr className="border-b text-[11px] font-semibold">
-                      <th className="p-4 font-semibold">STT</th>
-                      <th className="p-4 font-semibold">GVBM Đánh giá</th>
-                      <th className="p-4 font-semibold">Tiết dạy & GV Dạy</th>
-                      <th className="p-4 font-semibold">Thời gian dạy</th>
-                      <th className="p-4 font-semibold">Điểm / Xếp loại cũ</th>
-                      <th className="p-4 font-semibold">Lý do xin mở lại</th>
-                      <th className="p-4 font-semibold">Trạng thái</th>
-                      <th className="p-4 text-center font-semibold">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E2E8F0] font-medium">
-                    {filteredReEvalRequests.map((req, idx) => {
-                      const status = req.evaluation.reEvaluationStatus;
-                      const statusMap: Record<string, { label: string; bg: string }> = {
-                        REQUESTED: { label: "Chờ xét duyệt", bg: "bg-amber-100 text-amber-900 border-amber-300" },
-                        APPROVED: { label: "Đã phê duyệt", bg: "bg-emerald-100 text-emerald-900 border-emerald-300" },
-                        REJECTED: { label: "Đã từ chối", bg: "bg-rose-100 text-rose-900 border-rose-300" },
-                        COMPLETED: { label: "Đã nộp lại", bg: "bg-teal-100 text-teal-900 border-teal-300" }
-                      };
-                      const statusBadge = (status && statusMap[status]) ? statusMap[status] : { label: status || "Chưa rõ", bg: "bg-slate-100 text-slate-700 border-slate-200" };
+                            {/* Tiết dạy & GV dạy */}
+                            <td className="py-3 px-3 align-middle max-w-[260px]">
+                              <div className="font-semibold text-slate-900 line-clamp-1" title={req.slot?.topic}>
+                                {req.slot?.topic}
+                              </div>
+                              <div className="text-[11px] text-[#00736E] font-medium mt-0.5">
+                                GV dạy: {req.hostTeacher?.teacherName}
+                              </div>
+                              <div className="text-[11px] text-slate-500 mt-0.5">
+                                Lớp {req.slot?.className || req.slot?.grade} • {req.slot?.subjectName}
+                              </div>
+                            </td>
 
-                      return (
-                        <tr key={req.evaluation.id} className="hover:bg-slate-50/80 transition-colors">
-                          <td className="p-4 text-slate-400 font-bold">{idx + 1}</td>
+                            {/* Thời gian dạy */}
+                            <td className="py-3 px-3 align-middle whitespace-nowrap">
+                              <div className="font-semibold text-slate-800">
+                                {new Date(req.slot.date).toLocaleDateString("vi-VN")}
+                              </div>
+                              <div className="text-[11px] text-slate-500 mt-0.5">
+                                {req.slot.startTime}{req.slot.endTime ? ` – ${req.slot.endTime}` : ""}
+                              </div>
+                            </td>
 
-                          {/* GVBM Đánh giá */}
-                          <td className="p-4">
-                            <div className="font-bold text-slate-900">{req.evaluator?.teacherName || "Chưa rõ"}</div>
-                            <div className="text-[11px] text-slate-500 font-normal">{req.evaluator?.email || ""}</div>
-                            {req.evaluator?.departmentRel?.name && (
-                              <span className="inline-block mt-1 px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] font-semibold">
-                                {req.evaluator.departmentRel.name}
+                            {/* Điểm / Xếp loại cũ */}
+                            <td className="py-3 px-3 align-middle whitespace-nowrap">
+                              <div className="font-bold text-slate-900">
+                                {req.evaluation.totalScore ? `${req.evaluation.totalScore} điểm` : "—"}
+                              </div>
+                              <span className={`inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-semibold border ${getRatingBadgeClass(req.evaluation.overallRating)}`}>
+                                {req.evaluation.overallRating || "Chưa xếp loại"}
                               </span>
-                            )}
-                          </td>
+                            </td>
 
-                          {/* Tiết dạy & GV Dạy */}
-                          <td className="p-4">
-                            <div className="font-extrabold text-slate-900 text-xs">{req.slot?.topic}</div>
-                            <div className="text-[11px] text-teal-800 font-bold mt-0.5">
-                              GV Dạy: {req.hostTeacher?.teacherName}
-                            </div>
-                            <div className="text-[11px] text-slate-500">
-                              Lớp: {req.slot?.className || req.slot?.grade} • Môn: {req.slot?.subjectName}
-                            </div>
-                          </td>
-
-                          {/* Thời gian dạy */}
-                          <td className="p-4">
-                            <div className="font-bold text-slate-800">
-                              {new Date(req.slot.date).toLocaleDateString("vi-VN")}
-                            </div>
-                            <div className="text-[11px] text-slate-500 font-semibold">
-                              {req.slot.startTime} {req.slot.endTime ? "- " + req.slot.endTime : ""}
-                            </div>
-                          </td>
-
-                          {/* Điểm / Xếp loại cũ */}
-                          <td className="p-4">
-                            <div className="font-black text-slate-900">
-                              {req.evaluation.totalScore ? req.evaluation.totalScore + " điểm" : "—"}
-                            </div>
-                            <span className="inline-block mt-0.5 px-2 py-0.5 bg-slate-200/80 text-slate-800 rounded-md text-[10px] font-black">
-                              {req.evaluation.overallRating || "Chưa xếp loại"}
-                            </span>
-                          </td>
-
-                          {/* Lý do xin mở lại */}
-                          <td className="p-4 max-w-xs">
-                            <p className="text-xs text-slate-800 font-semibold line-clamp-2" title={req.evaluation.reEvaluationReason}>
-                              "{req.evaluation.reEvaluationReason || "—"}"
-                            </p>
-                            <span className="text-[10px] text-slate-400 font-bold block mt-1">
-                              Gửi: {req.evaluation.reEvaluationRequestedAt ? new Date(req.evaluation.reEvaluationRequestedAt).toLocaleString("vi-VN") : ""}
-                            </span>
-                            {req.evaluation.reEvaluationNote && (
-                              <p className="text-[10px] text-emerald-800 font-bold mt-1 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 line-clamp-1" title={req.evaluation.reEvaluationNote}>
-                                Admin: {req.evaluation.reEvaluationNote}
+                            {/* Lý do xin mở lại */}
+                            <td className="py-3 px-3 align-middle max-w-[260px]">
+                              <p className="text-xs text-slate-700 leading-snug line-clamp-2" title={req.evaluation.reEvaluationReason}>
+                                {req.evaluation.reEvaluationReason || "—"}
                               </p>
-                            )}
-                          </td>
+                              {req.evaluation.reEvaluationRequestedAt && (
+                                <span className="text-[10px] text-slate-400 block mt-1">
+                                  Gửi lúc {new Date(req.evaluation.reEvaluationRequestedAt).toLocaleString("vi-VN")}
+                                </span>
+                              )}
+                              {req.evaluation.reEvaluationNote && (
+                                <p className="text-[10px] text-emerald-700 font-medium mt-1 bg-emerald-50/80 px-2 py-0.5 rounded border border-emerald-200/80 line-clamp-1" title={req.evaluation.reEvaluationNote}>
+                                  Ghi chú duyệt: {req.evaluation.reEvaluationNote}
+                                </p>
+                              )}
+                            </td>
 
-                          {/* Trạng thái */}
-                          <td className="p-4">
-                            <span className={`px-2.5 py-1 rounded-xl text-[11px] font-black border inline-block ${statusBadge.bg}`}>
-                              {statusBadge.label}
-                            </span>
-                          </td>
+                            {/* Trạng thái */}
+                            <td className="py-3 px-3 align-middle whitespace-nowrap">
+                              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusInfo.badge}`}>
+                                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${statusInfo.dot}`} />
+                                <span>{statusInfo.label}</span>
+                              </span>
+                            </td>
 
-                          {/* Thao tác */}
-                          <td className="p-4 text-center">
-                            <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                              {status === "REQUESTED" ? (
-                                <>
+                            {/* Thao tác */}
+                            <td className="py-3 px-3 align-middle text-center whitespace-nowrap">
+                              <div className="inline-flex items-center justify-center gap-1.5">
+                                {status === "REQUESTED" ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setAdminReEvalModal({ request: req, action: "approve" });
+                                        setAdminReEvalNote("");
+                                      }}
+                                      className="px-2.5 py-1.5 bg-[#059669] hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                    >
+                                      <Check className="w-3.5 h-3.5" />
+                                      <span>Đồng ý</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setAdminReEvalModal({ request: req, action: "reject" });
+                                        setAdminReEvalNote("");
+                                      }}
+                                      className="px-2.5 py-1.5 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                    >
+                                      <X className="w-3.5 h-3.5" />
+                                      <span>Từ chối</span>
+                                    </button>
+                                  </>
+                                ) : (
                                   <button
                                     type="button"
                                     onClick={() => {
                                       setAdminReEvalModal({ request: req, action: "approve" });
-                                      setAdminReEvalNote("");
+                                      setAdminReEvalNote(req.evaluation.reEvaluationNote || "");
                                     }}
-                                    className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-xs transition-all flex items-center gap-1 cursor-pointer"
+                                    className="px-2.5 py-1.5 text-slate-600 hover:text-[#003B3A] bg-white hover:bg-slate-50 border border-[#E2E8F0] rounded-lg text-[11px] font-medium transition-colors inline-flex items-center gap-1 cursor-pointer"
+                                    title="Cập nhật trạng thái phê duyệt"
                                   >
-                                    <span>Đồng ý</span>
+                                    <Edit className="w-3 h-3" />
+                                    <span>Cập nhật</span>
                                   </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setAdminReEvalModal({ request: req, action: "reject" });
-                                      setAdminReEvalNote("");
-                                    }}
-                                    className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-black transition-all flex items-center gap-1 cursor-pointer"
-                                  >
-                                    <span>Từ chối</span>
-                                  </button>
-                                </>
-                              ) : (
+                                )}
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    setAdminReEvalModal({ request: req, action: "approve" });
-                                    setAdminReEvalNote(req.evaluation.reEvaluationNote || "");
-                                  }}
-                                  className="px-3 py-1 text-slate-600 hover:bg-slate-100 border border-slate-200 rounded-xl text-[11px] font-bold transition-all cursor-pointer"
+                                  onClick={() => openEvalModal(req.registration, req.slot)}
+                                  className="px-2.5 py-1.5 text-[#00736E] bg-[#F0FDFA] hover:bg-[#CCFBF1]/70 border border-[#99F6E4] rounded-lg text-[11px] font-semibold transition-colors inline-flex items-center gap-1 cursor-pointer"
                                 >
-                                  Cập nhật duyệt
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>Xem phiếu</span>
                                 </button>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => openEvalModal(req.registration, req.slot)}
-                                className="px-2.5 py-1 text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-xl text-[11px] font-bold transition-all cursor-pointer"
-                              >
-                                Xem phiếu
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ======================================================== */}
       {/* MODAL 1: GVBM YÊU CẦU ĐÁNH GIÁ LẠI */}
       {/* ======================================================== */}
       {reEvalModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
-            <div className="px-6 py-5 bg-gradient-to-r from-amber-600 to-amber-600 text-white flex items-center justify-between">
-              <div>
-                <h3 className="font-black text-base flex items-center gap-2">
-                  <RotateCcw className="w-5 h-5" /> GỬI YÊU CẦU ĐÁNH GIÁ LẠI
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-[#E2E8F0] overflow-hidden flex flex-col">
+            <div className="px-5 py-4 bg-[#003B3A] text-white flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="font-bold text-sm flex items-center gap-2">
+                  <RotateCcw className="w-4 h-4 text-[#5EEAD4] shrink-0" />
+                  <span>Gửi yêu cầu đánh giá lại</span>
                 </h3>
-                <p className="text-white/80 text-xs mt-0.5 font-medium">
-                  Tiết dạy: {reEvalModal.slot?.topic} • GV Dạy: {reEvalModal.slot?.teacher?.teacherName}
+                <p className="text-teal-100/90 text-xs mt-0.5 truncate">
+                  Tiết dạy: {reEvalModal.slot?.topic} • GV dạy: {reEvalModal.slot?.teacher?.teacherName}
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => { setReEvalModal(null); setReEvalError(null); }}
-                className="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
-                <X className="w-5 h-5 text-white" />
+                <X className="w-4 h-4 text-white" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4 text-xs font-semibold">
-              <div className="p-3.5 bg-amber-50 rounded-2xl border border-amber-200 text-amber-900 text-xs font-medium leading-relaxed">
-                ℹ️ Sau khi Thầy/Cô gửi yêu cầu, Ban Quản trị / Admin sẽ tiến hành xét duyệt. Khi được phê duyệt mở lại, hệ thống sẽ tự động gửi Email thông báo và mở khóa để Thầy/Cô cập nhật lại phiếu đánh giá.
+            <div className="p-5 space-y-4 text-xs">
+              <div className="p-3.5 bg-[#F0FDFA] rounded-xl border border-[#99F6E4] text-[#003B3A] text-xs leading-relaxed flex items-start gap-2.5">
+                <Info className="w-4 h-4 text-[#00A19A] shrink-0 mt-0.5" />
+                <span>
+                  Sau khi gửi yêu cầu, Ban Quản trị sẽ xét duyệt. Khi được phê duyệt mở lại, hệ thống tự động gửi Email thông báo và mở khóa để Thầy/Cô cập nhật phiếu đánh giá.
+                </span>
               </div>
 
               {reEvalError && (
-                <div className="p-3.5 bg-rose-50 border border-rose-200 rounded-2xl text-rose-700 text-xs font-bold flex items-center gap-2 animate-in fade-in">
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-medium flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
                   <span>{reEvalError}</span>
                 </div>
               )}
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-black text-slate-800 tracking-wide">
+                <label className="block text-xs font-semibold text-slate-700">
                   Lý do xin đánh giá lại <span className="text-rose-500">*</span>
                 </label>
                 <textarea
                   rows={4}
-                  placeholder="Vui lòng nhập chi tiết lý do (ví dụ: Cần điều chỉnh lại điểm tiêu chí phương pháp, bổ sung góp ý chi tiết cho giáo viên dạy...)"
+                  placeholder="Nhập chi tiết lý do (ví dụ: Cần điều chỉnh điểm tiêu chí phương pháp, bổ sung góp ý cho giáo viên dạy...)"
                   value={reEvalReason}
                   onChange={(e) => {
                     setReEvalReason(e.target.value);
                     if (reEvalError) setReEvalError(null);
                   }}
-                  className={`w-full p-3.5 rounded-2xl border text-xs font-medium focus:ring-2 focus:ring-amber-500 outline-none resize-none ${reEvalError ? "border-rose-400 bg-rose-50/20" : "border-slate-200"}`}
+                  className={`w-full p-3 rounded-xl border text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#00A19A] focus:ring-2 focus:ring-[#00A19A]/15 outline-none resize-none transition-all ${reEvalError ? "border-rose-400 bg-rose-50/20" : "border-[#E2E8F0]"}`}
                 />
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-150 flex items-center justify-end gap-3">
+            <div className="px-5 py-3.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => { setReEvalModal(null); setReEvalError(null); }}
-                className="px-5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-xs transition-all cursor-pointer"
+                className="px-4 py-2 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-xs transition-colors cursor-pointer"
               >
                 Hủy bỏ
               </button>
@@ -9177,9 +9276,10 @@ export function ObservationClient(props: ObservationClientProps) {
                 type="button"
                 onClick={handleRequestReEval}
                 disabled={reEvalSubmitting}
-                className="px-6 py-2 bg-gradient-to-r from-amber-600 to-amber-600 hover:from-amber-700 hover:to-amber-600 disabled:bg-slate-200 text-white font-extrabold rounded-xl text-xs shadow-md transition-all cursor-pointer flex items-center gap-1.5"
+                className="px-5 py-2 bg-[#003B3A] hover:bg-[#004f4d] disabled:bg-slate-200 disabled:text-slate-400 text-white font-semibold rounded-xl text-xs shadow-xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
               >
-                {reEvalSubmitting ? "Đang gửi..." : "Gửi yêu cầu xét duyệt"}
+                <Send className="w-3.5 h-3.5" />
+                <span>{reEvalSubmitting ? "Đang gửi..." : "Gửi yêu cầu xét duyệt"}</span>
               </button>
             </div>
           </div>
@@ -9190,68 +9290,77 @@ export function ObservationClient(props: ObservationClientProps) {
       {/* MODAL 2: ADMIN PHÊ DUYỆT / TỪ CHỐI ĐÁNH GIÁ LẠI */}
       {/* ======================================================== */}
       {adminReEvalModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col animate-in zoom-in-95 duration-200">
-            <div className={`px-6 py-5 text-white flex items-center justify-between ${
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+          <div className="bg-white w-full max-w-lg rounded-2xl shadow-2xl border border-[#E2E8F0] overflow-hidden flex flex-col">
+            <div className={`px-5 py-4 text-white flex items-center justify-between gap-3 ${
               adminReEvalModal.action === "approve"
-                ? "bg-gradient-to-r from-[#003B3A] to-[#00A19A]"
-                : "bg-gradient-to-r from-rose-700 to-red-600"
+                ? "bg-[#003B3A]"
+                : "bg-rose-700"
             }`}>
-              <div>
-                <h3 className="font-black text-base flex items-center gap-2">
+              <div className="min-w-0">
+                <h3 className="font-bold text-sm flex items-center gap-2">
                   {adminReEvalModal.action === "approve" ? (
                     <>
-                      <CheckCircle2 className="w-5 h-5" /> PHÊ DUYỆT MỞ LẠI PHIẾU ĐÁNH GIÁ
+                      <CheckCircle2 className="w-4 h-4 text-[#5EEAD4] shrink-0" />
+                      <span>Phê duyệt mở lại phiếu đánh giá</span>
                     </>
                   ) : (
                     <>
-                      <XCircle className="w-5 h-5" /> TỪ CHỐI YÊU CẦU ĐÁNH GIÁ LẠI
+                      <XCircle className="w-4 h-4 text-rose-200 shrink-0" />
+                      <span>Từ chối yêu cầu đánh giá lại</span>
                     </>
                   )}
                 </h3>
-                <p className="text-white/80 text-xs mt-0.5 font-medium">
+                <p className="text-white/80 text-xs mt-0.5 truncate">
                   GVBM: {adminReEvalModal.request.evaluator?.teacherName} • Tiết dạy: {adminReEvalModal.request.slot?.topic}
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setAdminReEvalModal(null)}
-                className="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer shrink-0"
               >
-                <X className="w-5 h-5 text-white" />
+                <X className="w-4 h-4 text-white" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4 text-xs font-semibold">
-              <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 text-slate-700 space-y-1.5">
-                <div className="flex justify-between">
-                  <span className="text-slate-400 font-bold">Giáo viên dạy:</span>
-                  <span className="font-bold text-slate-900">{adminReEvalModal.request.hostTeacher?.teacherName}</span>
+            <div className="p-5 space-y-4 text-xs tabular-nums">
+              <div className="p-3.5 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0] text-slate-700 space-y-2">
+                <div className="flex justify-between gap-3">
+                  <span className="text-slate-500">Giáo viên dạy</span>
+                  <span className="font-semibold text-slate-900 text-right">{adminReEvalModal.request.hostTeacher?.teacherName}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400 font-bold">Lớp & Ngày dạy:</span>
-                  <span className="font-bold text-slate-900">
+                <div className="flex justify-between gap-3">
+                  <span className="text-slate-500">Lớp & ngày dạy</span>
+                  <span className="font-semibold text-slate-900 text-right">
                     {adminReEvalModal.request.slot?.className || adminReEvalModal.request.slot?.grade} • {new Date(adminReEvalModal.request.slot?.date).toLocaleDateString("vi-VN")}
                   </span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-400 font-bold">Lý do GVBM xin mở lại:</span>
-                  <span className="font-bold text-teal-800 text-right max-w-[260px]">{adminReEvalModal.request.evaluation?.reEvaluationReason}</span>
+                <div className="flex justify-between gap-3 pt-1.5 border-t border-[#E2E8F0]">
+                  <span className="text-slate-500 shrink-0">Lý do xin mở lại</span>
+                  <span className="font-medium text-[#00736E] text-right max-w-[280px]">{adminReEvalModal.request.evaluation?.reEvaluationReason}</span>
                 </div>
               </div>
 
               {adminReEvalModal.action === "approve" ? (
-                <div className="p-3.5 bg-emerald-50 rounded-2xl border border-emerald-200 text-emerald-900 text-xs leading-relaxed font-medium">
-                  📧 Khi bấm xác nhận, hệ thống sẽ <strong>mở khóa phiếu đánh giá</strong> cho GVBM và <strong>tự động gửi Email thông báo</strong> tới hòm thư của GVBM ({adminReEvalModal.request.evaluator?.email || "Email GVBM"}).
+                <div className="p-3.5 bg-emerald-50/80 rounded-xl border border-emerald-200 text-emerald-900 text-xs leading-relaxed flex items-start gap-2.5">
+                  <Mail className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
+                  <span>
+                    Hệ thống sẽ <strong>mở khóa phiếu đánh giá</strong> và <strong>tự động gửi Email thông báo</strong> tới {adminReEvalModal.request.evaluator?.email || "hòm thư GVBM"}.
+                  </span>
                 </div>
               ) : (
-                <div className="p-3.5 bg-rose-50 rounded-2xl border border-rose-200 text-rose-900 text-xs leading-relaxed font-medium">
-                  ⚠️ Thầy/Cô vui lòng nhập lý do từ chối để hệ thống gửi Email phản hồi đến GVBM.
+                <div className="p-3.5 bg-rose-50/80 rounded-xl border border-rose-200 text-rose-900 text-xs leading-relaxed flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-[#E11D48] shrink-0 mt-0.5" />
+                  <span>
+                    Vui lòng nhập lý do từ chối để hệ thống gửi Email phản hồi rõ ràng tới GVBM.
+                  </span>
                 </div>
               )}
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-black text-slate-800 tracking-wide">
-                  {adminReEvalModal.action === "approve" ? "Ghi chú / Lưu ý từ Admin (Tùy chọn)" : "Lý do từ chối *"}
+                <label className="block text-xs font-semibold text-slate-700">
+                  {adminReEvalModal.action === "approve" ? "Ghi chú từ Admin (tùy chọn)" : "Lý do từ chối *"}
                 </label>
                 <textarea
                   rows={3}
@@ -9262,16 +9371,16 @@ export function ObservationClient(props: ObservationClientProps) {
                   }
                   value={adminReEvalNote}
                   onChange={(e) => setAdminReEvalNote(e.target.value)}
-                  className="w-full p-3.5 rounded-2xl border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-teal-500 outline-none resize-none"
+                  className="w-full p-3 rounded-xl border border-[#E2E8F0] text-xs text-slate-800 placeholder:text-slate-400 focus:border-[#00A19A] focus:ring-2 focus:ring-[#00A19A]/15 outline-none resize-none transition-all"
                 />
               </div>
             </div>
 
-            <div className="px-6 py-4 bg-slate-50 border-t border-slate-150 flex items-center justify-end gap-3">
+            <div className="px-5 py-3.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setAdminReEvalModal(null)}
-                className="px-5 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-xs transition-all cursor-pointer"
+                className="px-4 py-2 bg-white border border-[#E2E8F0] hover:bg-slate-50 text-slate-700 font-semibold rounded-xl text-xs transition-colors cursor-pointer"
               >
                 Hủy bỏ
               </button>
@@ -9279,17 +9388,24 @@ export function ObservationClient(props: ObservationClientProps) {
                 type="button"
                 onClick={adminReEvalModal.action === "approve" ? handleApproveReEval : handleRejectReEval}
                 disabled={adminReEvalSubmitting}
-                className={`px-6 py-2 text-white font-extrabold rounded-xl text-xs shadow-md transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`px-5 py-2 text-white font-semibold rounded-xl text-xs shadow-xs transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
                   adminReEvalModal.action === "approve"
-                    ? "bg-[#00A19A] hover:bg-[#008B85] disabled:bg-slate-200"
-                    : "bg-rose-600 hover:bg-rose-700 disabled:bg-slate-200"
+                    ? "bg-[#00A19A] hover:bg-[#008B85] disabled:bg-slate-200 disabled:text-slate-400"
+                    : "bg-[#E11D48] hover:bg-rose-700 disabled:bg-slate-200 disabled:text-slate-400"
                 }`}
               >
-                {adminReEvalSubmitting
-                  ? "Đang xử lý..."
-                  : adminReEvalModal.action === "approve"
-                  ? "✅ Đồng ý & Gửi Email"
-                  : "❌ Xác nhận từ chối"}
+                {adminReEvalModal.action === "approve" ? (
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                ) : (
+                  <XCircle className="w-3.5 h-3.5" />
+                )}
+                <span>
+                  {adminReEvalSubmitting
+                    ? "Đang xử lý..."
+                    : adminReEvalModal.action === "approve"
+                    ? "Đồng ý & gửi Email"
+                    : "Xác nhận từ chối"}
+                </span>
               </button>
             </div>
           </div>

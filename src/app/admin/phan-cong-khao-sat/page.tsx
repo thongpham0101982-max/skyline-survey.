@@ -40,7 +40,11 @@ export default async function PhanCongKhaoSatPage() {
 
     if (pAny.user) {
       giaoVuCSUsers = await pAny.user.findMany({
-        where: { role: { in: ["GĐ_CS", "GIAO_VU", "GDCS", "GIAO_VU_CS"] } },
+        where: {
+          status: "ACTIVE",
+          role: { in: ["GĐ_CS", "GIAO_VU", "GDCS", "GIAO_VU_CS"] },
+          OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }]
+        },
         select: { id: true, fullName: true, email: true },
         orderBy: { fullName: "asc" }
       }).catch(() => []);

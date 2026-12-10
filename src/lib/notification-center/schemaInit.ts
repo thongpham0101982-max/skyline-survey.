@@ -22,10 +22,6 @@ export const NOTIFICATION_CENTER_DDL_STATEMENTS: string[] = [
     "classIdsJson" TEXT,
     "subjectId" TEXT,
     "subjectName" TEXT,
-    "testingPeriodId" TEXT,
-    "testingPeriodName" TEXT,
-    "testingSubjectExamId" TEXT,
-    "testingSessionId" TEXT,
     "examScheduleMetaJson" TEXT,
     "beforeChangeJson" TEXT,
     "afterChangeJson" TEXT,
@@ -53,7 +49,6 @@ export const NOTIFICATION_CENTER_DDL_STATEMENTS: string[] = [
   )`,
   `CREATE INDEX IF NOT EXISTS "ssm_notifications_cat_status_pub_idx" ON "ssm_notifications"("category", "status", "publishedAt")`,
   `CREATE INDEX IF NOT EXISTS "ssm_notifications_ay_campus_status_idx" ON "ssm_notifications"("academicYearId", "campusId", "status")`,
-  `CREATE INDEX IF NOT EXISTS "ssm_notifications_period_exam_idx" ON "ssm_notifications"("testingPeriodId", "testingSubjectExamId")`,
   `CREATE INDEX IF NOT EXISTS "ssm_notifications_sender_status_idx" ON "ssm_notifications"("senderUserId", "status")`,
 
   `CREATE TABLE IF NOT EXISTS "ssm_notification_recipients" (
@@ -157,7 +152,7 @@ export const NOTIFICATION_CENTER_DDL_STATEMENTS: string[] = [
     "id" TEXT NOT NULL PRIMARY KEY,
     "eventType" TEXT NOT NULL,
     "idempotencyKey" TEXT NOT NULL UNIQUE,
-    "sourceModule" TEXT NOT NULL DEFAULT 'KHAO_THI_SO',
+    "sourceModule" TEXT NOT NULL DEFAULT 'NOTIFICATION_CENTER',
     "sourceId" TEXT NOT NULL,
     "payloadJson" TEXT NOT NULL,
     "status" TEXT NOT NULL DEFAULT 'PROCESSED',

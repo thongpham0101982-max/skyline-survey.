@@ -14,6 +14,7 @@ import {
 } from "lucide-react"
 import toast from "react-hot-toast"
 import { exportTeacherProgressReportExcel } from "@/lib/support/exportTrackingBookExcel"
+import { getTerminatedStudentsSummary } from "@/lib/support/psychologyPdfMetrics"
 import { TeacherProgressPdfModal } from "./TeacherProgressPdfModal"
 import { KPICard } from "@/components/KPICard"
 import { DashboardChartCard } from "@/components/dashboard/DashboardChartCard"
@@ -246,6 +247,10 @@ export function OverviewDashboard({
 
   const totalTerminatedPsych = useMemo(() => {
     return psychologyTargets.filter(t => t.terminationStatus === "TERMINATED").length
+  }, [psychologyTargets])
+
+  const terminatedPsychList = useMemo(() => {
+    return getTerminatedStudentsSummary(psychologyTargets)
   }, [psychologyTargets])
 
   // =========================================================================
@@ -2954,6 +2959,84 @@ export function OverviewDashboard({
                     </div>
                   )}
                 </div>
+              </div>
+            )}
+          </div>
+
+          {/* DANH SÁCH HỌC SINH ĐÃ CHẤM DỨT THEO DÕI & THỜI GIAN CHẤM DỨT (MỤC TỔNG QUAN) */}
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#E2E8F0] border-l-4 border-l-[#003B3A] flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-[#003B3A] flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-[#059669]" />
+                  <span>Danh sách Học sinh đã chấm dứt theo dõi &amp; Thời gian chấm dứt</span>
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold tabular-nums">
+                    {terminatedPsychList.length} học sinh
+                  </span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Học sinh đã chấm dứt ở tháng nào sẽ không xuất hiện ở Form đánh giá và mẫu theo dõi kết quả của các tháng sau.
+                </p>
+              </div>
+            </div>
+
+            {terminatedPsychList.length === 0 ? (
+              <div className="py-8 text-center text-xs text-slate-500">
+                Chưa có học sinh nào chấm dứt theo dõi trong năm học này.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-[#E2E8F0] text-xs tabular-nums">
+                  <thead className="bg-[#003B3A] border-b border-[#003B3A]">
+                    <tr className="text-[11px] font-semibold whitespace-nowrap">
+                      <th className="py-3 px-3 text-center text-white w-12">STT</th>
+                      <th className="py-3 px-3 text-left text-white">Học sinh &amp; Mã HS</th>
+                      <th className="py-3 px-3 text-left text-teal-100">Lớp &amp; Cơ sở</th>
+                      <th className="py-3 px-3 text-left text-teal-100">Giáo viên phụ trách</th>
+                      <th className="py-3 px-3 text-center text-[#5EEAD4]">Tháng chấm dứt</th>
+                      <th className="py-3 px-3 text-center text-[#5EEAD4]">Ngày chấm dứt</th>
+                      <th className="py-3 px-3 text-left text-teal-100">Kết quả / Ghi nhận chấm dứt</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0] bg-white">
+                    {terminatedPsychList.map((item, idx) => {
+                      const t = item.target
+                      const studentName = t.student?.studentName || "Không rõ"
+                      const studentCode = t.student?.studentCode || "—"
+                      const className = t.student?.class?.className || "—"
+                      const campusName = t.student?.class?.campus?.campusName || "Sky-Line"
+                      const teacherName =
+                        t.createdBy?.teacherName ||
+                        t.assignments?.[0]?.teacher?.teacherName ||
+                        "Chưa phân công"
+                      return (
+                        <tr key={t.id || idx} className="transition-colors align-middle hover:bg-[#F8FAFC]">
+                          <td className="py-3 px-3 text-center font-semibold text-slate-500">{idx + 1}</td>
+                          <td className="py-3 px-3">
+                            <div className="font-semibold text-slate-900">{studentName}</div>
+                            <div className="text-[11px] font-mono text-slate-500">{studentCode}</div>
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="font-medium text-slate-800">{className}</div>
+                            <div className="text-[11px] text-[#00736E] font-medium">{campusName}</div>
+                          </td>
+                          <td className="py-3 px-3 text-slate-700 font-medium">{teacherName}</td>
+                          <td className="py-3 px-3 text-center">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[11px]">
+                              {item.terminatedMonthLabel}
+                            </span>
+                          </td>
+                          <td className="py-3 px-3 text-center font-semibold text-emerald-700">
+                            {item.terminationDateText}
+                          </td>
+                          <td className="py-3 px-3 text-slate-600 max-w-[320px]">
+                            <div className="line-clamp-2">{item.outcomeText}</div>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>

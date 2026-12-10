@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
+import { getRolePermissions } from "@/lib/permissions"
 import { ReportsClient } from "./client"
 import { EntranceWorkflowStepper } from "@/components/entrance/EntranceWorkflowStepper"
 import { isCampusScopedEntranceRole } from "@/lib/entrance-progress/constants"
@@ -86,6 +87,15 @@ export default async function InputAssessmentReportsPage() {
 
   const safeJson = (data: any) => { try { if (!data) return []; return JSON.parse(JSON.stringify(data)); } catch (e) { return []; } };
 
+  let rolePermissions: any[] = [];
+  try {
+    if (user?.role) {
+      rolePermissions = await getRolePermissions(user.role);
+    }
+  } catch {
+    rolePermissions = [];
+  }
+
   return (
     <div className="p-3 sm:p-4 lg:p-5 space-y-4">
       <EntranceWorkflowStepper activeStep="reports" />
@@ -99,6 +109,7 @@ export default async function InputAssessmentReportsPage() {
         generalPeriods={safeJson(generalPeriods)}
         preschoolPeriods={safeJson(preschoolPeriods)}
         currentUser={session?.user ? { id: session.user.id, role: (session.user as any).role, campusIds: liveCampusIds, fullName: session.user.name || "" } : null}
+        rolePermissions={safeJson(rolePermissions)}
       />
     </div>
   );

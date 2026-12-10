@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
+import { isPrivilegedGradebookRole } from "@/lib/security-guard";
 import {
   CTQT_LEVEL_CONFIGS,
   CtqtSubjectDef,
@@ -8,6 +9,33 @@ import {
   isCtqtClass,
   compareCtqtClasses,
 } from "@/lib/ctqt/config";
+
+/**
+ * Quyền trên sổ điểm CTQT của một lớp/môn: vai trò quản lý sổ điểm (ADMIN, KT_DBCL, BGH, TTCM...)
+ * hoặc giáo viên là GVBM chính / GVTA được ủy quyền của đúng phân công.
+ */
+async function canAccessCtqtSlot(
+  session: any,
+  slot: { classId: string; subjectCode: string; academicYearId: string; semester: number }
+): Promise<boolean> {
+  const user = session?.user as any;
+  const roles: string[] = Array.isArray(user?.roles) ? user.roles : [];
+  if (isPrivilegedGradebookRole(user?.role, roles)) return true;
+  if (!user?.id) return false;
+  const teacher = await prisma.teacher.findUnique({ where: { userId: user.id }, select: { id: true } });
+  if (!teacher) return false;
+  const assignment = await prisma.ctqtTeachingAssignment.findFirst({
+    where: {
+      classId: slot.classId,
+      subjectCode: slot.subjectCode,
+      ...(slot.academicYearId ? { academicYearId: slot.academicYearId } : {}),
+      semester: slot.semester,
+      OR: [{ primaryTeacherId: teacher.id }, { delegatedTeacherId: teacher.id }],
+    },
+    select: { id: true },
+  });
+  return Boolean(assignment);
+}
 
 function toNullableFloat(val: any): number | null {
   if (val === undefined || val === null || String(val).trim() === "") return null;
@@ -408,6 +436,10 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, error: "Thiếu classId hoặc subjectCode" }, { status: 400 });
     }
 
+    if (!(await canAccessCtqtSlot(session, { classId, subjectCode, academicYearId, semester }))) {
+      return NextResponse.json({ success: false, error: "Bạn không được phân công lớp/môn này" }, { status: 403 });
+    }
+
     const targetClass = await prisma.class.findUnique({
       where: { id: classId },
     });
@@ -493,7 +525,20 @@ export async function POST(req: Request) {
     const isSubmitReview = action === "submitReview";
     const nextStatus = isSubmitReview ? "PENDING_REVIEW" : undefined;
 
+    if (!(await canAccessCtqtSlot(session, { classId, subjectCode, academicYearId, semester: semInt }))) {
+      return NextResponse.json({ success: false, error: "Bạn không được phân công lớp/môn này" }, { status: 403 });
+    }
+
     if (Array.isArray(entries) && entries.length > 0) {
+      // Chỉ chấp nhận học sinh thuộc đúng lớp đang nhập điểm
+      const classStudentIds = new Set(
+        (await prisma.student.findMany({ where: { classId }, select: { id: true } })).map((s) => s.id)
+      );
+      const foreign = entries.find((e: any) => e.studentId && !classStudentIds.has(e.studentId));
+      if (foreign) {
+        return NextResponse.json({ success: false, error: "Danh sách có học sinh không thuộc lớp này" }, { status: 400 });
+      }
+
       const englishNameUpdates = entries
         .filter((e: any) => e.studentId && e.englishName !== undefined)
         .map((e: any) =>

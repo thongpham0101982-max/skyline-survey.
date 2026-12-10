@@ -5,12 +5,13 @@ import { getAdminSession } from "@/lib/session"
 import { extractAchievementDisplayNames } from "@/lib/achievementFormatters"
 
 function revalidateAllAchievementViews() {
+  revalidatePath("/admin/ktdbcl/dashboard")
   revalidatePath("/admin/ktdbcl/results")
   revalidatePath("/admin/ktdbcl/exams")
   revalidatePath("/admin/ktdbcl/students")
   revalidatePath("/admin/ho-so-hoc-sinh")
-  revalidatePath("/admin/tra-cuu-hoc-sinh/thanh-tich")
-  revalidatePath("/admin/tra-cuu-hoc-sinh/ho-so")
+  revalidatePath("/admin/khen-thuong")
+  revalidatePath("/admin/vinh-danh-hoc-sinh")
   revalidatePath("/teacher/ho-so-hoc-sinh")
   revalidatePath("/parent/children/profile")
 }

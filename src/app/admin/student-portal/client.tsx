@@ -289,7 +289,7 @@ export function StudentPortalClient({ initialConfig, academicYears, stats }: any
               <div className="space-y-6">
                 {/* Target Academic Year */}
                 <div className="space-y-2">
-                  <label className="block text-xs font-black text-slate-500 uppercase tracking-widest ml-1">Năm học Thu nhận Ảnh *</label>
+                  <label className="block text-xs font-black text-slate-500 ml-1">Năm học Thu nhận Ảnh *</label>
                   <select 
                     value={config.academicYearId}
                     onChange={e => setConfig({ ...config, academicYearId: e.target.value })}
@@ -350,7 +350,7 @@ export function StudentPortalClient({ initialConfig, academicYears, stats }: any
 
                 {/* Note text guidelines */}
                 <div className="space-y-2">
-                  <label className="block text-xs font-black text-slate-500 uppercase tracking-widest ml-1">Lời dặn / Hướng dẫn của Nhà trường</label>
+                  <label className="block text-xs font-black text-slate-500 ml-1">Lời dặn / Hướng dẫn của Nhà trường</label>
                   <textarea 
                     value={config.notes}
                     onChange={e => setConfig({ ...config, notes: e.target.value })}
@@ -614,7 +614,7 @@ export function StudentPortalClient({ initialConfig, academicYears, stats }: any
 
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="min-w-0 flex-1">
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest block mb-1">Địa chỉ trang công cộng</span>
+                <span className="text-[10px] font-black text-slate-400 block mb-1">Địa chỉ trang công cộng</span>
                 <p className="text-xs font-bold text-slate-700 truncate font-mono select-all bg-white p-2.5 rounded-xl border border-slate-100">{getPortalUrl()}</p>
               </div>
               <div className="flex gap-2.5">
@@ -670,7 +670,7 @@ export function StudentPortalClient({ initialConfig, academicYears, stats }: any
 
           <div className="space-y-4">
             <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100">
-              <span className="text-[10px] text-slate-400 uppercase tracking-widest font-black">Năm học áp dụng</span>
+              <span className="text-[10px] text-slate-400 font-black">Năm học áp dụng</span>
               <p className="text-sm font-extrabold text-slate-800 mt-1">
                 {academicYears.find((y: any) => y.id === config.academicYearId)?.name || "Chưa xác định"}
               </p>
@@ -700,17 +700,17 @@ export function StudentPortalClient({ initialConfig, academicYears, stats }: any
 
             <div className="grid grid-cols-2 gap-4">
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 text-center">
-                <span className="text-[9px] text-slate-400 uppercase tracking-widest font-black block">Tổng học sinh</span>
+                <span className="text-[9px] text-slate-400 font-black block">Tổng học sinh</span>
                 <span className="text-lg font-black text-slate-800 block mt-1">{stats.totalStudents}</span>
               </div>
               <div className="bg-emerald-50 p-4 rounded-2xl border border-emerald-100 text-center">
-                <span className="text-[9px] text-emerald-600 uppercase tracking-widest font-black block">Đã có ảnh</span>
+                <span className="text-[9px] text-emerald-600 font-black block">Đã có ảnh</span>
                 <span className="text-lg font-black text-emerald-700 block mt-1">{stats.uploadedCount}</span>
               </div>
             </div>
 
             <div className="bg-amber-50 p-4 rounded-2xl border border-amber-100 text-center">
-              <span className="text-[9px] text-amber-600 uppercase tracking-widest font-black block">Chưa tải ảnh</span>
+              <span className="text-[9px] text-amber-600 font-black block">Chưa tải ảnh</span>
               <span className="text-lg font-black text-amber-700 block mt-1">
                 {stats.totalStudents - stats.uploadedCount > 0 ? stats.totalStudents - stats.uploadedCount : 0}
               </span>

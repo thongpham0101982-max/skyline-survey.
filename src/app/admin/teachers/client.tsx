@@ -14,6 +14,7 @@ import {
   importTeachersAction, resetTeacherPasswordAction, assignTeachersToRoleAction
 } from "./actions"
 import { TeacherFormDrawer, TeacherFormState } from "./TeacherFormDrawer"
+import { EmptyState } from "@/components/ui/EmptyState"
 
 const EMPTY_FORM: TeacherFormState = {
   teacherCode: "",
@@ -100,13 +101,22 @@ export function TeacherManagerClient({
     setTeachers(initialTeachers)
   }, [initialTeachers])
 
-  // Filters
+  // Filters (Blank-First)
   const [search, setSearch] = useState("")
   const [activeBlockTab, setActiveBlockTab] = useState("")
   const [filterCampus, setFilterCampus] = useState("")
   const [filterDepartment, setFilterDepartment] = useState("")
   const [filterSubject, setFilterSubject] = useState("")
   const [filterStatus, setFilterStatus] = useState("")
+
+  const hasSelectedFilter = Boolean(
+    search.trim() ||
+      activeBlockTab ||
+      filterCampus ||
+      filterDepartment ||
+      filterSubject ||
+      filterStatus
+  )
 
   // Pagination
   const [currentPage, setCurrentPage] = useState(1)
@@ -746,6 +756,12 @@ export function TeacherManagerClient({
       )}
 
       {/* Sky-Line Academic Ledger Table */}
+      {!hasSelectedFilter ? (
+        <EmptyState
+          variant="filter-required"
+          description="Vui lòng chọn Cơ sở, Tổ chuyên môn, Môn học, Trạng thái hoặc nhập từ khóa tìm kiếm trên thanh bộ lọc phía trên để xem danh sách giáo viên."
+        />
+      ) : (
       <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
@@ -1058,6 +1074,7 @@ export function TeacherManagerClient({
           </div>
         )}
       </div>
+      )}
 
       {/* Add / Edit Slide-Over Drawer */}
       <TeacherFormDrawer

@@ -19,6 +19,7 @@ import type {
   SubstitutionActionType,
   TimetableFilterParams,
 } from "@/lib/timetable/types"
+import { DateInput } from "@/components/ui/date-input"
 
 type AdjustmentsData = Extract<
   Awaited<ReturnType<typeof getTimetableAdjustmentsPageAction>>,
@@ -247,8 +248,7 @@ export function SubstitutionClient({ initialData }: { initialData: AdjustmentsDa
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                 Ngày áp dụng ngoại lệ
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={targetDate}
                 disabled={loading}
                 onChange={(e) => {

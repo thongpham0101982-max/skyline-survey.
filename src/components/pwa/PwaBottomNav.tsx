@@ -1,19 +1,19 @@
 "use client"
 
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, type ComponentType } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   Home,
   Eye,
   Compass,
-  HeartHandshake,
   User,
   KeyRound,
   LogOut,
   X,
   ShieldCheck,
   PenTool,
+  HeartHandshake as AdvisoryIcon,
   LayoutGrid,
   Bell,
   CalendarDays,
@@ -63,11 +63,8 @@ export function PwaBottomNav({ role = "TEACHER" }: PwaBottomNavProps) {
 
   const isTeacher = role !== "ADMIN"
   const isHome = pathname === "/teacher" || pathname === "/admin"
-  const isDuGio = pathname.startsWith("/teacher/du-gio")
-  const isEntrance =
-    pathname.startsWith("/teacher/input-assessments") ||
-    pathname.startsWith("/admin/xet-duyet-ket-qua")
-  const isAdvisory = pathname.startsWith("/teacher/co-van-hoc-tap")
+  const onPath = (...paths: string[]) => paths.some((p) => pathname === p || pathname.startsWith(p + "/"))
+  const notifBadge = unreadNotifCount > 99 ? "99+" : unreadNotifCount > 0 ? String(unreadNotifCount) : null
 
   const homeHref = isTeacher ? "/teacher" : "/admin"
 
@@ -100,64 +97,19 @@ export function PwaBottomNav({ role = "TEACHER" }: PwaBottomNavProps) {
           <span className="text-[10px] mt-0.5 leading-none">Hôm nay</span>
         </Link>
 
-        {/* Tab 2: Dự giờ */}
+        {/* Tab 2–4: việc hằng ngày của giáo viên (khớp nhóm "Hôm nay" trên sidebar) */}
         {isTeacher && (
-          <Link
-            href="/teacher/du-gio"
-            className={`relative flex flex-col items-center justify-center flex-1 min-h-[48px] rounded-xl transition-colors cursor-pointer ${
-              isDuGio
-                ? "text-[#003B3A] font-semibold"
-                : "text-slate-500 hover:text-[#00736E] font-medium"
-            }`}
-          >
-            {isDuGio && (
-              <span className="absolute top-0 w-7 h-0.5 rounded-full bg-[#00A19A]" />
-            )}
-            <div className={`p-1 rounded-lg transition-colors ${isDuGio ? "bg-[#F0FDFA] text-[#00A19A]" : ""}`}>
-              <Eye className="w-[18px] h-[18px]" />
-            </div>
-            <span className="text-[10px] mt-0.5 leading-none">Dự giờ</span>
-          </Link>
-        )}
-
-        {/* Tab 3: Đầu vào */}
-        {isTeacher && (
-          <Link
-            href="/teacher/input-assessments"
-            className={`relative flex flex-col items-center justify-center flex-1 min-h-[48px] rounded-xl transition-colors cursor-pointer ${
-              isEntrance
-                ? "text-[#003B3A] font-semibold"
-                : "text-slate-500 hover:text-[#00736E] font-medium"
-            }`}
-          >
-            {isEntrance && (
-              <span className="absolute top-0 w-7 h-0.5 rounded-full bg-[#00A19A]" />
-            )}
-            <div className={`p-1 rounded-lg transition-colors ${isEntrance ? "bg-[#F0FDFA] text-[#00A19A]" : ""}`}>
-              <Compass className="w-[18px] h-[18px]" />
-            </div>
-            <span className="text-[10px] mt-0.5 leading-none">Đầu vào</span>
-          </Link>
-        )}
-
-        {/* Tab 4: Cố vấn */}
-        {isTeacher && (
-          <Link
-            href="/teacher/co-van-hoc-tap"
-            className={`relative flex flex-col items-center justify-center flex-1 min-h-[48px] rounded-xl transition-colors cursor-pointer ${
-              isAdvisory
-                ? "text-[#003B3A] font-semibold"
-                : "text-slate-500 hover:text-[#00736E] font-medium"
-            }`}
-          >
-            {isAdvisory && (
-              <span className="absolute top-0 w-7 h-0.5 rounded-full bg-[#00A19A]" />
-            )}
-            <div className={`p-1 rounded-lg transition-colors ${isAdvisory ? "bg-[#F0FDFA] text-[#00A19A]" : ""}`}>
-              <HeartHandshake className="w-[18px] h-[18px]" />
-            </div>
-            <span className="text-[10px] mt-0.5 leading-none">Cố vấn</span>
-          </Link>
+          <>
+            <BottomTab href="/teacher/thoi-khoa-bieu" label="Lịch dạy" icon={CalendarDays} active={onPath("/teacher/thoi-khoa-bieu")} />
+            <BottomTab href="/teacher/tasks" label="Nhiệm vụ" icon={CheckSquare} active={onPath("/teacher/tasks")} />
+            <BottomTab
+              href="/teacher/notifications"
+              label="Thông báo"
+              icon={Bell}
+              active={onPath("/teacher/notifications", "/teacher/ban-tin-thong-bao")}
+              badge={notifBadge}
+            />
+          </>
         )}
 
         {/* Tab 5: Cá nhân & Tiện ích */}
@@ -172,9 +124,9 @@ export function PwaBottomNav({ role = "TEACHER" }: PwaBottomNavProps) {
         >
           <div className={`p-1 rounded-lg relative transition-colors ${isProfileSheetOpen ? "bg-[#F0FDFA] text-[#00A19A]" : ""}`}>
             <User className="w-[18px] h-[18px]" />
-            {unreadNotifCount > 0 && (
+            {!isTeacher && notifBadge && (
               <span className="absolute -top-0.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#E11D48] text-white text-[9px] font-bold flex items-center justify-center tabular-nums shadow-xs">
-                {unreadNotifCount > 99 ? "99+" : unreadNotifCount}
+                {notifBadge}
               </span>
             )}
           </div>
@@ -206,46 +158,25 @@ export function PwaBottomNav({ role = "TEACHER" }: PwaBottomNavProps) {
               </button>
             </div>
 
-            {/* Lối tắt phụ nhanh (4 ô gọn) */}
+            {/* Lối tắt nghiệp vụ (4 ô gọn) */}
             {isTeacher && (
               <div className="grid grid-cols-4 gap-2 mb-3">
-                <Link
-                  href="/teacher/tasks"
-                  onClick={() => setIsProfileSheetOpen(false)}
-                  className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl py-2.5 px-1 flex flex-col items-center gap-1 text-center active:bg-[#F0FDFA]"
-                >
-                  <CheckSquare className="w-4 h-4 text-[#00736E]" />
-                  <span className="text-[10px] font-semibold text-slate-700">Nhiệm vụ</span>
-                </Link>
-                <Link
-                  href="/teacher/notifications"
-                  onClick={() => setIsProfileSheetOpen(false)}
-                  className="relative bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl py-2.5 px-1 flex flex-col items-center gap-1 text-center active:bg-[#F0FDFA]"
-                >
-                  <Bell className="w-4 h-4 text-[#00736E]" />
-                  <span className="text-[10px] font-semibold text-slate-700">Thông báo</span>
-                  {unreadNotifCount > 0 && (
-                    <span className="absolute top-1.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-[#E11D48] text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
-                      {unreadNotifCount > 99 ? "99+" : unreadNotifCount}
-                    </span>
-                  )}
-                </Link>
-                <Link
-                  href="/teacher/thoi-khoa-bieu"
-                  onClick={() => setIsProfileSheetOpen(false)}
-                  className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl py-2.5 px-1 flex flex-col items-center gap-1 text-center active:bg-[#F0FDFA]"
-                >
-                  <CalendarDays className="w-4 h-4 text-[#00736E]" />
-                  <span className="text-[10px] font-semibold text-slate-700">Lịch dạy</span>
-                </Link>
-                <Link
-                  href="/admin/xet-duyet-ket-qua"
-                  onClick={() => setIsProfileSheetOpen(false)}
-                  className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl py-2.5 px-1 flex flex-col items-center gap-1 text-center active:bg-[#F0FDFA]"
-                >
-                  <ClipboardCheck className="w-4 h-4 text-[#00736E]" />
-                  <span className="text-[10px] font-semibold text-slate-700">Xét duyệt</span>
-                </Link>
+                {[
+                  { href: "/teacher/du-gio", label: "Dự giờ", icon: Eye },
+                  { href: "/teacher/input-assessments", label: "Đầu vào", icon: Compass },
+                  { href: "/teacher/co-van-hoc-tap", label: "Cố vấn", icon: AdvisoryIcon },
+                  { href: "/admin/xet-duyet-ket-qua", label: "Xét duyệt", icon: ClipboardCheck },
+                ].map(({ href, label, icon: Icon }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    onClick={() => setIsProfileSheetOpen(false)}
+                    className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl py-2.5 px-1 flex flex-col items-center gap-1 text-center active:bg-[#F0FDFA]"
+                  >
+                    <Icon className="w-4 h-4 text-[#00736E]" />
+                    <span className="text-[10px] font-semibold text-slate-700">{label}</span>
+                  </Link>
+                ))}
               </div>
             )}
 
@@ -339,5 +270,40 @@ export function PwaBottomNav({ role = "TEACHER" }: PwaBottomNavProps) {
         onClose={() => setIsDeviceModalOpen(false)}
       />
     </>
+  )
+}
+
+function BottomTab({
+  href,
+  label,
+  icon: Icon,
+  active,
+  badge = null,
+}: {
+  href: string
+  label: string
+  icon: ComponentType<{ className?: string }>
+  active: boolean
+  badge?: string | null
+}) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? "page" : undefined}
+      className={`relative flex flex-col items-center justify-center flex-1 min-h-[48px] rounded-xl transition-colors cursor-pointer ${
+        active ? "text-[#003B3A] font-semibold" : "text-slate-500 hover:text-[#00736E] font-medium"
+      }`}
+    >
+      {active && <span className="absolute top-0 w-7 h-0.5 rounded-full bg-[#00A19A]" />}
+      <div className={`p-1 rounded-lg relative transition-colors ${active ? "bg-[#F0FDFA] text-[#00A19A]" : ""}`}>
+        <Icon className="w-[18px] h-[18px]" />
+        {badge && (
+          <span className="absolute -top-0.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#E11D48] text-white text-[9px] font-bold flex items-center justify-center tabular-nums shadow-xs">
+            {badge}
+          </span>
+        )}
+      </div>
+      <span className="text-[10px] mt-0.5 leading-none">{label}</span>
+    </Link>
   )
 }

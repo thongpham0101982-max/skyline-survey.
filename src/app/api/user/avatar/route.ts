@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { extractTeacherAiTierBadge } from "@/lib/teacher-portfolio/calculations";
+import type { PortfolioTeacherAiTierBadge } from "@/lib/teacher-portfolio/types";
 
 export const dynamic = "force-dynamic";
 
@@ -46,18 +48,88 @@ export async function GET(req: NextRequest) {
     await ensureAvatarProfileTable();
     const pAny = prisma as any;
 
-    const profile = await pAny.slcCommunityProfile
-      ?.findUnique({
-        where: { userId: targetUserId },
-        select: { avatarUrl: true, updatedAt: true },
-      })
-      .catch(() => null);
+    const [profile, teacher] = await Promise.all([
+      pAny.slcCommunityProfile
+        ?.findUnique({
+          where: { userId: targetUserId },
+          select: { avatarUrl: true, updatedAt: true },
+        })
+        .catch(() => null),
+      prisma.teacher
+        .findUnique({
+          where: { userId: targetUserId },
+          select: { id: true },
+        })
+        .catch(() => null),
+    ]);
+
+    let aiTierBadge: PortfolioTeacherAiTierBadge | null = null;
+    if (teacher?.id) {
+      const [confirmedUnified, recognitions, badges] = await Promise.all([
+        prisma
+          .$queryRawUnsafe<
+            Array<{
+              achievementType?: string | null;
+              title?: string | null;
+              recognizingUnit?: string | null;
+              decisionNumber?: string | null;
+              recordedDate?: string | null;
+            }>
+          >(
+            `SELECT "achievementType", "title", "recognizingUnit", "decisionNumber", "recordedDate"
+             FROM "teacher_achievements"
+             WHERE "teacherId" = ? AND "status" = 'CONFIRMED'
+             ORDER BY "recordedDate" DESC, "createdAt" DESC`,
+            teacher.id
+          )
+          .catch(() => []),
+        prisma.teacherRecognition
+          .findMany({
+            where: { teacherId: teacher.id },
+            select: { title: true, issuingAuthority: true, eventBatch: true, recordedDate: true },
+            orderBy: { createdAt: "desc" },
+          })
+          .catch(() => []),
+        (pAny.teacherBadge?.findMany
+          ? pAny.teacherBadge.findMany({
+              where: { teacherId: teacher.id },
+              select: { badgeCode: true, unlockedAt: true },
+            })
+          : Promise.resolve([])
+        ).catch(() => []),
+      ]);
+
+      const combinedAwards = [
+        ...(confirmedUnified || []).map((u) => ({
+          achievementType: u.achievementType || null,
+          title: String(u.title || ""),
+          issuingAuthority: u.recognizingUnit || null,
+          eventBatch: u.decisionNumber || null,
+          recordedDate: u.recordedDate || null,
+        })),
+        ...(recognitions || []).map((r) => ({
+          title: r.title,
+          issuingAuthority: r.issuingAuthority || null,
+          eventBatch: r.eventBatch || null,
+          recordedDate: r.recordedDate || null,
+        })),
+        ...(badges || []).map((b: { badgeCode?: string | null }) => ({
+          title: String(b.badgeCode || ""),
+          issuingAuthority: "Hệ thống Sky-Line AI Growth",
+          eventBatch: String(b.badgeCode || ""),
+          recordedDate: null,
+        })),
+      ];
+
+      aiTierBadge = extractTeacherAiTierBadge(combinedAwards);
+    }
 
     return NextResponse.json({
       success: true,
       userId: targetUserId,
       avatarUrl: profile?.avatarUrl || null,
       updatedAt: profile?.updatedAt || null,
+      aiTierBadge,
     });
   } catch (err: any) {
     console.error("[UserAvatar GET] Error:", err);

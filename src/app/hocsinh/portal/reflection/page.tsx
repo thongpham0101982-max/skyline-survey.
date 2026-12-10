@@ -242,7 +242,7 @@ export default function StudentGrowthJourneyReflectionPage() {
 
       {/* HEADER HÀNH TRÌNH TRƯỞNG THÀNH SKY-LINE */}
       <div
-        className="border-b border-purple-900/20 text-white shadow-md"
+        className="border-b border-teal-900/20 text-white shadow-md"
         style={{
           background: 'linear-gradient(135deg, #2E1065 0%, #5B2D8B 58%, #00A19A 100%)',
         }}
@@ -258,11 +258,11 @@ export default function StudentGrowthJourneyReflectionPage() {
             </Link>
 
             {payload?.student && (
-              <div className="flex items-center gap-2 text-xs font-bold text-purple-100">
+              <div className="flex items-center gap-2 text-xs font-bold text-teal-100">
                 <span className="rounded-lg bg-white/15 px-2.5 py-1 text-white">
                   {payload.student.fullName} ({payload.student.studentCode})
                 </span>
-                <span className="rounded-lg bg-amber-400 px-2.5 py-1 text-purple-950">
+                <span className="rounded-lg bg-amber-400 px-2.5 py-1 text-teal-950">
                   Lớp {payload.student.className || payload.student.gradeLevel}
                 </span>
               </div>
@@ -273,7 +273,7 @@ export default function StudentGrowthJourneyReflectionPage() {
             <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
               Hành trình Trưởng thành Sky-Line & Tự hào Sky-Liners
             </h1>
-            <p className="mt-1 text-sm text-purple-100/90">
+            <p className="mt-1 text-sm text-teal-100/90">
               Nhìn lại kết quả rèn luyện, tự đánh giá 5 phẩm chất theo 14 tiêu chí, đặt mục tiêu phát triển bản thân và chia sẻ tiếng nói Pride NPS ẩn danh.
             </p>
           </div>
@@ -336,7 +336,7 @@ export default function StudentGrowthJourneyReflectionPage() {
             />
 
             {/* THANH TIẾN TRÌNH 7 BƯỚC */}
-            <div className="overflow-x-auto rounded-2xl border border-purple-200 bg-white p-3 shadow-sm">
+            <div className="overflow-x-auto rounded-2xl border border-teal-200 bg-white p-3 shadow-sm">
               <div className="flex min-w-[780px] items-center justify-between gap-2">
                 {SEVEN_STEPS.map((s) => {
                   const active = currentStep === s.step;
@@ -352,10 +352,10 @@ export default function StudentGrowthJourneyReflectionPage() {
                       onClick={() => setCurrentStep(s.step)}
                       className={`flex flex-1 flex-col rounded-xl p-2.5 text-left transition ${
                         active
-                          ? 'bg-purple-900 text-white shadow'
+                          ? 'bg-teal-900 text-white shadow'
                           : completed
                           ? 'bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
-                          : 'bg-slate-50 text-slate-700 hover:bg-purple-50'
+                          : 'bg-slate-50 text-slate-700 hover:bg-teal-50'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -370,7 +370,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                       </div>
                       <span
                         className={`mt-0.5 text-[10px] ${
-                          active ? 'text-purple-200' : 'text-slate-500'
+                          active ? 'text-teal-200' : 'text-slate-500'
                         }`}
                       >
                         {s.subtitle}
@@ -388,7 +388,7 @@ export default function StudentGrowthJourneyReflectionPage() {
               <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
                   <div>
-                    <span className="rounded-md bg-purple-100 px-2.5 py-1 text-xs font-extrabold text-purple-900">
+                    <span className="rounded-md bg-teal-100 px-2.5 py-1 text-xs font-extrabold text-teal-900">
                       BƯỚC 1 / 7 • DỮ LIỆU TỔNG HỢP TỪ HỆ THỐNG SSM
                     </span>
                     <h2 className="mt-2 text-xl font-extrabold text-slate-900">
@@ -401,12 +401,12 @@ export default function StudentGrowthJourneyReflectionPage() {
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div className="rounded-2xl border border-purple-200 bg-purple-50/50 p-5">
-                    <div className="flex items-center gap-2 text-xs font-extrabold uppercase text-purple-900">
+                  <div className="rounded-2xl border border-teal-200 bg-teal-50/50 p-5">
+                    <div className="flex items-center gap-2 text-xs font-extrabold uppercase text-teal-900">
                       <BookOpen className="h-4 w-4" />
                       1. Kết quả ĐGNL Định kỳ
                     </div>
-                    <div className="mt-3 text-2xl font-black text-purple-950">
+                    <div className="mt-3 text-2xl font-black text-teal-950">
                       {payload.ssmSnapshot?.dgnl?.averageScore !== null &&
                       payload.ssmSnapshot?.dgnl?.averageScore !== undefined
                         ? `${payload.ssmSnapshot.dgnl.averageScore} / 10`
@@ -456,7 +456,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                       {payload.ssmSnapshot.dgnl.subjects.map((sub: any, idx: number) => (
                         <div key={idx} className="rounded-lg bg-slate-50 p-2.5 text-xs">
                           <div className="font-bold text-slate-700">{sub.subjectName}</div>
-                          <div className="mt-0.5 text-sm font-black text-purple-900">
+                          <div className="mt-0.5 text-sm font-black text-teal-900">
                             {sub.totalScore} điểm
                           </div>
                         </div>
@@ -469,7 +469,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                   <button
                     type="button"
                     onClick={() => setCurrentStep(2)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-purple-800 px-5 py-2.5 text-xs font-extrabold text-white shadow hover:bg-purple-900"
+                    className="inline-flex items-center gap-2 rounded-xl bg-teal-800 px-5 py-2.5 text-xs font-extrabold text-white shadow hover:bg-teal-900"
                   >
                     Tiếp tục Bước 2: Nhìn lại việc đã làm được & cần cải thiện
                     <ArrowRight className="h-4 w-4" />
@@ -484,7 +484,7 @@ export default function StudentGrowthJourneyReflectionPage() {
             {currentStep === 2 && (
               <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div>
-                  <span className="rounded-md bg-purple-100 px-2.5 py-1 text-xs font-extrabold text-purple-900">
+                  <span className="rounded-md bg-teal-100 px-2.5 py-1 text-xs font-extrabold text-teal-900">
                     BƯỚC 2 / 7 • TỰ NHÌN NHẬN HÀNH TRÌNH QUA
                   </span>
                   <h2 className="mt-2 text-xl font-extrabold text-slate-900">
@@ -512,8 +512,8 @@ export default function StudentGrowthJourneyReflectionPage() {
                           }}
                           className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
                             active
-                              ? 'bg-purple-800 text-white shadow-sm'
-                              : 'bg-slate-100 text-slate-700 hover:bg-purple-50'
+                              ? 'bg-teal-800 text-white shadow-sm'
+                              : 'bg-slate-100 text-slate-700 hover:bg-teal-50'
                           }`}
                         >
                           {active ? '✓ ' : '+ '}
@@ -534,7 +534,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                       value={achievementsText}
                       onChange={(e) => setAchievementsText(e.target.value)}
                       placeholder="Ví dụ: Em đã chủ động hoàn thành bài tập đúng hạn, tích cực hỗ trợ bạn trong nhóm dự án STEM..."
-                      className="w-full rounded-xl border border-slate-300 p-3 text-xs focus:border-purple-700 focus:outline-none"
+                      className="w-full rounded-xl border border-slate-300 p-3 text-xs focus:border-teal-700 focus:outline-none"
                     />
                   </div>
 
@@ -547,7 +547,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                       value={improvementsText}
                       onChange={(e) => setImprovementsText(e.target.value)}
                       placeholder="Ví dụ: Em cần quản lý thời gian tự học buổi tối tốt hơn và mạnh dạn phát biểu hơn trong giờ Tiếng Anh..."
-                      className="w-full rounded-xl border border-slate-300 p-3 text-xs focus:border-purple-700 focus:outline-none"
+                      className="w-full rounded-xl border border-slate-300 p-3 text-xs focus:border-teal-700 focus:outline-none"
                     />
                   </div>
                 </div>
@@ -568,7 +568,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                         type="button"
                         onClick={handleSaveDraft}
                         disabled={saving}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-xs font-bold text-purple-900"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2 text-xs font-bold text-teal-900"
                       >
                         <Save className="h-4 w-4" />
                         Lưu nháp
@@ -577,7 +577,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                     <button
                       type="button"
                       onClick={() => setCurrentStep(3)}
-                      className="inline-flex items-center gap-2 rounded-xl bg-purple-800 px-5 py-2.5 text-xs font-extrabold text-white shadow hover:bg-purple-900"
+                      className="inline-flex items-center gap-2 rounded-xl bg-teal-800 px-5 py-2.5 text-xs font-extrabold text-white shadow hover:bg-teal-900"
                     >
                       Tiếp tục Bước 3: Tự đánh giá 5 Phẩm chất (14 tiêu chí)
                       <ArrowRight className="h-4 w-4" />
@@ -592,17 +592,17 @@ export default function StudentGrowthJourneyReflectionPage() {
                ===================================================================== */}
             {currentStep === 3 && (
               <div className="space-y-6">
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-purple-200 bg-white p-5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-teal-200 bg-white p-5 shadow-sm">
                   <div>
-                    <span className="rounded-md bg-purple-100 px-2.5 py-1 text-xs font-extrabold text-purple-900">
+                    <span className="rounded-md bg-teal-100 px-2.5 py-1 text-xs font-extrabold text-teal-900">
                       BƯỚC 3 / 7 • TỰ ĐÁNH GIÁ 5 PHẨM CHẤT THEO 14 TIÊU CHÍ
                     </span>
                     <h2 className="mt-1.5 text-lg font-extrabold text-slate-900">
                       Chọn mức độ phù hợp nhất với hành vi thực tế của bạn (Mức 1 → Mức 4)
                     </h2>
                   </div>
-                  <div className="rounded-xl bg-purple-950 px-4 py-2.5 text-center text-white">
-                    <div className="text-[10px] uppercase text-purple-200">Tiến độ đánh giá</div>
+                  <div className="rounded-xl bg-teal-950 px-4 py-2.5 text-center text-white">
+                    <div className="text-[10px] uppercase text-teal-200">Tiến độ đánh giá</div>
                     <div className="text-lg font-black text-amber-300">
                       {ratedCriteriaCount} / 14 tiêu chí
                     </div>
@@ -617,7 +617,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                     <div
                       className={`px-6 py-4 text-white ${
                         q.includedInOfficialIp21
-                          ? 'bg-purple-950'
+                          ? 'bg-teal-950'
                           : 'bg-gradient-to-r from-amber-500 to-teal-700'
                       }`}
                     >
@@ -645,7 +645,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                           <div key={crit.code} className="py-4 first:pt-0 last:pb-0">
                             <div className="flex flex-wrap items-start justify-between gap-2">
                               <div>
-                                <span className="rounded bg-purple-100 px-2 py-0.5 text-xs font-black text-purple-900">
+                                <span className="rounded bg-teal-100 px-2 py-0.5 text-xs font-black text-teal-900">
                                   {crit.code}
                                 </span>
                                 <span className="ml-2 text-sm font-extrabold text-slate-900">
@@ -681,14 +681,14 @@ export default function StudentGrowthJourneyReflectionPage() {
                                     }
                                     className={`flex flex-col justify-between rounded-xl border p-3 text-left text-xs transition ${
                                       active
-                                        ? 'border-purple-700 bg-purple-900 text-white shadow-md ring-2 ring-purple-400'
-                                        : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-purple-300 hover:bg-purple-50/50'
+                                        ? 'border-teal-700 bg-teal-900 text-white shadow-md ring-2 ring-teal-400'
+                                        : 'border-slate-200 bg-slate-50/70 text-slate-800 hover:border-teal-300 hover:bg-teal-50/50'
                                     }`}
                                   >
                                     <div className="font-extrabold">{levelName}</div>
                                     <p
                                       className={`mt-1 text-[11px] leading-snug ${
-                                        active ? 'text-purple-100' : 'text-slate-500'
+                                        active ? 'text-teal-100' : 'text-slate-500'
                                       }`}
                                     >
                                       {crit.rubric[lv]}
@@ -719,7 +719,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                         type="button"
                         onClick={handleSaveDraft}
                         disabled={saving}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 px-4 py-2 text-xs font-bold text-purple-900"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-4 py-2 text-xs font-bold text-teal-900"
                       >
                         <Save className="h-4 w-4" />
                         Lưu nháp ({ratedCriteriaCount}/14)
@@ -728,7 +728,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                     <button
                       type="button"
                       onClick={() => setCurrentStep(4)}
-                      className="inline-flex items-center gap-2 rounded-xl bg-purple-800 px-5 py-2.5 text-xs font-extrabold text-white shadow hover:bg-purple-900"
+                      className="inline-flex items-center gap-2 rounded-xl bg-teal-800 px-5 py-2.5 text-xs font-extrabold text-white shadow hover:bg-teal-900"
                     >
                       Tiếp tục Bước 4: Bổ sung minh chứng & nhận xét
                       <ArrowRight className="h-4 w-4" />
@@ -744,7 +744,7 @@ export default function StudentGrowthJourneyReflectionPage() {
             {currentStep === 4 && (
               <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div>
-                  <span className="rounded-md bg-purple-100 px-2.5 py-1 text-xs font-extrabold text-purple-900">
+                  <span className="rounded-md bg-teal-100 px-2.5 py-1 text-xs font-extrabold text-teal-900">
                     BƯỚC 4 / 7 • MINH CHỨNG THỰC TẾ & TỰ NHẬN XÉT
                   </span>
                   <h2 className="mt-2 text-xl font-extrabold text-slate-900">
@@ -761,7 +761,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                     value={evidenceText}
                     onChange={(e) => setEvidenceText(e.target.value)}
                     placeholder="Ví dụ: Tham gia dự án thiện nguyện mùa xuân, đạt giải Nhì Olympic Tiếng Anh cấp trường, hoàn thành 100% nhiệm vụ nhóm..."
-                    className="w-full rounded-xl border border-slate-300 p-3 text-xs focus:border-purple-700 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-300 p-3 text-xs focus:border-teal-700 focus:outline-none"
                   />
                 </div>
 
@@ -774,7 +774,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                     value={studentComment}
                     onChange={(e) => setStudentComment(e.target.value)}
                     placeholder="Chia sẻ cảm nhận của bạn về sự trưởng thành của bản thân trong học kỳ qua..."
-                    className="w-full rounded-xl border border-slate-300 p-3 text-xs focus:border-purple-700 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-300 p-3 text-xs focus:border-teal-700 focus:outline-none"
                   />
                 </div>
 
@@ -790,7 +790,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                   <button
                     type="button"
                     onClick={() => setCurrentStep(5)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-purple-800 px-5 py-2.5 text-xs font-extrabold text-white shadow hover:bg-purple-900"
+                    className="inline-flex items-center gap-2 rounded-xl bg-teal-800 px-5 py-2.5 text-xs font-extrabold text-white shadow hover:bg-teal-900"
                   >
                     Tiếp tục Bước 5: Xác định mục tiêu phát triển bản thân
                     <ArrowRight className="h-4 w-4" />
@@ -805,7 +805,7 @@ export default function StudentGrowthJourneyReflectionPage() {
             {currentStep === 5 && (
               <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div>
-                  <span className="rounded-md bg-purple-100 px-2.5 py-1 text-xs font-extrabold text-purple-900">
+                  <span className="rounded-md bg-teal-100 px-2.5 py-1 text-xs font-extrabold text-teal-900">
                     BƯỚC 5 / 7 • MỤC TIÊU PHÁT TRIỂN BẢN THÂN & KẾT NỐI CVHT
                   </span>
                   <h2 className="mt-2 text-xl font-extrabold text-slate-900">
@@ -817,7 +817,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-extrabold text-purple-950">
+                  <label className="mb-1.5 block text-xs font-extrabold text-teal-950">
                     Mục tiêu hành động cụ thể của bạn:
                   </label>
                   <textarea
@@ -825,7 +825,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                     value={personalGoal}
                     onChange={(e) => setPersonalGoal(e.target.value)}
                     placeholder="Ví dụ: Rèn luyện phẩm chất Tự chủ (dậy sớm đọc sách 20 phút/ngày) và nâng điểm ĐGNL môn Toán lên từ 8.5 trở lên..."
-                    className="w-full rounded-xl border border-purple-300 bg-purple-50/30 p-3.5 text-xs focus:border-purple-700 focus:outline-none"
+                    className="w-full rounded-xl border border-teal-300 bg-teal-50/30 p-3.5 text-xs focus:border-teal-700 focus:outline-none"
                   />
                 </div>
 
@@ -841,7 +841,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                   <button
                     type="button"
                     onClick={() => setCurrentStep(6)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-purple-800 px-5 py-2.5 text-xs font-extrabold text-white shadow hover:bg-purple-900"
+                    className="inline-flex items-center gap-2 rounded-xl bg-teal-800 px-5 py-2.5 text-xs font-extrabold text-white shadow hover:bg-teal-900"
                   >
                     Tiếp tục Bước 6: Kiểm tra & Hoàn thành bản tự nhìn nhận
                     <ArrowRight className="h-4 w-4" />
@@ -854,7 +854,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                 BƯỚC 6: HOÀN THÀNH BẢN TỰ NHÌN NHẬN
                ===================================================================== */}
             {currentStep === 6 && (
-              <div className="space-y-6 rounded-2xl border border-purple-200 bg-white p-6 shadow-sm">
+              <div className="space-y-6 rounded-2xl border border-teal-200 bg-white p-6 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
                   <div>
                     <span className="rounded-md bg-emerald-100 px-2.5 py-1 text-xs font-extrabold text-emerald-900">
@@ -883,14 +883,14 @@ export default function StudentGrowthJourneyReflectionPage() {
                 {/* Hiển thị kết quả tính toán từ server nếu đã lưu/nộp */}
                 {payload.reflection?.scores && (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div className="rounded-2xl border border-purple-200 bg-purple-50/60 p-4 text-center">
-                      <div className="text-xs font-bold text-purple-900">
+                    <div className="rounded-2xl border border-teal-200 bg-teal-50/60 p-4 text-center">
+                      <div className="text-xs font-bold text-teal-900">
                         Điểm 4 Phẩm chất cốt lõi (IP2.1)
                       </div>
-                      <div className="mt-1 text-2xl font-black text-purple-950">
+                      <div className="mt-1 text-2xl font-black text-teal-950">
                         {payload.reflection.scores.ip21TotalScore16} / 16.0
                       </div>
-                      <div className="mt-0.5 text-xs font-semibold text-purple-700">
+                      <div className="mt-0.5 text-xs font-semibold text-teal-700">
                         {payload.reflection.scores.ip21LevelLabel} ({payload.reflection.scores.ip21Percentage}%)
                       </div>
                     </div>
@@ -916,23 +916,23 @@ export default function StudentGrowthJourneyReflectionPage() {
                   </div>
                 )}
 
-                <div className="rounded-2xl border border-indigo-200 bg-indigo-950 p-5 text-white">
+                <div className="rounded-2xl border border-teal-200 bg-teal-950 p-5 text-white">
                   <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
-                      <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-extrabold text-purple-950">
+                      <span className="rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-extrabold text-teal-950">
                         BƯỚC TIẾP THEO • KHẢO SÁT ĐỘC LẬP & ẨN DANH
                       </span>
                       <h3 className="mt-1.5 text-base font-extrabold">
                         Bước 7: Mời bạn chia sẻ cảm nhận Tự hào Sky-Line (Pride NPS)
                       </h3>
-                      <p className="mt-0.5 text-xs text-indigo-200">
+                      <p className="mt-0.5 text-xs text-teal-200">
                         Khảo sát hoàn toàn ẩn danh, tách biệt với hồ sơ cá nhân và không ảnh hưởng tới kết quả xếp loại phẩm chất của bạn.
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setCurrentStep(7)}
-                      className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-purple-950 shadow hover:bg-amber-300"
+                      className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-teal-950 shadow hover:bg-amber-300"
                     >
                       Mở Khảo sát Pride NPS (Bước 7)
                       <ArrowRight className="h-4 w-4" />
@@ -967,7 +967,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-6 rounded-2xl border border-indigo-200 bg-white p-6 shadow-sm">
+                  <div className="space-y-6 rounded-2xl border border-teal-200 bg-white p-6 shadow-sm">
                     <div>
                       <label className="block text-sm font-extrabold text-slate-900">
                         1. Trên thang điểm từ 0 đến 10, bạn sẵn sàng giới thiệu trường Sky-Line với bạn bè và người thân ở mức độ nào? *
@@ -1026,8 +1026,8 @@ export default function StudentGrowthJourneyReflectionPage() {
                               }
                               className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
                                 active
-                                  ? 'bg-indigo-900 text-white shadow'
-                                  : 'bg-slate-100 text-slate-700 hover:bg-indigo-50'
+                                  ? 'bg-teal-900 text-white shadow'
+                                  : 'bg-slate-100 text-slate-700 hover:bg-teal-50'
                               }`}
                             >
                               {active ? '✓ ' : '+ '}
@@ -1070,7 +1070,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                         type="button"
                         onClick={handleSubmitPrideNps}
                         disabled={saving}
-                        className="inline-flex items-center gap-2 rounded-xl bg-indigo-900 px-6 py-3 text-xs font-extrabold text-white shadow-lg hover:bg-indigo-950 disabled:opacity-50"
+                        className="inline-flex items-center gap-2 rounded-xl bg-teal-900 px-6 py-3 text-xs font-extrabold text-white shadow-lg hover:bg-teal-950 disabled:opacity-50"
                       >
                         <Send className="h-4 w-4 text-amber-300" />
                         Gửi Phản hồi Pride NPS Ẩn danh

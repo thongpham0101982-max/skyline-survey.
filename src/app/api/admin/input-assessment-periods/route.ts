@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { requireStaffSession, requireAdminOrLeadershipSession } from "@/lib/security-guard"
+import { assertActiveUsers } from "@/lib/active-teacher-guard"
 
 export async function GET() {
   try {
@@ -29,6 +30,13 @@ export async function POST(request: Request) {
 
     if (!code || !name || !academicYearId) {
       return NextResponse.json({ error: "Mã, Tên và Năm học là bắt buộc." }, { status: 400 })
+    }
+
+    if (assignedUserId) {
+      const activeCheck = await assertActiveUsers([assignedUserId])
+      if (!activeCheck.ok) {
+        return NextResponse.json({ error: activeCheck.error }, { status: 400 })
+      }
     }
 
     const period = await (prisma as any).inputAssessmentPeriod.create({

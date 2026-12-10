@@ -33,21 +33,25 @@ export default function PreschoolHealthForm({ student, isLocked = false, onClose
       setLoading(true)
       setError("")
       try {
-        const res = await fetch(`/api/preschool-workflow/${student.id}`)
+        const res = await fetch(`/api/preschool-workflow/${student.id}?_t=${Date.now()}`, {
+          cache: "no-store",
+        })
         const data = await res.json().catch(() => ({}))
         if (!active) return
         if (!res.ok) throw new Error(data?.error || "Không thể tải dữ liệu Y tế (B4A).")
         const rounds = Array.isArray(data?.rounds) ? data.rounds : []
-        const latest = rounds[rounds.length - 1] || null
-        const h = latest?.heightCm ?? data?.legacyDev?.heightCm ?? ""
-        const w = latest?.weightKg ?? data?.legacyDev?.weightKg ?? ""
+        const latest = data?.activeRound || rounds[rounds.length - 1] || null
+        const legacySummary = data?.legacyDevSummary || data?.legacyDev || null
+        const h = latest?.heightCm ?? legacySummary?.heightCm ?? ""
+        const w = latest?.weightKg ?? legacySummary?.weightKg ?? ""
         setHeightCm(h !== null && h !== undefined && String(h) !== "" ? String(h) : "")
         setWeightKg(w !== null && w !== undefined && String(w) !== "" ? String(w) : "")
         if (latest?.physicalStatus) setPhysicalStatus(String(latest.physicalStatus))
-        if (latest?.physicalNote) setPhysicalNote(String(latest.physicalNote))
+        setPhysicalNote(latest?.physicalNote ? String(latest.physicalNote) : "")
         setAssignedMedicalName(
           latest?.assignedMedicalName ||
-            (data?.legacyDev?.assignedMedicalFromBatch || []).join(", ") ||
+            latest?.medicalUserName ||
+            (legacySummary?.assignedMedicalFromBatch || []).join(", ") ||
             ""
         )
         setExistingSig(data?.stepSignatures?.B4A || null)
@@ -92,7 +96,7 @@ export default function PreschoolHealthForm({ student, isLocked = false, onClose
       if (!res.ok) throw new Error(data?.error || "Không thể lưu kết quả Y tế (B4A).")
 
       if (withSign) {
-        await fetch(`/api/preschool-workflow/${student.id}`, {
+        const signRes = await fetch(`/api/preschool-workflow/${student.id}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -100,7 +104,14 @@ export default function PreschoolHealthForm({ student, isLocked = false, onClose
             stepCode: "B4A",
             stepLabel: "B4A: Y tế kiểm tra thể chất",
           }),
-        }).catch(() => {})
+        })
+        const signData = await signRes.json().catch(() => ({}))
+        if (!signRes.ok) {
+          throw new Error(signData?.error || "Đã lưu số đo nhưng không thể ký số hoàn thành bước B4A.")
+        }
+        if (signData?.signature) {
+          setExistingSig(signData.signature)
+        }
       }
 
       await onSaved()

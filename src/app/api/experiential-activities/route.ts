@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { auth } from '@/lib/auth';
 import { hasModulePermission } from "@/lib/permissions";
+import { assertActiveTeachers } from "@/lib/active-teacher-guard";
 
 export async function GET(req: Request) {
   try {
@@ -307,10 +308,25 @@ export async function GET(req: Request) {
         const progressPct = totalStudentsCount > 0 ? Math.round((evaluatedStudentsCount / totalStudentsCount) * 100) : (myAssignedClass.status === 'COMPLETED' ? 100 : 0);
         const classStatus = progressPct === 100 ? 'COMPLETED' : (evaluatedStudentsCount > 0 ? 'IN_PROGRESS' : (myAssignedClass.status || 'DRAFT'));
 
+        const implMap = extraData.classImplementationStatus && typeof extraData.classImplementationStatus === 'object'
+          ? extraData.classImplementationStatus
+          : {};
+        const implEntry =
+          (myAssignedClass.classId && implMap[myAssignedClass.classId]) ||
+          (myAssignedClass.className && implMap[myAssignedClass.className]) ||
+          null;
+        const implementationStatus =
+          implEntry?.status === 'NOT_DEPLOYED' || myAssignedClass.implementationStatus === 'NOT_DEPLOYED'
+            ? 'NOT_DEPLOYED'
+            : 'DEPLOYED';
+        const notDeployedReason = implEntry?.reason || myAssignedClass.notDeployedReason || '';
+
         myClassProgress = {
           classId: myAssignedClass.classId,
           className: myAssignedClass.className,
           status: classStatus,
+          implementationStatus,
+          notDeployedReason,
           evaluatedStudents: evaluatedStudentsCount,
           totalStudents: totalStudentsCount,
           percent: progressPct
@@ -386,6 +402,7 @@ export async function GET(req: Request) {
           id: act.id,
           code: act.code || '',
           name: act.name || act.catalog?.name || 'Hoạt động',
+          catalogId: act.catalogId || null,
           catalogName: act.catalog?.name || '',
           themeName: extraData.themeName || act.catalog?.theme?.name || catMeta.themeName || '',
           semester: extraData.semester || act.semester || catMeta.semester || (extraData.timeRange && (extraData.timeRange.includes('HK2') || extraData.timeRange.includes('Học kỳ 2')) ? 2 : 1),
@@ -446,6 +463,7 @@ export async function GET(req: Request) {
             return rawStatus;
           })(),
           assignedClasses: assignedClasses,
+          classImplementationStatus: extraData.classImplementationStatus || {},
           myAssignedClass: myAssignedClass || null,
           myClassProgress: myClassProgress || null,
           canInputResult: true,
@@ -816,6 +834,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Vui lòng nhập Tên hoạt động' }, { status: 400 });
     }
 
+    const cthsIds = Array.isArray(body.cthsTeachers)
+      ? body.cthsTeachers.map((t: any) => (typeof t === 'string' ? t : t?.teacherId || t?.id))
+      : [];
+    const activeTeacherCheck = await assertActiveTeachers([leadTeacherId, ...cthsIds]);
+    if (!activeTeacherCheck.ok) {
+      return NextResponse.json({ error: activeTeacherCheck.error }, { status: 400 });
+    }
+
     // Resolve valid AcademicYear
     let validAcademicYearId = academicYearId;
     if (!validAcademicYearId) {
@@ -827,8 +853,65 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Không tìm thấy Năm học hợp lệ' }, { status: 400 });
     }
 
+    // Chặn tạo trùng hoạt động đã được gán cho cùng lớp trong cùng năm học
+    if (Array.isArray(assignedClasses) && assignedClasses.length > 0) {
+      const normalizeName = (s: string) =>
+        String(s || '')
+          .toLowerCase()
+          .replace(/[–—\-:()]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+      const targetNormName = normalizeName(name);
+      const targetCatalogId = body.catalogId ? String(body.catalogId).trim() : '';
+      const targetClassIds = new Set(assignedClasses.map((c: any) => String(c.classId || '').trim()).filter(Boolean));
+      const targetClassNames = new Set(assignedClasses.map((c: any) => String(c.className || '').trim().toLowerCase()).filter(Boolean));
+
+      const existingRecords = await prisma.activityRecord.findMany({
+        where: { academicYearId: validAcademicYearId },
+        select: { id: true, name: true, catalogId: true, locationId: true }
+      });
+
+      for (const rec of existingRecords) {
+        const sameCatalog = Boolean(targetCatalogId && rec.catalogId && rec.catalogId === targetCatalogId);
+        const sameName = Boolean(targetNormName && normalizeName(rec.name) === targetNormName);
+        if (!sameCatalog && !sameName) continue;
+
+        let recMeta: any = {};
+        try {
+          if (rec.locationId && rec.locationId.startsWith('{')) {
+            recMeta = JSON.parse(rec.locationId);
+          }
+        } catch {}
+
+        const recClasses = Array.isArray(recMeta.assignedClasses) ? recMeta.assignedClasses : [];
+        const matchedCls = recClasses.find((c: any) =>
+          (c.classId && targetClassIds.has(String(c.classId).trim())) ||
+          (c.className && targetClassNames.has(String(c.className).trim().toLowerCase()))
+        );
+
+        if (matchedCls) {
+          return NextResponse.json(
+            {
+              error: `Hoạt động "${rec.name}" đã được gán cho lớp ${matchedCls.className || 'này'} trong năm học hiện tại. Vui lòng mở hoạt động hiện có thay vì tạo trùng.`,
+              code: 'DUPLICATE_CLASS_ACTIVITY',
+              existingActivityId: rec.id,
+              existingActivityName: rec.name,
+              duplicateClassName: matchedCls.className || ''
+            },
+            { status: 409 }
+          );
+        }
+      }
+    }
+
     // Resolve or create catalog
-    let catalog = await prisma.activityCatalog.findFirst({ where: { name } });
+    let catalog = body.catalogId
+      ? await prisma.activityCatalog.findUnique({ where: { id: String(body.catalogId) } })
+      : null;
+    if (!catalog) {
+      catalog = await prisma.activityCatalog.findFirst({ where: { name } });
+    }
     if (!catalog) {
       const fallbackCat = await prisma.activityCategory.findFirst({ where: { status: 'ACTIVE' } });
       const fallbackId = fallbackCat?.id || 'default-id';

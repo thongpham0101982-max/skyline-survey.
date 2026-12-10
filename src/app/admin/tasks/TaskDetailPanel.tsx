@@ -35,6 +35,8 @@ import {
   Mail,
   Video,
   CalendarPlus,
+  Calendar,
+  Lock,
 } from "lucide-react"
 import {
   getTaskDetails,
@@ -56,6 +58,7 @@ import {
   WORKFLOW_STATUS_LABELS,
   type QaTaskWorkflowStatus,
 } from "@/lib/qa-workspace/types"
+import { DateInput } from "@/components/ui/date-input"
 
 function getFileIcon(contentType: string) {
   if (contentType.startsWith("image")) return Image
@@ -634,8 +637,18 @@ export function TaskDetailPanel({
       ? "IN_PROGRESS"
       : "ASSIGNED")
 
-  const checklistItems: any[] = qaMeta?.checklistJson || []
+  const rawChecklistItems: any[] = qaMeta?.checklistJson || qaMeta?.checklist || []
+  const checklistItems: any[] = [...rawChecklistItems].sort(
+    (a, b) => (a?.order ?? 0) - (b?.order ?? 0)
+  )
   const userLookup = new Map(allStaffUsers.map(u => [u.id, u]))
+  const todayIsoDate = new Date().toISOString().slice(0, 10)
+  const formatStepDateVi = (iso?: string | null) => {
+    if (!iso) return ""
+    const parts = String(iso).slice(0, 10).split("-")
+    if (parts.length !== 3) return iso
+    return `${parts[2]}/${parts[1]}/${parts[0]}`
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/50 backdrop-blur-xs">
@@ -864,8 +877,7 @@ export function TaskDetailPanel({
                 <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                   Ngày họp
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   value={meetingDate}
                   onChange={(e) => setMeetingDate(e.target.value)}
                   className="w-full rounded-xl border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-[#00A19A] outline-none"
@@ -1367,67 +1379,208 @@ export function TaskDetailPanel({
 
                 {checklistItems.length === 0 ? (
                   <p className="text-xs text-slate-500 italic">
-                    Nhiệm vụ này không chia nhỏ công việc con (Checklist).
+                    Nhiệm vụ này chưa chia nhỏ bước thực hiện (Checklist).
                   </p>
                 ) : (
-                  <div className="space-y-2 pt-1">
-                    {checklistItems.map((step: any, idx: number) => {
-                      const prerequisite = step.dependsOnStepId
-                        ? checklistItems.find((s: any) => s.id === step.dependsOnStepId)
-                        : null
-                      const isLocked = Boolean(prerequisite && !prerequisite.completed)
-
-                      return (
+                  <div className="space-y-3 pt-1 tabular-nums">
+                    {/* Thanh tiến độ lộ trình */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] font-semibold">
+                        <span className="text-[#003B3A]">
+                          Tiến độ hoàn thành lộ trình: {checklistStats.completedSteps}/
+                          {checklistStats.totalSteps} bước
+                        </span>
+                        <span className="text-[#00736E] font-bold">
+                          {checklistStats.percent}%
+                        </span>
+                      </div>
+                      <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
                         <div
-                          key={step.id}
-                          className={`flex items-center justify-between gap-3 p-3 rounded-xl border text-xs transition-colors ${
-                            step.completed
-                              ? "bg-emerald-50/40 border-emerald-200"
-                              : isLocked
-                              ? "bg-slate-100 border-slate-200 opacity-75"
-                              : "bg-white border-slate-200 hover:border-teal-200"
-                          }`}
-                        >
-                          <label className="flex items-center gap-2.5 cursor-pointer flex-1">
-                            <input
-                              type="checkbox"
-                              disabled={isLocked && !step.completed}
-                              checked={Boolean(step.completed)}
-                              onChange={e =>
-                                handleToggleStep(step.id, e.target.checked)
-                              }
-                              className="rounded text-teal-800 w-4 h-4"
-                            />
-                            <div>
-                              <span
-                                className={`font-bold ${
+                          className="h-full rounded-full bg-[#00A19A] transition-all duration-300"
+                          style={{ width: `${checklistStats.percent}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Timeline lộ trình trực quan */}
+                    <div className="relative pl-4 space-y-2.5">
+                      <div
+                        aria-hidden="true"
+                        className="absolute left-[15px] top-4 bottom-4 w-0.5 bg-[#E2E8F0]"
+                      />
+                      {(() => {
+                        const firstActiveStepId = checklistItems.find((s: any) => {
+                          if (s.completed) return false
+                          const prereq = s.dependsOnStepId
+                            ? checklistItems.find((p: any) => p.id === s.dependsOnStepId)
+                            : null
+                          return !(prereq && !prereq.completed)
+                        })?.id
+
+                        return checklistItems.map((step: any, idx: number) => {
+                          const prereqIdx = step.dependsOnStepId
+                            ? checklistItems.findIndex(
+                                (s: any) => s.id === step.dependsOnStepId
+                              )
+                            : -1
+                          const prerequisite =
+                            prereqIdx >= 0 ? checklistItems[prereqIdx] : null
+                          const isLocked = Boolean(
+                            prerequisite && !prerequisite.completed
+                          )
+                          const isCurrentActive = step.id === firstActiveStepId
+                          const stepAssigneeName =
+                            step.assigneeName ||
+                            (step.assigneeUserId
+                              ? userLookup.get(step.assigneeUserId)?.fullName
+                              : null)
+                          const dueIso = step.dueDate
+                            ? String(step.dueDate).slice(0, 10)
+                            : null
+                          const isStepOverdue = Boolean(
+                            !step.completed && dueIso && dueIso < todayIsoDate
+                          )
+                          const isStepDueToday = Boolean(
+                            !step.completed && dueIso && dueIso === todayIsoDate
+                          )
+
+                          return (
+                            <div
+                              key={step.id}
+                              className="relative flex items-start gap-3"
+                            >
+                              {/* Timeline Node */}
+                              <div
+                                className={`relative z-10 mt-3 w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 ring-4 ring-white ${
                                   step.completed
-                                    ? "line-through text-slate-500"
-                                    : "text-slate-900"
+                                    ? "bg-[#059669] text-white"
+                                    : isLocked
+                                    ? "bg-slate-200 text-slate-500"
+                                    : isCurrentActive
+                                    ? "bg-[#003B3A] text-white ring-[#CCFBF1]"
+                                    : "bg-white border-2 border-[#00A19A] text-[#00736E]"
                                 }`}
                               >
-                                Bước {idx + 1}: {step.title}
-                              </span>
-                              {prerequisite && (
-                                <div className="text-[10px] text-amber-700 font-semibold mt-0.5">
-                                  Phụ thuộc: &ldquo;{prerequisite.title}&rdquo;{" "}
-                                  {prerequisite.completed ? "(Đã xong)" : "(Chưa xong)"}
-                                </div>
-                              )}
+                                {step.completed ? (
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                ) : isLocked ? (
+                                  <Lock className="w-3 h-3" />
+                                ) : (
+                                  idx + 1
+                                )}
+                              </div>
+
+                              {/* Step Card */}
+                              <div
+                                className={`flex-1 flex items-start justify-between gap-3 p-3 rounded-xl border text-xs transition-colors ${
+                                  step.completed
+                                    ? "bg-emerald-50/40 border-emerald-200"
+                                    : isLocked
+                                    ? "bg-slate-50 border-slate-200 opacity-80"
+                                    : isCurrentActive
+                                    ? "bg-[#F0FDFA]/50 border-[#00A19A]"
+                                    : "bg-white border-[#E2E8F0] hover:border-teal-300"
+                                }`}
+                              >
+                                <label className="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0">
+                                  <input
+                                    type="checkbox"
+                                    disabled={isLocked && !step.completed}
+                                    checked={Boolean(step.completed)}
+                                    onChange={e =>
+                                      handleToggleStep(step.id, e.target.checked)
+                                    }
+                                    className="mt-0.5 rounded text-[#008B85] w-4 h-4 shrink-0"
+                                  />
+                                  <div className="min-w-0 space-y-1.5">
+                                    <div
+                                      className={`font-bold leading-snug ${
+                                        step.completed
+                                          ? "line-through text-slate-500"
+                                          : "text-[#003B3A]"
+                                      }`}
+                                    >
+                                      Bước {idx + 1}: {step.title}
+                                    </div>
+
+                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                                      {stepAssigneeName && (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F0FDFA] text-[#00736E] border border-[#CCFBF1] font-semibold">
+                                          <User className="w-3 h-3 shrink-0" />
+                                          {stepAssigneeName}
+                                        </span>
+                                      )}
+
+                                      {dueIso && (
+                                        <span
+                                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-semibold ${
+                                            step.completed
+                                              ? "bg-slate-50 text-slate-500 border-slate-200"
+                                              : isStepOverdue
+                                              ? "bg-rose-50 text-[#E11D48] border-rose-200"
+                                              : isStepDueToday
+                                              ? "bg-amber-50 text-[#D97706] border-amber-200"
+                                              : "bg-slate-50 text-slate-700 border-slate-200"
+                                          }`}
+                                        >
+                                          <Calendar className="w-3 h-3 shrink-0" />
+                                          Hạn: {formatStepDateVi(dueIso)}
+                                          {isStepOverdue && " · Quá hạn"}
+                                          {isStepDueToday && " · Hôm nay"}
+                                        </span>
+                                      )}
+
+                                      {prerequisite && (
+                                        <span
+                                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-semibold ${
+                                            prerequisite.completed
+                                              ? "bg-emerald-50 text-[#059669] border-emerald-200"
+                                              : "bg-amber-50 text-[#D97706] border-amber-200"
+                                          }`}
+                                        >
+                                          <Link2 className="w-3 h-3 shrink-0" />
+                                          Phụ thuộc Bước {prereqIdx + 1}{" "}
+                                          {prerequisite.completed
+                                            ? "(Đã xong)"
+                                            : "(Chưa xong)"}
+                                        </span>
+                                      )}
+
+                                      {step.completed && step.completedAt && (
+                                        <span className="inline-flex items-center gap-1 text-[10px] text-emerald-700 font-medium">
+                                          <Clock className="w-3 h-3 shrink-0" />
+                                          Xong lúc {formatStepDateVi(step.completedAt)}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </label>
+
+                                <span
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${
+                                    step.completed
+                                      ? "bg-emerald-100 text-[#059669]"
+                                      : isLocked
+                                      ? "bg-slate-200 text-slate-600"
+                                      : isCurrentActive
+                                      ? "bg-[#003B3A] text-white"
+                                      : "bg-slate-100 text-slate-600"
+                                  }`}
+                                >
+                                  {step.completed
+                                    ? "Đã xong"
+                                    : isLocked
+                                    ? `Chờ Bước ${prereqIdx + 1}`
+                                    : isCurrentActive
+                                    ? "Đang thực hiện"
+                                    : "Chưa xong"}
+                                </span>
+                              </div>
                             </div>
-                          </label>
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                              step.completed
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-slate-100 text-slate-600"
-                            }`}
-                          >
-                            {step.completed ? "Đã xong" : "Chưa xong"}
-                          </span>
-                        </div>
-                      )
-                    })}
+                          )
+                        })
+                      })()}
+                    </div>
                   </div>
                 )}
               </div>

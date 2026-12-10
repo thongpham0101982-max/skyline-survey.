@@ -13,6 +13,7 @@ import {
   resolveTeacherGroup,
   type TeacherGroupCode,
 } from "@/lib/timetable/teacherGroupHelper"
+import { syncTeachingAssignmentsToCtqt } from "@/lib/ctqt/subjectMapping"
 import type { SlotRecord } from "@/lib/timetable/types"
 
 export async function saveAssignment(data: {
@@ -212,8 +213,27 @@ export async function saveAssignment(data: {
       console.error("[saveAssignment] Failed to sync DRAFT timetable slots:", syncErr)
     }
 
+    // Auto-synchronize to CTQT gradebook assignments (preserves delegatedTeacherId & review status)
+    try {
+      const ctqtTargets = data.classIds.flatMap((classId) =>
+        data.semesters.map((semester) => ({
+          classId,
+          subjectId: data.subjectId,
+          semester: Number(semester),
+        }))
+      )
+      await syncTeachingAssignmentsToCtqt({
+        academicYearId: data.academicYearId,
+        targets: ctqtTargets,
+        overwriteConflicts: true,
+      })
+    } catch (ctqtSyncErr) {
+      console.error("[saveAssignment] Failed to sync CTQT assignments:", ctqtSyncErr)
+    }
+
     revalidatePath('/admin/teaching-assignments')
     revalidatePath('/admin/thoi-khoa-bieu', 'layout')
+    revalidatePath('/admin/ktdbcl/diem-ctqt')
     return {
       success: true as const,
       added,
@@ -800,10 +820,36 @@ export async function batchSaveAssignmentsAction(payload: {
       }
     }
 
+    // Auto-synchronize affected CTQT subjects/classes into CtqtTeachingAssignment (preserving delegation & review status)
+    try {
+      const ctqtTargets = [
+        ...(payload.additions || []).map((a) => ({
+          classId: a.classId,
+          subjectId: a.subjectId,
+          semester: Number(a.semester),
+        })),
+        ...(payload.removals || []).map((r) => ({
+          classId: r.classId,
+          subjectId: r.subjectId,
+          semester: Number(r.semester),
+        })),
+      ]
+      if (ctqtTargets.length > 0) {
+        await syncTeachingAssignmentsToCtqt({
+          academicYearId: payload.academicYearId,
+          targets: ctqtTargets,
+          overwriteConflicts: true,
+        })
+      }
+    } catch (ctqtSyncErr) {
+      console.error("[batchSaveAssignmentsAction] Failed to sync CTQT assignments:", ctqtSyncErr)
+    }
+
     const updatedYearAssignments = await fetchFormattedYearAssignments(payload.academicYearId)
 
     revalidatePath('/admin/teaching-assignments')
     revalidatePath('/admin/thoi-khoa-bieu', 'layout')
+    revalidatePath('/admin/ktdbcl/diem-ctqt')
     return {
       success: true as const,
       addedCount: (payload.additions || []).length,

@@ -742,21 +742,21 @@ export function KsdvExportMappingPanel({
             )}
 
             {previewResult.previewRows?.length > 0 && (
-              <div className="bg-white rounded-xl border border-[#E2E8F0] overflow-hidden">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden overflow-x-auto">
                 <table className="w-full text-xs tabular-nums">
-                  <thead className="bg-slate-100 text-slate-700 font-semibold">
+                  <thead className="bg-[#003B3A] border-b border-[#003B3A] text-[11px] font-semibold whitespace-nowrap">
                     <tr>
-                      <th className="py-2 px-3 text-left">Field key</th>
-                      <th className="py-2 px-3 text-left">Đích xuất</th>
-                      <th className="py-2 px-3 text-left">Giá trị kết xuất mẫu</th>
+                      <th className="py-2.5 px-3 text-left text-white">Field key</th>
+                      <th className="py-2.5 px-3 text-left text-teal-100">Đích xuất</th>
+                      <th className="py-2.5 px-3 text-left text-teal-100">Giá trị kết xuất mẫu</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#E2E8F0]">
+                  <tbody className="divide-y divide-[#E2E8F0] bg-white">
                     {previewResult.previewRows.slice(0, 8).map((r: any, idx: number) => (
-                      <tr key={idx}>
-                        <td className="py-2 px-3 font-mono">{r.fieldKey}</td>
-                        <td className="py-2 px-3 font-mono text-[#00736E]">{r.targetRef}</td>
-                        <td className="py-2 px-3 text-slate-800">{String(r.sampleOutput)}</td>
+                      <tr key={idx} className="transition-colors align-middle hover:bg-[#F8FAFC]">
+                        <td className="py-2.5 px-3 font-mono align-middle">{r.fieldKey}</td>
+                        <td className="py-2.5 px-3 font-mono text-[#00736E] align-middle">{r.targetRef}</td>
+                        <td className="py-2.5 px-3 text-slate-800 align-middle">{String(r.sampleOutput)}</td>
                       </tr>
                     ))}
                   </tbody>

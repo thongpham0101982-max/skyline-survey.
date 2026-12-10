@@ -13,6 +13,7 @@ import {
 
 import { GradeProgressTab } from "@/app/admin/ktdbcl/diem-nhan-xet/progress-tab"
 import { MissingStudentsGradesTab } from "@/app/admin/ktdbcl/diem-nhan-xet/missing-students-tab"
+import { EmptyState } from "@/components/ui/EmptyState"
 
 interface Props {
   academicYears: any[]
@@ -51,9 +52,7 @@ function GiamSatTienDoClientInner({
   const router = useRouter()
   const searchParams = useSearchParams()
 
-  const [selectedYearId, setSelectedYearId] = useState(
-    activeYearId || (academicYears[0]?.id ?? "")
-  )
+  const [selectedYearId, setSelectedYearId] = useState("")
 
   const rawTabParam = searchParams?.get("tab") || "missing-students"
   const resolvedTab: GstdTab =
@@ -130,6 +129,7 @@ function GiamSatTienDoClientInner({
               onChange={(e) => setSelectedYearId(e.target.value)}
               className="text-xs font-semibold rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-slate-800 focus:outline-none focus:border-[#008B85]"
             >
+              <option value="">-- Chọn năm học --</option>
               {academicYears.map((y) => (
                 <option key={y.id} value={y.id}>
                   Năm học: {y.name}
@@ -169,7 +169,12 @@ function GiamSatTienDoClientInner({
       </div>
 
       {/* Nội dung Danh mục con */}
-      {activeTab === "missing-students" ? (
+      {!selectedYearId ? (
+        <EmptyState
+          variant="filter-required"
+          description="Vui lòng chọn Năm học trên thanh bộ lọc phía trên để xem giám sát tiến độ nhập điểm."
+        />
+      ) : activeTab === "missing-students" ? (
         <MissingStudentsGradesTab
           academicYears={academicYears}
           selectedYearId={selectedYearId}

@@ -931,7 +931,7 @@ export function AdmissionDossierTab({
             className="bg-white rounded-lg border border-slate-200 p-8 shadow-md flex flex-col justify-between w-full max-w-[560px] aspect-[210/297] relative overflow-hidden select-none text-slate-900"
             style={{ fontFamily: '"Open Sans", Arial, sans-serif' }}
           >
-            {/* Watermark */}
+            {/* Watermark (Co giãn tỷ lệ chuẩn khổ A4) */}
             <div
               className="absolute pointer-events-none"
               style={{
@@ -939,11 +939,11 @@ export function AdmissionDossierTab({
                 backgroundRepeat: "no-repeat",
                 backgroundPosition: "center",
                 backgroundSize: "contain",
-                opacity: 1,
-                top: "50%",
+                opacity: 0.9,
+                top: "52%",
                 left: "50%",
-                width: "75%",
-                height: "75%",
+                width: "52%",
+                height: "42%",
                 transform: "translate(-50%, -50%)",
               }}
             />

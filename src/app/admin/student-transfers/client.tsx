@@ -31,6 +31,7 @@ import {
   revertTransferAction,
   updateBatchTransferOutAction
 } from "./actions"
+import { DateInput } from "@/components/ui/date-input"
 
 const isClassPreschool = (c: any) => {
   if (!c) return false;
@@ -302,21 +303,18 @@ function RealtimeTransferDashboard({
   return (
     <div className="bg-white rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden transition-all animate-in fade-in duration-300">
       {/* REALTIME HEADER */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 p-5 md:p-6 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 relative overflow-hidden">
-        <div className="absolute -top-12 -right-12 w-48 h-48 bg-[#00A19A]/20 rounded-full blur-3xl pointer-events-none"></div>
-
+      <div className="bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] p-5 md:p-6 text-white flex flex-col md:flex-row md:items-center justify-between gap-4 relative overflow-hidden">
         <div className="flex items-center gap-3.5 z-10">
-          <div className="p-3 bg-gradient-to-br from-[#00A19A] to-emerald-600 rounded-2xl shadow-lg text-white">
+          <div className="p-3 bg-white/15 border border-white/20 rounded-2xl text-[#5EEAD4]">
             <BarChart3 className="w-6 h-6" />
           </div>
           <div>
             <div className="flex items-center gap-2.5">
-              <h3 className="text-lg font-black tracking-tight text-white">
-                Dashboard Thống Kê &amp; Phân Tích Lưu Chuyển
+              <h3 className="text-lg font-extrabold tracking-tight text-white">
+                Thống kê &amp; Phân tích Lưu chuyển học sinh
               </h3>
-              <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 animate-pulse">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                REALTIME LIVE
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-white/15 text-teal-100 border border-white/20">
+                Dữ liệu thời gian thực
               </span>
             </div>
             <p className="text-xs text-slate-300 font-medium mt-0.5 flex items-center gap-2">
@@ -383,7 +381,7 @@ function RealtimeTransferDashboard({
             <div className="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition-all group flex flex-col justify-between relative overflow-hidden">
               <div className="absolute top-0 right-0 w-24 h-24 bg-teal-500/5 rounded-full blur-xl group-hover:bg-teal-500/10 transition-all"></div>
               <div className="flex justify-between items-start">
-                <span className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider">
+                <span className="text-[11px] font-extrabold text-slate-500">
                   {activeTab === "IN" ? "Tổng yêu cầu chuyển đến" : activeTab === "OUT" ? "Tổng học sinh chuyển đi" : "Tổng phiếu chuyển lớp"}
                 </span>
                 <div className="p-2 bg-teal-50 text-[#00A19A] rounded-xl group-hover:scale-110 transition-transform">
@@ -406,7 +404,7 @@ function RealtimeTransferDashboard({
             <div className="bg-white p-5 rounded-2xl border border-amber-200/80 shadow-xs hover:shadow-md transition-all group flex flex-col justify-between relative overflow-hidden">
               <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/5 rounded-full blur-xl group-hover:bg-amber-500/10 transition-all"></div>
               <div className="flex justify-between items-start">
-                <span className="text-[11px] font-extrabold text-amber-700 uppercase tracking-wider">Chờ xếp lớp (Pending)</span>
+                <span className="text-[11px] font-extrabold text-amber-700">Chờ xếp lớp (Pending)</span>
                 <div className="p-2 bg-amber-50 text-amber-600 rounded-xl group-hover:scale-110 transition-transform">
                   <Clock className="w-4 h-4 animate-pulse" />
                 </div>
@@ -429,7 +427,7 @@ function RealtimeTransferDashboard({
             <div className="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-xs hover:shadow-md transition-all group flex flex-col justify-between relative overflow-hidden">
               <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-full blur-xl group-hover:bg-emerald-500/10 transition-all"></div>
               <div className="flex justify-between items-start">
-                <span className="text-[11px] font-extrabold text-emerald-700 uppercase tracking-wider">Đã nhập học (Enrolled)</span>
+                <span className="text-[11px] font-extrabold text-emerald-700">Đã nhập học (Enrolled)</span>
                 <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl group-hover:scale-110 transition-transform">
                   <CheckCircle2 className="w-4 h-4" />
                 </div>
@@ -453,7 +451,7 @@ function RealtimeTransferDashboard({
               <div className="bg-white p-5 rounded-2xl border border-teal-200/80 shadow-xs hover:shadow-md transition-all group flex flex-col justify-between relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-24 h-24 bg-teal-500/5 rounded-full blur-xl group-hover:bg-teal-500/10 transition-all"></div>
                 <div className="flex justify-between items-start">
-                  <span className="text-[11px] font-extrabold text-teal-800 uppercase tracking-wider">HS Nhập: Giao lưu</span>
+                  <span className="text-[11px] font-extrabold text-teal-800">HS Nhập: Giao lưu</span>
                   <div className="p-2 bg-teal-50 text-teal-800 rounded-xl group-hover:scale-110 transition-transform">
                     <Sparkles className="w-4 h-4" />
                   </div>
@@ -477,7 +475,7 @@ function RealtimeTransferDashboard({
             <div className="bg-white p-5 rounded-2xl border border-sky-200/80 shadow-xs hover:shadow-md transition-all group flex flex-col justify-between relative overflow-hidden">
               <div className="absolute top-0 right-0 w-24 h-24 bg-sky-500/5 rounded-full blur-xl group-hover:bg-sky-500/10 transition-all"></div>
               <div className="flex justify-between items-start">
-                <span className="text-[11px] font-extrabold text-sky-700 uppercase tracking-wider">Tỷ lệ Hoàn thành</span>
+                <span className="text-[11px] font-extrabold text-sky-700">Tỷ lệ Hoàn thành</span>
                 <div className="p-2 bg-sky-50 text-sky-600 rounded-xl group-hover:scale-110 transition-transform">
                   <TrendingUp className="w-4 h-4" />
                 </div>
@@ -510,7 +508,7 @@ function RealtimeTransferDashboard({
                 <div className="p-1.5 bg-teal-50 text-[#00A19A] rounded-lg">
                   <Filter className="w-4 h-4" />
                 </div>
-                <span className="text-xs font-black text-slate-800 uppercase tracking-wider">Đối tượng / Cấp học:</span>
+                <span className="text-xs font-black text-slate-800">Đối tượng / Cấp học:</span>
               </div>
 
               <button
@@ -548,7 +546,7 @@ function RealtimeTransferDashboard({
 
             {/* Campus Filter Nodes */}
             <div className="flex flex-wrap items-center gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 w-full lg:w-auto">
-              <span className="text-xs font-black text-slate-500 uppercase tracking-wider mr-1">Cơ sở:</span>
+              <span className="text-xs font-black text-slate-500 mr-1">Cơ sở:</span>
               <button
                 onClick={() => setSelectedCampusFilter("ALL")}
                 className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all border ${selectedCampusFilter === "ALL"
@@ -587,7 +585,7 @@ function RealtimeTransferDashboard({
                     <Building2 className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                    <h4 className="text-xs font-black text-slate-800">
                       Biểu đồ Phân bổ Học sinh Theo Cơ sở
                     </h4>
                     <p className="text-[11px] text-slate-400 font-medium">So sánh số lượng Đã nhập học vs Chờ xếp lớp vs Chuyển đi</p>
@@ -633,7 +631,7 @@ function RealtimeTransferDashboard({
                     <PieIcon className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                    <h4 className="text-xs font-black text-slate-800">
                       Cơ cấu Theo Khối Lớp
                     </h4>
                     <p className="text-[11px] text-slate-400 font-medium">Tỷ lệ phân bổ học sinh theo khối</p>
@@ -669,7 +667,7 @@ function RealtimeTransferDashboard({
                     <span className="text-xl font-black text-slate-800">
                       {gradeChartData.reduce((acc, curr) => acc + curr.value, 0)}
                     </span>
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">Học sinh</span>
+                    <span className="text-[11px] font-bold text-slate-400">Học sinh</span>
                   </div>
                 </div>
               ) : (
@@ -704,7 +702,7 @@ function RealtimeTransferDashboard({
                     <BookOpen className="w-4 h-4" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                    <h4 className="text-xs font-black text-slate-800 flex items-center gap-2">
                       <span>Phân bổ Học sinh Theo Lớp học</span>
                       {selectedCampusFilter !== "ALL" && (
                         <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-extrabold">
@@ -756,7 +754,7 @@ function RealtimeTransferDashboard({
                     <Sparkles className="w-4 h-4 animate-spin" />
                   </div>
                   <div>
-                    <h4 className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                    <h4 className="text-xs font-black text-slate-800">
                       Luồng Hoạt Động Realtime
                     </h4>
                     <p className="text-[11px] text-slate-400 font-medium">Nhật ký cập nhật học sinh mới nhất</p>
@@ -1438,7 +1436,7 @@ export function StudentTransfersClient() {
         >
           <BarChart3 className="w-5 h-5 text-[#00A19A]" />
           Dashboard Thống Kê &amp; Phân Tích
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping ml-0.5"></span>
+          <span className="w-2 h-2 rounded-full bg-emerald-500 ml-0.5"></span>
         </button>
 
         <button
@@ -1506,28 +1504,28 @@ export function StudentTransfersClient() {
               {/* Metric Cards Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-slate-50/60 p-5 rounded-2xl border border-slate-100 flex flex-col justify-between">
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Tổng số yêu cầu</span>
+                  <span className="text-xs font-bold text-slate-500">Tổng số yêu cầu</span>
                   <div className="flex items-baseline gap-2 mt-2">
                     <span className="text-2xl font-black text-slate-800">{stats.totalRequests}</span>
                     <span className="text-xs text-slate-400 font-medium">học sinh</span>
                   </div>
                 </div>
                 <div className="bg-amber-50/40 p-5 rounded-2xl border border-amber-100 flex flex-col justify-between">
-                  <span className="text-xs font-bold text-amber-700 uppercase tracking-wider">Chờ xếp lớp (Pending)</span>
+                  <span className="text-xs font-bold text-amber-700">Chờ xếp lớp (Pending)</span>
                   <div className="flex items-baseline gap-2 mt-2">
                     <span className="text-2xl font-black text-amber-600">{stats.totalPending}</span>
                     <span className="text-xs text-amber-500/70 font-medium">học sinh</span>
                   </div>
                 </div>
                 <div className="bg-emerald-50/40 p-5 rounded-2xl border border-emerald-100 flex flex-col justify-between">
-                  <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider">Đã nhập học (Enrolled)</span>
+                  <span className="text-xs font-bold text-emerald-700">Đã nhập học (Enrolled)</span>
                   <div className="flex items-baseline gap-2 mt-2">
                     <span className="text-2xl font-black text-emerald-600">{stats.totalEnrolled}</span>
                     <span className="text-xs text-emerald-550/70 font-medium">học sinh</span>
                   </div>
                 </div>
                 <div className="bg-sky-50/40 p-5 rounded-2xl border border-sky-100 flex flex-col justify-between">
-                  <span className="text-xs font-bold text-sky-700 uppercase tracking-wider">Tỷ lệ hoàn thành</span>
+                  <span className="text-xs font-bold text-sky-700">Tỷ lệ hoàn thành</span>
                   <div className="flex items-center gap-3 mt-2">
                     <span className="text-2xl font-black text-sky-600">{stats.completionRate}%</span>
                     <div className="flex-1 bg-sky-100 h-2 rounded-full overflow-hidden">
@@ -1541,7 +1539,7 @@ export function StudentTransfersClient() {
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-4 border-t border-slate-100">
                 {/* Campus breakdown */}
                 <div className="bg-white border border-slate-100 p-5 rounded-2xl space-y-4">
-                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-widest flex items-center gap-2">
+                  <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-[#00A19A]" /> Thống kê theo Cơ sở
                   </h4>
                   <div className="space-y-3.5 max-h-[250px] overflow-y-auto pr-1 custom-scrollbar">
@@ -1568,7 +1566,7 @@ export function StudentTransfersClient() {
 
                 {/* Grade breakdown */}
                 <div className="bg-white border border-slate-100 p-5 rounded-2xl space-y-4">
-                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-widest flex items-center gap-2">
+                  <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
                     <Layers className="w-4 h-4 text-[#00A19A]" /> Thống kê theo Khối
                   </h4>
                   <div className="space-y-3.5 max-h-[250px] overflow-y-auto pr-1 custom-scrollbar">
@@ -1595,7 +1593,7 @@ export function StudentTransfersClient() {
 
                 {/* Class breakdown */}
                 <div className="bg-white border border-slate-100 p-5 rounded-2xl space-y-4">
-                  <h4 className="text-xs font-bold text-slate-800 uppercase tracking-widest flex items-center gap-2">
+                  <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
                     <BookOpen className="w-4 h-4 text-[#00A19A]" /> Thống kê theo Lớp (Đã xếp)
                   </h4>
                   <div className="space-y-3.5 max-h-[250px] overflow-y-auto pr-1 custom-scrollbar">
@@ -1661,14 +1659,14 @@ export function StudentTransfersClient() {
               {/* Metric Cards Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="bg-slate-50/60 p-5 rounded-2xl border border-slate-100 flex flex-col justify-between">
-                  <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Tổng học sinh chuyển đi</span>
+                  <span className="text-xs font-bold text-slate-500">Tổng học sinh chuyển đi</span>
                   <div className="flex items-baseline gap-2 mt-2">
                     <span className="text-2xl font-black text-slate-800">{outStats.totalOut}</span>
                     <span className="text-xs text-slate-400 font-medium">học sinh</span>
                   </div>
                 </div>
                 <div className="bg-amber-50/40 p-5 rounded-2xl border border-amber-100 flex flex-col justify-between">
-                  <span className="text-xs font-bold text-amber-700 uppercase tracking-wider">Chuyển trường VN</span>
+                  <span className="text-xs font-bold text-amber-700">Chuyển trường VN</span>
                   <div className="flex items-baseline gap-2 mt-2">
                     <span className="text-2xl font-black text-amber-600">
                       {outStats.categoryStats.find(c => c.code === "DOMESTIC")?.count || 0}
@@ -1679,7 +1677,7 @@ export function StudentTransfersClient() {
                   </div>
                 </div>
                 <div className="bg-sky-50/40 p-5 rounded-2xl border border-sky-100 flex flex-col justify-between">
-                  <span className="text-xs font-bold text-sky-700 uppercase tracking-wider">Du học & Diện khác</span>
+                  <span className="text-xs font-bold text-sky-700">Du học & Diện khác</span>
                   <div className="flex items-baseline gap-2 mt-2">
                     <span className="text-2xl font-black text-sky-600">
                       {outStats.totalOut - (outStats.categoryStats.find(c => c.code === "DOMESTIC")?.count || 0)}
@@ -1690,7 +1688,7 @@ export function StudentTransfersClient() {
                   </div>
                 </div>
                 <div className="bg-rose-50/40 p-5 rounded-2xl border border-rose-100 flex flex-col justify-between">
-                  <span className="text-xs font-bold text-rose-700 uppercase tracking-wider">Tư thục tại Đà Nẵng</span>
+                  <span className="text-xs font-bold text-rose-700">Tư thục tại Đà Nẵng</span>
                   <div className="flex flex-col mt-2">
                     <div className="flex items-baseline gap-2">
                       <span className="text-2xl font-black text-rose-600">{outStats.privateDaNang}</span>
@@ -1709,7 +1707,7 @@ export function StudentTransfersClient() {
                 {/* Column 1: Cơ sở & Lớp cũ */}
                 <div className="bg-white border border-slate-100 p-5 rounded-2xl space-y-5">
                   <div className="space-y-4">
-                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-widest flex items-center gap-2">
+                    <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
                       <Building2 className="w-4 h-4 text-[#00A19A]" /> Theo Cơ sở cũ
                     </h4>
                     <div className="space-y-3.5 max-h-[160px] overflow-y-auto pr-1 custom-scrollbar">
@@ -1734,7 +1732,7 @@ export function StudentTransfersClient() {
                   </div>
 
                   <div className="space-y-4 pt-4 border-t border-slate-100">
-                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-widest flex items-center gap-2">
+                    <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
                       <BookOpen className="w-4 h-4 text-[#00A19A]" /> Theo Lớp cũ
                     </h4>
                     <div className="space-y-3.5 max-h-[160px] overflow-y-auto pr-1 custom-scrollbar">
@@ -1761,7 +1759,7 @@ export function StudentTransfersClient() {
                 {/* Column 2: Diện chuyển & Loại hình */}
                 <div className="bg-white border border-slate-100 p-5 rounded-2xl space-y-5">
                   <div className="space-y-4">
-                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-widest flex items-center gap-2">
+                    <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
                       <Activity className="w-4 h-4 text-[#00A19A]" /> Theo Diện chuyển
                     </h4>
                     <div className="space-y-3.5 max-h-[160px] overflow-y-auto pr-1 custom-scrollbar">
@@ -1786,7 +1784,7 @@ export function StudentTransfersClient() {
                   </div>
 
                   <div className="space-y-4 pt-4 border-t border-slate-100">
-                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-widest flex items-center gap-2">
+                    <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
                       <School className="w-4 h-4 text-[#00A19A]" /> Theo Loại hình trường đến
                     </h4>
                     <div className="space-y-3.5 max-h-[160px] overflow-y-auto pr-1 custom-scrollbar">
@@ -1814,7 +1812,7 @@ export function StudentTransfersClient() {
                 {/* Column 3: Tỉnh/TP đến & Phân tích Đà Nẵng */}
                 <div className="space-y-6">
                   <div className="bg-white border border-slate-100 p-5 rounded-2xl space-y-4">
-                    <h4 className="text-xs font-bold text-slate-800 uppercase tracking-widest flex items-center gap-2">
+                    <h4 className="text-xs font-bold text-slate-800 flex items-center gap-2">
                       <MapPin className="w-4 h-4 text-[#00A19A]" /> Theo Tỉnh/Thành phố đến
                     </h4>
                     <div className="space-y-3.5 max-h-[160px] overflow-y-auto pr-1 custom-scrollbar">
@@ -1841,7 +1839,7 @@ export function StudentTransfersClient() {
                   {/* Drill-down Đà Nẵng analysis */}
                   <div className="bg-white border border-slate-100 p-5 rounded-2xl space-y-4 shadow-xs">
                     <div className="border-b border-slate-50 pb-2">
-                      <h4 className="text-xs font-black text-slate-850 uppercase tracking-wider flex items-center gap-2">
+                      <h4 className="text-xs font-black text-slate-850 flex items-center gap-2">
                         <Activity className="w-4 h-4 text-teal-800" />
                         Phân tích tại Đà Nẵng
                       </h4>
@@ -1850,7 +1848,7 @@ export function StudentTransfersClient() {
 
                     {/* 1. Loại hình Công lập vs Tư thục */}
                     <div className="space-y-3">
-                      <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Loại hình trường đến</h5>
+                      <h5 className="text-[10px] font-black text-slate-400">Loại hình trường đến</h5>
 
                       {/* Tư thục */}
                       <div className="space-y-1">
@@ -1896,7 +1894,7 @@ export function StudentTransfersClient() {
 
                     {/* 2. Trường Tư thục cụ thể */}
                     <div className="space-y-3 pt-3 border-t border-slate-100">
-                      <h5 className="text-[10px] font-black text-teal-800 uppercase tracking-widest flex items-center justify-between">
+                      <h5 className="text-[10px] font-black text-teal-800 flex items-center justify-between">
                         <span>Biểu đồ tỷ lệ các trường Tư thục</span>
                         <span className="text-[9px] font-semibold text-slate-400 normal-case">(Trong {outStats.privateDaNang} HS chuyển Tư thục)</span>
                       </h5>
@@ -2028,7 +2026,7 @@ export function StudentTransfersClient() {
 
             {activeTab === "OUT" && (
               <div className="flex flex-wrap items-center gap-2 bg-slate-50/70 p-3.5 rounded-2xl border border-slate-205/45 animate-in fade-in duration-200">
-                <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider mr-2">Bộ lọc:</span>
+                <span className="text-[11px] font-black text-slate-400 mr-2">Bộ lọc:</span>
 
                 {/* Cơ sở cũ */}
                 <select
@@ -2417,10 +2415,10 @@ export function StudentTransfersClient() {
                     <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
                       <div className="flex items-center gap-2">
                         <span className="flex h-2.5 w-2.5 relative">
-                          <span className="animate-ping absolute inline-flex h-full w-full opacity-75 bg-emerald-400 rounded-full"></span>
+                          <span className=" absolute inline-flex h-full w-full opacity-75 bg-emerald-400 rounded-full"></span>
                           <span className="relative inline-flex h-2.5 w-2.5 bg-emerald-500 rounded-full"></span>
                         </span>
-                        <h3 className="text-base font-black text-slate-800 uppercase tracking-wider">
+                        <h3 className="text-base font-black text-slate-800">
                           Danh sách Yêu cầu Nhập học chờ xử lý ({filteredPendingRequests.length})
                         </h3>
                       </div>
@@ -2624,7 +2622,7 @@ export function StudentTransfersClient() {
                 <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-bold text-slate-500 uppercase tracking-wider">Lịch sử học sinh Chuyển đến</h3>
+                      <h3 className="text-sm font-bold text-slate-500">Lịch sử học sinh Chuyển đến</h3>
                       {historyFilterType === "GIAO_LUU" && (
                         <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-teal-800 border border-teal-200 flex items-center gap-1">
                           <Sparkles className="w-3 h-3" /> Đang lọc: Học sinh Giao lưu
@@ -2979,7 +2977,7 @@ function TransferOutModal({ activeSubTab, initialData, onClose, onSaved }: { act
             {initialData ? (
               <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Học sinh chuyển đi</div>
+                  <div className="text-[11px] font-bold text-slate-400">Học sinh chuyển đi</div>
                   <div className="text-base font-extrabold text-[#00A19A] mt-1 flex items-center gap-2">
                     {initialData.student?.studentName}
                     <span className="text-[10px] font-semibold text-slate-500 bg-slate-200 px-1.5 py-0.5 rounded">
@@ -2991,7 +2989,7 @@ function TransferOutModal({ activeSubTab, initialData, onClose, onSaved }: { act
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Năm học</div>
+                  <div className="text-[11px] font-bold text-slate-400">Năm học</div>
                   <div className="text-sm font-bold text-slate-700 mt-1">
                     {options.years.find((y: any) => y.id === form.academicYearId)?.name || "Năm học hiện tại"}
                   </div>
@@ -3001,22 +2999,22 @@ function TransferOutModal({ activeSubTab, initialData, onClose, onSaved }: { act
               <div className="space-y-6">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Năm học</label>
-                    <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.academicYearId} onChange={e => setForm({ ...form, academicYearId: e.target.value })}>
+                    <label className="block text-xs font-bold text-slate-500 mb-2">Năm học</label>
+                    <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.academicYearId} onChange={e => setForm({ ...form, academicYearId: e.target.value })}>
                       <option value="">Chọn năm học</option>
                       {options.years.filter((y: any) => !y.isOff).map(y => <option key={y.id} value={y.id}>{y.name}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Cơ sở</label>
-                    <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.campusId} onChange={e => setForm({ ...form, campusId: e.target.value })}>
+                    <label className="block text-xs font-bold text-slate-500 mb-2">Cơ sở</label>
+                    <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.campusId} onChange={e => setForm({ ...form, campusId: e.target.value })}>
                       <option value="">Chọn cơ sở</option>
                       {options.campuses.map(c => <option key={c.id} value={c.id}>{c.campusName}</option>)}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Lớp học</label>
-                    <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.classId} onChange={e => setForm({ ...form, classId: e.target.value })}>
+                    <label className="block text-xs font-bold text-slate-500 mb-2">Lớp học</label>
+                    <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.classId} onChange={e => setForm({ ...form, classId: e.target.value })}>
                       <option value="">Chọn lớp học</option>
                       {filteredClasses.map(c => <option key={c.id} value={c.id}>{c.className}</option>)}
                     </select>
@@ -3030,7 +3028,7 @@ function TransferOutModal({ activeSubTab, initialData, onClose, onSaved }: { act
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider">Học sinh (Chọn 1 hoặc nhiều)</label>
+                  <label className="block text-xs font-bold text-slate-500">Học sinh (Chọn 1 hoặc nhiều)</label>
                   {form.classId ? (
                     students.length > 0 ? (
                       <div className="border border-slate-200 rounded-2xl p-4 max-h-[220px] overflow-y-auto space-y-3 bg-slate-50/50">
@@ -3093,12 +3091,12 @@ function TransferOutModal({ activeSubTab, initialData, onClose, onSaved }: { act
             {/* Transfer Details */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Ngày chuyển</label>
-                <input required type="date" className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.transferDate} onChange={e => setForm({ ...form, transferDate: e.target.value })} />
+                <label className="block text-xs font-bold text-slate-500 mb-2">Ngày chuyển</label>
+                <DateInput required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.transferDate} onChange={e => setForm({ ...form, transferDate: e.target.value })} />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Kỳ học</label>
-                <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.semester} onChange={e => setForm({ ...form, semester: e.target.value })}>
+                <label className="block text-xs font-bold text-slate-500 mb-2">Kỳ học</label>
+                <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.semester} onChange={e => setForm({ ...form, semester: e.target.value })}>
                   <option value="">Chọn kỳ</option>
                   <option value="HK1">Học kỳ 1</option>
                   <option value="HK2">Học kỳ 2</option>
@@ -3106,8 +3104,8 @@ function TransferOutModal({ activeSubTab, initialData, onClose, onSaved }: { act
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Diện chuyển</label>
-                <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.transferCategory} onChange={e => setForm({ ...form, transferCategory: e.target.value })}>
+                <label className="block text-xs font-bold text-slate-500 mb-2">Diện chuyển</label>
+                <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.transferCategory} onChange={e => setForm({ ...form, transferCategory: e.target.value })}>
                   <option value="">Chọn diện</option>
                   <option value="DOMESTIC">Chuyển trường VN</option>
                   <option value="ABROAD">Du học</option>
@@ -3120,12 +3118,12 @@ function TransferOutModal({ activeSubTab, initialData, onClose, onSaved }: { act
             {form.transferCategory === "DOMESTIC" && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50/55 p-5 rounded-2xl border border-slate-200">
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Trường chuyển đến</label>
+                  <label className="block text-xs font-bold text-slate-500 mb-2">Trường chuyển đến</label>
                   <input
                     type="text"
                     list="destination-schools-list"
                     placeholder="Tên trường"
-                    className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800"
+                    className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800"
                     value={form.destinationSchool}
                     onChange={e => {
                       const val = e.target.value;
@@ -3148,8 +3146,8 @@ function TransferOutModal({ activeSubTab, initialData, onClose, onSaved }: { act
                   </datalist>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Loại hình</label>
-                  <select className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.destinationType} onChange={e => setForm({ ...form, destinationType: e.target.value })}>
+                  <label className="block text-xs font-bold text-slate-500 mb-2">Loại hình</label>
+                  <select className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.destinationType} onChange={e => setForm({ ...form, destinationType: e.target.value })}>
                     <option value="">Chọn loại</option>
                     <option value="PRIVATE">Tư thục</option>
                     <option value="PUBLIC">Công lập</option>
@@ -3157,8 +3155,8 @@ function TransferOutModal({ activeSubTab, initialData, onClose, onSaved }: { act
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Tỉnh/TP</label>
-                  <select className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.destinationProvince} onChange={e => setForm({ ...form, destinationProvince: e.target.value })}>
+                  <label className="block text-xs font-bold text-slate-500 mb-2">Tỉnh/TP</label>
+                  <select className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.destinationProvince} onChange={e => setForm({ ...form, destinationProvince: e.target.value })}>
                     <option value="">Chọn Tỉnh/TP</option>
                     {provinces.map(p => <option key={p} value={p}>{p}</option>)}
                   </select>
@@ -3168,8 +3166,8 @@ function TransferOutModal({ activeSubTab, initialData, onClose, onSaved }: { act
 
             {form.transferCategory === "ABROAD" && (
               <div className="p-5 bg-slate-50/55 rounded-2xl border border-slate-200">
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Quốc gia theo học</label>
-                <select className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.destinationCountry} onChange={e => setForm({ ...form, destinationCountry: e.target.value })}>
+                <label className="block text-xs font-bold text-slate-500 mb-2">Quốc gia theo học</label>
+                <select className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.destinationCountry} onChange={e => setForm({ ...form, destinationCountry: e.target.value })}>
                   <option value="">Chọn Quốc gia</option>
                   {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
@@ -3179,19 +3177,19 @@ function TransferOutModal({ activeSubTab, initialData, onClose, onSaved }: { act
             {form.transferCategory === "RESERVE" && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-5 bg-slate-50/55 rounded-2xl border border-slate-200">
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Từ ngày</label>
-                  <input required type="date" className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.reserveStartDate} onChange={e => setForm({ ...form, reserveStartDate: e.target.value })} />
+                  <label className="block text-xs font-bold text-slate-500 mb-2">Từ ngày</label>
+                  <DateInput required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.reserveStartDate} onChange={e => setForm({ ...form, reserveStartDate: e.target.value })} />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Đến ngày</label>
-                  <input required type="date" className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.reserveEndDate} onChange={e => setForm({ ...form, reserveEndDate: e.target.value })} />
+                  <label className="block text-xs font-bold text-slate-500 mb-2">Đến ngày</label>
+                  <DateInput required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.reserveEndDate} onChange={e => setForm({ ...form, reserveEndDate: e.target.value })} />
                 </div>
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Lý do chuyển</label>
-              <textarea placeholder="Nhập lý do chi tiết..." rows={3} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} />
+              <label className="block text-xs font-bold text-slate-500 mb-2">Lý do chuyển</label>
+              <textarea placeholder="Nhập lý do chi tiết..." rows={3} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} />
             </div>
 
             <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
@@ -3380,22 +3378,22 @@ function ChangeClassModal({
             {/* Filter Group */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Năm học</label>
-                <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.academicYearId} onChange={e => setForm({ ...form, academicYearId: e.target.value })}>
+                <label className="block text-xs font-bold text-slate-500 mb-2">Năm học</label>
+                <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.academicYearId} onChange={e => setForm({ ...form, academicYearId: e.target.value })}>
                   <option value="">Chọn năm học</option>
                   {options.years.filter((y: any) => !y.isOff).map(y => <option key={y.id} value={y.id}>{y.name}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Cơ sở</label>
-                <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.campusId} onChange={e => setForm({ ...form, campusId: e.target.value })}>
+                <label className="block text-xs font-bold text-slate-500 mb-2">Cơ sở</label>
+                <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.campusId} onChange={e => setForm({ ...form, campusId: e.target.value })}>
                   <option value="">Chọn cơ sở</option>
                   {options.campuses.map(c => <option key={c.id} value={c.id}>{c.campusName}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Lớp hiện tại</label>
-                <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.classId} onChange={e => setForm({ ...form, classId: e.target.value })}>
+                <label className="block text-xs font-bold text-slate-500 mb-2">Lớp hiện tại</label>
+                <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.classId} onChange={e => setForm({ ...form, classId: e.target.value })}>
                   <option value="">Chọn lớp hiện tại</option>
                   {filteredClasses.map(c => <option key={c.id} value={c.id}>{c.className}</option>)}
                 </select>
@@ -3407,8 +3405,8 @@ function ChangeClassModal({
                 )}
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Học sinh</label>
-                <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.studentId} onChange={e => setForm({ ...form, studentId: e.target.value })}>
+                <label className="block text-xs font-bold text-slate-500 mb-2">Học sinh</label>
+                <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.studentId} onChange={e => setForm({ ...form, studentId: e.target.value })}>
                   <option value="">Chọn học sinh</option>
                   {students.map(s => <option key={s.id} value={s.id}>{s.studentName} ({s.studentCode})</option>)}
                 </select>
@@ -3418,20 +3416,20 @@ function ChangeClassModal({
             <div className="h-px bg-slate-100" />
 
             <div className="bg-slate-50/55 p-5 rounded-2xl border border-slate-200 space-y-4">
-              <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
+              <h4 className="text-xs font-bold text-slate-700 flex items-center gap-2">
                 <ArrowRightLeft className="w-4 h-4 text-[#00A19A]" /> Thông tin chuyển lớp
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Cơ sở chuyển đến</label>
-                  <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.destCampusId} onChange={e => setForm({ ...form, destCampusId: e.target.value })}>
+                  <label className="block text-xs font-bold text-slate-500 mb-2">Cơ sở chuyển đến</label>
+                  <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.destCampusId} onChange={e => setForm({ ...form, destCampusId: e.target.value })}>
                     <option value="">Chọn cơ sở đến</option>
                     {options.campuses.map(c => <option key={c.id} value={c.id}>{c.campusName}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Lớp chuyển đến</label>
-                  <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.destClassId} onChange={e => setForm({ ...form, destClassId: e.target.value })}>
+                  <label className="block text-xs font-bold text-slate-500 mb-2">Lớp chuyển đến</label>
+                  <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.destClassId} onChange={e => setForm({ ...form, destClassId: e.target.value })}>
                     <option value="">Chọn lớp đến</option>
                     {filteredDestClasses.map(c => <option key={c.id} value={c.id}>{c.className}</option>)}
                   </select>
@@ -3443,15 +3441,15 @@ function ChangeClassModal({
                   )}
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Ngày chuyển lớp</label>
-                  <input required type="date" className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.transferDate} onChange={e => setForm({ ...form, transferDate: e.target.value })} />
+                  <label className="block text-xs font-bold text-slate-500 mb-2">Ngày chuyển lớp</label>
+                  <DateInput required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.transferDate} onChange={e => setForm({ ...form, transferDate: e.target.value })} />
                 </div>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Lý do chuyển lớp</label>
-              <textarea placeholder="Nhập lý do chi tiết..." rows={3} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} />
+              <label className="block text-xs font-bold text-slate-500 mb-2">Lý do chuyển lớp</label>
+              <textarea placeholder="Nhập lý do chi tiết..." rows={3} className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} />
             </div>
 
             <div className="pt-4 border-t border-slate-100 flex justify-end gap-3">
@@ -3736,8 +3734,8 @@ function TransferInModal({
           <form className="p-6 overflow-y-auto space-y-6 custom-scrollbar">
             {enrollmentRequest && (
               <div className="bg-amber-50/50 border border-amber-100 p-5 rounded-2xl animate-in fade-in duration-200">
-                <span className="text-[10px] font-bold text-amber-700 uppercase tracking-widest flex items-center gap-1.5 mb-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-ping"></span>
+                <span className="text-[10px] font-bold text-amber-700 flex items-center gap-1.5 mb-2">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 "></span>
                   Học sinh khảo sát liên kết
                 </span>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs font-semibold">
@@ -3750,8 +3748,8 @@ function TransferInModal({
 
             {batchRequests && batchRequests.length > 0 && (
               <div className="bg-amber-50/50 border border-amber-100 p-5 rounded-2xl animate-in fade-in duration-200">
-                <span className="text-[10px] font-bold text-amber-700 uppercase tracking-widest flex items-center gap-1.5 mb-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-ping"></span>
+                <span className="text-[10px] font-bold text-amber-700 flex items-center gap-1.5 mb-2">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500 "></span>
                   Học sinh khảo sát liên kết hàng loạt ({batchRequests.length} học sinh)
                 </span>
                 <div className="max-h-24 overflow-y-auto text-xs font-semibold text-slate-800 space-y-1 custom-scrollbar">
@@ -3766,7 +3764,7 @@ function TransferInModal({
             )}
 
             <div className="space-y-4">
-              <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">Thông tin tiếp nhận</h4>
+              <h4 className="text-xs font-bold text-slate-700">Thông tin tiếp nhận</h4>
               {!batchRequests ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-in fade-in duration-200">
                   <div>
@@ -3794,8 +3792,8 @@ function TransferInModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 mt-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Năm học</label>
-                  <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.academicYearId} onChange={e => {
+                  <label className="block text-xs font-bold text-slate-500 mb-2">Năm học</label>
+                  <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.academicYearId} onChange={e => {
                     const yId = e.target.value;
                     setForm({ ...form, academicYearId: yId, classId: "" });
                     const currentPeriodObj = periods.find(p => p.id === selectedPeriod);
@@ -3810,23 +3808,23 @@ function TransferInModal({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Kỳ học</label>
-                  <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.semester} onChange={e => setForm({ ...form, semester: e.target.value })}>
+                  <label className="block text-xs font-bold text-slate-500 mb-2">Kỳ học</label>
+                  <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.semester} onChange={e => setForm({ ...form, semester: e.target.value })}>
                     <option value="HK1">Học kỳ 1</option>
                     <option value="HK2">Học kỳ 2</option>
                     <option value="SUMMER">Trong hè</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Cơ sở</label>
-                  <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.campusId} onChange={e => setForm({ ...form, campusId: e.target.value })}>
+                  <label className="block text-xs font-bold text-slate-500 mb-2">Cơ sở</label>
+                  <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.campusId} onChange={e => setForm({ ...form, campusId: e.target.value })}>
                     <option value="">Chọn cơ sở</option>
                     {options.campuses.map(c => <option key={c.id} value={c.id}>{c.campusName}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Lớp học</label>
-                  <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.classId} onChange={e => setForm({ ...form, classId: e.target.value })}>
+                  <label className="block text-xs font-bold text-slate-500 mb-2">Lớp học</label>
+                  <select required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.classId} onChange={e => setForm({ ...form, classId: e.target.value })}>
                     <option value="">Chọn lớp học</option>
                     {filteredClasses.map(c => <option key={c.id} value={c.id}>{c.className}</option>)}
                   </select>
@@ -3841,14 +3839,14 @@ function TransferInModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Ngày nhập học</label>
-                  <input required type="date" className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.transferDate} onChange={e => setForm({ ...form, transferDate: e.target.value })} />
+                  <label className="block text-xs font-bold text-slate-500 mb-2">Ngày nhập học</label>
+                  <DateInput required className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.transferDate} onChange={e => setForm({ ...form, transferDate: e.target.value })} />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Ghi chú thêm</label>
-                <input type="text" placeholder="Nhập ghi chú chi tiết (nếu có)..." className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-indigo-100 transition-all text-xs font-semibold text-slate-800" value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} />
+                <label className="block text-xs font-bold text-slate-500 mb-2">Ghi chú thêm</label>
+                <input type="text" placeholder="Nhập ghi chú chi tiết (nếu có)..." className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 font-medium outline-none focus:border-teal-200 focus:ring-4 focus:ring-teal-100 transition-all text-xs font-semibold text-slate-800" value={form.reason} onChange={e => setForm({ ...form, reason: e.target.value })} />
               </div>
             </div>
 
@@ -3860,7 +3858,7 @@ function TransferInModal({
                 {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                 Lưu phiếu
               </button>
-              <button disabled={saving} type="button" onClick={() => handleSubmit(null, true)} className="px-6 py-3 bg-[#00A19A] hover:bg-[#008B85] text-white font-bold rounded-xl transition-colors shadow-lg shadow-indigo-100 flex items-center">
+              <button disabled={saving} type="button" onClick={() => handleSubmit(null, true)} className="px-6 py-3 bg-[#00A19A] hover:bg-[#008B85] text-white font-bold rounded-xl transition-colors shadow-lg shadow-teal-100 flex items-center">
                 {saving && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
                 Thông báo đến GVCN
               </button>
@@ -3985,7 +3983,7 @@ export function BatchEditOutModal({ ids, transfers, onClose, onSaved }: { ids: s
         <form onSubmit={handleSave} className="p-6 overflow-y-auto space-y-6 flex-1 text-slate-800">
           {/* Target students card list */}
           <div className="bg-teal-50/50 border border-teal-100/50 p-4 rounded-2xl">
-            <label className="block text-[10px] font-black text-teal-800 uppercase tracking-wider mb-1.5">Danh sách học sinh được chọn ({ids.length})</label>
+            <label className="block text-[11px] font-black text-teal-800 mb-1.5">Danh sách học sinh được chọn ({ids.length})</label>
             <p className="text-xs font-semibold text-slate-650 leading-relaxed max-h-16 overflow-y-auto custom-scrollbar">
               {selectedNames}
             </p>
@@ -3999,18 +3997,17 @@ export function BatchEditOutModal({ ids, transfers, onClose, onSaved }: { ids: s
                   type="checkbox"
                   checked={updateFields.date}
                   onChange={e => setUpdateFields({ ...updateFields, date: e.target.checked })}
-                  className="rounded border-slate-300 text-teal-800 focus:ring-indigo-500 w-4 h-4"
+                  className="rounded border-slate-300 text-teal-800 focus:ring-teal-500 w-4 h-4"
                 />
-                <span className="text-xs font-black text-slate-700 uppercase tracking-wider">Cập nhật Ngày chuyển & Kỳ học</span>
+                <span className="text-xs font-black text-slate-700">Cập nhật Ngày chuyển & Kỳ học</span>
               </label>
             </div>
 
             {updateFields.date && (
               <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 bg-white animate-in slide-in-from-top-2 duration-200">
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Ngày chuyển đi</label>
-                  <input
-                    type="date"
+                  <label className="block text-[11px] font-bold text-slate-400 mb-2">Ngày chuyển đi</label>
+                  <DateInput
                     required
                     value={form.transferDate}
                     onChange={e => setForm({ ...form, transferDate: e.target.value })}
@@ -4018,7 +4015,7 @@ export function BatchEditOutModal({ ids, transfers, onClose, onSaved }: { ids: s
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Kỳ học chuyển đi</label>
+                  <label className="block text-[11px] font-bold text-slate-400 mb-2">Kỳ học chuyển đi</label>
                   <select
                     value={form.semester}
                     onChange={e => setForm({ ...form, semester: e.target.value })}
@@ -4041,16 +4038,16 @@ export function BatchEditOutModal({ ids, transfers, onClose, onSaved }: { ids: s
                   type="checkbox"
                   checked={updateFields.category}
                   onChange={e => setUpdateFields({ ...updateFields, category: e.target.checked })}
-                  className="rounded border-slate-300 text-teal-800 focus:ring-indigo-500 w-4 h-4"
+                  className="rounded border-slate-300 text-teal-800 focus:ring-teal-500 w-4 h-4"
                 />
-                <span className="text-xs font-black text-slate-700 uppercase tracking-wider">Cập nhật Diện chuyển & Nơi đến</span>
+                <span className="text-xs font-black text-slate-700">Cập nhật Diện chuyển & Nơi đến</span>
               </label>
             </div>
 
             {updateFields.category && (
               <div className="p-4 space-y-4 bg-white animate-in slide-in-from-top-2 duration-200">
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Diện chuyển đi</label>
+                  <label className="block text-[11px] font-bold text-slate-400 mb-2">Diện chuyển đi</label>
                   <select
                     value={form.transferCategory}
                     onChange={e => setForm({ ...form, transferCategory: e.target.value })}
@@ -4066,7 +4063,7 @@ export function BatchEditOutModal({ ids, transfers, onClose, onSaved }: { ids: s
                 {form.transferCategory === "DOMESTIC" && (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50/40 p-4 rounded-xl border border-slate-100">
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Tỉnh/TP</label>
+                      <label className="block text-[11px] font-bold text-slate-400 mb-2">Tỉnh/TP</label>
                       <select
                         value={form.destinationProvince}
                         onChange={e => setForm({ ...form, destinationProvince: e.target.value })}
@@ -4077,7 +4074,7 @@ export function BatchEditOutModal({ ids, transfers, onClose, onSaved }: { ids: s
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Trường chuyển đến</label>
+                      <label className="block text-[11px] font-bold text-slate-400 mb-2">Trường chuyển đến</label>
                       <input
                         type="text"
                         list="batch-destination-schools-list"
@@ -4105,7 +4102,7 @@ export function BatchEditOutModal({ ids, transfers, onClose, onSaved }: { ids: s
                       </datalist>
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Loại hình</label>
+                      <label className="block text-[11px] font-bold text-slate-400 mb-2">Loại hình</label>
                       <select
                         value={form.destinationType}
                         onChange={e => setForm({ ...form, destinationType: e.target.value })}
@@ -4121,7 +4118,7 @@ export function BatchEditOutModal({ ids, transfers, onClose, onSaved }: { ids: s
 
                 {form.transferCategory === "ABROAD" && (
                   <div className="bg-slate-50/40 p-4 rounded-xl border border-slate-100">
-                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Quốc gia du học</label>
+                    <label className="block text-[11px] font-bold text-slate-400 mb-2">Quốc gia du học</label>
                     <select
                       value={form.destinationCountry}
                       onChange={e => setForm({ ...form, destinationCountry: e.target.value })}
@@ -4136,18 +4133,16 @@ export function BatchEditOutModal({ ids, transfers, onClose, onSaved }: { ids: s
                 {form.transferCategory === "RESERVE" && (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50/40 p-4 rounded-xl border border-slate-100">
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Bảo lưu Từ ngày</label>
-                      <input
-                        type="date"
+                      <label className="block text-[11px] font-bold text-slate-400 mb-2">Bảo lưu Từ ngày</label>
+                      <DateInput
                         value={form.reserveStartDate}
                         onChange={e => setForm({ ...form, reserveStartDate: e.target.value })}
                         className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Bảo lưu Đến ngày</label>
-                      <input
-                        type="date"
+                      <label className="block text-[11px] font-bold text-slate-400 mb-2">Bảo lưu Đến ngày</label>
+                      <DateInput
                         value={form.reserveEndDate}
                         onChange={e => setForm({ ...form, reserveEndDate: e.target.value })}
                         className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-semibold text-slate-800 outline-none"
@@ -4167,15 +4162,15 @@ export function BatchEditOutModal({ ids, transfers, onClose, onSaved }: { ids: s
                   type="checkbox"
                   checked={updateFields.reason}
                   onChange={e => setUpdateFields({ ...updateFields, reason: e.target.checked })}
-                  className="rounded border-slate-300 text-teal-800 focus:ring-indigo-500 w-4 h-4"
+                  className="rounded border-slate-300 text-teal-800 focus:ring-teal-500 w-4 h-4"
                 />
-                <span className="text-xs font-black text-slate-700 uppercase tracking-wider">Cập nhật Lý do chuyển trường</span>
+                <span className="text-xs font-black text-slate-700">Cập nhật Lý do chuyển trường</span>
               </label>
             </div>
 
             {updateFields.reason && (
               <div className="p-4 bg-white animate-in slide-in-from-top-2 duration-200">
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Lý do chi tiết</label>
+                <label className="block text-[11px] font-bold text-slate-400 mb-2">Lý do chi tiết</label>
                 <textarea
                   rows={3}
                   value={form.reason}

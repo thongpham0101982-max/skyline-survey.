@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { MessageSquare, X, Save, Clock, UserCheck, Users, Calendar, AlertCircle } from "lucide-react"
 import toast from "react-hot-toast"
+import { DateInput } from "@/components/ui/date-input"
 
 interface Props {
   isOpen: boolean
@@ -135,8 +136,7 @@ export function FeedbackGvcnPhhsModal({
           <div className="flex items-center gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
             <Calendar className="h-4 w-4 text-[#009085]" />
             <label className="text-xs font-bold text-slate-700">Ngày trao đổi / Ghi nhận:</label>
-            <input
-              type="date"
+            <DateInput
               value={meetingDate}
               onChange={e => setMeetingDate(e.target.value)}
               className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-800 outline-none"

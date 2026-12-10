@@ -95,7 +95,19 @@ export function exportTrackingBookExcel(
       ]
     ]
 
-    targets.forEach((target: any, idx: number) => {
+    const activeMonthIdx = ACADEMIC_MONTHS.indexOf(activeMonth)
+    const weekActiveTargets = targets.filter((t: any) => {
+      if (t.terminationStatus !== "TERMINATED" || activeMonthIdx < 0) return true
+      const rawDate = t.terminationApprovedAt || t.endDate || t.updatedAt
+      if (!rawDate) return true
+      const d = new Date(rawDate)
+      if (isNaN(d.getTime())) return true
+      const m = d.getMonth() + 1
+      const termIdx = m >= 8 && m <= 12 ? m - 8 : m >= 1 && m <= 5 ? m + 4 : 9
+      return activeMonthIdx <= termIdx
+    })
+
+    weekActiveTargets.forEach((target: any, idx: number) => {
       const isCommitment =
         target.sourceType === "ADMISSION" ||
         (target.notes && target.notes.includes("Cam kết Khảo sát đầu vào"))

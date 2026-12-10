@@ -1,4 +1,5 @@
 "use client"
+import { SkylineBannerOverlay } from "@/components/ui/SkylineBannerOverlay"
 
 import { useState, useEffect, useRef } from "react"
 import { useSearchParams } from "next/navigation"
@@ -352,13 +353,13 @@ export default function TeacherKtdbclConnectPage() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12">
       {/* 1. Header Banner Sky-Line Brand */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#003B3A] via-[#004D40] to-[#0A5C55] text-white p-6 sm:p-8 shadow-xl border border-white/10">
-        <div className="absolute top-0 right-0 -mt-6 -mr-6 w-56 h-56 bg-teal-400/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] text-white p-6 shadow-xl">
+        <SkylineBannerOverlay />
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[11px] font-semibold tracking-wide text-teal-200">
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>HỆ THỐNG GIÁO DỤC SKY-LINE • BAN KT&ĐBCL</span>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-medium text-teal-200">
+              <ShieldCheck className="w-3.5 h-3.5 text-teal-300" />
+              <span>Hệ thống Giáo dục Sky-Line • Ban KT&ĐBCL</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-2.5">
               KT&ĐBCL Connect

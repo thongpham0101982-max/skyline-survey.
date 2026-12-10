@@ -53,6 +53,33 @@ interface SubjectGroupSummary {
   classes: Array<{ className: string; weeklyPeriods?: number | null }>
 }
 
+type SubjectCategoryKey = "MOET" | "BILINGUAL" | "SKL" | "OTHER"
+
+const SUBJECT_CATEGORY_GROUPS: Array<{
+  key: SubjectCategoryKey
+  label: string
+  shortLabel: string
+}> = [
+  { key: "MOET", label: "Chương trình Bộ GD&ĐT", shortLabel: "CT Bộ" },
+  { key: "BILINGUAL", label: "Song ngữ & Quốc tế", shortLabel: "Song ngữ" },
+  { key: "SKL", label: "Đặc thù Sky-Line", shortLabel: "Đặc thù" },
+  { key: "OTHER", label: "Môn học khác", shortLabel: "Khác" },
+]
+
+function getSubjectCategoryKey(category?: string | null): SubjectCategoryKey {
+  const tokens = String(category || "")
+    .split(",")
+    .map((t) => t.trim().toUpperCase())
+    .filter(Boolean)
+    .map((t) => (t === "INTERNATIONAL" ? "BILINGUAL" : t))
+    .filter((t) => t !== "KSDV")
+
+  if (tokens.includes("BILINGUAL")) return "BILINGUAL"
+  if (tokens.includes("SKL")) return "SKL"
+  if (tokens.includes("MOET") || tokens.length === 0) return "MOET"
+  return "OTHER"
+}
+
 function isDualSubject(subj: any): boolean {
   if (!subj) return false
   const code = String(subj.subjectCode || "").trim().toUpperCase()
@@ -97,6 +124,7 @@ export function TeachingClient({
     () => subjects?.[0]?.id || ""
   )
   const [searchSubject, setSearchSubject] = useState("")
+  const [selectedSubjectCategory, setSelectedSubjectCategory] = useState<"ALL" | SubjectCategoryKey>("ALL")
   const [selectedGrade, setSelectedGrade] = useState("")
   const [rightPanelTab, setRightPanelTab] = useState<"matrix" | "details">("matrix")
   const [applyFullYear, setApplyFullYear] = useState(true)
@@ -300,17 +328,44 @@ export function TeachingClient({
     [classes, selectedYear]
   )
 
+  // Subject category counts for quick filter tabs
+  const subjectCategoryCounts = useMemo(() => {
+    const counts: Record<"ALL" | SubjectCategoryKey, number> = {
+      ALL: (subjects || []).length,
+      MOET: 0,
+      BILINGUAL: 0,
+      SKL: 0,
+      OTHER: 0,
+    }
+    for (const s of subjects || []) {
+      const k = getSubjectCategoryKey(s.category)
+      counts[k]++
+    }
+    return counts
+  }, [subjects])
+
   // Filtered subjects in the right-hand subject list
   const filteredSubjects = useMemo(() => {
     const q = searchSubject.toLowerCase().trim()
     return (subjects || []).filter((s: any) => {
+      if (selectedSubjectCategory !== "ALL" && getSubjectCategoryKey(s.category) !== selectedSubjectCategory) {
+        return false
+      }
       if (!q) return true
       return (
         (s.subjectName || "").toLowerCase().includes(q) ||
         (s.subjectCode || "").toLowerCase().includes(q)
       )
     })
-  }, [subjects, searchSubject])
+  }, [subjects, searchSubject, selectedSubjectCategory])
+
+  // Group filtered subjects by category according to Subject Management configuration
+  const groupedFilteredSubjects = useMemo(() => {
+    return SUBJECT_CATEGORY_GROUPS.map((g) => ({
+      ...g,
+      items: filteredSubjects.filter((s: any) => getSubjectCategoryKey(s.category) === g.key),
+    })).filter((g) => g.items.length > 0)
+  }, [filteredSubjects])
 
   const selectedTeacher = useMemo(
     () => (teachers || []).find((t: any) => t.id === selectedTeacherId) || null,
@@ -1219,9 +1274,40 @@ export function TeachingClient({
             <div className="flex-1 grid grid-cols-[43%_57%] min-h-0 divide-x divide-[#E2E8F0]">
               {/* SUB-COLUMN 1: SUBJECTS LIST */}
               <div className="flex flex-col min-h-0">
-                <div className="p-2 border-b border-[#E2E8F0] bg-[#F8FAFC] space-y-1.5">
-                  <div className="text-[11px] font-bold text-[#003B3A] px-1">
-                    Môn học ({filteredSubjects.length})
+                <div className="p-2 border-b border-[#E2E8F0] bg-[#F8FAFC] space-y-1.5 tabular-nums">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-[11px] font-bold text-[#003B3A]">
+                      Môn học ({filteredSubjects.length})
+                    </span>
+                  </div>
+                  {/* Danh mục môn học theo cấu hình Quản lý môn học */}
+                  <div className="flex flex-wrap gap-1">
+                    {(
+                      [
+                        { key: "ALL" as const, label: "Tất cả" },
+                        { key: "MOET" as const, label: "CT Bộ" },
+                        { key: "BILINGUAL" as const, label: "Song ngữ" },
+                        { key: "SKL" as const, label: "Đặc thù" },
+                      ] as const
+                    ).map((cat) => {
+                      const cnt = subjectCategoryCounts[cat.key]
+                      if (cat.key !== "ALL" && cnt === 0) return null
+                      const isActive = selectedSubjectCategory === cat.key
+                      return (
+                        <button
+                          key={cat.key}
+                          type="button"
+                          onClick={() => setSelectedSubjectCategory(cat.key)}
+                          className={`px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors cursor-pointer border ${
+                            isActive
+                              ? "bg-[#003B3A] text-white border-[#003B3A]"
+                              : "bg-white text-slate-600 border-[#E2E8F0] hover:bg-[#F0FDFA] hover:text-[#003B3A]"
+                          }`}
+                        >
+                          {cat.label} ({cnt})
+                        </button>
+                      )
+                    })}
                   </div>
                   <input
                     type="text"
@@ -1231,38 +1317,58 @@ export function TeachingClient({
                     className="w-full px-2 py-1 rounded-lg border border-[#E2E8F0] bg-white text-xs outline-none focus:border-[#00A19A]"
                   />
                 </div>
-                <div className="flex-1 overflow-y-auto divide-y divide-[#F1F5F9]">
-                  {filteredSubjects.map((s: any) => {
-                    const isSubjSelected = s.id === selectedSubjectId
-                    const assignedCount = subjectCountsForTeacher.get(s.id) || 0
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => setSelectedSubjectId(s.id)}
-                        className={`w-full text-left px-2.5 py-2 text-xs flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
-                          isSubjSelected
-                            ? "bg-[#003B3A] text-white font-semibold"
-                            : "text-slate-700 hover:bg-[#F0FDFA]"
-                        }`}
-                      >
-                        <span className="truncate" title={s.subjectName}>
-                          {s.subjectName}
-                        </span>
-                        {assignedCount > 0 && (
-                          <span
-                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
-                              isSubjSelected
-                                ? "bg-[#5EEAD4] text-[#003B3A]"
-                                : "bg-[#F0FDFA] text-[#00736E] border border-teal-200"
-                            }`}
-                          >
-                            {assignedCount}
+                <div className="flex-1 overflow-y-auto tabular-nums">
+                  {groupedFilteredSubjects.length === 0 ? (
+                    <div className="p-4 text-center text-[11px] text-slate-400">
+                      Không tìm thấy môn học phù hợp.
+                    </div>
+                  ) : (
+                    groupedFilteredSubjects.map((group) => (
+                      <div key={group.key}>
+                        <div className="sticky top-0 z-10 px-2.5 py-1.5 bg-[#F1F5F9] border-y border-[#E2E8F0] flex items-center justify-between">
+                          <span className="text-[11px] font-bold text-[#003B3A] truncate">
+                            {group.label}
                           </span>
-                        )}
-                      </button>
-                    )
-                  })}
+                          <span className="text-[10px] font-semibold text-slate-500 shrink-0">
+                            {group.items.length}
+                          </span>
+                        </div>
+                        <div className="divide-y divide-[#F1F5F9]">
+                          {group.items.map((s: any) => {
+                            const isSubjSelected = s.id === selectedSubjectId
+                            const assignedCount = subjectCountsForTeacher.get(s.id) || 0
+                            return (
+                              <button
+                                key={s.id}
+                                type="button"
+                                onClick={() => setSelectedSubjectId(s.id)}
+                                className={`w-full text-left px-2.5 py-2 text-xs flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
+                                  isSubjSelected
+                                    ? "bg-[#003B3A] text-white font-semibold"
+                                    : "text-slate-700 hover:bg-[#F0FDFA]"
+                                }`}
+                              >
+                                <span className="truncate" title={s.subjectName}>
+                                  {s.subjectName}
+                                </span>
+                                {assignedCount > 0 && (
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                                      isSubjSelected
+                                        ? "bg-[#5EEAD4] text-[#003B3A]"
+                                        : "bg-[#F0FDFA] text-[#00736E] border border-teal-200"
+                                    }`}
+                                  >
+                                    {assignedCount}
+                                  </span>
+                                )}
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
 
@@ -1320,11 +1426,11 @@ export function TeachingClient({
                       Không có lớp học phù hợp bộ lọc Cơ sở / Cấp học / Khối.
                     </div>
                   ) : (
-                    <table className="w-full text-left border-collapse">
-                      <thead className="bg-[#F1F5F9] sticky top-0 z-10 border-b border-[#E2E8F0]">
-                        <tr className="text-[11px] font-semibold text-[#003B3A]">
-                          <th className="py-1.5 px-2.5">Lớp học</th>
-                          <th className="py-1.5 px-1.5 text-center w-14">
+                    <table className="w-full text-left border-collapse tabular-nums">
+                      <thead className="bg-[#003B3A] sticky top-0 z-10 border-b border-[#003B3A]">
+                        <tr className="text-[11px] font-semibold text-white whitespace-nowrap">
+                          <th className="py-2 px-2.5 text-white">Lớp học</th>
+                          <th className="py-2 px-1.5 text-center w-14 text-teal-100">
                             <label className="inline-flex flex-col items-center gap-0.5 cursor-pointer">
                               <span>HK 1</span>
                               <input
@@ -1332,11 +1438,11 @@ export function TeachingClient({
                                 checked={allHk1Checked}
                                 onChange={() => toggleAllClassesForSemester(1)}
                                 title="Chọn / bỏ chọn tất cả HK1"
-                                className="w-3.5 h-3.5 accent-[#003B3A] rounded cursor-pointer"
+                                className="w-3.5 h-3.5 accent-[#00A19A] rounded cursor-pointer"
                               />
                             </label>
                           </th>
-                          <th className="py-1.5 px-1.5 text-center w-14">
+                          <th className="py-2 px-1.5 text-center w-14 text-teal-100">
                             <label className="inline-flex flex-col items-center gap-0.5 cursor-pointer">
                               <span>HK 2</span>
                               <input

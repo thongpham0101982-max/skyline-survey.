@@ -5,6 +5,8 @@ import { LogOut, KeyRound, ChevronDown, CheckCircle2, GraduationCap, LayoutDashb
 import { signOut } from "next-auth/react";
 import { ChangePasswordModal } from "./ChangePasswordModal";
 import { AvatarUploadModal } from "./AvatarUploadModal";
+import { StylizedTierEmblemSvg } from "./teacher-portfolio/TeacherAiTierAvatar";
+import type { PortfolioTeacherAiTierBadge } from "@/lib/teacher-portfolio/types";
 import Link from "next/link";
 
 interface UserMenuProps {
@@ -17,21 +19,28 @@ export function UserMenu({ session, permissionModules }: UserMenuProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [aiTierBadge, setAiTierBadge] = useState<PortfolioTeacherAiTierBadge | null>(null);
 
   const initial = session?.user?.name ? session.user.name.charAt(0).toUpperCase() : "U";
 
   useEffect(() => {
     let active = true;
-    if (session?.user?.id) {
-      fetch("/api/user/avatar")
+    const fetchAvatarAndTier = () => {
+      if (!session?.user?.id) return;
+      fetch("/api/user/avatar", { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
-          if (active && data?.avatarUrl !== undefined) {
-            setAvatarUrl(data.avatarUrl || null);
+          if (active && data) {
+            if (data.avatarUrl !== undefined) {
+              setAvatarUrl(data.avatarUrl || null);
+            }
+            setAiTierBadge(data.aiTierBadge?.tier === "T2" ? data.aiTierBadge : null);
           }
         })
         .catch(() => {});
-    }
+    };
+
+    fetchAvatarAndTier();
 
     const handleAvatarEvent = (e: Event) => {
       const customEvent = e as CustomEvent<{ avatarUrl: string | null }>;
@@ -40,10 +49,16 @@ export function UserMenu({ session, permissionModules }: UserMenuProps) {
       }
     };
 
+    const handleAchievementUpdated = () => {
+      fetchAvatarAndTier();
+    };
+
     window.addEventListener("ssm:avatar-updated", handleAvatarEvent);
+    window.addEventListener("ssm:achievement-updated", handleAchievementUpdated);
     return () => {
       active = false;
       window.removeEventListener("ssm:avatar-updated", handleAvatarEvent);
+      window.removeEventListener("ssm:achievement-updated", handleAchievementUpdated);
     };
   }, [session?.user?.id]);
 
@@ -55,16 +70,38 @@ export function UserMenu({ session, permissionModules }: UserMenuProps) {
           <div 
             onClick={() => setIsOpen(!isOpen)}
             className="flex items-center gap-2 cursor-pointer group"
+            title={aiTierBadge ? `${session?.user?.name || ""} • ${aiTierBadge.title}` : undefined}
           >
-            <div className="relative w-9 h-9 rounded-full overflow-hidden bg-gradient-to-tr from-[#003B3A] to-[#00A19A] text-white flex items-center justify-center font-bold text-sm shadow-md border-2 border-white group-hover:scale-105 transition-transform">
-              {avatarUrl ? (
-                <img
-                  src={avatarUrl}
-                  alt={session?.user?.name || "Avatar"}
-                  className="w-full h-full object-cover"
+            <div className="relative group-hover:scale-105 transition-transform">
+              <div
+                className={
+                  aiTierBadge
+                    ? "p-[2px] rounded-full bg-gradient-to-br from-[#5EEAD4] via-[#00A19A] to-[#003B3A] shadow-[0_3px_10px_-2px_rgba(0,59,58,0.45)]"
+                    : ""
+                }
+              >
+                <div
+                  className={`relative w-9 h-9 rounded-full overflow-hidden bg-gradient-to-tr from-[#003B3A] to-[#00A19A] text-white flex items-center justify-center font-bold text-sm ${
+                    aiTierBadge ? "border-[1.5px] border-white" : "shadow-md border-2 border-white"
+                  }`}
+                >
+                  {avatarUrl ? (
+                    <img
+                      src={avatarUrl}
+                      alt={session?.user?.name || "Avatar"}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    initial
+                  )}
+                </div>
+              </div>
+              {aiTierBadge && (
+                <StylizedTierEmblemSvg
+                  tier="T2"
+                  uid="skl-usermenu-top-t2"
+                  className="absolute -top-1.5 -right-2 w-[22px] h-[22px] drop-shadow-[0_2px_4px_rgba(0,38,37,0.45)] pointer-events-none"
                 />
-              ) : (
-                initial
               )}
             </div>
             <ChevronDown className="w-4 h-4 text-slate-400 transition-transform group-hover:text-slate-600" />
@@ -75,31 +112,55 @@ export function UserMenu({ session, permissionModules }: UserMenuProps) {
               <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
               <div className="absolute right-0 mt-3 w-64 bg-white rounded-2xl shadow-[0_10px_30px_rgba(0,0,0,0.08)] border border-slate-100 p-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                 <div className="px-3.5 py-3 border-b border-slate-100/80 mb-1 flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsOpen(false);
-                      setIsAvatarModalOpen(true);
-                    }}
-                    title="Nhấn để đổi ảnh đại diện"
-                    className="relative w-10 h-10 rounded-full overflow-hidden bg-gradient-to-tr from-[#003B3A] to-[#00A19A] text-white flex items-center justify-center font-bold text-sm shrink-0 group/avatar cursor-pointer border border-slate-200"
-                  >
-                    {avatarUrl ? (
-                      <img
-                        src={avatarUrl}
-                        alt={session?.user?.name || "Avatar"}
-                        className="w-full h-full object-cover"
+                  <div className="relative shrink-0">
+                    <div
+                      className={
+                        aiTierBadge
+                          ? "p-[2px] rounded-full bg-gradient-to-br from-[#5EEAD4] via-[#00A19A] to-[#003B3A]"
+                          : ""
+                      }
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsOpen(false);
+                          setIsAvatarModalOpen(true);
+                        }}
+                        title="Nhấn để đổi ảnh đại diện"
+                        className={`relative w-10 h-10 rounded-full overflow-hidden bg-gradient-to-tr from-[#003B3A] to-[#00A19A] text-white flex items-center justify-center font-bold text-sm shrink-0 group/avatar cursor-pointer ${
+                          aiTierBadge ? "border-[1.5px] border-white" : "border border-slate-200"
+                        }`}
+                      >
+                        {avatarUrl ? (
+                          <img
+                            src={avatarUrl}
+                            alt={session?.user?.name || "Avatar"}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          initial
+                        )}
+                        <span className="absolute inset-0 bg-slate-900/50 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center">
+                          <Camera className="w-4 h-4 text-white" />
+                        </span>
+                      </button>
+                    </div>
+                    {aiTierBadge && (
+                      <StylizedTierEmblemSvg
+                        tier="T2"
+                        uid="skl-usermenu-drop-t2"
+                        className="absolute -top-1.5 -right-2 w-[23px] h-[23px] drop-shadow-[0_2px_4px_rgba(0,38,37,0.45)] pointer-events-none"
                       />
-                    ) : (
-                      initial
                     )}
-                    <span className="absolute inset-0 bg-slate-900/50 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center">
-                      <Camera className="w-4 h-4 text-white" />
-                    </span>
-                  </button>
+                  </div>
                   <div className="flex flex-col min-w-0">
                     <p className="text-xs font-extrabold text-slate-800 truncate leading-tight">{session?.user?.name || "Người dùng"}</p>
                     <p className="text-[10px] font-bold text-slate-400 truncate mt-1 tabular-nums">{session?.user?.email || ""}</p>
+                    {aiTierBadge && (
+                      <span className="mt-1 inline-flex items-center px-1.5 py-0.5 rounded-md bg-[#021F1E] text-[#5EEAD4] border border-[#00A19A]/40 text-[9.5px] font-semibold truncate max-w-full">
+                        {aiTierBadge.title}
+                      </span>
+                    )}
                   </div>
                 </div>
 

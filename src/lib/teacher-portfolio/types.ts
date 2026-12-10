@@ -419,6 +419,101 @@ export interface PortfolioQualitySection {
   note: string | null
 }
 
+export type PortfolioAdvisoryProgressOutcome =
+  | "ACHIEVED"
+  | "MAKING_PROGRESS"
+  | "NO_PROGRESS"
+  | "INSUFFICIENT_DATA"
+
+export interface PortfolioAdvisoryStudentRow {
+  studentId: string
+  studentCode: string
+  studentName: string
+  classId: string
+  className: string
+  hasGoals: boolean
+  goalCount: number
+  consultationCount: number
+  isConsulted: boolean
+  latestConsultationDateVi: string | null
+  statusColor: "GREEN" | "YELLOW" | "RED" | "UNSUBMITTED"
+  progressOutcome: PortfolioAdvisoryProgressOutcome
+  progressOutcomeLabel: string
+  rubricLevel: number | null
+  evidenceSummary: string
+}
+
+export interface PortfolioAdvisoryClassRow {
+  classId: string
+  className: string
+  campusId: string
+  campusCode: string
+  campusName: string
+  grade: string
+  level: string
+  totalStudents: number
+  withGoalsCount: number
+  withGoalsRate: number | null
+  consultedStudentsCount: number
+  consultedRate: number | null
+  totalConsultationSessions: number
+  // Nhóm HS đã cố vấn 1:1 (Primary metric: Tỷ lệ HS tiến bộ sau cố vấn)
+  consultedEvaluatedCount: number
+  consultedAchievedCount: number
+  consultedMakingProgressCount: number
+  consultedProgressedCount: number
+  consultedNoProgressCount: number
+  consultedInsufficientDataCount: number
+  progressRateAfterConsultation: number | null
+  progressDisplayAfterConsultation: string
+  // Toàn phạm vi lớp CVHT (Secondary context)
+  evaluatedCount: number
+  achievedCount: number
+  makingProgressCount: number
+  progressedCount: number
+  noProgressCount: number
+  insufficientDataCount: number
+  overallProgressRate: number | null
+  overallProgressDisplay: string
+  students: PortfolioAdvisoryStudentRow[]
+}
+
+export interface PortfolioAdvisoryProgressSection {
+  isAssigned: boolean
+  deployedGrades: string[]
+  appliedTerm: string
+  appliedTermLabel: string
+  totalClasses: number
+  totalStudents: number
+  withGoalsCount: number
+  withGoalsRate: number | null
+  consultedStudentsCount: number
+  consultedRate: number | null
+  totalConsultationSessions: number
+  // Primary metric: Tỷ lệ HS tiến bộ sau khi cố vấn 1:1
+  consultedEvaluatedCount: number
+  consultedAchievedCount: number
+  consultedMakingProgressCount: number
+  consultedProgressedCount: number
+  consultedNoProgressCount: number
+  consultedInsufficientDataCount: number
+  progressRateAfterConsultation: number | null
+  progressDisplayAfterConsultation: string
+  // Secondary metric: Tỷ lệ HS tiến bộ toàn lớp CVHT đã có đánh giá
+  evaluatedCount: number
+  achievedCount: number
+  makingProgressCount: number
+  progressedCount: number
+  noProgressCount: number
+  insufficientDataCount: number
+  overallProgressRate: number | null
+  overallProgressDisplay: string
+  rows: PortfolioAdvisoryClassRow[]
+  canViewStudentDetails: boolean
+  sourceRoute: string
+  note: string | null
+}
+
 export interface PortfolioNpsBatchItem {
   periodId: string
   periodCode: string
@@ -469,11 +564,19 @@ export interface PortfolioNpsSection {
   anonymityNote: string | null
 }
 
+export interface PortfolioTeacherAiTierBadge {
+  tier: "T1" | "T2" | "T3"
+  title: string
+  issuingAuthority: string | null
+  recordedDate: string | null
+}
+
 export interface PortfolioAchievementsSection {
   teacherAwards: Array<{
     id: string
     groupType: string
     groupLabel: string
+    achievementType?: string | null
     title: string
     issuingAuthority: string | null
     awardScope: string | null
@@ -576,6 +679,7 @@ export interface TeacherPortfolioDetailResponse {
       grade: string
       level: string
       roleLabel: string
+      isAdvisoryAssigned?: boolean
       effectiveFrom: string
       effectiveTo: string
       sourceRoute: string
@@ -608,6 +712,7 @@ export interface TeacherPortfolioDetailResponse {
   kpis: PortfolioKpiSection
   competency: PortfolioCompetencySection
   quality: PortfolioQualitySection
+  advisoryProgress: PortfolioAdvisoryProgressSection
   nps: PortfolioNpsSection
   achievements: PortfolioAchievementsSection
   summary: PortfolioSummaryRecord

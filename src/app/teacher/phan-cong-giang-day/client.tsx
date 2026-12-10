@@ -346,7 +346,7 @@ export function TeachingAssignmentClient({
           </div>
           <div className="min-w-0">
             <h1 className="text-base font-black text-slate-800 tracking-tight leading-tight">Phân công giảng dạy</h1>
-            <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-widest hidden sm:block mt-0.5">
+            <p className="text-[10px] text-slate-400 font-semibold hidden sm:block mt-0.5">
               Quản lý phân công lớp học, môn học và tổ chuyên môn
             </p>
           </div>

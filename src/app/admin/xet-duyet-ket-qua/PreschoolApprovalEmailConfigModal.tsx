@@ -21,8 +21,8 @@ export interface PreschoolApprovalEmailConfigData {
 
 export const DEFAULT_PRESCHOOL_APPROVAL_EMAIL_CONFIG: PreschoolApprovalEmailConfigData = {
   autoMergeDbStaff: true,
-  includeKtdbclCc: true,
-  ktdbclEmails: "ktdbcl@skylineschool.edu.vn",
+  includeKtdbclCc: false,
+  ktdbclEmails: "",
   campuses: {
     CS1: {
       bghmn: "yenlth@skylineschool.edu.vn, yendhb@skylineschool.edu.vn",
@@ -141,7 +141,13 @@ export function parseSavedPreschoolApprovalEmailConfig(
     const parsed = JSON.parse(found.name)
     if (typeof parsed.autoMergeDbStaff === "boolean") base.autoMergeDbStaff = parsed.autoMergeDbStaff
     if (typeof parsed.includeKtdbclCc === "boolean") base.includeKtdbclCc = parsed.includeKtdbclCc
-    if (typeof parsed.ktdbclEmails === "string") base.ktdbclEmails = parsed.ktdbclEmails
+    if (typeof parsed.ktdbclEmails === "string") {
+      base.ktdbclEmails = parsed.ktdbclEmails
+        .split(/[,;\n]+/)
+        .map((e: string) => e.trim())
+        .filter((e: string) => e && e.includes("@") && e.toLowerCase() !== "ktdbcl@skylineschool.edu.vn")
+        .join(", ")
+    }
     if (parsed.campuses) {
       for (const cs of CAMPUS_KEYS) {
         if (parsed.campuses[cs]) {
@@ -555,7 +561,7 @@ export function PreschoolApprovalEmailConfigModal({ isOpen, onClose, config, onS
                     onChange={(e) =>
                       setDraft((prev) => ({ ...prev, ktdbclEmails: e.target.value }))
                     }
-                    placeholder="ktdbcl@skylineschool.edu.vn"
+                    placeholder="vypnk@skylineschool.edu.vn, nguyentt@skyline.edu.vn"
                     className="w-full rounded-xl border border-[#CBD5E1] bg-white px-3 py-2 text-xs text-slate-800 focus:border-[#00A19A] focus:outline-none"
                   />
                 )}

@@ -1494,7 +1494,7 @@ export function GradeProgressTab({
                   type="checkbox"
                   checked={sendEmailOption}
                   onChange={e => setSendEmailOption(e.target.checked)}
-                  className="w-4 h-4 text-teal-800 rounded focus:ring-indigo-500"
+                  className="w-4 h-4 text-teal-800 rounded focus:ring-teal-500"
                 />
               </div>
 
@@ -1508,7 +1508,7 @@ export function GradeProgressTab({
                   value={reminderMessage}
                   onChange={e => setReminderMessage(e.target.value)}
                   placeholder="Ví dụ: Kính đề nghị Thầy/Cô hoàn thành chấm điểm trước 17h00 ngày 20/09/2026 để Ban Khảo thí tổng hợp báo cáo BGH..."
-                  className="w-full border border-slate-200 rounded-xl p-3 text-xs text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+                  className="w-full border border-slate-200 rounded-xl p-3 text-xs text-slate-800 focus:ring-2 focus:ring-teal-500 outline-none"
                 />
                 <p className="text-[11px] text-slate-400 mt-1">
                   Nếu để trống, hệ thống sẽ sử dụng mẫu thư chuẩn mực của Ban Khảo thí & ĐBCL Sky-Line.

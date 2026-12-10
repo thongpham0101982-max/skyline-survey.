@@ -5,6 +5,7 @@ import Link from "next/link"
 import { Printer } from "lucide-react"
 import { fetchTeacherPortalScheduleAction } from "./actions"
 import type { DayOfWeekCode, EffectivePeriodItem } from "@/lib/timetable/types"
+import { DateInput } from "@/components/ui/date-input"
 
 const WORKING_DAYS: Array<{ code: DayOfWeekCode; label: string }> = [
   { code: "MONDAY", label: "Thứ Hai" },
@@ -266,8 +267,7 @@ export default function TeacherTimetableLookupClient({
 
         <div className="flex flex-wrap items-center gap-2 tabular-nums">
           <label className="text-xs font-semibold text-slate-600">Tuần đang xem:</label>
-          <input
-            type="date"
+          <DateInput
             value={weekDate}
             disabled={loading}
             onChange={(e) => {

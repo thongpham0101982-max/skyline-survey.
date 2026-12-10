@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
 import { getDefaultAcademicYear } from "@/lib/academicYear"
+import { getAdvisoryDeploymentConfig } from "@/lib/advisory/deployment-config"
 
 export const dynamic = "force-dynamic"
 
@@ -23,7 +24,7 @@ export async function GET(req: Request) {
     const status = searchParams.get("status") || "ALL" // ALL | CONSULTED | NOT_CONSULTED
     const search = (searchParams.get("search") || "").trim()
     const gradesParam = (searchParams.get("grades") || searchParams.get("grade") || "").trim()
-    const selectedGrades = gradesParam
+    const explicitGrades = gradesParam
       ? gradesParam.split(",").map(g => g.trim().replace(/^[kK]/, "")).filter(Boolean)
       : []
 
@@ -43,6 +44,16 @@ export async function GET(req: Request) {
         academicYearId = activeYear.id
       }
     }
+
+    // 1b. Áp dụng cấu hình khối triển khai (AdvisoryDeploymentConfig) từ CSDL
+    const deployCfg = await getAdvisoryDeploymentConfig(academicYearId || "DEFAULT").catch(() => null)
+    const deployedGrades = deployCfg?.deployedGrades || []
+    const selectedGrades =
+      explicitGrades.length > 0
+        ? deployedGrades.length > 0
+          ? explicitGrades.filter(g => deployedGrades.includes(g))
+          : explicitGrades
+        : deployedGrades
 
     // 2. Chuẩn bị tìm kiếm đa trường (Tên HS, Mã HS, Tên Lớp, Tên GVCN)
     let matchingClassIds: string[] = []

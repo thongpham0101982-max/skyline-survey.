@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { sendEmail } from "@/lib/mail";
+import { assertActiveTeachers } from "@/lib/active-teacher-guard";
 import {
   renderForeignObservationEvaluationForHost,
   renderForeignObservationEvaluationForObserver,
@@ -485,6 +486,11 @@ export async function createForeignObservationWithEvaluation(data: {
     };
     const timeRange = periodMap[data.period || "Tiết 1"] || { start: "07:30", end: "08:15" };
     const observationDate = new Date(data.date);
+
+    const activeHostCheck = await assertActiveTeachers([hostTeacher?.id]);
+    if (!activeHostCheck.ok) {
+      return { success: false, error: activeHostCheck.error };
+    }
 
     const slot = await prisma.observationSlot.create({
       data: {

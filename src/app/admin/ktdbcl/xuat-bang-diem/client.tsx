@@ -111,7 +111,7 @@ export function XuatBangDiemAdminClient({
   classes,
   isSubjectScoped = false,
 }: XuatBangDiemAdminClientProps) {
-  const [selectedYearId, setSelectedYearId] = useState<string>(activeYearId || academicYears[0]?.id || "")
+  const [selectedYearId, setSelectedYearId] = useState<string>("")
   const [selectedCampusId, setSelectedCampusId] = useState<string>("ALL")
   const [selectedLevel, setSelectedLevel] = useState<"ALL" | "TIEU_HOC" | "THCS" | "THPT">("ALL")
   const [selectedClassProgram, setSelectedClassProgram] = useState<"ALL" | "MOET" | "BILINGUAL">("ALL")
@@ -537,6 +537,7 @@ export function XuatBangDiemAdminClient({
               onChange={(e) => setSelectedYearId(e.target.value)}
               className="w-full h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#008B85]"
             >
+              <option value="">-- Chọn năm học --</option>
               {academicYears.map((y) => (
                 <option key={y.id} value={y.id}>
                   {y.name || y.yearName} {y.status === "ACTIVE" ? "(Hiện tại)" : ""}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
 import { compareVietnameseNames } from "@/lib/vietnameseSort"
+import { assertActiveTeachers } from "@/lib/active-teacher-guard"
 
 const ALLOWED_ROLES = ["ADMIN", "ADMINISTRATOR", "KT_DBCL", "KHAO_THI", "ĐBCL", "DBCL", "GDCS", "GIAO_VU_CS", "GIAO_VU", "TEACHER"]
 
@@ -397,6 +398,16 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Không tìm thấy lớp học" }, { status: 404 })
       }
       const targetYearId = academicYearId || cls.academicYearId
+
+      const candidateIds: Array<string | null | undefined> = [
+        ...(homeroomTeacherId ? String(homeroomTeacherId).split(",").map((s) => s.trim()) : []),
+        teacherId,
+        ...(Array.isArray(assignments) ? assignments.map((item: any) => item?.teacherId) : []),
+      ]
+      const activeCheck = await assertActiveTeachers(candidateIds)
+      if (!activeCheck.ok) {
+        return NextResponse.json({ error: activeCheck.error }, { status: 400 })
+      }
 
       // Cập nhật GVCN nếu có truyền homeroomTeacherId
       if (homeroomTeacherId !== undefined) {

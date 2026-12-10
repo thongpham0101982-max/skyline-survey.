@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import { sendEmail } from "@/lib/mail";
 import { requireStaffSession, requireAdminOrLeadershipSession } from "@/lib/security-guard";
+import { assertActiveUsers } from "@/lib/active-teacher-guard";
 import { 
   getAssignedPsychologyTeachers, 
   getStudentOrientationRecord, 
@@ -464,6 +465,11 @@ async function ensurePsychTeacherSurveyAssignment(params: {
       return { assignedUserId: teacherId || null, resolvedTeacherName, resolvedEmail, syncedAssignment: false };
     }
 
+    const activeUserCheck = await assertActiveUsers([targetUserId]);
+    if (!activeUserCheck.ok) {
+      throw new Error(activeUserCheck.error);
+    }
+
     // Tìm môn Tâm lý (TLY)
     const tlySubject = await pAny.inputAssessmentSubject.findFirst({
       where: {
@@ -768,6 +774,7 @@ export async function GET(req: Request) {
       effectiveCampusCode: campusStaffInfo.campusCode,
       campusTeachers: await (prisma as any).teacher.findMany({
         where: {
+          status: "ACTIVE",
           OR: [
             { campus: { campusCode: { contains: String(effectiveCampus || "").slice(0, 3) } } },
             { campus: { campusName: { contains: String(effectiveCampus || "") } } }
@@ -809,10 +816,11 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const session = await auth();
-    if (!session) {
-      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    const ctx = await requireStaffSession();
+    if (!ctx) {
+      return NextResponse.json({ success: false, error: "Forbidden: Staff role required" }, { status: 403 });
     }
+    const session = (ctx as any).session || ctx;
 
     const body = await req.json();
     const actorName = (session.user as any)?.fullName || session.user?.name || "Giáo viên Định hướng";

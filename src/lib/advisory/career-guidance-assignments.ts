@@ -285,6 +285,7 @@ export async function createCareerGuidanceAssignment(params: {
       userId: true,
       teacherName: true,
       teacherCode: true,
+      status: true,
       departmentRel: { select: { name: true, code: true } },
       departmentAssignments: {
         include: { department: { select: { name: true, code: true } } }
@@ -297,6 +298,9 @@ export async function createCareerGuidanceAssignment(params: {
   })
   if (!teacher) {
     throw new Error("Không tìm thấy giáo viên được phân công")
+  }
+  if (teacher.status !== "ACTIVE") {
+    throw new Error(`Không thể gán hoặc phân công nhiệm vụ cho giáo viên đang ở trạng thái Off (ngừng hoạt động): ${teacher.teacherName} (${teacher.teacherCode}).`)
   }
   if (!isPsychologyDepartmentTeacher(teacher)) {
     throw new Error("Chức năng Phân công GV hướng nghiệp chỉ áp dụng cho Giáo viên thuộc Tổ Tâm lý – Hướng nghiệp.")
@@ -538,5 +542,84 @@ export async function createCareerGuidanceAssignment(params: {
   return {
     scopeLabel: `${students.length} học sinh`,
     ...syncRes
+  }
+}
+
+/**
+ * When a student submits a Holland assessment, automatically sync them into
+ * LearningSupportTarget + LearningSupportAssignment for any active CareerGuidanceAssignment
+ * covering their class or studentId, and notify the assigned counselor(s).
+ */
+export async function syncStudentHollandToAssignedCareerTeachers(params: {
+  studentId: string
+  studentName: string
+  studentCode?: string
+  classId?: string | null
+  className?: string
+  academicYearId?: string
+  hollandCode?: string
+}): Promise<void> {
+  try {
+    await ensureCareerGuidanceAssignmentTable()
+    const { studentId, studentName, studentCode, classId, className, hollandCode } = params
+    let academicYearId = params.academicYearId || ""
+    if (!academicYearId) {
+      const activeY = await prisma.academicYear.findFirst({
+        where: { status: "ACTIVE" },
+        orderBy: { createdAt: "desc" }
+      })
+      academicYearId = activeY?.id || ""
+    }
+    if (!studentId || !academicYearId) return
+
+    const rows = await prisma.$queryRawUnsafe<any[]>(
+      `SELECT * FROM "CareerGuidanceAssignment"
+       WHERE "status" = 'ACTIVE'
+         AND ("academicYearId" = ? OR "academicYearId" = '')
+         AND (
+           ("scopeType" = 'STUDENT' AND "studentId" = ?)
+           OR ("scopeType" = 'CLASS' AND "classId" = ?)
+         )`,
+      academicYearId,
+      studentId,
+      classId || "__NONE__"
+    )
+    if (!rows || rows.length === 0) return
+
+    const seenTeachers = new Set<string>()
+    for (const r of rows) {
+      if (!r?.teacherId || seenTeachers.has(r.teacherId)) continue
+      seenTeachers.add(r.teacherId)
+
+      await syncStudentsToCareerIntensiveForTeacher({
+        teacherId: r.teacherId,
+        teacherName: r.teacherName || "GV phụ trách hướng nghiệp",
+        academicYearId,
+        studentIds: [studentId],
+        note: r.note || (hollandCode ? `HS hoàn thành Khảo sát Holland (${hollandCode})` : undefined)
+      })
+
+      const teacher = await prisma.teacher
+        .findUnique({ where: { id: r.teacherId }, select: { userId: true } })
+        .catch(() => null)
+      if (teacher?.userId) {
+        await prisma.notification
+          .create({
+            data: {
+              userId: teacher.userId,
+              title: `Học sinh hoàn thành Khảo sát Holland${hollandCode ? ` (${hollandCode})` : ""}`,
+              message: `Học sinh ${studentName}${studentCode ? ` (${studentCode})` : ""}${className ? ` — Lớp ${className}` : ""} thuộc phạm vi phân công hướng nghiệp của bạn vừa nộp bài Khảo sát Holland. Dữ liệu đã tự động đồng bộ vào tab Hướng nghiệp chuyên sâu.`,
+              link: "/teacher/ho-tro-hoc-tap",
+              type: "INFO",
+              category: "CAREER_GUIDANCE",
+              sourceModule: "HOLLAND_SURVEY",
+              sourceId: studentId
+            }
+          })
+          .catch(() => {})
+      }
+    }
+  } catch (e) {
+    console.warn("[syncStudentHollandToAssignedCareerTeachers Warning]:", e)
   }
 }

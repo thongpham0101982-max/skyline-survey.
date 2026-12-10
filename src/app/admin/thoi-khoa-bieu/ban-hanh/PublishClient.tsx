@@ -12,6 +12,7 @@ import {
   transitionTimetableVersionStatusAction,
 } from "../actions"
 import type { ManageableScopeGroup } from "@/lib/timetable/types"
+import { DateInput } from "@/components/ui/date-input"
 
 type PublishPageData = Extract<
   Awaited<ReturnType<typeof getTimetablePublishPageAction>>,
@@ -44,6 +45,7 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
   )
   const [effectiveTo, setEffectiveTo] = useState<string>(selectedVersion?.effectiveTo || "")
   const [comment, setComment] = useState<string>("")
+  const [allowOverride, setAllowOverride] = useState<boolean>(false)
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null)
 
@@ -51,7 +53,21 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
     setEffectiveFrom(selectedVersion?.effectiveFrom || "")
     setEffectiveTo(selectedVersion?.effectiveTo || "")
     setComment("")
+    setAllowOverride(false)
   }, [selectedVersion?.id, selectedVersion?.revision])
+
+  const buildSchedulerHref = (vid?: string) => {
+    const qs = new URLSearchParams()
+    if (filterContext.selectedYearId) qs.set("academicYearId", filterContext.selectedYearId)
+    qs.set("semester", String(filterContext.semester))
+    if (filterContext.selectedScopeGroup !== "LIEN_CAP") {
+      qs.set("scopeGroup", filterContext.selectedScopeGroup)
+    }
+    if (vid || selectedVersion?.id) {
+      qs.set("versionId", vid || selectedVersion!.id)
+    }
+    return `/admin/thoi-khoa-bieu/xep-lich?${qs.toString()}`
+  }
 
   const handleTransition = async (
     transition: "SUBMIT_APPROVAL" | "RETURN_DRAFT" | "APPROVE" | "PUBLISH" | "EXPIRE"
@@ -91,6 +107,7 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
         effectiveFrom: effectiveFrom || null,
         effectiveTo: effectiveTo || null,
         comment: comment.trim() || null,
+        allowOverride,
       })
 
       if (!res.success) {
@@ -278,8 +295,7 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                 Hiệu lực từ ngày (bắt buộc khi ban hành)
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={effectiveFrom}
                 disabled={submitting || selectedVersion.status === "EXPIRED"}
                 onChange={(e) => setEffectiveFrom(e.target.value)}
@@ -291,8 +307,7 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
               <label className="block text-[11px] font-semibold text-slate-600 mb-1">
                 Hiệu lực đến ngày (để trống nếu áp dụng đến hết kỳ)
               </label>
-              <input
-                type="date"
+              <DateInput
                 value={effectiveTo}
                 disabled={submitting || selectedVersion.status === "EXPIRED"}
                 onChange={(e) => setEffectiveTo(e.target.value)}
@@ -314,6 +329,45 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
               />
             </div>
           </div>
+
+          {/* Clear Blocker Explanation & Controlled Exception Approval */}
+          {!validationReport.canPublish &&
+            selectedVersion.status !== "PUBLISHED" &&
+            selectedVersion.status !== "EXPIRED" && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-2.5 text-xs tabular-nums">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-slate-800">
+                    <strong className="text-[#D97706]">
+                      Lý do nút Phê duyệt / Ban hành đang khóa tự động:
+                    </strong>{" "}
+                    Phiên bản <strong>{selectedVersion.name}</strong> còn{" "}
+                    <strong>
+                      {validationReport.allIssues.filter((i) => i.severity === "ERROR").length} lỗi
+                      bắt buộc
+                    </strong>{" "}
+                    (trùng GV / di chuyển cùng buổi / thiếu hoặc vượt tiết định mức) hoặc môn chưa gán GV.
+                  </div>
+                  <Link
+                    href={buildSchedulerHref(selectedVersion.id)}
+                    className="px-3 py-1.5 rounded-lg bg-[#003B3A] text-white text-[11px] font-semibold hover:bg-[#005250] shrink-0"
+                  >
+                    Mở Xếp TKB để xử lý lỗi
+                  </Link>
+                </div>
+
+                <label className="flex items-start gap-2 pt-2 border-t border-amber-200/80 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={allowOverride}
+                    onChange={(e) => setAllowOverride(e.target.checked)}
+                    className="mt-0.5 accent-[#003B3A]"
+                  />
+                  <span className="text-slate-700 leading-relaxed">
+                    <strong>Duyệt & ban hành theo thực tế (Xác nhận ngoại lệ):</strong> Tôi đã kiểm tra và đồng ý cho phép <strong>Phê duyệt lịch / Ban hành chính thức</strong> phiên bản này theo tiến độ từng đợt (hệ thống sẽ ghi nhận quyết định duyệt ngoại lệ vào Nhật ký kiểm toán).
+                  </span>
+                </label>
+              </div>
+            )}
 
           {/* Workflow Transition Action Buttons */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2E8F0]">
@@ -345,10 +399,10 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
                 selectedVersion.status === "DRAFT") && (
                 <button
                   type="button"
-                  disabled={submitting || !validationReport.canPublish}
+                  disabled={submitting || (!validationReport.canPublish && !allowOverride)}
                   title={
-                    !validationReport.canPublish
-                      ? "Cần xử lý hết tiết thiếu và vi phạm bắt buộc trước khi phê duyệt"
+                    !validationReport.canPublish && !allowOverride
+                      ? "Cần xử lý hết tiết thiếu / vi phạm bắt buộc hoặc tích chọn Duyệt ngoại lệ phía trên"
                       : undefined
                   }
                   onClick={() => handleTransition("APPROVE")}
@@ -359,13 +413,14 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
               )}
 
               {(selectedVersion.status === "APPROVED" ||
-                selectedVersion.status === "PENDING_APPROVAL") && (
+                selectedVersion.status === "PENDING_APPROVAL" ||
+                (selectedVersion.status === "DRAFT" && allowOverride)) && (
                 <button
                   type="button"
-                  disabled={submitting || !validationReport.canPublish}
+                  disabled={submitting || (!validationReport.canPublish && !allowOverride)}
                   title={
-                    !validationReport.canPublish
-                      ? "Không được phép ban hành khi còn thiếu tiết hoặc vi phạm quy tắc bắt buộc"
+                    !validationReport.canPublish && !allowOverride
+                      ? "Cần xử lý hết tiết thiếu / vi phạm bắt buộc hoặc tích chọn Duyệt ngoại lệ phía trên"
                       : undefined
                   }
                   onClick={() => handleTransition("PUBLISH")}
@@ -483,13 +538,22 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
                     {!isSelected ? (
                       <button
                         type="button"
-                        onClick={() => reloadWithPatch({ versionId: v.id })}
-                        className="text-[#008B85] hover:underline font-semibold cursor-pointer"
+                        onClick={async () => {
+                          await reloadWithPatch({ versionId: v.id })
+                          window.scrollTo({ top: 0, behavior: "smooth" })
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-[#F0FDFA] border border-teal-200 text-[#00736E] hover:bg-teal-100/70 font-semibold cursor-pointer"
                       >
-                        Chọn kiểm định
+                        Chọn & mở khung duyệt ↑
                       </button>
                     ) : (
-                      <span className="text-slate-400 font-semibold">Đang xem</span>
+                      <button
+                        type="button"
+                        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                        className="text-[#00736E] hover:underline font-semibold cursor-pointer"
+                      >
+                        Đang xem (Lên khung duyệt ↑)
+                      </button>
                     )}
                   </td>
                 </tr>

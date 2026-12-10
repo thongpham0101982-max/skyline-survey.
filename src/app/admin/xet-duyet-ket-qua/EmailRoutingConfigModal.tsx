@@ -67,16 +67,31 @@ export const DEFAULT_EMAIL_ROUTING_CONFIG: EmailRoutingConfigData = {
       giaovu: "dunglp@skylineschool.edu.vn",
     },
   },
-  ktdbclEmails: "ktdbcl@skylineschool.edu.vn, thangdx@skylineschool.edu.vn",
+  ktdbclEmails: "thangdx@skylineschool.edu.vn",
 };
 
 function stripGenericCampusAliases(rawStr: string, fallbackStr: string): string {
   const cleaned = String(rawStr || "")
     .split(/[,;]/)
     .map((s) => s.trim().replace(/@dkylineschool\.edu\.vn$/i, "@skylineschool.edu.vn"))
-    .filter((s) => s && s.includes("@") && !/^(giaovu|tuyensinh|tuvan|gdcs)\.cs\d+@skylineschool\.edu\.vn$/i.test(s) && s.toLowerCase() !== "bankhaothi@skylineschool.edu.vn")
+    .filter(
+      (s) =>
+        s &&
+        s.includes("@") &&
+        !/^(giaovu|tuyensinh|tuvan|gdcs)\.cs\d+@skylineschool\.edu\.vn$/i.test(s) &&
+        s.toLowerCase() !== "bankhaothi@skylineschool.edu.vn" &&
+        s.toLowerCase() !== "ktdbcl@skylineschool.edu.vn"
+    )
     .join(", ");
   return cleaned || fallbackStr;
+}
+
+function stripSharedKtdbclInbox(rawStr: string): string {
+  return String(rawStr || "")
+    .split(/[,;]/)
+    .map((s) => s.trim().replace(/@dkylineschool\.edu\.vn$/i, "@skylineschool.edu.vn"))
+    .filter((s) => s && s.includes("@") && s.toLowerCase() !== "ktdbcl@skylineschool.edu.vn")
+    .join(", ");
 }
 
 export function parseSavedEmailRoutingConfig(configs?: any[]): EmailRoutingConfigData {
@@ -121,7 +136,7 @@ export function parseSavedEmailRoutingConfig(configs?: any[]): EmailRoutingConfi
       }
     }
     if (typeof parsed.ktdbclEmails === "string") {
-      base.ktdbclEmails = parsed.ktdbclEmails;
+      base.ktdbclEmails = stripSharedKtdbclInbox(parsed.ktdbclEmails);
     }
   } catch {}
   return base;
@@ -305,7 +320,6 @@ export function EmailRoutingConfigModal({
       { label: "Thầy Phạm Nguyên Thông", email: "thongpn@skylineschool.edu.vn", roleTag: "Khảo thí / KT&ĐBCL", group: "KHAO_THI" },
     ];
     const banList: { label: string; email: string; roleTag: string; group: "KHAO_THI" | "BAN_KTDBCL" }[] = [
-      { label: "Hòm thư Ban KT&ĐBCL", email: "ktdbcl@skylineschool.edu.vn", roleTag: "Hòm thư chung", group: "BAN_KTDBCL" },
       { label: "Thầy Dương Xuân Thắng", email: "thangdx@skylineschool.edu.vn", roleTag: "Trưởng ban", group: "BAN_KTDBCL" },
       { label: "Cô Dương Thị Hoàng Yến", email: "hoangyendt@skylineschool.edu.vn", roleTag: "KT&ĐBCL", group: "BAN_KTDBCL" },
       { label: "Cô Mai Thị Hoài Thương", email: "thuongmth@skylineschool.edu.vn", roleTag: "ĐBCL", group: "BAN_KTDBCL" },

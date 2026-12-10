@@ -32,10 +32,11 @@ export function FilterBar({
           <div className="w-full sm:w-64">
             <Input
               type="text"
+              aria-label={searchPlaceholder}
               value={searchValue || ""}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={searchPlaceholder}
-              prefixIcon={<Search className="size-4" />}
+              prefixIcon={<Search className="size-4" aria-hidden="true" />}
             />
           </div>
         )}

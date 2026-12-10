@@ -130,6 +130,10 @@ export async function getStudentOrientationRecord(studentId: string) {
             surveyFormType: true,
             admissionCampus: true,
             registeredCampus: true,
+            admissionResult: true,
+            directorNote: true,
+            signatureName: true,
+            updatedAt: true,
             cityName: true,
             districtName: true,
             wardName: true,
@@ -168,7 +172,16 @@ export async function getStudentOrientationRecord(studentId: string) {
                   select: {
                     id: true,
                     campusName: true,
-                    campusCode: true
+                    campusCode: true,
+                    managerId: true,
+                    manager: {
+                      select: {
+                        id: true,
+                        fullName: true,
+                        role: true,
+                        email: true
+                      }
+                    }
                   }
                 }
               }
@@ -1093,8 +1106,9 @@ export function buildPsychologyGdcsCcList(params: {
   giaovuEmail?: string;
   tuyensinhEmail?: string;
   extraCc?: Array<string | null | undefined>;
+  includeKtdbcl?: boolean;
 }): string[] {
-  const { campusCodeOrName, giaovuEmail, tuyensinhEmail, extraCc = [] } = params;
+  const { campusCodeOrName, giaovuEmail, tuyensinhEmail, extraCc = [], includeKtdbcl = true } = params;
   const cleanCustomList = (raw?: string) =>
     String(raw || "")
       .split(/[,;]/)
@@ -1114,14 +1128,21 @@ export function buildPsychologyGdcsCcList(params: {
   const rawList = [
     ...resolvedGiaovu,
     ...resolvedTuyensinh,
-    "ktdbcl@skylineschool.edu.vn",
+    ...(includeKtdbcl ? ["ktdbcl@skylineschool.edu.vn"] : []),
     ...extraCc
   ];
 
   const emails = rawList
     .flatMap((item) => String(item || "").split(/[,;]/))
     .map((e) => e.trim().toLowerCase())
-    .filter((e) => e && e.includes("@") && !e.includes(" ") && !isGenericCampusAliasEmail(e));
+    .filter(
+      (e) =>
+        e &&
+        e.includes("@") &&
+        !e.includes(" ") &&
+        !isGenericCampusAliasEmail(e) &&
+        (includeKtdbcl || e !== "ktdbcl@skylineschool.edu.vn")
+    );
 
   return Array.from(new Set(emails));
 }

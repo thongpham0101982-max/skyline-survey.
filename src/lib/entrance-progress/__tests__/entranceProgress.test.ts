@@ -502,24 +502,24 @@ describe("Luồng Điều hành & Tiến độ Khảo sát Đầu vào 8 Công �
   });
 
   describe("6. Cấu trúc Danh mục Sidebar Khảo sát đầu vào & Ma trận phân quyền 4 bộ phận", () => {
-    it("Sắp xếp danh mục Khảo sát đầu vào đúng 8 mục theo trình tự công việc và tách Hồ sơ học sinh sang Tra cứu Học sinh", () => {
+    it("Sắp xếp danh mục Khảo sát đầu vào đúng 7 mục theo trình tự công việc và đặt Hồ sơ học sinh trong danh mục Học sinh", () => {
       const assessmentCat = APP_CATEGORIES.find((c) => c.id === "ASSESSMENT");
-      const studentLookupCat = APP_CATEGORIES.find((c) => c.id === "STUDENT_LOOKUP");
+      const studentsCat = APP_CATEGORIES.find((c) => c.id === "STUDENTS");
 
       expect(assessmentCat).toBeDefined();
       expect(assessmentCat?.modules.map((m) => m.code)).toEqual([
-        "DIEU_HANH_KHAO_SAT",
+        "KSDV_SCOPE",
         "STUDENT_INFO",
+        "DIEU_HANH_KHAO_SAT",
         "PHAN_CONG_KHAO_SAT",
-        "KET_QUA_KHAO_SAT",
         "XET_DUYET_KET_QUA",
         "INPUT_ASSESSMENT_REPORTS",
         "CAU_HINH_KHAO_SAT",
-        "CAU_HINH_FILE_DIEM_KSDV",
       ]);
       expect(
-        studentLookupCat?.modules.some((m) => m.code === "ADMIN_STUDENT_PROFILES")
+        studentsCat?.modules.some((m) => m.code === "ADMIN_STUDENT_PROFILES")
       ).toBe(true);
+      expect(APP_CATEGORIES.find((c) => c.id === "STUDENT_LOOKUP")).toBeUndefined();
     });
 
     it("Tách danh mục QL ĐG Năng lực thành danh mục chính độc lập khỏi Khảo thí & ĐBCL", () => {
@@ -542,7 +542,7 @@ describe("Luồng Điều hành & Tiến độ Khảo sát Đầu vào 8 Công �
     it("Phân quyền hiển thị menu đúng theo vai trò KHAO_THI, GIAO_VU, TVAN, GDCS, BGH_MN", async () => {
       const ktModules = await getRoleReadableModules("KHAO_THI");
       expect(ktModules).toContain("CAU_HINH_KHAO_SAT");
-      expect(ktModules).toContain("CAU_HINH_FILE_DIEM_KSDV");
+      expect(ktModules).toContain("KSDV_SCOPE");
       expect(ktModules).toContain("XET_DUYET_KET_QUA");
 
       const giaoVuModules = await getRoleReadableModules("GIAO_VU");
@@ -555,10 +555,10 @@ describe("Luồng Điều hành & Tiến độ Khảo sát Đầu vào 8 Công �
       const tuVanModules = await getRoleReadableModules("TVAN");
       expect(tuVanModules).toContain("DIEU_HANH_KHAO_SAT");
       expect(tuVanModules).toContain("STUDENT_INFO");
-      expect(tuVanModules).toContain("KET_QUA_KHAO_SAT");
+      expect(tuVanModules).toContain("KSDV_SCOPE");
       expect(tuVanModules).toContain("INPUT_ASSESSMENT_REPORTS");
+      expect(tuVanModules).toContain("XET_DUYET_KET_QUA");
       expect(tuVanModules).not.toContain("PHAN_CONG_KHAO_SAT");
-      expect(tuVanModules).not.toContain("XET_DUYET_KET_QUA");
       expect(tuVanModules).not.toContain("CAU_HINH_KHAO_SAT");
 
       const gdcsModules = await getRoleReadableModules("GDCS");
@@ -567,7 +567,7 @@ describe("Luồng Điều hành & Tiến độ Khảo sát Đầu vào 8 Công �
       expect(gdcsModules).not.toContain("CAU_HINH_KHAO_SAT");
 
       const bghMnModules = await getRoleReadableModules("BGH_MN");
-      expect(bghMnModules).toContain("XDKQ_MAM_NON");
+      expect(bghMnModules).toContain("XET_DUYET_KET_QUA");
       expect(bghMnModules).not.toContain("XDKQ_K12");
     });
   });

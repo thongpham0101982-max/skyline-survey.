@@ -18,6 +18,7 @@ import { EXAM_FAMILY_META, ExamFamilyCode } from '@/lib/intl-exams/ruleEngine';
 
 interface Props {
   activeFamilyFilter: string;
+  activeExamTypeFilter?: string;
   yleAnalytics: any;
   camMainAnalytics: any;
   ieltsAnalytics: any;
@@ -29,6 +30,7 @@ interface Props {
 
 export default function SpecializedDashboardsView({
   activeFamilyFilter,
+  activeExamTypeFilter = 'ALL',
   yleAnalytics,
   camMainAnalytics,
   ieltsAnalytics,
@@ -381,10 +383,23 @@ export default function SpecializedDashboardsView({
             </p>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {(['ket', 'pet'] as const).map((key) => {
+          <div
+            className={`grid grid-cols-1 ${
+              activeExamTypeFilter === 'KET' || activeExamTypeFilter === 'PET'
+                ? 'lg:grid-cols-1'
+                : 'lg:grid-cols-2'
+            } gap-6`}
+          >
+            {(['ket', 'pet'] as const)
+              .filter((key) => {
+                if (activeExamTypeFilter === 'KET') return key === 'ket';
+                if (activeExamTypeFilter === 'PET') return key === 'pet';
+                return true;
+              })
+              .map((key) => {
               const data = camMainAnalytics[key];
               const isKet = key === 'ket';
+              const validDenom = data.validSittings ?? data.totalSittings;
               return (
                 <div
                   key={key}
@@ -393,20 +408,25 @@ export default function SpecializedDashboardsView({
                   <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
                     <div>
                       <span
-                        className={`inline-block px-2.5 py-0.5 rounded-md text-[11px] font-black uppercase ${
+                        className={`inline-block px-2.5 py-0.5 rounded-md text-[11px] font-bold ${
                           isKet ? 'bg-blue-100 text-blue-800' : 'bg-teal-50 text-teal-800'
                         }`}
                       >
-                        {isKet ? 'KET – A2 Key (Khung chuẩn 120–150)' : 'PET – B1 Preliminary (Khung chuẩn 140–170)'}
+                        {isKet ? 'KET (A2 Key) · Dải hợp lệ 82–150' : 'PET (B1 Preliminary) · Dải hợp lệ 102–170'}
                       </span>
                       <h3 className="text-base font-black text-slate-900 mt-1">
                         {isKet ? 'Phân tích Kết quả KET (A2 Key)' : 'Phân tích Kết quả PET (B1 Preliminary)'}
                       </h3>
+                      {data.needsReviewCount > 0 && (
+                        <div className="text-[11px] font-semibold text-[#D97706] mt-0.5">
+                          Có {data.needsReviewCount} lượt Cần đối chiếu (chưa dùng để tính tỷ lệ đạt chuẩn)
+                        </div>
+                      )}
                     </div>
                     <div className="text-right">
-                      <div className="text-2xl font-black text-blue-700">{data.avgScale}</div>
+                      <div className="text-2xl font-black text-[#003B3A]">{data.avgScale}</div>
                       <div className="text-[11px] text-slate-500 font-semibold">
-                        Scale TB ({data.totalSittings} lượt)
+                        Scale TB ({validDenom} lượt hợp lệ)
                       </div>
                     </div>
                   </div>
@@ -421,7 +441,7 @@ export default function SpecializedDashboardsView({
                         {data.targetMetRate}%
                       </div>
                       <div className="text-[10px] text-emerald-600">
-                        {data.targetMetCount}/{data.totalSittings} lượt
+                        {data.targetMetCount}/{validDenom} lượt hợp lệ
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-teal-50 border border-teal-200">
@@ -432,18 +452,18 @@ export default function SpecializedDashboardsView({
                         {data.exceedsRate}%
                       </div>
                       <div className="text-[10px] text-teal-800">
-                        {data.exceedsCount}/{data.totalSittings} lượt
+                        {data.exceedsCount}/{validDenom} lượt hợp lệ
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-blue-50 border border-blue-100">
                       <div className="text-[11px] text-blue-700 font-semibold">
-                        Được cấp chứng chỉ
+                        Chứng chỉ đã lưu
                       </div>
                       <div className="text-lg font-black text-blue-800 mt-0.5">
-                        {data.certAwardedRate}%
+                        {data.savedCertificatesCount ?? 0}
                       </div>
                       <div className="text-[10px] text-blue-600">
-                        {data.certAwardedCount}/{data.totalSittings} lượt
+                        {data.uniqueStudents ?? 0} HS · {data.totalSittings} lượt thi
                       </div>
                     </div>
                     <div className="p-3 rounded-xl bg-rose-50 border border-rose-100">
@@ -465,8 +485,8 @@ export default function SpecializedDashboardsView({
                     <div className="space-y-2.5">
                       {data.gradeDistribution.map((g: any) => {
                         const pct =
-                          data.totalSittings > 0
-                            ? Number(((g.count / data.totalSittings) * 100).toFixed(1))
+                          validDenom > 0
+                            ? Number(((g.count / validDenom) * 100).toFixed(1))
                             : 0;
                         return (
                           <div key={g.code} className="space-y-1">

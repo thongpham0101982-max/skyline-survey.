@@ -450,7 +450,7 @@ export function CatalogAddEditModal({
               </h3>
 
               {/* Phân loại danh mục hoạt động */}
-              <div className="space-y-2 p-3.5 rounded-2xl bg-gradient-to-r from-teal-50/70 via-purple-50/50 to-emerald-600/60 border border-teal-200/80">
+              <div className="space-y-2 p-3.5 rounded-2xl bg-gradient-to-r from-teal-50/70 via-teal-50/50 to-emerald-600/60 border border-teal-200/80">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-black text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#00A19A]" />
@@ -561,7 +561,7 @@ export function CatalogAddEditModal({
                           onClick={() => handleToggleEduLevel(opt.value)}
                           className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer select-none ${
                             isSelected
-                              ? 'bg-[#003B3A] text-white shadow-xs ring-2 ring-indigo-300/40'
+                              ? 'bg-[#003B3A] text-white shadow-xs ring-2 ring-teal-300/40'
                               : 'bg-white text-slate-700 border border-slate-200 hover:border-teal-200'
                           }`}
                         >
@@ -1009,7 +1009,7 @@ export function CatalogAddEditModal({
                   placeholder="Ví dụ: Rèn luyện tính kiên nhẫn, khả năng sáng tạo thẩm mỹ, kỹ năng hợp tác nhóm và ý thức giữ gìn di sản văn hóa..."
                   value={formData.learningOutcomes || ''}
                   onChange={e => setFormData({ ...formData, learningOutcomes: e.target.value })}
-                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:border-teal-200 focus:ring-2 focus:ring-indigo-500/20 transition-all resize-none"
+                  className="w-full text-xs font-medium px-3.5 py-2.5 rounded-xl border border-slate-200 focus:outline-hidden focus:border-teal-200 focus:ring-2 focus:ring-teal-500/20 transition-all resize-none"
                 />
               </div>
 

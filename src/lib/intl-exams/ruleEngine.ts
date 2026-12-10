@@ -166,9 +166,9 @@ export const EXAM_TYPE_META: Record<
     code: 'PET',
     family: 'CAMBRIDGE_MAIN',
     label: 'B1 Preliminary (PET)',
-    shortLabel: 'PET (B1 Prelim)',
+    shortLabel: 'PET (B1 Preliminary)',
     targetCefr: 'B1',
-    badgeColor: 'bg-indigo-100 text-indigo-800 border-indigo-200',
+    badgeColor: 'bg-teal-100 text-teal-900 border-teal-200',
   },
   IELTS: {
     code: 'IELTS',
@@ -325,6 +325,11 @@ export function evaluateYleResult(params: {
 // 2. CAMBRIDGE ENGLISH MAIN SUITE (KET / PET) RULES & CALCULATORS
 // ============================================================================
 
+export const CAM_MAIN_SCALE_RANGE = {
+  KET: { min: 82, max: 150, certMin: 100, targetMin: 120, targetCefr: 'A2' },
+  PET: { min: 102, max: 170, certMin: 120, targetMin: 140, targetCefr: 'B1' },
+} as const;
+
 export type CamGradeCode =
   | 'GRADE_A'
   | 'GRADE_B'
@@ -332,6 +337,18 @@ export type CamGradeCode =
   | 'LEVEL_A1'
   | 'LEVEL_A2'
   | 'BELOW_THRESHOLD';
+
+export interface CamValidationAudit {
+  needsReview: boolean;
+  isValidForTargetRate: boolean;
+  status: 'VALID' | 'NEEDS_REVIEW';
+  reasons: string[];
+  suggestedExamType: 'KET' | 'PET' | null;
+  expectedGradeCode: CamGradeCode | null;
+  expectedGradeLabel: string | null;
+  expectedCefr: string | null;
+  meetsTargetLevel: boolean;
+}
 
 export interface CamEvaluationOutput {
   examType: 'KET' | 'PET';
@@ -345,6 +362,222 @@ export interface CamEvaluationOutput {
   camExceedsLevel: boolean;
   dataCompleteness: 'FULL_COMPONENTS' | 'HISTORICAL_OVERALL_ONLY';
   scaleDiscrepancyWarning: string | null;
+  needsReview: boolean;
+  reviewReasons: string[];
+}
+
+export function formatCamGradeShortLabel(gradeCode?: string | null): string {
+  switch (gradeCode) {
+    case 'GRADE_A':
+      return 'Grade A';
+    case 'GRADE_B':
+      return 'Grade B';
+    case 'GRADE_C':
+      return 'Grade C';
+    case 'LEVEL_A1':
+      return 'Level A1';
+    case 'LEVEL_A2':
+      return 'Level A2';
+    case 'BELOW_THRESHOLD':
+      return 'Dưới ngưỡng';
+    default:
+      return gradeCode || '';
+  }
+}
+
+export function formatCamCefrLabel(cefr?: string | null): string {
+  if (!cefr) return '';
+  if (cefr === 'BELOW_A1') return 'Dưới A1';
+  if (cefr === 'BELOW_A2') return 'Dưới A2';
+  return cefr;
+}
+
+export function extractCamCefrFromText(
+  rawText?: string | null
+): 'B2' | 'B1' | 'A2' | 'A1' | null {
+  if (!rawText) return null;
+  const cleaned = String(rawText)
+    .toUpperCase()
+    .replace(/A2\s*KEY/g, '')
+    .replace(/B1\s*PRELIMINARY/g, '')
+    .replace(/B1\s*PRELIM/g, '')
+    .replace(/KET\s*\(\s*A2\s*\)/g, '')
+    .replace(/PET\s*\(\s*B1\s*\)/g, '')
+    .replace(/LEVEL\s+A1/g, 'A1')
+    .replace(/LEVEL\s+A2/g, 'A2');
+
+  if (/\bB2\b/.test(cleaned)) return 'B2';
+  if (/\bB1\b/.test(cleaned)) return 'B1';
+  if (/\bA2\b/.test(cleaned)) return 'A2';
+  if (/\bA1\b/.test(cleaned)) return 'A1';
+  return null;
+}
+
+export function auditCamMainResult(params: {
+  examType?: string | null;
+  overallScale?: number | null;
+  sittingStatus?: string | null;
+  recordedGrade?: string | null;
+  recordedCefr?: string | null;
+  rawStatement?: string | null;
+  skillScores?: Array<{ componentCode: string; numericScore?: number | null }> | null;
+}): CamValidationAudit {
+  if (params.sittingStatus && params.sittingStatus !== 'COMPLETED') {
+    return {
+      needsReview: false,
+      isValidForTargetRate: false,
+      status: 'VALID',
+      reasons: [],
+      suggestedExamType: null,
+      expectedGradeCode: null,
+      expectedGradeLabel: null,
+      expectedCefr: null,
+      meetsTargetLevel: false,
+    };
+  }
+
+  const reasons: string[] = [];
+  let suggestedExamType: 'KET' | 'PET' | null = null;
+
+  const examType =
+    params.examType === 'KET' || params.examType === 'PET' ? params.examType : null;
+
+  if (!examType) {
+    reasons.push('Chưa xác định rõ bài thi là KET (A2 Key) hay PET (B1 Preliminary).');
+    return {
+      needsReview: true,
+      isValidForTargetRate: false,
+      status: 'NEEDS_REVIEW',
+      reasons,
+      suggestedExamType: null,
+      expectedGradeCode: null,
+      expectedGradeLabel: null,
+      expectedCefr: null,
+      meetsTargetLevel: false,
+    };
+  }
+
+  const range = CAM_MAIN_SCALE_RANGE[examType];
+  const overall =
+    params.overallScale !== null && params.overallScale !== undefined && !isNaN(Number(params.overallScale))
+      ? Math.round(Number(params.overallScale))
+      : null;
+
+  if (overall === null) {
+    reasons.push(`Thiếu điểm Overall Cambridge Scale cho bài thi ${examType}.`);
+    return {
+      needsReview: true,
+      isValidForTargetRate: false,
+      status: 'NEEDS_REVIEW',
+      reasons,
+      suggestedExamType: null,
+      expectedGradeCode: null,
+      expectedGradeLabel: null,
+      expectedCefr: null,
+      meetsTargetLevel: false,
+    };
+  }
+
+  const isOutOfRange = overall < range.min || overall > range.max;
+  if (isOutOfRange) {
+    if (examType === 'KET' && overall > range.max && overall <= CAM_MAIN_SCALE_RANGE.PET.max) {
+      suggestedExamType = 'PET';
+      reasons.push(
+        `Điểm Overall ${overall} vượt khung thang KET (${range.min}–${range.max}). Cần kiểm tra phiếu gốc để xác định nhập sai điểm hay chọn nhầm bài thi PET (102–170).`
+      );
+    } else if (examType === 'PET' && overall >= CAM_MAIN_SCALE_RANGE.KET.min && overall < range.min) {
+      suggestedExamType = 'KET';
+      reasons.push(
+        `Điểm Overall ${overall} dưới khung thang PET (${range.min}–${range.max}). Cần kiểm tra phiếu gốc để xác định nhập sai điểm hay chọn nhầm bài thi KET (82–150).`
+      );
+    } else {
+      reasons.push(
+        `Điểm Overall ${overall} nằm ngoài dải thang ${examType} (${range.min}–${range.max}). Cần kiểm tra lại phiếu điểm gốc.`
+      );
+    }
+  }
+
+  const expected = examType === 'KET' ? classifyKetScale(overall) : classifyPetScale(overall);
+  const expectedGradeLabel = formatCamGradeShortLabel(expected.gradeCode);
+  const expectedCefrLabel = formatCamCefrLabel(expected.cefr);
+
+  if (!isOutOfRange) {
+    if (params.recordedGrade && params.recordedGrade !== expected.gradeCode) {
+      reasons.push(
+        `Grade đang lưu (${formatCamGradeShortLabel(params.recordedGrade)}) lệch với điểm ${overall} theo thang ${examType} (chuẩn: ${expectedGradeLabel} · ${expectedCefrLabel}).`
+      );
+    }
+    if (params.recordedCefr && params.recordedCefr !== expected.cefr) {
+      reasons.push(
+        `Mức CEFR đang lưu (${formatCamCefrLabel(params.recordedCefr)}) lệch với điểm ${overall} theo thang ${examType} (chuẩn: ${expectedCefrLabel}).`
+      );
+    }
+    if (params.rawStatement && params.rawStatement.trim()) {
+      const parsedGrade = normalizeCamGradeString(params.rawStatement, examType);
+      if (parsedGrade && parsedGrade !== expected.gradeCode) {
+        reasons.push(
+          `Grade trên phiếu/dòng nhập ("${params.rawStatement.trim()}") lệch với điểm ${overall} theo thang ${examType} (chuẩn: ${expectedGradeLabel} · ${expectedCefrLabel}).`
+        );
+      }
+      const parsedCefr = extractCamCefrFromText(params.rawStatement);
+      if (parsedCefr && parsedCefr !== expected.cefr) {
+        reasons.push(
+          `CEFR trên phiếu/dòng nhập (${parsedCefr}) lệch với điểm ${overall} theo thang ${examType} (chuẩn: ${expectedCefrLabel}).`
+        );
+      }
+    }
+  }
+
+  // Check 4 skill scores against the exam scale range
+  if (Array.isArray(params.skillScores)) {
+    for (const sk of params.skillScores) {
+      if (sk.numericScore !== null && sk.numericScore !== undefined && !isNaN(Number(sk.numericScore))) {
+        const val = Number(sk.numericScore);
+        if (val < range.min || val > range.max) {
+          reasons.push(
+            `Điểm kỹ năng ${sk.componentCode} (${val}) nằm ngoài dải thang ${examType} (${range.min}–${range.max}).`
+          );
+        }
+      }
+    }
+  }
+
+  const needsReview = reasons.length > 0;
+  return {
+    needsReview,
+    isValidForTargetRate: !needsReview,
+    status: needsReview ? 'NEEDS_REVIEW' : 'VALID',
+    reasons,
+    suggestedExamType,
+    expectedGradeCode: isOutOfRange ? null : expected.gradeCode,
+    expectedGradeLabel: isOutOfRange ? null : expectedGradeLabel,
+    expectedCefr: isOutOfRange ? null : expected.cefr,
+    meetsTargetLevel: !needsReview && expected.meetsTargetLevel,
+  };
+}
+
+export function hasSavedStatementDocument(cert?: { statementFileUrl?: string | null } | null): boolean {
+  return Boolean(cert?.statementFileUrl && String(cert.statementFileUrl).trim().length > 0);
+}
+
+export function hasSavedCertificateDocument(
+  cert?: {
+    fileUrl?: string | null;
+    certificateNumber?: string | null;
+    certificateStatus?: string | null;
+  } | null,
+  sittingStatus?: string | null
+): boolean {
+  if (sittingStatus === 'ABSENT') return false;
+  if (!cert) return false;
+  if (cert.certificateStatus === 'NOT_AWARDED') return false;
+  if (cert.fileUrl && String(cert.fileUrl).trim().length > 0) return true;
+  if (cert.certificateNumber && String(cert.certificateNumber).trim().length > 0) return true;
+  return (
+    cert.certificateStatus === 'RECEIVED_AT_SCHOOL' ||
+    cert.certificateStatus === 'ISSUED_TO_STUDENT' ||
+    cert.certificateStatus === 'DIGITAL_VERIFIED'
+  );
 }
 
 export function classifyKetScale(overallScale: number): {
@@ -554,16 +787,33 @@ export function evaluateCamMainSuiteResult(params: {
   const ruleResult =
     params.examType === 'KET' ? classifyKetScale(finalOverall) : classifyPetScale(finalOverall);
 
-  let scaleDiscrepancyWarning: string | null = null;
+  const skillList = [
+    { componentCode: 'READING', numericScore: params.reading },
+    { componentCode: 'WRITING', numericScore: params.writing },
+    { componentCode: 'LISTENING', numericScore: params.listening },
+    { componentCode: 'SPEAKING', numericScore: params.speaking },
+  ];
+
+  const audit = auditCamMainResult({
+    examType: params.examType,
+    overallScale: finalOverall,
+    sittingStatus: 'COMPLETED',
+    rawStatement: params.rawGradeOverride,
+    skillScores: has4Skills ? skillList : null,
+  });
+
+  const warnings: string[] = [...audit.reasons];
   if (
     suggestedOverall !== null &&
     params.officialOverall !== null &&
     params.officialOverall !== undefined &&
     Math.abs(finalOverall - suggestedOverall) > 2
   ) {
-    scaleDiscrepancyWarning = `Điểm Overall chính thức (${finalOverall}) lệch ${Math.abs(
-      finalOverall - suggestedOverall
-    )} điểm so với trung bình 4 kỹ năng (${suggestedOverall}). Hệ thống ưu tiên giữ điểm Overall trên bảng điểm gốc.`;
+    warnings.push(
+      `Điểm Overall chính thức (${finalOverall}) lệch ${Math.abs(
+        finalOverall - suggestedOverall
+      )} điểm so với trung bình 4 kỹ năng (${suggestedOverall}). Hệ thống ưu tiên giữ điểm Overall trên bảng điểm gốc.`
+    );
   }
 
   return {
@@ -573,11 +823,13 @@ export function evaluateCamMainSuiteResult(params: {
     camOfficialGrade: ruleResult.gradeCode,
     camOfficialStatement: params.rawGradeOverride?.trim() || ruleResult.statement,
     camCefrLevel: ruleResult.cefr,
-    camAwardedCertificate: ruleResult.awardedCertificate,
-    camMeetsTargetLevel: ruleResult.meetsTargetLevel,
-    camExceedsLevel: ruleResult.exceedsLevel,
+    camAwardedCertificate: audit.needsReview ? false : ruleResult.awardedCertificate,
+    camMeetsTargetLevel: audit.needsReview ? false : ruleResult.meetsTargetLevel,
+    camExceedsLevel: audit.needsReview ? false : ruleResult.exceedsLevel,
     dataCompleteness: has4Skills ? 'FULL_COMPONENTS' : 'HISTORICAL_OVERALL_ONLY',
-    scaleDiscrepancyWarning,
+    scaleDiscrepancyWarning: warnings.length > 0 ? warnings.join(' ') : null,
+    needsReview: audit.needsReview,
+    reviewReasons: audit.reasons,
   };
 }
 
@@ -775,8 +1027,14 @@ export const PEARSON_LEVEL_META: Record<
 export function normalizePearsonBand(rawBand: string | null | undefined, examType?: 'IPRIMARY' | 'ILOWERSECONDARY'): PearsonLevelCode | null {
   if (!rawBand) return null;
   const s = String(rawBand).trim().toUpperCase();
-  if (s === 'P1' || s === 'P2' || s === 'P3') return s as PearsonLevelCode;
-  if (s === 'S1' || s === 'S2' || s === 'S3' || s === 'S4') return s as PearsonLevelCode;
+  if (s === 'P1' || s === 'P2' || s === 'P3') {
+    if (examType === 'ILOWERSECONDARY') return null;
+    return s as PearsonLevelCode;
+  }
+  if (s === 'S1' || s === 'S2' || s === 'S3' || s === 'S4') {
+    if (examType === 'IPRIMARY') return null;
+    return s as PearsonLevelCode;
+  }
   if (s.includes('UNCLASSIFIED') || s.includes('BELOW') || s === 'U') {
     return examType === 'ILOWERSECONDARY' ? 'BELOW_S1' : 'BELOW_P1';
   }

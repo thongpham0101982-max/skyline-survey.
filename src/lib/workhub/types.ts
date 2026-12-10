@@ -294,6 +294,18 @@ export interface WorkHubKpiFormulaConfig {
   rangeMax?: number | null
 }
 
+export interface WorkHubKpiPeriodTargetSlot {
+  target: number | null
+  weight: number | null
+}
+
+export interface WorkHubKpiPeriodTargets {
+  dot1?: WorkHubKpiPeriodTargetSlot
+  dot2?: WorkHubKpiPeriodTargetSlot
+  dotHe?: WorkHubKpiPeriodTargetSlot
+  fullYear?: WorkHubKpiPeriodTargetSlot
+}
+
 export interface WorkHubKpiDefinitionRecord {
   id: string
   kpiCode: string
@@ -301,6 +313,12 @@ export interface WorkHubKpiDefinitionRecord {
   purpose: string
   unit: string
   targetScope: WorkHubKpiTargetScope
+  positionKey: string | null
+  positionLabel: string | null
+  gradeGroup: string | null
+  evaluatorNote: string | null
+  raciNote: string | null
+  periodTargets: WorkHubKpiPeriodTargets | null
   evaluationCycle: WorkHubPlanPeriodType
   effectiveFrom: string
   effectiveTo: string | null
@@ -334,6 +352,11 @@ export interface WorkHubKpiEvaluationResult {
   unit: string
   kpiVersion: number
   targetScope: WorkHubKpiTargetScope
+  positionKey?: string | null
+  positionLabel?: string | null
+  gradeGroup?: string | null
+  evaluatorNote?: string | null
+  raciNote?: string | null
   targetEntityId: string
   targetEntityName: string
   periodKey: string

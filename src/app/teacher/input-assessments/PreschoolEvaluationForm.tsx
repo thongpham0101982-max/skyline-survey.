@@ -2,6 +2,13 @@
 
 import { useState, useEffect } from "react"
 import { getSurveyFormAgeGroup, getProbationAgeGroup } from "@/lib/preschool"
+import {
+  isPreschoolHeightCriterion,
+  isPreschoolPhysicalCriterion,
+  isPreschoolWeightCriterion,
+  normalizePreschoolSystem,
+  parsePreschoolPhysicalNote,
+} from "@/lib/preschool-workflow"
 import { Baby, X, CheckCircle, CheckCircle2, AlertCircle, Save, Sparkles, Heart, ClipboardList } from "lucide-react"
 
 const isPreschoolCampusMatch = (effCampus: string | null | undefined, cCode: string | null | undefined, cName: string | null | undefined): boolean => {
@@ -57,6 +64,26 @@ export default function PreschoolEvaluationForm({
   const [devPsyComment, setDevPsyComment] = useState(student.devPsychologyComment || "")
   const [devNote, setDevNote] = useState(student.devImportantNote || "")
   const [devResult, setDevResult] = useState(student.devAssessmentResult || "")
+
+  // Urgent Psychology Screening (B7A) referral state
+  const [needPsyImmediate, setNeedPsyImmediate] = useState(Boolean(student.trialPsychologyScreening))
+  const [psyTeachers, setPsyTeachers] = useState<any[]>([])
+  const [selectedPsyTeacherId, setSelectedPsyTeacherId] = useState(student.trialPsychologistId || "")
+
+  useEffect(() => {
+    let active = true
+    fetch("/api/preschool-dev-scores?psychologists=1")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && Array.isArray(data?.psychologists)) {
+          setPsyTeachers(data.psychologists)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   // Trial Assessment States
   const [probPeriod, setProbPeriod] = useState(student.probationaryPeriod || "")
@@ -125,7 +152,10 @@ export default function PreschoolEvaluationForm({
         }
         
         const typeParam = student.isPreschoolProbation ? "PROBATION" : "INPUT";
-        const areasRes = await fetch(`/api/preschool-dev-areas?type=${typeParam}&ageGroup=${encodeURIComponent(ageGroup)}`)
+        const normSys = normalizePreschoolSystem(student.surveySystem || student.surveyFormType || "Hệ S");
+        const areasRes = await fetch(
+          `/api/preschool-dev-areas?type=${typeParam}&ageGroup=${encodeURIComponent(ageGroup)}&surveySystem=${encodeURIComponent(normSys)}`
+        )
         if (areasRes.ok) {
           setDevAreas(await areasRes.json())
         }
@@ -182,21 +212,16 @@ export default function PreschoolEvaluationForm({
     let weight = 0
     for (const area of devAreas) {
       for (const crit of area.criteria) {
-        if (crit.code.endsWith("_01") || crit.name.toLowerCase().includes("chiều cao")) {
+        const critWithArea = { ...crit, areaCode: area.code, areaName: area.name }
+        if (isPreschoolHeightCriterion(critWithArea)) {
           const score = studentScores[crit.id]
-          if (score && score.note) {
-            const rawPart = score.note.includes("|") ? score.note.split("|")[0] : score.note
-            const num = parseFloat(rawPart.replace(/[^\d.]/g, ""))
-            if (!isNaN(num) && num > 0) height = num
-          }
+          const { numericValue } = parsePreschoolPhysicalNote(score?.note)
+          if (numericValue != null) height = numericValue
         }
-        if (crit.code.endsWith("_02") || crit.name.toLowerCase().includes("cân nặng")) {
+        if (isPreschoolWeightCriterion(critWithArea)) {
           const score = studentScores[crit.id]
-          if (score && score.note) {
-            const rawPart = score.note.includes("|") ? score.note.split("|")[0] : score.note
-            const num = parseFloat(rawPart.replace(/[^\d.]/g, ""))
-            if (!isNaN(num) && num > 0) weight = num
-          }
+          const { numericValue } = parsePreschoolPhysicalNote(score?.note)
+          if (numericValue != null) weight = numericValue
         }
       }
     }
@@ -233,11 +258,16 @@ export default function PreschoolEvaluationForm({
           result: val.result,
           note: val.note
         }))
+        const selectedPsy = psyTeachers.find((t: any) => (t.userId || t.id) === selectedPsyTeacherId)
         await onSave(student.id, scoresPayload, {
           devProfessionalComment: devProfComment,
           devPsychologyComment: devPsyComment,
           devImportantNote: devNote,
-          devAssessmentResult: devResult
+          devAssessmentResult: devResult,
+          needPsychologyImmediate: needPsyImmediate,
+          psychologistUserId: needPsyImmediate ? (selectedPsy?.userId || selectedPsyTeacherId || null) : null,
+          psychologistName: needPsyImmediate ? (selectedPsy?.fullName || null) : null,
+          psychologistEmail: needPsyImmediate ? (selectedPsy?.email || null) : null,
         })
       }
       if (withSign && student?.id) {
@@ -371,18 +401,21 @@ export default function PreschoolEvaluationForm({
     </div>
   )
 
-  // Live stats for header progress
-  const allCriteriaList = devAreas.flatMap((a: any) => a.criteria || [])
-  const scoredCriteriaCount = allCriteriaList.filter((c: any) => {
+  // Live stats for header progress (exclude physical height/weight measurements from pass/fail counts)
+  const allCriteriaList = devAreas.flatMap((a: any) =>
+    (a.criteria || []).map((c: any) => ({ ...c, areaCode: a.code, areaName: a.name }))
+  )
+  const nonPhysicalCriteriaList = allCriteriaList.filter((c: any) => !isPreschoolPhysicalCriterion(c))
+  const scoredCriteriaCount = nonPhysicalCriteriaList.filter((c: any) => {
     const s = studentScores[c.id]
     if (!s) return false
     return Boolean((s.result && s.result !== "CHUA_THE_HIEN") || (s.note && s.note.trim()))
   }).length
-  const passedCriteriaCount = allCriteriaList.filter((c: any) => {
+  const passedCriteriaCount = nonPhysicalCriteriaList.filter((c: any) => {
     const r = studentScores[c.id]?.result
     return r === "DAT" || r === "THE_HIEN_TOT"
   }).length
-  const totalCriteriaCount = allCriteriaList.length
+  const totalCriteriaCount = nonPhysicalCriteriaList.length
   const progressPct = totalCriteriaCount > 0 ? Math.round((scoredCriteriaCount / totalCriteriaCount) * 100) : 0
 
   return (
@@ -481,7 +514,10 @@ export default function PreschoolEvaluationForm({
               {devAreas.map((area, areaIdx) => {
                 const theme = getAreaTheme(area, areaIdx)
                 const areaCriteria = area.criteria || []
-                const areaPassed = areaCriteria.filter((c: any) => {
+                const areaNonPhysical = areaCriteria.filter(
+                  (c: any) => !isPreschoolPhysicalCriterion({ ...c, areaCode: area.code, areaName: area.name })
+                )
+                const areaPassed = areaNonPhysical.filter((c: any) => {
                   const r = studentScores[c.id]?.result
                   return r === "DAT" || r === "THE_HIEN_TOT"
                 }).length
@@ -512,7 +548,7 @@ export default function PreschoolEvaluationForm({
                       })()}
 
                       <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${theme.pill}`}>
-                        {areaPassed}/{areaCriteria.length} Đạt
+                        {areaPassed}/{areaNonPhysical.length} Đạt
                       </span>
                     </div>
                   </div>
@@ -520,9 +556,9 @@ export default function PreschoolEvaluationForm({
                   {/* Criteria list inside area */}
                   <div className="divide-y divide-[#F1F5F9] px-5 py-2">
                     {areaCriteria.map((crit: any, idx: number) => {
-                      const isTheChat = area.code === "THE_CHAT" || area.name?.toLowerCase().includes("thể chất")
-                      const isHeight = isTheChat && (crit.code?.endsWith("_01") || crit.name?.toLowerCase().includes("chiều cao"))
-                      const isWeight = isTheChat && (crit.code?.endsWith("_02") || crit.name?.toLowerCase().includes("cân nặng"))
+                      const critWithArea = { ...crit, areaCode: area.code, areaName: area.name }
+                      const isHeight = isPreschoolHeightCriterion(critWithArea)
+                      const isWeight = isPreschoolWeightCriterion(critWithArea)
                       const isPhysical = isHeight || isWeight
                       const unit = isHeight ? "cm" : "kg"
 
@@ -541,7 +577,7 @@ export default function PreschoolEvaluationForm({
                         else if (newObs) combined = `|${newObs}`
                         setStudentScores(prev => ({
                           ...prev,
-                          [crit.id]: { result: prev[crit.id]?.result || "CHUA_THE_HIEN", note: combined }
+                          [crit.id]: { result: newNum ? "DAT" : (prev[crit.id]?.result || "CHUA_THE_HIEN"), note: combined }
                         }))
                       }
 
@@ -867,6 +903,55 @@ export default function PreschoolEvaluationForm({
                     disabled={isAssessmentLocked}
                     className="w-full p-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl outline-none focus:border-[#D97706] focus:bg-white focus:ring-2 focus:ring-amber-500/15 text-xs font-medium text-slate-700 transition-all h-24 resize-none disabled:opacity-70 disabled:cursor-not-allowed"
                   />
+                </div>
+
+                {/* Đề nghị Khảo sát Tâm lý ngay lập tức (B7A) — Gửi email ngay tới GV Tâm lý & Tổ trưởng Tổ Tâm lý */}
+                <div className={`rounded-2xl border p-3.5 space-y-2.5 transition-all ${needPsyImmediate ? "bg-amber-50/80 border-amber-300" : "bg-[#F8FAFC] border-[#E2E8F0]"}`}>
+                  <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={needPsyImmediate}
+                      disabled={isAssessmentLocked}
+                      onChange={(e) => setNeedPsyImmediate(e.target.checked)}
+                      className="w-4 h-4 mt-0.5 rounded accent-[#D97706] cursor-pointer shrink-0"
+                    />
+                    <div className="space-y-0.5">
+                      <span className="block text-xs font-bold text-[#003B3A]">
+                        Đề nghị Khảo sát Tâm lý ngay (B7A)
+                      </span>
+                      <span className="block text-[11px] font-medium text-slate-600 leading-snug">
+                        Tích chọn khi cần khảo sát tâm lý trẻ ngay lập tức — Hệ thống tự động gửi email khẩn cho <strong>GV Tâm lý</strong> &amp; <strong>Tổ trưởng Tổ Tâm lý</strong> khi bấm Lưu.
+                      </span>
+                    </div>
+                  </label>
+
+                  {needPsyImmediate && (
+                    <div className="pt-2 border-t border-amber-200/80 space-y-2">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-amber-900 mb-1">
+                          Chọn GV Tâm lý (Tổ TLHN) — luôn đồng gửi Tổ trưởng Tổ Tâm lý
+                        </label>
+                        <select
+                          value={selectedPsyTeacherId}
+                          onChange={(e) => setSelectedPsyTeacherId(e.target.value)}
+                          disabled={isAssessmentLocked}
+                          className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-[#008B85]"
+                        >
+                          <option value="">-- Gửi trực tiếp Tổ trưởng Tổ Tâm lý điều phối ngay --</option>
+                          {psyTeachers.map((t: any) => (
+                            <option key={t.id} value={t.userId || t.id}>
+                              {t.fullName}{t.isHead ? " (Tổ trưởng Tổ Tâm lý)" : ""}{t.email ? ` — ${t.email}` : ""}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      {student.trialPsychologyEmailSentAt && (
+                        <p className="text-[11px] font-semibold text-amber-800">
+                          ✓ Đã gửi email khẩn lúc {new Date(student.trialPsychologyEmailSentAt).toLocaleString("vi-VN")} (bấm Lưu sẽ gửi lại cập nhật mới nhất).
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-1.5">

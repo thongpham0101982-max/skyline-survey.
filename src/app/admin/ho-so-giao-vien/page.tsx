@@ -6,7 +6,7 @@ import { getDefaultAcademicYear } from "@/lib/academicYear"
 import { resolveTeacherPortfolioScope } from "@/lib/teacher-portfolio/permissions"
 import { TeacherDirectoryView } from "@/components/teacher-portfolio/TeacherDirectoryView"
 
-export const metadata = { title: "Hồ sơ giáo viên | Sky-Line SSM" }
+export const metadata = { title: "Hồ sơ năng lực Giáo viên | Sky-Line SSM" }
 export const dynamic = "force-dynamic"
 
 export default async function AdminTeacherPortfolioListPage() {

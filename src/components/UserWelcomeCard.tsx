@@ -15,6 +15,8 @@ import {
 } from "lucide-react"
 import { ChangePasswordModal } from "./ChangePasswordModal"
 import { AvatarUploadModal } from "./AvatarUploadModal"
+import { StylizedTierEmblemSvg } from "./teacher-portfolio/TeacherAiTierAvatar"
+import type { PortfolioTeacherAiTierBadge } from "@/lib/teacher-portfolio/types"
 import { resolveCampusTheme, CampusTheme } from "@/hooks/useCampusTheme"
 
 // Làm sạch dữ liệu chuỗi chức danh / bộ môn (loại bỏ chuỗi rỗng kiểu "||", "[]", "-", "|")
@@ -141,21 +143,28 @@ export function UserWelcomeCard({
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false)
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+  const [aiTierBadge, setAiTierBadge] = useState<PortfolioTeacherAiTierBadge | null>(null)
   const [currentDateStr, setCurrentDateStr] = useState("")
   const [isExpanded, setIsExpanded] = useState(!compact)
 
   useEffect(() => {
     let active = true
-    if (session?.user?.id) {
-      fetch("/api/user/avatar")
+    const fetchAvatarAndTier = () => {
+      if (!session?.user?.id) return
+      fetch("/api/user/avatar", { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
-          if (active && data?.avatarUrl !== undefined) {
-            setAvatarUrl(data.avatarUrl || null)
+          if (active && data) {
+            if (data.avatarUrl !== undefined) {
+              setAvatarUrl(data.avatarUrl || null)
+            }
+            setAiTierBadge(data.aiTierBadge?.tier === "T2" ? data.aiTierBadge : null)
           }
         })
         .catch(() => {})
     }
+
+    fetchAvatarAndTier()
 
     const handleAvatarEvent = (e: Event) => {
       const customEvent = e as CustomEvent<{ avatarUrl: string | null }>
@@ -164,10 +173,16 @@ export function UserWelcomeCard({
       }
     }
 
+    const handleAchievementUpdated = () => {
+      fetchAvatarAndTier()
+    }
+
     window.addEventListener("ssm:avatar-updated", handleAvatarEvent)
+    window.addEventListener("ssm:achievement-updated", handleAchievementUpdated)
     return () => {
       active = false
       window.removeEventListener("ssm:avatar-updated", handleAvatarEvent)
+      window.removeEventListener("ssm:achievement-updated", handleAchievementUpdated)
     }
   }, [session?.user?.id])
 
@@ -222,26 +237,47 @@ export function UserWelcomeCard({
             {/* Left: Avatar + Greeting + Badges */}
             <div className="flex items-center gap-3 min-w-0 flex-wrap sm:flex-nowrap">
               <div className="relative shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsAvatarModalOpen(true)}
-                  title="Nhấn để tải lên / đổi ảnh đại diện"
-                  className="relative w-10 h-10 rounded-xl overflow-hidden text-white flex items-center justify-center font-bold text-sm sm:text-base shadow-sm border-2 border-white group/avatar cursor-pointer"
-                  style={{ background: "linear-gradient(135deg, #00A19A 0%, #00736E 100%)" }}
+                <div
+                  className={
+                    aiTierBadge
+                      ? "p-[2px] rounded-[14px] bg-gradient-to-br from-[#5EEAD4] via-[#00A19A] to-[#003B3A] shadow-sm"
+                      : ""
+                  }
                 >
-                  {avatarUrl ? (
-                    <img
-                      src={avatarUrl}
-                      alt={effectiveUserName}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    effectiveInitial
-                  )}
-                  <span className="absolute inset-0 bg-slate-900/50 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center">
-                    <Camera className="w-3.5 h-3.5 text-white" />
-                  </span>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsAvatarModalOpen(true)}
+                    title={
+                      aiTierBadge
+                        ? `${aiTierBadge.title} • Nhấn để tải lên / đổi ảnh đại diện`
+                        : "Nhấn để tải lên / đổi ảnh đại diện"
+                    }
+                    className={`relative w-10 h-10 rounded-xl overflow-hidden text-white flex items-center justify-center font-bold text-sm sm:text-base border-2 border-white group/avatar cursor-pointer ${
+                      aiTierBadge ? "" : "shadow-sm"
+                    }`}
+                    style={{ background: "linear-gradient(135deg, #00A19A 0%, #00736E 100%)" }}
+                  >
+                    {avatarUrl ? (
+                      <img
+                        src={avatarUrl}
+                        alt={effectiveUserName}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      effectiveInitial
+                    )}
+                    <span className="absolute inset-0 bg-slate-900/50 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center">
+                      <Camera className="w-3.5 h-3.5 text-white" />
+                    </span>
+                  </button>
+                </div>
+                {aiTierBadge && (
+                  <StylizedTierEmblemSvg
+                    tier="T2"
+                    uid="skl-welcome-compact-t2"
+                    className="absolute -top-2 -right-2 w-[23px] h-[23px] drop-shadow-[0_2px_4px_rgba(0,38,37,0.45)] pointer-events-none z-10"
+                  />
+                )}
                 <span
                   className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-500 border-2 border-white rounded-full pointer-events-none"
                   title="Đang trực tuyến"
@@ -408,28 +444,49 @@ export function UserWelcomeCard({
           {/* Hàng 2: Avatar & Lời chào */}
           <div className="flex items-start sm:items-center gap-3.5 sm:gap-4 mb-3.5">
             <div className="relative shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsAvatarModalOpen(true)}
-                title="Nhấn để tải lên / đổi ảnh đại diện"
-                className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl overflow-hidden text-white flex items-center justify-center font-extrabold text-lg sm:text-xl shadow-md border-2 border-white ring-1 ring-[#00A19A]/20 group/avatar cursor-pointer"
-                style={{
-                  background: "linear-gradient(135deg, #00A19A 0%, #00736E 100%)"
-                }}
+              <div
+                className={
+                  aiTierBadge
+                    ? "p-[2.5px] rounded-[18px] bg-gradient-to-br from-[#5EEAD4] via-[#00A19A] to-[#003B3A] shadow-md"
+                    : ""
+                }
               >
-                {avatarUrl ? (
-                  <img
-                    src={avatarUrl}
-                    alt={effectiveUserName}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  effectiveInitial
-                )}
-                <span className="absolute inset-0 bg-slate-900/50 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center">
-                  <Camera className="w-5 h-5 text-white" />
-                </span>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setIsAvatarModalOpen(true)}
+                  title={
+                    aiTierBadge
+                      ? `${aiTierBadge.title} • Nhấn để tải lên / đổi ảnh đại diện`
+                      : "Nhấn để tải lên / đổi ảnh đại diện"
+                  }
+                  className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-2xl overflow-hidden text-white flex items-center justify-center font-extrabold text-lg sm:text-xl border-2 border-white group/avatar cursor-pointer ${
+                    aiTierBadge ? "" : "shadow-md ring-1 ring-[#00A19A]/20"
+                  }`}
+                  style={{
+                    background: "linear-gradient(135deg, #00A19A 0%, #00736E 100%)"
+                  }}
+                >
+                  {avatarUrl ? (
+                    <img
+                      src={avatarUrl}
+                      alt={effectiveUserName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    effectiveInitial
+                  )}
+                  <span className="absolute inset-0 bg-slate-900/50 opacity-0 group-hover/avatar:opacity-100 transition-opacity flex items-center justify-center">
+                    <Camera className="w-5 h-5 text-white" />
+                  </span>
+                </button>
+              </div>
+              {aiTierBadge && (
+                <StylizedTierEmblemSvg
+                  tier="T2"
+                  uid="skl-welcome-full-t2"
+                  className="absolute -top-2.5 -right-2.5 w-7 h-7 drop-shadow-[0_3px_6px_rgba(0,38,37,0.45)] pointer-events-none z-10"
+                />
+              )}
               <span
                 className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-emerald-500 border-2 border-white rounded-full shadow-2xs pointer-events-none"
                 title="Đang trực tuyến"

@@ -117,6 +117,7 @@ export async function GET(req: NextRequest) {
       completedCount: number;
       inProgressCount: number;
       notStartedCount: number;
+      notDeployedCount: number;
       completionRate: number;
     }> = {};
 
@@ -129,6 +130,7 @@ export async function GET(req: NextRequest) {
         completedCount: 0,
         inProgressCount: 0,
         notStartedCount: 0,
+        notDeployedCount: 0,
         completionRate: 0
       };
     });
@@ -139,6 +141,7 @@ export async function GET(req: NextRequest) {
     let totalCompletedAssignments = 0;
     let totalInProgressAssignments = 0;
     let totalNotStartedAssignments = 0;
+    let totalNotDeployedAssignments = 0;
 
     const ratingDistribution: Record<string, number> = {
       OUTSTANDING: 0,
@@ -172,6 +175,7 @@ export async function GET(req: NextRequest) {
       completedCount: number;
       inProgressCount: number;
       notStartedCount: number;
+      notDeployedCount: number;
       totalStudents: number;
       evaluatedStudents: number;
       activities: any[];
@@ -220,6 +224,9 @@ export async function GET(req: NextRequest) {
       }
 
       const assigned = meta.assignedClasses || [];
+      const implMap = meta.classImplementationStatus && typeof meta.classImplementationStatus === "object"
+        ? meta.classImplementationStatus
+        : {};
       totalClassesAssigned += assigned.length;
 
       assigned.forEach((cls: any) => {
@@ -227,9 +234,21 @@ export async function GET(req: NextRequest) {
         const evalSt = cls.evaluatedStudents || 0;
         const progressPct = cls.progressPercent !== undefined ? cls.progressPercent : (totalSt > 0 ? Math.round((evalSt / totalSt) * 100) : 0);
 
+        const implEntry =
+          (cls.classId && implMap[cls.classId]) ||
+          (cls.className && implMap[cls.className]) ||
+          null;
+        const isCompletedCls = cls.status === "COMPLETED" || progressPct >= 100;
+        const isNotDeployed =
+          !isCompletedCls &&
+          (implEntry?.status === "NOT_DEPLOYED" || cls.implementationStatus === "NOT_DEPLOYED");
+        const notDeployedReason = isNotDeployed ? (implEntry?.reason || cls.notDeployedReason || "") : "";
+
         let evalStatus = cls.evalStatus;
-        if (!evalStatus) {
-          if (cls.status === "COMPLETED" || progressPct >= 100) {
+        if (isNotDeployed) {
+          evalStatus = "CHUA_TRIEN_KHAI";
+        } else if (!evalStatus) {
+          if (isCompletedCls) {
             evalStatus = "DA_DANH_GIA";
           } else if (evalSt > 0) {
             evalStatus = "DANG_DANH_GIA";
@@ -240,6 +259,8 @@ export async function GET(req: NextRequest) {
 
         if (evalStatus === "DA_DANH_GIA") {
           totalCompletedAssignments += 1;
+        } else if (evalStatus === "CHUA_TRIEN_KHAI") {
+          totalNotDeployedAssignments += 1;
         } else if (evalStatus === "DANG_DANH_GIA") {
           totalInProgressAssignments += 1;
         } else {
@@ -251,6 +272,8 @@ export async function GET(req: NextRequest) {
           monthlyStatsMap[monthNumber].totalClassesAssigned += 1;
           if (evalStatus === "DA_DANH_GIA") {
             monthlyStatsMap[monthNumber].completedCount += 1;
+          } else if (evalStatus === "CHUA_TRIEN_KHAI") {
+            monthlyStatsMap[monthNumber].notDeployedCount += 1;
           } else if (evalStatus === "DANG_DANH_GIA") {
             monthlyStatsMap[monthNumber].inProgressCount += 1;
           } else {
@@ -277,6 +300,7 @@ export async function GET(req: NextRequest) {
             completedCount: 0,
             inProgressCount: 0,
             notStartedCount: 0,
+            notDeployedCount: 0,
             totalStudents: totalSt,
             evaluatedStudents: 0,
             activities: []
@@ -296,6 +320,8 @@ export async function GET(req: NextRequest) {
 
         if (evalStatus === 'DA_DANH_GIA') {
           cSummary.completedCount += 1;
+        } else if (evalStatus === 'CHUA_TRIEN_KHAI') {
+          cSummary.notDeployedCount += 1;
         } else if (evalStatus === 'DANG_DANH_GIA') {
           cSummary.inProgressCount += 1;
         } else {
@@ -322,6 +348,8 @@ export async function GET(req: NextRequest) {
           evaluatedStudents: evalSt,
           progressPercent: progressPct,
           evalStatus,
+          implementationStatus: isNotDeployed ? "NOT_DEPLOYED" : "DEPLOYED",
+          notDeployedReason,
           status: cls.status || "DRAFT"
         };
 
@@ -351,7 +379,9 @@ export async function GET(req: NextRequest) {
           totalStudents: totalSt,
           evaluatedStudents: evalSt,
           progressPercent: progressPct,
-          evalStatus, // "DA_DANH_GIA" | "DANG_DANH_GIA" | "CHUA_DANH_GIA"
+          evalStatus, // "DA_DANH_GIA" | "DANG_DANH_GIA" | "CHUA_DANH_GIA" | "CHUA_TRIEN_KHAI"
+          implementationStatus: isNotDeployed ? "NOT_DEPLOYED" : "DEPLOYED",
+          notDeployedReason,
           status: cls.status || "DRAFT"
         });
       });
@@ -429,6 +459,7 @@ export async function GET(req: NextRequest) {
         completedCount: c.completedCount,
         inProgressCount: c.inProgressCount,
         notStartedCount: c.notStartedCount,
+        notDeployedCount: c.notDeployedCount,
         overallProgressPercent,
         totalStudents: c.totalStudents,
         evaluatedStudents: c.evaluatedStudents,
@@ -467,17 +498,20 @@ export async function GET(req: NextRequest) {
         targetComplianceRate,
         totalCompletedAssignments,
         totalInProgressAssignments,
-        totalNotStartedAssignments
+        totalNotStartedAssignments,
+        totalNotDeployedAssignments
       },
       monthlyStats: Object.values(monthlyStatsMap),
       evaluationStats: {
         completed: totalCompletedAssignments,
         inProgress: totalInProgressAssignments,
         notStarted: totalNotStartedAssignments,
+        notDeployed: totalNotDeployedAssignments,
         total: totalClassesAssigned,
         completedRate: totalClassesAssigned > 0 ? Math.round((totalCompletedAssignments / totalClassesAssigned) * 100) : 0,
         inProgressRate: totalClassesAssigned > 0 ? Math.round((totalInProgressAssignments / totalClassesAssigned) * 100) : 0,
-        notStartedRate: totalClassesAssigned > 0 ? Math.round((totalNotStartedAssignments / totalClassesAssigned) * 100) : 0
+        notStartedRate: totalClassesAssigned > 0 ? Math.round((totalNotStartedAssignments / totalClassesAssigned) * 100) : 0,
+        notDeployedRate: totalClassesAssigned > 0 ? Math.round((totalNotDeployedAssignments / totalClassesAssigned) * 100) : 0
       },
       classSummary: classSummaryList,
       classProgress: filteredClassProgress, // Detailed activities per class (supports client filtering)

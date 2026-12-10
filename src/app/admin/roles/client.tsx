@@ -79,6 +79,18 @@ export function RolesClient({ initialRoles }: any) {
     const r = roles.find((r: any) => r.code === roleCode);
     const legacyDgnlPerm = r?.permissions?.find((p: any) => p.module === "QL_DGNL" || p.module === "COMPETENCY_ASSESSMENT");
     const dgnlModuleCodes = ["COMPETENCY_IMPORT", "COMPETENCY_SUBJECTS", "COMPETENCY_ALIASES", "COMPETENCY_HISTORY"];
+    const hasExplicitScope = r?.permissions?.some((p: any) => p.module === "KSDV_SCOPE_K12" || p.module === "KSDV_SCOPE_MAM_NON");
+    const legacyK12Perm = r?.permissions?.find((p: any) =>
+      ["STUDENT_INFO_K12", "PHAN_CONG_K12", "PHAN_CONG_CHUYEN_HE", "INPUT_ASSESSMENTS_REPORTS", "INPUT_ASSESSMENTS", "CAU_HINH_FILE_DIEM_KSDV"].includes(p.module) && p.canRead
+    );
+    const legacyPreschoolPerm = r?.permissions?.find((p: any) =>
+      ["STUDENT_INFO_MAM_NON", "PHAN_CONG_MAM_NON", "XET_DUYET_MAM_NON", "PRESCHOOL_INPUT_ASSESSMENTS"].includes(p.module) && p.canRead
+    );
+    const anyKsdvTopPerm = r?.permissions?.find((p: any) =>
+      ["STUDENT_INFO", "DIEU_HANH_KHAO_SAT", "PHAN_CONG_KHAO_SAT", "XET_DUYET_KET_QUA", "INPUT_ASSESSMENT_REPORTS", "CAU_HINH_KHAO_SAT"].includes(p.module) && p.canRead
+    );
+    const isPreschoolOnlyRoleCode = ["BGH_MN", "BGH MN", "BGH_MAM_NON", "GV_MN"].includes((roleCode || "").toUpperCase().trim());
+
     const permsMap = ALL_APP_MODULES.map(m => {
       const existing = r?.permissions?.find((p: any) => p.module === m.code);
       if (existing) return { ...existing };
@@ -87,6 +99,12 @@ export function RolesClient({ initialRoles }: any) {
           ...legacyDgnlPerm,
           module: m.code,
         };
+      }
+      if (!hasExplicitScope && m.code === "KSDV_SCOPE_K12" && (legacyK12Perm || (anyKsdvTopPerm && !legacyPreschoolPerm && !isPreschoolOnlyRoleCode))) {
+        return { module: "KSDV_SCOPE_K12", canRead: true, canCreate: true, canUpdate: true, canDelete: true };
+      }
+      if (!hasExplicitScope && m.code === "KSDV_SCOPE_MAM_NON" && (legacyPreschoolPerm || (anyKsdvTopPerm && !legacyK12Perm))) {
+        return { module: "KSDV_SCOPE_MAM_NON", canRead: true, canCreate: true, canUpdate: true, canDelete: true };
       }
       return emptyPerm(m.code);
     });
@@ -366,6 +384,10 @@ export function RolesClient({ initialRoles }: any) {
         TONG_HOP_DU_GIO: { r: true, c: true, u: true },
         MA_TRAN_DU_GIO_TTCM: { r: true },
         XET_DUYET_DANH_GIA_LAI: { r: true, c: true, u: true },
+        KSDV_SCOPE: { r: true, c: true, u: true, d: true },
+        KSDV_SCOPE_K12: { r: true, c: true, u: true, d: true },
+        KSDV_SCOPE_MAM_NON: { r: true, c: true, u: true, d: true },
+        DIEU_HANH_KHAO_SAT: { r: true, c: true, u: true },
         CAU_HINH_KHAO_SAT: { r: true },
         INPUT_ASSESSMENT_REPORTS: { r: true },
         STUDENT_INFO: { r: true, c: true, u: true },
@@ -386,10 +408,13 @@ export function RolesClient({ initialRoles }: any) {
         MANAGE_CLASSES: { r: true, c: true, u: true, d: true },
         ASSIGNMENTS: { r: true, c: true, u: true, d: true },
         STUDENT_TRANSFERS: { r: true, c: true, u: true, d: true },
-        CAU_HINH_KHAO_SAT: { r: true },
+        KSDV_SCOPE: { r: true, c: true, u: true },
+        KSDV_SCOPE_K12: { r: true, c: true, u: true },
+        KSDV_SCOPE_MAM_NON: { r: true, c: true, u: true },
+        DIEU_HANH_KHAO_SAT: { r: true, c: true, u: true },
         INPUT_ASSESSMENT_REPORTS: { r: true },
         STUDENT_INFO: { r: true, c: true, u: true },
-        PHAN_CONG_KHAO_SAT: { r: true },
+        PHAN_CONG_KHAO_SAT: { r: true, c: true, u: true },
         XET_DUYET_KET_QUA: { r: true },
         MANAGE_SURVEYS: { r: true },
         TASKS: { r: true, c: true, u: true }
@@ -398,6 +423,15 @@ export function RolesClient({ initialRoles }: any) {
         WORKHUB_OVERVIEW: { r: true, c: true, u: true, d: true },
         WORKHUB_PLANS: { r: true, c: true, u: true, d: true },
         WORKHUB_KPIS: { r: true, c: true, u: true, d: true },
+        KSDV_SCOPE: { r: true, c: true, u: true, d: true },
+        KSDV_SCOPE_K12: { r: true, c: true, u: true, d: true },
+        KSDV_SCOPE_MAM_NON: { r: true, c: true, u: true, d: true },
+        STUDENT_INFO: { r: true, c: true, u: true, d: true },
+        DIEU_HANH_KHAO_SAT: { r: true, c: true, u: true, d: true },
+        PHAN_CONG_KHAO_SAT: { r: true, c: true, u: true, d: true },
+        XET_DUYET_KET_QUA: { r: true, c: true, u: true, d: true },
+        INPUT_ASSESSMENT_REPORTS: { r: true, c: true, u: true, d: true },
+        CAU_HINH_KHAO_SAT: { r: true, c: true, u: true, d: true },
         KTDBCL_EXAMS: { r: true, c: true, u: true, d: true },
         KTDBCL_GRADE_REMARKS: { r: true, c: true, u: true, d: true },
         KTDBCL_SUPPORT: { r: true, c: true, u: true, d: true },
@@ -416,30 +450,27 @@ export function RolesClient({ initialRoles }: any) {
       TVAN: {
         PARENTS: { r: true },
         STUDENT_TRANSFERS: { r: true },
-        CAU_HINH_KHAO_SAT: { r: true },
+        KSDV_SCOPE: { r: true, c: true, u: true },
+        KSDV_SCOPE_K12: { r: true, c: true, u: true },
+        KSDV_SCOPE_MAM_NON: { r: true, c: true, u: true },
+        DIEU_HANH_KHAO_SAT: { r: true },
         INPUT_ASSESSMENT_REPORTS: { r: true },
         STUDENT_INFO: { r: true, c: true, u: true },
-        STUDENT_INFO_K12: { r: true, c: true, u: true },
-        STUDENT_INFO_MAM_NON: { r: true, c: true, u: true },
-        PHAN_CONG_KHAO_SAT: { r: true },
         XET_DUYET_KET_QUA: { r: true },
         TASKS: { r: true, c: true, u: true }
       },
       BGH_MN: {
-        CAU_HINH_KHAO_SAT: { r: true, c: true, u: true, d: true },
-        PRESCHOOL_INPUT_ASSESSMENTS: { r: true, c: true, u: true, d: true },
-        INPUT_ASSESSMENT_REPORTS: { r: true, c: true, u: true, d: true },
-        STUDENT_INFO: { r: true, c: true, u: true, d: true },
-        STUDENT_INFO_MAM_NON: { r: true, c: true, u: true, d: true },
-        PHAN_CONG_KHAO_SAT: { r: true, c: true, u: true, d: true },
-        PHAN_CONG_MAM_NON: { r: true, c: true, u: true, d: true },
-        XET_DUYET_KET_QUA: { r: true, c: true, u: true, d: true },
-        XET_DUYET_MAM_NON: { r: true, c: true, u: true, d: true },
+        KSDV_SCOPE: { r: true, c: true, u: true, d: true },
+        KSDV_SCOPE_MAM_NON: { r: true, c: true, u: true, d: true },
+        DIEU_HANH_KHAO_SAT: { r: true, c: true, u: true },
+        INPUT_ASSESSMENT_REPORTS: { r: true, c: true, u: true },
+        STUDENT_INFO: { r: true, c: true, u: true },
+        PHAN_CONG_KHAO_SAT: { r: true, c: true, u: true },
+        XET_DUYET_KET_QUA: { r: true, c: true, u: true },
         DU_GIO_MAM_NON: { r: true, c: true, u: true },
         TONG_HOP_DU_GIO: { r: true },
         MANAGE_SURVEYS: { r: true },
-        TASKS: { r: true, c: true, u: true },
-        WEEKLY_REPORTS: { r: true, c: true, u: true }
+        TASKS: { r: true, c: true, u: true }
       },
       TEACHER: {
         TASKS: { r: true, c: true, u: true, d: true },

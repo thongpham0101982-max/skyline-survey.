@@ -117,6 +117,10 @@ export async function GET(req: NextRequest) {
         take: 30,
       }),
       prisma.user.findMany({
+        where: {
+          status: "ACTIVE",
+          OR: [{ teacher: null }, { teacher: { status: "ACTIVE" } }],
+        },
         select: { id: true, fullName: true, email: true, role: true },
         orderBy: { fullName: "asc" },
         take: 300,

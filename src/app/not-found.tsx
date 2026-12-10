@@ -10,7 +10,7 @@ export default function NotFound() {
         </div>
 
         <div className="space-y-2">
-          <span className="text-xs font-bold tracking-widest text-teal-700 uppercase bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
+          <span className="text-xs font-bold text-teal-700 bg-teal-50 px-3 py-1 rounded-full border border-teal-200">
             Mã lỗi 404
           </span>
           <h1 className="text-2xl font-black text-slate-800 tracking-tight pt-2">

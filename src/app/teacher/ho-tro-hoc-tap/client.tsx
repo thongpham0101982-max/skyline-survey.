@@ -10,6 +10,10 @@ import {
   Eye, Sparkles, ChevronRight, ArrowUpRight, BarChart3, HelpCircle, CheckSquare, Target, UserCheck, ChevronDown, CheckCheck, SlidersHorizontal, Quote, Activity, ExternalLink, Compass, ClipboardCheck, History, Edit3, Save,
   Brain, FileSpreadsheet, Download
 } from "lucide-react"
+import {
+  isTargetTerminatedBeforeMonth,
+  findMonthEvaluationsExact
+} from "@/lib/support/psychologyPdfMetrics"
 
 export const ACADEMIC_MONTHS = ["Tháng 8", "Tháng 9", "Tháng 10", "Tháng 11", "Tháng 12", "Tháng 1", "Tháng 2", "Tháng 3", "Tháng 4", "Tháng 5"];
 
@@ -1809,7 +1813,9 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
       if (summaryCategoryFilter !== "ALL" && cat !== summaryCategoryFilter) return false;
 
       if (summaryMonthFilter !== "ALL") {
-        const hasMonth = (t.evaluations || []).some((e: any) => e.periodName === summaryMonthFilter || (e.periodName && e.periodName.includes(summaryMonthFilter)));
+        // Học sinh đã chấm dứt ở tháng trước không xuất hiện ở tháng sau
+        if (isTargetTerminatedBeforeMonth(t, summaryMonthFilter)) return false;
+        const hasMonth = findMonthEvaluationsExact(t.evaluations || [], summaryMonthFilter).length > 0;
         if (!hasMonth) return false;
       }
 
@@ -2038,8 +2044,9 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
               localStorage.setItem("academicYearId", e.target.value)
               window.dispatchEvent(new Event("academicYearChanged"))
             }}
-            className="rounded-lg border-slate-300 border py-2 px-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium"
+            className="rounded-lg border-slate-300 border py-2 px-3 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm font-medium"
           >
+            <option value="">-- Chọn năm học --</option>
             {academicYears.map((year) => (
               <option key={year.id} value={year.id}>
                 {year.name}
@@ -2247,7 +2254,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
           onClick={() => setActiveSubTab("psychology")}
           className={`relative flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl transition-all cursor-pointer text-left ${
             activeSubTab === "psychology"
-              ? "bg-gradient-to-r from-teal-600 via-[#3730a3] to-emerald-600 text-white shadow-lg shadow-purple-900/25 scale-[1.01] ring-2 ring-purple-400/40"
+              ? "bg-gradient-to-r from-teal-600 via-[#3730a3] to-emerald-600 text-white shadow-lg shadow-teal-900/25 scale-[1.01] ring-2 ring-teal-400/40"
               : "bg-white/90 hover:bg-white text-slate-700 hover:text-slate-900 border border-slate-200/70 hover:border-teal-400 shadow-2xs hover:shadow-xs"
           }`}
         >
@@ -3239,6 +3246,8 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
           {summaryViewMode === "WEEK_MATRIX" && (() => {
             const activeMonth = summaryMonthFilter !== "ALL" ? summaryMonthFilter : "Tháng 9";
             const weeksList = MONTH_WEEKS_CONFIG[activeMonth] || ["Tuần 1", "Tuần 2", "Tuần 3", "Tuần 4"];
+            // Loại bỏ học sinh đã chấm dứt ở các tháng trước activeMonth
+            const activeMonthMatrixTargets = matrixTargets.filter((t: any) => !isTargetTerminatedBeforeMonth(t, activeMonth));
             return (
               <div className="bg-white border border-emerald-200 rounded-3xl overflow-hidden shadow-xs space-y-0">
                 <div className="bg-gradient-to-r from-emerald-50/90 via-teal-50/60 to-white px-5 py-4 border-b border-emerald-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -3249,7 +3258,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h4 className="text-xs font-black text-[#003B3A] uppercase tracking-tight">
-                          Ma trận kết quả đánh giá theo từng Tuần - <span className="text-emerald-700 underline font-black">{activeMonth}</span> ({matrixTargets.length} học sinh)
+                          Ma trận kết quả đánh giá theo từng Tuần - <span className="text-emerald-700 underline font-black">{activeMonth}</span> ({activeMonthMatrixTargets.length} học sinh)
                         </h4>
                         <select
                           value={activeMonth}
@@ -3316,14 +3325,14 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E2E8F0] text-xs">
-                      {matrixTargets.length === 0 ? (
+                      {activeMonthMatrixTargets.length === 0 ? (
                         <tr>
                           <td colSpan={7 + weeksList.length} className="text-center py-12 text-slate-400 font-medium">
                             Không tìm thấy học sinh nào phù hợp với bộ lọc hiện tại.
                           </td>
                         </tr>
                       ) : (
-                        matrixTargets.map((target: any, idx: number) => {
+                        activeMonthMatrixTargets.map((target: any, idx: number) => {
                           const isCommitment = target.sourceType === "ADMISSION" || (target.notes && target.notes.includes("Cam kết Khảo sát đầu vào"));
                           const targetEvals = target.evaluations || [];
                           const subjectDisplay = target.reason || (target.supportType === "ACADEMIC" ? "Văn hóa" : "Tâm lý");
@@ -3592,9 +3601,21 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
 
                             {/* 10 Monthly Cells */}
                             {ACADEMIC_MONTHS.map((m) => {
-                              const monthEvals = targetEvals.filter((e: any) => e.periodName === m || (e.periodName && e.periodName.includes(m)));
-                              const ev = monthEvals.length > 0 ? monthEvals[monthEvals.length - 1] : null;
+                              const isStoppedBefore = isTargetTerminatedBeforeMonth(target, m);
                               const isFilteredMonth = summaryMonthFilter === m;
+                              if (isStoppedBefore) {
+                                return (
+                                  <td
+                                    key={m}
+                                    className="px-2 py-3 text-center text-[10px] italic text-emerald-700/60 bg-emerald-50/30"
+                                    title="Học sinh đã chấm dứt theo dõi từ tháng trước"
+                                  >
+                                    Đã dừng
+                                  </td>
+                                );
+                              }
+                              const monthEvals = findMonthEvaluationsExact(targetEvals, m);
+                              const ev = monthEvals.length > 0 ? monthEvals[monthEvals.length - 1] : null;
 
                               if (!ev) {
                                 return (
@@ -4516,7 +4537,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                                     if (e.target.checked) setSelectedCommitmentRowIds(prev => Array.from(new Set([...prev, ...ids])));
                                     else setSelectedCommitmentRowIds(prev => prev.filter(id => !ids.includes(id)));
                                   }}
-                                  className="rounded border-slate-300 text-teal-800 focus:ring-indigo-500"
+                                  className="rounded border-slate-300 text-teal-800 focus:ring-teal-500"
                                 />
                               </th>
                               <th className="px-5 py-3 text-center text-xs font-bold w-12">TT</th>
@@ -4541,7 +4562,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                                         if (e.target.checked) setSelectedCommitmentRowIds([...selectedCommitmentRowIds, row.rowId]);
                                         else setSelectedCommitmentRowIds(selectedCommitmentRowIds.filter(id => id !== row.rowId));
                                       }}
-                                      className="rounded border-slate-300 text-teal-800 focus:ring-indigo-500"
+                                      className="rounded border-slate-300 text-teal-800 focus:ring-teal-500"
                                     />
                                   </td>
                                   <td className="px-5 py-3.5 whitespace-nowrap text-center text-sm font-medium text-slate-500">
@@ -4609,7 +4630,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                           if (e.target.checked) setSelectedCommitmentRowIds(filteredFlattenedCommitments.map((r: any) => r.rowId));
                           else setSelectedCommitmentRowIds([]);
                         }}
-                        className="rounded border-slate-300 text-teal-800 focus:ring-indigo-500"
+                        className="rounded border-slate-300 text-teal-800 focus:ring-teal-500"
                       />
                     </th>
                     <th className="px-6 py-3 text-center text-xs font-bold w-12">TT</th>
@@ -4933,7 +4954,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                            setSelectedSubjects([])
                         }
                       }}
-                      className="w-full rounded-xl border-slate-200 border py-2.5 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all font-bold bg-slate-50 hover:bg-slate-100/50 cursor-pointer"
+                      className="w-full rounded-xl border-slate-200 border py-2.5 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500 transition-all font-bold bg-slate-50 hover:bg-slate-100/50 cursor-pointer"
                     >
                       <option value="">-- Chọn lớp học --</option>
                       {assignedClasses.map((c: any) => (
@@ -5032,7 +5053,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                           placeholder="Tìm kiếm học sinh theo tên, mã số..."
                           value={studentSearchQuery}
                           onChange={e => setStudentSearchQuery(e.target.value)}
-                          className="w-full rounded-xl border-slate-200 border py-2 pl-9 pr-3 text-[11px] focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50/50 font-semibold"
+                          className="w-full rounded-xl border-slate-200 border py-2 pl-9 pr-3 text-[11px] focus:outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50/50 font-semibold"
                         />
                       </div>
                     )}
@@ -5101,7 +5122,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                                       setSelectedStudentIds([...selectedStudentIds, s.id])
                                     }
                                   }}
-                                  className="rounded border-slate-300 text-teal-800 focus:ring-indigo-500 h-4.5 w-4.5 disabled:opacity-50 mt-0.5"
+                                  className="rounded border-slate-300 text-teal-800 focus:ring-teal-500 h-4.5 w-4.5 disabled:opacity-50 mt-0.5"
                                 />
                                 <div className="flex-1 min-w-0">
                                   <div className="font-bold flex items-center justify-between">
@@ -5184,7 +5205,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                                   setProposeAcademic(val);
                                   if (val) setProposePsychological(false);
                                 }}
-                                className="rounded border-slate-300 text-teal-800 focus:ring-indigo-500 h-4 w-4 disabled:opacity-50"
+                                className="rounded border-slate-300 text-teal-800 focus:ring-teal-500 h-4 w-4 disabled:opacity-50"
                               />
                               Bồi dưỡng Văn hóa
                             </label>
@@ -5202,7 +5223,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                                   setProposePsychological(val);
                                   if (val) setProposeAcademic(false);
                                 }}
-                                className="rounded border-slate-300 text-teal-800 focus:ring-indigo-500 h-4 w-4 disabled:opacity-50"
+                                className="rounded border-slate-300 text-teal-800 focus:ring-teal-500 h-4 w-4 disabled:opacity-50"
                               />
                               Hỗ trợ Tâm lý
                             </label>
@@ -5257,7 +5278,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                                       setSelectedSubjects([...selectedSubjects, name])
                                     }
                                   }}
-                                  className="rounded border-slate-300 text-teal-800 focus:ring-indigo-500 h-3.5 w-3.5"
+                                  className="rounded border-slate-300 text-teal-800 focus:ring-teal-500 h-3.5 w-3.5"
                                 />
                                 <span className="flex-1 min-w-0 flex items-center justify-between">
                                   <span>{name}</span>
@@ -5280,7 +5301,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                         placeholder="Mô tả lý do tâm lý..."
                         value={proposePsychReason}
                         onChange={e => setProposePsychReason(e.target.value)}
-                        className="w-full rounded-xl border-slate-200 border py-2.5 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50/50 font-semibold"
+                        className="w-full rounded-xl border-slate-200 border py-2.5 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50/50 font-semibold"
                       />
                     </div>
                   )}
@@ -5291,7 +5312,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                     <select
                       value={proposeMonth}
                       onChange={e => setProposeMonth(e.target.value)}
-                      className="w-full rounded-xl border-slate-200 border py-2 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 font-bold bg-slate-50 cursor-pointer"
+                      className="w-full rounded-xl border-slate-200 border py-2 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500 font-bold bg-slate-50 cursor-pointer"
                     >
                       {["Tháng 8", "Tháng 9", "Tháng 10", "Tháng 11", "Tháng 12", "Tháng 1", "Tháng 2", "Tháng 3", "Tháng 4", "Tháng 5"].map(m => (
                         <option key={m} value={m}>{m}</option>
@@ -5306,7 +5327,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                       placeholder="Mô tả các biểu hiện học lực, kỹ năng, tâm lý của học sinh cần hỗ trợ..."
                       value={proposeNotes}
                       onChange={e => setProposeNotes(e.target.value)}
-                      className="w-full rounded-xl border-slate-200 border py-2 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50/50 h-24 resize-none font-semibold"
+                      className="w-full rounded-xl border-slate-200 border py-2 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500 bg-slate-50/50 h-24 resize-none font-semibold"
                     />
                   </div>
                 </div>
@@ -5618,18 +5639,24 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                           <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
                             {months.map(m => {
                               const isMonthActive = evalSelectedMonth === m;
+                              const isBlockedAfterTerm = Boolean(evalTargetObj && isTargetTerminatedBeforeMonth(evalTargetObj, m));
                               return (
                                 <button
                                   key={m}
                                   type="button"
+                                  disabled={isBlockedAfterTerm}
+                                  title={isBlockedAfterTerm ? "Học sinh đã chấm dứt từ tháng trước — không đánh giá tháng sau" : m}
                                   onClick={() => {
+                                    if (isBlockedAfterTerm) return;
                                     setEvalSelectedMonth(m);
                                     setEvalPeriodName(`${evalSelectedWeek} - ${m}`);
                                   }}
-                                  className={`py-2 px-1 text-xs font-black rounded-xl border transition-all cursor-pointer text-center ${
-                                    isMonthActive
-                                      ? "bg-gradient-to-r from-[#003B3A] to-[#009085] text-white border-transparent shadow-sm shadow-[#003B3A]/30 scale-105"
-                                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50 hover:border-emerald-300"
+                                  className={`py-2 px-1 text-xs font-black rounded-xl border transition-all text-center ${
+                                    isBlockedAfterTerm
+                                      ? "bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed line-through"
+                                      : isMonthActive
+                                      ? "bg-gradient-to-r from-[#003B3A] to-[#009085] text-white border-transparent shadow-sm shadow-[#003B3A]/30 scale-105 cursor-pointer"
+                                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-emerald-50 hover:border-emerald-300 cursor-pointer"
                                   }`}
                                 >
                                   {m.replace("Tháng ", "T")}
@@ -5687,23 +5714,29 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
                           {months.map(m => {
                             const isMonthActive = evalSelectedMonth === m;
+                            const isBlockedAfterTerm = Boolean(evalTargetObj && isTargetTerminatedBeforeMonth(evalTargetObj, m));
                             return (
                               <button
                                 key={m}
                                 type="button"
+                                disabled={isBlockedAfterTerm}
+                                title={isBlockedAfterTerm ? "Học sinh đã chấm dứt từ tháng trước — không đánh giá tháng sau" : `Tổng kết ${m}`}
                                 onClick={() => {
+                                  if (isBlockedAfterTerm) return;
                                   setEvalSelectedMonth(m);
                                   setEvalPeriodName(m);
                                   setEvalPeriodType("MONTH");
                                 }}
-                                className={`py-3 px-3 rounded-2xl border text-xs font-black transition-all cursor-pointer flex items-center justify-between ${
-                                  isMonthActive
-                                    ? "bg-gradient-to-r from-amber-600 to-amber-700 text-white border-amber-800 shadow-md shadow-amber-600/30 scale-[1.03]"
-                                    : "bg-white text-slate-800 border-amber-200 hover:bg-amber-100/80 hover:border-amber-400"
+                                className={`py-3 px-3 rounded-2xl border text-xs font-black transition-all flex items-center justify-between ${
+                                  isBlockedAfterTerm
+                                    ? "bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed line-through"
+                                    : isMonthActive
+                                    ? "bg-gradient-to-r from-amber-600 to-amber-700 text-white border-amber-800 shadow-md shadow-amber-600/30 scale-[1.03] cursor-pointer"
+                                    : "bg-white text-slate-800 border-amber-200 hover:bg-amber-100/80 hover:border-amber-400 cursor-pointer"
                                 }`}
                               >
                                 <span>⭐ Tổng kết {m}</span>
-                                {isMonthActive && <CheckCircle2 className="w-4 h-4 text-white shrink-0" />}
+                                {isMonthActive && !isBlockedAfterTerm && <CheckCircle2 className="w-4 h-4 text-white shrink-0" />}
                               </button>
                             );
                           })}

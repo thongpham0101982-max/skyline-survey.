@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { checkRateLimit } from "@/lib/security-guard"
+import { buildSignedStudentPhotoUrl } from "@/lib/student-photo-access"
 import fs from "fs"
 import path from "path"
 
@@ -152,7 +153,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      url: `/api/student-photos/${studentId}?t=${Date.now()}`
+      url: buildSignedStudentPhotoUrl(studentId)
     })
   } catch (error: any) {
     console.error("Student Upload API Error:", error)

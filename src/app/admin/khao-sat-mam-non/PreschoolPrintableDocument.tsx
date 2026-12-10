@@ -1,7 +1,18 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import { Printer, X } from "lucide-react"
-import { PRESCHOOL_FORM_REGISTRY } from "@/lib/preschool-workflow"
+import {
+  DEFAULT_PRESCHOOL_LETTER_TEMPLATES,
+  PRESCHOOL_FORM_REGISTRY,
+  formatPreschoolSystemLabel,
+  isPreschoolHeightCriterion,
+  isPreschoolPhysicalCriterion,
+  isPreschoolWeightCriterion,
+  normalizePreschoolSystem,
+  parsePreschoolPhysicalNote,
+  renderPreschoolLetterTemplate,
+} from "@/lib/preschool-workflow"
 
 interface Props {
   open: boolean
@@ -13,6 +24,29 @@ interface Props {
 }
 
 export function PreschoolPrintableDocument({ open, onClose, docType, student, round, legacyDevSummary }: Props) {
+  const [customLetter, setCustomLetter] = useState<any>(null)
+
+  useEffect(() => {
+    if (!open || !student || (docType !== "LETTER_17" && docType !== "LETTER_04")) {
+      setCustomLetter(null)
+      return
+    }
+    const targetCode = docType === "LETTER_04" ? "BM.KTĐBCL.04" : "BM.KTĐBCL.17"
+    const sys = normalizePreschoolSystem(student.surveySystem || student.surveyFormType || "Hệ S")
+    let cancelled = false
+    fetch(`/api/preschool-form-templates?code=${encodeURIComponent(targetCode)}&surveySystem=${sys}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.templates?.length) {
+          setCustomLetter(data.templates[0])
+        }
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [open, student, docType])
+
   if (!open || !student) return null
 
   const todayStr = new Date().toLocaleDateString("vi-VN")
@@ -53,7 +87,7 @@ export function PreschoolPrintableDocument({ open, onClose, docType, student, ro
       area: sc.areaName || "Đánh giá phát triển",
       name: sc.criteriaName || "—",
       result: sc.result === "DAT" ? "Đạt" : sc.result === "KHONG_DAT" ? "Không đạt" : "Chưa thể hiện",
-      note: sc.note ? String(sc.note).replace(/\|/g, " — ") : "",
+      note: sc.note || "",
     }))
   }
 
@@ -70,9 +104,10 @@ export function PreschoolPrintableDocument({ open, onClose, docType, student, ro
   const effHeight = round?.heightCm ?? legacyDevSummary?.heightCm ?? null
   const effWeight = round?.weightKg ?? legacyDevSummary?.weightKg ?? null
   const effBmi = effHeight && effWeight ? (Number(effWeight) / Math.pow(Number(effHeight) / 100, 2)).toFixed(1) : null
-  const totalCrit = parsedCriteria.length
-  const datCrit = parsedCriteria.filter((c) => c.result === "Đạt" || c.result === "DAT").length
-  const khongDatCrit = parsedCriteria.filter((c) => c.result === "Không đạt" || c.result === "KHONG_DAT").length
+  const nonPhysicalCriteria = parsedCriteria.filter((c) => !isPreschoolPhysicalCriterion({ code: c.code, name: c.name, areaName: c.area }))
+  const totalCrit = nonPhysicalCriteria.length
+  const datCrit = nonPhysicalCriteria.filter((c) => c.result === "Đạt" || c.result === "DAT").length
+  const khongDatCrit = nonPhysicalCriteria.filter((c) => c.result === "Không đạt" || c.result === "KHONG_DAT").length
   const cthCrit = totalCrit - datCrit - khongDatCrit
   const generalCommentText = round?.generalComment || student?.devProfessionalComment || ""
 
@@ -165,14 +200,22 @@ export function PreschoolPrintableDocument({ open, onClose, docType, student, ro
 
             {docType === "LETTER_17" && (
               <div className="space-y-3 text-sm leading-relaxed">
-                <p>Kính gửi Quý Phụ huynh bé <strong>{student.fullName}</strong>,</p>
-                <p>
-                  Hệ thống Giáo dục Sky-Line trân trọng chúc mừng bé đã hoàn thành buổi khảo sát đầu vào Mầm non tại{" "}
-                  <strong>{campus}</strong> và đạt yêu cầu nhập học theo phê duyệt của Giám đốc Điều hành Cơ sở.
-                </p>
-                <p>
-                  Bộ phận Tư vấn Tuyển sinh sẽ đồng hành cùng Quý Phụ huynh hoàn tất thủ tục nhập học và chuẩn bị hành trang tốt nhất cho bé trong những ngày đầu đến trường.
-                </p>
+                <div className="whitespace-pre-line">
+                  {renderPreschoolLetterTemplate(
+                    customLetter?.bodyTemplate || DEFAULT_PRESCHOOL_LETTER_TEMPLATES["BM.KTĐBCL.17"].bodyTemplate,
+                    {
+                      fullName: student.fullName,
+                      studentCode: student.studentCode,
+                      grade: student.grade || "Mầm non",
+                      surveySystem: formatPreschoolSystemLabel(student.surveySystem || student.surveyFormType),
+                      surveyFormType: formatPreschoolSystemLabel(student.surveySystem || student.surveyFormType),
+                      campusName: campus,
+                      admissionCampus: campus,
+                      academicYear: student.academicYearName || "2026 - 2027",
+                      directorName: customLetter?.directorName || round?.gdcsUserName || student.gdcsApprovalUser || "Giám đốc Điều hành Cơ sở",
+                    }
+                  )}
+                </div>
                 {round?.gdcsComment && (
                   <div className="box rounded-lg border border-emerald-200 bg-emerald-50/50 p-3 text-xs">
                     <strong>Ý kiến Giám đốc Điều hành Cơ sở:</strong> {round.gdcsComment}
@@ -183,14 +226,43 @@ export function PreschoolPrintableDocument({ open, onClose, docType, student, ro
 
             {docType === "LETTER_04" && (
               <div className="space-y-3 text-sm leading-relaxed">
-                <p>Kính gửi Quý Phụ huynh bé <strong>{student.fullName}</strong>,</p>
-                <p>
-                  Hệ thống Giáo dục Sky-Line chân thành cảm ơn Quý Phụ huynh đã tin tưởng và đưa bé đến tham gia buổi khảo sát đầu vào Mầm non tại{" "}
-                  <strong>{campus}</strong>.
-                </p>
-                <p>
-                  Qua quá trình quan sát và trao đổi trực tiếp với Quý Phụ huynh, nhà trường nhận thấy ở thời điểm hiện tại bé cần thêm thời gian chuẩn bị và hỗ trợ phù hợp trước khi nhập học chính thức. Nhà trường rất mong tiếp tục được đồng hành cùng gia đình trong các giai đoạn tiếp theo.
-                </p>
+                <div className="whitespace-pre-line">
+                  {renderPreschoolLetterTemplate(
+                    customLetter?.bodyTemplate || DEFAULT_PRESCHOOL_LETTER_TEMPLATES["BM.KTĐBCL.04"].bodyTemplate,
+                    {
+                      fullName: student.fullName,
+                      studentCode: student.studentCode,
+                      grade: student.grade || "Mầm non",
+                      surveySystem: formatPreschoolSystemLabel(student.surveySystem || student.surveyFormType),
+                      surveyFormType: formatPreschoolSystemLabel(student.surveySystem || student.surveyFormType),
+                      campusName: campus,
+                      admissionCampus: campus,
+                      academicYear: student.academicYearName || "2026 - 2027",
+                      directorName: customLetter?.directorName || round?.gdcsUserName || student.gdcsApprovalUser || "Giám đốc Điều hành Cơ sở",
+                    }
+                  )}
+                </div>
+                {totalCrit > 0 && (
+                  <div className="rounded-lg border border-teal-200 bg-[#F0FDFA] px-3 py-2 text-xs tabular-nums flex flex-wrap items-center justify-between gap-2">
+                    <strong className="text-[#003B3A]">Tóm tắt kết quả khảo sát ({totalCrit} tiêu chí):</strong>
+                    <span className="font-semibold text-slate-700">
+                      <span className="text-emerald-700">{datCrit} Đạt ({Math.round((datCrit / totalCrit) * 100)}%)</span>
+                      {" · "}
+                      <span className="text-amber-700">{cthCrit} Chưa thể hiện</span>
+                      {khongDatCrit > 0 && (
+                        <>
+                          {" · "}
+                          <span className="text-rose-700">{khongDatCrit} Chưa đạt</span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                )}
+                {generalCommentText && (
+                  <div className="box rounded-lg border border-slate-200 p-3 text-xs">
+                    <strong>Nhận xét chuyên môn:</strong> {generalCommentText}
+                  </div>
+                )}
                 {student.parentConsultationNote && (
                   <div className="box rounded-lg border border-amber-200 bg-amber-50/50 p-3 text-xs">
                     <strong>Tóm tắt nội dung đã trao đổi với Phụ huynh:</strong> {student.parentConsultationNote}
@@ -228,25 +300,44 @@ export function PreschoolPrintableDocument({ open, onClose, docType, student, ro
                         </tr>
                       </thead>
                       <tbody>
-                        {parsedCriteria.map((c, idx) => (
-                          <tr key={idx}>
-                            <td className="p-2 border border-slate-200 text-center text-slate-500 tabular-nums">{idx + 1}</td>
-                            <td className="p-2 border border-slate-200 font-medium text-slate-700">{c.area}</td>
-                            <td className="p-2 border border-slate-200 text-slate-800">{c.name}</td>
-                            <td
-                              className={`p-2 border border-slate-200 text-center font-semibold ${
-                                c.result === "Đạt"
-                                  ? "text-emerald-700"
-                                  : c.result === "Không đạt"
-                                    ? "text-rose-700"
-                                    : "text-amber-700"
-                              }`}
-                            >
-                              {c.result || "—"}
-                            </td>
-                            <td className="p-2 border border-slate-200 text-slate-600">{c.note || ""}</td>
-                          </tr>
-                        ))}
+                        {parsedCriteria.map((c, idx) => {
+                          const critRef = { code: c.code, name: c.name, areaName: c.area }
+                          const isH = isPreschoolHeightCriterion(critRef)
+                          const isW = isPreschoolWeightCriterion(critRef)
+                          const isPhysical = isH || isW
+                          const parsedPhys = isPhysical ? parsePreschoolPhysicalNote(c.note) : null
+                          const fallbackVal = isH && effHeight ? `${effHeight} cm` : isW && effWeight ? `${effWeight} kg` : ""
+                          const measureVal = parsedPhys ? parsedPhys.measureText || fallbackVal : ""
+                          return (
+                            <tr key={idx}>
+                              <td className="p-2 border border-slate-200 text-center text-slate-500 tabular-nums">{idx + 1}</td>
+                              <td className="p-2 border border-slate-200 font-medium text-slate-700">{c.area}</td>
+                              <td className="p-2 border border-slate-200 text-slate-800">{c.name}</td>
+                              <td
+                                className={`p-2 border border-slate-200 text-center font-semibold ${
+                                  isPhysical
+                                    ? measureVal
+                                      ? "text-[#00736E]"
+                                      : "text-slate-400"
+                                    : c.result === "Đạt"
+                                      ? "text-emerald-700"
+                                      : c.result === "Không đạt"
+                                        ? "text-rose-700"
+                                        : "text-amber-700"
+                                }`}
+                              >
+                                {isPhysical ? measureVal || "Chưa đo" : c.result || "—"}
+                              </td>
+                              <td className="p-2 border border-slate-200 text-slate-600">
+                                {isPhysical
+                                  ? parsedPhys?.observationNote || ""
+                                  : c.note
+                                    ? String(c.note).replace(/\|/g, " — ")
+                                    : ""}
+                              </td>
+                            </tr>
+                          )
+                        })}
                       </tbody>
                     </table>
                   </>

@@ -83,6 +83,7 @@ describe("QA Workspace | KT&ĐBCL — Email Notification & Task Confirmation Wor
       id: "user-assigner",
       fullName: "Trưởng ban KT&ĐBCL",
       email: "truongban@skylineschool.edu.vn",
+      status: "ACTIVE",
       role: "ADMIN",
       teacher: null,
     },
@@ -90,9 +91,11 @@ describe("QA Workspace | KT&ĐBCL — Email Notification & Task Confirmation Wor
       id: "user-primary",
       fullName: "Nguyễn Thị Minh Châu",
       email: "chauntm@skylineschool.edu.vn",
+      status: "ACTIVE",
       role: "TEACHER",
       teacher: {
         email: "chauntm@skylineschool.edu.vn",
+        status: "ACTIVE",
         departmentRel: { name: "KT&ĐBCL", code: "KT-ĐBCL" },
       },
     },
@@ -100,9 +103,11 @@ describe("QA Workspace | KT&ĐBCL — Email Notification & Task Confirmation Wor
       id: "user-collab",
       fullName: "Trần Văn Hùng",
       email: "hungtv",
+      status: "ACTIVE",
       role: "TEACHER",
       teacher: {
         email: "hungtv",
+        status: "ACTIVE",
         departmentRel: { name: "KT&ĐBCL", code: "KT-ĐBCL" },
       },
     },
@@ -110,6 +115,7 @@ describe("QA Workspace | KT&ĐBCL — Email Notification & Task Confirmation Wor
       id: "user-reviewer",
       fullName: "Lê Hoàng Nam",
       email: "namlh@skylineschool.edu.vn",
+      status: "ACTIVE",
       role: "TBP",
       teacher: null,
     },
@@ -411,7 +417,7 @@ describe("QA Workspace | KT&ĐBCL — Email Notification & Task Confirmation Wor
     expect(khaoThi.totalRecords).toBe(1)
     expect(khaoThi.syncedTaskCount).toBe(1)
     expect(khaoThi.recentItems[0].id).toBe("exam-01")
-    expect(khaoThi.recentItems[0].url).toBe("/admin/ktdbcl/khao-thi-so")
+    expect(khaoThi.recentItems[0].url).toBe("/admin/ktdbcl/exams")
     expect(khaoThi.recentItems[0].alreadySynced).toBe(true)
   })
 })

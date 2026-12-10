@@ -8,6 +8,7 @@ import TeacherTriPartyHub from "@/components/advisory/TeacherTriPartyHub";
 import SklPsychStatsDashboard from "@/components/advisory/SklPsychStatsDashboard";
 import StudentHollandCareerHub from "@/components/advisory/StudentHollandCareerHub";
 import AdvisoryJourneyTab, { TeacherStudentJourneyBar } from "@/components/advisory/AdvisoryJourneyTab";
+import AdvisoryEightStepDashboard from "@/components/advisory/AdvisoryEightStepDashboard";
 import type { TeacherAdvisoryTab } from "@/lib/advisory/advisory-journey-engine";
 import UnifiedStudentProgressMatrix from "@/components/advisory/UnifiedStudentProgressMatrix";
 import {
@@ -34,6 +35,7 @@ import {
   AdvisoryCategoryWeight,
   OverallEvaluationResult
 } from "@/lib/advisory/advisoryWeights"
+import { DateInput } from "@/components/ui/date-input"
 
 export default function TeacherAdvisoryPage() {
   const [academicYearId, setAcademicYearId] = useState(() => {
@@ -313,9 +315,17 @@ export default function TeacherAdvisoryPage() {
 
   // 3.1. Consultation Tracking Modes & State for Homeroom Teacher
   const [consultationTabMode, setConsultationTabMode] = useState<"BY_STUDENT" | "ALL_LOGS">("BY_STUDENT")
+  const [onlySelectedStudentForConsultation, setOnlySelectedStudentForConsultation] = useState(true)
   const [teacherStudentFilterStatus, setTeacherStudentFilterStatus] = useState<"ALL" | "CONSULTED" | "NOT_CONSULTED" | "FEEDBACK_DONE" | "FEEDBACK_PENDING">("ALL")
   const [teacherStudentSearchQuery, setTeacherStudentSearchQuery] = useState("")
   const [expandedStudentIdForConsultation, setExpandedStudentIdForConsultation] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (selectedStudentId) {
+      setOnlySelectedStudentForConsultation(true)
+      setExpandedStudentIdForConsultation(selectedStudentId)
+    }
+  }, [selectedStudentId])
 
   // Memoized Consultation Statistics for Current Class
   const classConsultationStats = useMemo(() => {
@@ -1621,23 +1631,6 @@ export default function TeacherAdvisoryPage() {
                     <MessageSquare className="w-3.5 h-3.5" />
                     <span>2. Phối hợp Phụ huynh (PHHS)</span>
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveStudentStep(6)
-                      setCompanionSubMode("gvbm_tlhn")
-                      setActiveTab("companion_support")
-                    }}
-                    className={`px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer inline-flex items-center gap-2 ${
-                      currentSection === "SCHOOL"
-                        ? "bg-[#003B3A] text-white shadow-2xs"
-                        : "text-slate-600 hover:bg-white hover:text-[#003B3A]"
-                    }`}
-                  >
-                    <Users className="w-3.5 h-3.5" />
-                    <span>3. Phối hợp GVBM &amp; Tổ TLHN</span>
-                  </button>
                 </div>
 
                 {/* Hàng 2: Thanh mục phẳng chỉ hiển thị cho phân khu Học sinh (tối giản, không lồng ghép) */}
@@ -1647,7 +1640,7 @@ export default function TeacherAdvisoryPage() {
                       { id: "tracking", label: "1. Mục tiêu SMART & Điểm", step: 3 },
                       { id: "skl_psych", label: "2. Holland & Hướng nghiệp", step: 2 },
                       { id: "consultations", label: "3. Tư vấn 1:1", step: 5 },
-                      { id: "student_feedback", label: "4. Phản hồi HS", step: 5 },
+                      { id: "student_feedback", label: "4. Phản hồi HS & Phối hợp", step: 5 },
                       { id: "rubric_eval", label: "5. Đánh giá Rubric", step: 7 },
                       ...(pendingAdjustmentCount > 0
                         ? [{ id: "requests", label: `Mở phiếu (${pendingAdjustmentCount})`, step: 6 }]
@@ -1664,6 +1657,7 @@ export default function TeacherAdvisoryPage() {
                           onClick={() => {
                             setActiveStudentStep(item.step)
                             setActiveTab(item.id as any)
+                            if (item.id === "student_feedback") setCompanionSubMode("tri_party")
                             if (item.id === "rubric_eval") loadClassTermEvaluations()
                             if (item.id === "requests") loadClassAdjustmentRequests()
                           }}
@@ -1736,24 +1730,34 @@ export default function TeacherAdvisoryPage() {
 
       {/* ================= NỘI DUNG CẤP LỚP: TỔNG QUAN 8 BƯỚC CẢ LỚP ================= */}
       {workspaceMode === "CLASS" && activeTab === "journey" && (
-        <AdvisoryJourneyTab
-          role="TEACHER"
-          classOverviewOnly={true}
-          academicYearId={academicYearId}
-          selectedClassId={selectedClassId}
-          classesList={classes.map((c: any) => ({
-            id: c.id,
-            className: c.className || c.name || "Lớp",
-            gradeLevel: c.grade
-          }))}
-          selectedStudentId={selectedStudentId}
-          onNavigateToStudentAction={handleNavigateToJourneyAction}
-          onOpenAiAdvisor={(stId: string) => {
-            setAiModalStudentId(stId)
-            setAiModalMode("PROGRESS_ANALYSIS")
-            setShowAiModal(true)
-          }}
-        />
+        <div className="space-y-4">
+          <AdvisoryEightStepDashboard
+            role="TEACHER"
+            academicYearId={academicYearId}
+            defaultClassId={selectedClassId || "ALL"}
+            onOpenStudentProfile={st => {
+              handleNavigateToJourneyAction(st.studentId, st.targetTab || "journey")
+            }}
+          />
+          <AdvisoryJourneyTab
+            role="TEACHER"
+            classOverviewOnly={true}
+            academicYearId={academicYearId}
+            selectedClassId={selectedClassId}
+            classesList={classes.map((c: any) => ({
+              id: c.id,
+              className: c.className || c.name || "Lớp",
+              gradeLevel: c.grade
+            }))}
+            selectedStudentId={selectedStudentId}
+            onNavigateToStudentAction={handleNavigateToJourneyAction}
+            onOpenAiAdvisor={(stId: string) => {
+              setAiModalStudentId(stId)
+              setAiModalMode("PROGRESS_ANALYSIS")
+              setShowAiModal(true)
+            }}
+          />
+        </div>
       )}
 
       {/* ================= NỘI DUNG CẤP HỌC SINH: BƯỚC 1 & 2 (HỒ SƠ HOLLAND, TƯ VẤN HƯỚNG NGHIỆP & MAP MỤC TIÊU) ================= */}
@@ -1839,14 +1843,14 @@ export default function TeacherAdvisoryPage() {
                 onOpenAssignCompanion={(goal) => {
                   setPreselectedGoalForCompanion(goal)
                   setCompanionSubMode("gvbm_tlhn")
-                  setActiveStudentStep(6)
-                  setActiveTab("companion_support")
+                  setActiveStudentStep(5)
+                  setActiveTab("student_feedback")
                 }}
                 onOpenTrackCoordination={() => {
                   setPreselectedGoalForCompanion(null)
                   setCompanionSubMode("gvbm_tlhn")
-                  setActiveStudentStep(6)
-                  setActiveTab("companion_support")
+                  setActiveStudentStep(5)
+                  setActiveTab("student_feedback")
                 }}
                 onRefresh={() => {
                   loadStudentTracking()
@@ -1857,13 +1861,19 @@ export default function TeacherAdvisoryPage() {
         </div>
       )}
 
-      {/* ================= NỘI DUNG CẤP HỌC SINH: BƯỚC 5 PHỤ (PHẢN HỒI HỌC SINH) ================= */}
+      {/* ================= NỘI DUNG CẤP HỌC SINH: BƯỚC 5 PHỤ (PHẢN HỒI HS & PHỐI HỢP GVBM / TỔ TLHN) ================= */}
       {workspaceMode === "STUDENT" && activeTab === "student_feedback" && selectedStudentId && (
         <StudentFeedbackWorkspace
           classId={selectedClassId}
+          className={selectedClass?.className}
+          gradeLevel={String(currentGrade).replace("K", "")}
           schoolYear={academicYearId}
           semester={evalTerm}
           selectedStudentId={activeStudent?.studentCode || selectedStudentId}
+          selectedStudentDbId={selectedStudentId}
+          selectedStudentName={activeStudent?.studentName}
+          preselectedGoal={preselectedGoalForCompanion}
+          initialWorkspaceView={companionSubMode === "gvbm_tlhn" ? "companion" : "feedback"}
           onOpenScheduleConsult={(stCode, stName) => {
             const matched = students.find(s => s.studentCode === stCode || s.id === stCode)
             if (matched) setSelectedStudentId(matched.id)
@@ -1885,8 +1895,6 @@ export default function TeacherAdvisoryPage() {
               category: "HOC_TAP"
             })
             setCompanionSubMode("gvbm_tlhn")
-            setActiveStudentStep(6)
-            setActiveTab("companion_support")
           }}
         />
       )}
@@ -2847,7 +2855,18 @@ export default function TeacherAdvisoryPage() {
                     <span className="text-xs text-slate-500 font-semibold">({activeStudent?.studentCode || ""})</span>
                   </h4>
                   <p className="text-[11px] text-slate-500 font-medium">
-                    Kỳ: <strong>{evalTerm === "HK1" ? "Học kỳ I" : "Học kỳ II"}</strong> • Mốc kiểm tra: <strong>{checkPoint === "CUOI_KY_1" ? "Cuối kỳ 1" : checkPoint === "CUOI_KY_2" ? "Cuối kỳ 2" : checkPoint}</strong>
+                    Kỳ: <strong>{evalTerm === "HK1" ? "Học kỳ I" : "Học kỳ II"}</strong> • Mốc kiểm tra:{" "}
+                    <strong>
+                      {checkPoint === "GIUA_KY_1"
+                        ? "Giữa kỳ I"
+                        : checkPoint === "CUOI_KY_1"
+                        ? "Cuối kỳ I"
+                        : checkPoint === "GIUA_KY_2"
+                        ? "Giữa kỳ II"
+                        : checkPoint === "CUOI_KY_2"
+                        ? "Cuối kỳ II"
+                        : checkPoint}
+                    </strong>
                   </p>
                 </div>
               </div>
@@ -2873,284 +2892,165 @@ export default function TeacherAdvisoryPage() {
               </div>
             </div>
 
-            {/* 1. KPI BANNER ĐO LƯỜNG KẾT QUẢ THEO DÕI THEO TRỌNG SỐ */}
-            <div className="bg-slate-900 rounded-2xl p-5 text-white shadow-sm space-y-4 border border-slate-800">
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 pb-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-3 py-1 rounded-full bg-amber-400 text-amber-950 font-black text-[11px] shadow-xs">
-                      Ma trận trọng số {overallEvalResult.gradeLevel}
-                    </span>
-                    <span className="text-teal-200 text-xs font-bold">
-                      Tổng trọng số: {overallEvalResult.totalWeights}%
+            {/* 1. TỔNG HỢP ĐÁNH GIÁ RUBRIC & MA TRẬN TRỌNG SỐ (UNIFIED SKY-LINE ACADEMIC LEDGER) */}
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden tabular-nums">
+              {/* Header Deep Pine gọn */}
+              <div className="px-5 py-3.5 bg-[#003B3A] text-white flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                      <TrendingUp className="w-4 h-4 text-[#5EEAD4]" />
+                      <span>Tổng hợp Đánh giá Rubric theo Trọng số</span>
+                    </h3>
+                    <span className="px-2 py-0.5 rounded-md bg-white/15 text-teal-100 text-[11px] font-semibold">
+                      Ma trận {overallEvalResult.gradeLevel} · {overallEvalResult.totalWeights}%
                     </span>
                   </div>
-                  <h3 className="text-base font-black text-white mt-1 flex items-center gap-2">
-                    <TrendingUp className="w-5 h-5 text-teal-300" />
-                    <span>Kết quả Đánh giá Tổng thể theo Trọng số ({activeStudent?.studentName || "Học sinh"})</span>
-                  </h3>
+                  <p className="text-[11px] text-teal-100/85">
+                    Tự động tính từ điểm chấm từng mục tiêu nhỏ theo ma trận trọng số {overallEvalResult.gradeLevel} của {activeStudent?.studentName || "học sinh"}.
+                  </p>
                 </div>
 
-                {/* Score and Classification */}
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3">
                   <div className="text-right">
-                    <div className="text-3xl font-black text-amber-300">
+                    <div className="text-2xl font-bold text-[#5EEAD4] leading-none">
                       {overallEvalResult.overallPercent}%
                     </div>
-                    <div className="text-[11px] text-teal-200 font-semibold">
-                      Thang Rubric: {overallEvalResult.overallRubricScore} / 5.0
+                    <div className="text-[11px] text-teal-100/90 mt-0.5">
+                      Rubric: <strong className="text-white">{overallEvalResult.overallRubricScore} / 5.0</strong>
                     </div>
                   </div>
-                  <div className={`px-4 py-2 rounded-2xl border text-xs font-black shadow-md ${overallEvalResult.classificationColor}`}>
+                  <span className={`px-3 py-1 rounded-lg border text-xs font-semibold ${overallEvalResult.classificationColor}`}>
                     {overallEvalResult.classificationLabel}
-                  </div>
-                </div>
-              </div>
-
-              {/* 3 TIÊU CHÍ RUBRIC CHUẨN */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white/10 p-3 rounded-2xl border border-white/15">
-                <div className="flex items-center justify-between px-3 py-1.5 bg-black/20 rounded-xl">
-                  <span className="text-xs text-amber-200 font-bold flex items-center gap-1.5">
-                    🎯 1. Mức hoàn thành mục tiêu:
-                  </span>
-                  <span className="text-sm font-black text-white">
-                    {overallEvalResult.overallGoalCompletion > 0 ? `${overallEvalResult.overallGoalCompletion} / 5.0` : "-"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between px-3 py-1.5 bg-black/20 rounded-xl">
-                  <span className="text-xs text-sky-200 font-bold flex items-center gap-1.5">
-                    ⚡ 2. Mức độ chủ động:
-                  </span>
-                  <span className="text-sm font-black text-white">
-                    {overallEvalResult.overallInitiative > 0 ? `${overallEvalResult.overallInitiative} / 5.0` : "-"}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between px-3 py-1.5 bg-black/20 rounded-xl">
-                  <span className="text-xs text-emerald-200 font-bold flex items-center gap-1.5">
-                    🤝 3. Thái độ tham gia:
-                  </span>
-                  <span className="text-sm font-black text-white">
-                    {overallEvalResult.overallParticipation > 0 ? `${overallEvalResult.overallParticipation} / 5.0` : "-"}
                   </span>
                 </div>
               </div>
 
-              {/* Category Breakdown Bar */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-1">
-                {overallEvalResult.categories.map((cat, cIdx) => (
-                  <div key={cat.categoryKey || cIdx} className="bg-white/10 backdrop-blur-md rounded-2xl p-3 border border-white/15 space-y-1.5">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="font-bold text-teal-100 truncate">{cat.categoryLabel.replace(/^[0-9.]+\s*/, '')}</span>
-                      <span className="px-2 py-0.5 rounded-full bg-teal-400/20 text-teal-200 font-black text-[10px] border border-teal-400/30 shrink-0">
-                        Trọng số {cat.weight}%
-                      </span>
-                    </div>
-                    <div className="flex items-end justify-between">
-                      <span className="text-lg font-black text-white">{cat.averagePercent}%</span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg ${
-                        cat.status === "DAT" ? "bg-emerald-500/30 text-emerald-200 border border-emerald-400/30" :
-                        cat.status === "TIEN_TRIEN" ? "bg-amber-500/30 text-amber-200 border border-amber-400/30" :
-                        cat.status === "CAN_CO_GANG" ? "bg-amber-500/30 text-amber-700 border border-amber-400/30" :
-                        cat.status === "CHUA_DAT" ? "bg-rose-500/30 text-rose-200 border border-rose-400/30" :
-                        "bg-white/10 text-white/60"
-                      }`}>
-                        {cat.status === "DAT" ? "🟢 Đạt" : cat.status === "TIEN_TRIEN" ? "🟡 Tiến triển" : cat.status === "CAN_CO_GANG" ? "🟠 Cần cố gắng" : cat.status === "CHUA_DAT" ? "🔴 Chưa đạt" : "⚪ Chưa đánh giá"}
-                      </span>
-                    </div>
-                    <div className="w-full bg-white/20 h-1.5 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full transition-all duration-500 rounded-full ${
-                          cat.status === "DAT" ? "bg-emerald-400" :
-                          cat.status === "TIEN_TRIEN" ? "bg-amber-400" :
-                          cat.status === "CAN_CO_GANG" ? "bg-amber-500" :
-                          cat.status === "CHUA_DAT" ? "bg-rose-400" : "bg-slate-400"
-                        }`}
-                        style={{ width: `${Math.min(100, Math.max(0, cat.averagePercent))}%` }}
-                      />
-                    </div>
-                    <div className="text-[10px] text-teal-300/80 font-medium">
-                      {cat.subGoalsCount} mục tiêu nhỏ ({cat.evaluatedCount} đã đánh giá)
-                    </div>
+              {/* 2 cột hợp nhất: Trái = 4 nhóm mục tiêu (trọng số & đóng góp), Phải = 3 trục Rubric */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-[#E2E8F0]">
+                {/* Cột trái: 4 nhóm mục tiêu */}
+                <div className="lg:col-span-7 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-[#003B3A] flex items-center gap-1.5">
+                      <Target className="w-3.5 h-3.5 text-[#008B85]" />
+                      <span>Tiến độ 4 nhóm mục tiêu theo trọng số</span>
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      Tổng đóng góp: <strong className="text-[#003B3A]">{overallEvalResult.overallPercent}%</strong>
+                    </span>
                   </div>
-                ))}
-              </div>
-            </div>
 
-            {/* 2. PHÁC HỌA BIỂU ĐỒ NĂNG LỰC & TRỌNG SỐ HỌC SINH (VISUAL 360° PROFILE) */}
-            <div className="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-xl bg-teal-100 text-[#003B3A] flex items-center justify-center font-black text-sm shadow-2xs">
-                    📊
-                  </div>
-                  <div>
-                    <h4 className="text-xs sm:text-sm font-black text-slate-900 flex items-center gap-2">
-                      <span>Phác Họa Biểu Đồ Năng Lực & Trọng Số: {activeStudent?.studentName}</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${overallEvalResult.classificationColor}`}>
-                        {overallEvalResult.classificationLabel}
-                      </span>
-                    </h4>
-                    <p className="text-[11px] text-slate-500 font-medium">
-                      Trực quan hóa tỷ lệ hoàn thành từng nhóm mục tiêu, 3 trục tiêu chí Rubric và điểm đóng góp vào tổng kết
-                    </p>
-                  </div>
-                </div>
+                  <div className="space-y-2">
+                    {overallEvalResult.categories.map((cat, idx) => {
+                      const contribScore = Number(((cat.averagePercent * cat.weight) / 100).toFixed(1))
+                      const statusBadge =
+                        cat.status === "DAT"
+                          ? { cls: "bg-emerald-50 text-emerald-700 border-emerald-200", label: "Đạt", bar: "bg-emerald-500" }
+                          : cat.status === "TIEN_TRIEN"
+                          ? { cls: "bg-amber-50 text-amber-800 border-amber-200", label: "Tiến triển", bar: "bg-amber-500" }
+                          : cat.status === "CAN_CO_GANG"
+                          ? { cls: "bg-amber-50 text-amber-800 border-amber-200", label: "Cần cố gắng", bar: "bg-amber-500" }
+                          : cat.status === "CHUA_DAT"
+                          ? { cls: "bg-rose-50 text-rose-700 border-rose-200", label: "Chưa đạt", bar: "bg-rose-500" }
+                          : { cls: "", label: "", bar: "bg-slate-200" }
 
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-extrabold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
-                    Khối: <strong>{overallEvalResult.gradeLevel}</strong> • Điểm Tổng Kết: <strong className="text-teal-900 text-xs">{overallEvalResult.overallPercent}% ({overallEvalResult.overallRubricScore}/5.0 ⭐)</strong>
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                
-                {/* CỘT TRÁI (7 Cột): BIỂU ĐỒ CỘT SO SÁNH CÁC NHÓM MỤC TIÊU */}
-                <div className="lg:col-span-7 bg-slate-50/70 p-4 rounded-2xl border border-slate-200 space-y-3 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#003B3A] flex items-center gap-1.5">
-                        <Target className="w-4 h-4 text-[#008B85]" />
-                        <span>1. Tiến độ từng nhóm (% đạt so với trọng số)</span>
-                      </span>
-                      <span className="text-[10px] font-bold text-slate-500">Mục tiêu nhỏ đã lập</span>
-                    </div>
-
-                    <div className="space-y-3 pt-3">
-                      {overallEvalResult.categories.map((cat, idx) => {
-                        const contribScore = Number(((cat.averagePercent * cat.weight) / 100).toFixed(1))
-                        return (
-                          <div key={idx} className="space-y-1 bg-white p-2.5 rounded-xl border border-slate-200/80 shadow-2xs">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-black text-slate-900 flex items-center gap-1.5">
-                                <span className="w-2 h-2 rounded-full bg-teal-600"></span>
-                                <span>{cat.categoryLabel}</span>
+                      return (
+                        <div key={cat.categoryKey || idx} className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="font-semibold text-[#003B3A] truncate">
+                                {cat.categoryLabel.replace(/^[0-9.]+\s*/, "")}
                               </span>
-                              <div className="flex items-center gap-2 text-[11px]">
-                                <span className="text-slate-500 font-bold bg-slate-100 px-2 py-0.5 rounded-md">
-                                  Trọng số: <strong>{cat.weight}%</strong>
-                                </span>
-                                <span className="font-black text-teal-900 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">
-                                  Đạt: {cat.averagePercent}%
-                                </span>
-                                <span className="text-emerald-700 font-black text-[10px]">
-                                  (+{contribScore}% tổng)
-                                </span>
-                              </div>
+                              <span className="text-[11px] text-slate-500 shrink-0">
+                                ({cat.evaluatedCount}/{cat.subGoalsCount} đã chấm)
+                              </span>
                             </div>
-
-                            {/* Progress bar */}
-                            <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden flex p-0.5 border border-slate-200">
-                              <div
-                                className="h-full rounded-full transition-all duration-700 bg-gradient-to-r from-teal-500 to-emerald-500"
-                                style={{ width: `${Math.min(100, Math.max(0, cat.averagePercent))}%` }}
-                              />
+                            <div className="flex items-center gap-1.5 text-[11px] shrink-0">
+                              <span className="px-1.5 py-0.5 rounded bg-white border border-[#E2E8F0] text-slate-600 font-medium">
+                                Trọng số {cat.weight}%
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded bg-[#F0FDFA] border border-teal-200 text-[#00736E] font-bold">
+                                {cat.averagePercent}%
+                              </span>
+                              <span className="text-emerald-700 font-semibold text-[10px]">
+                                (+{contribScore}%)
+                              </span>
+                              {statusBadge.label && (
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${statusBadge.cls}`}>
+                                  {statusBadge.label}
+                                </span>
+                              )}
                             </div>
                           </div>
-                        )
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-[11px] text-teal-900 font-medium flex items-center justify-between">
-                    <span>💡 <strong>Điểm Tổng Kết:</strong> Tổng điểm đóng góp của {overallEvalResult.categories.length} nhóm</span>
-                    <span className="text-xs font-black text-[#003B3A]">{overallEvalResult.overallPercent}%</span>
+                          <div className="w-full bg-slate-200/70 h-1.5 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${statusBadge.bar}`}
+                              style={{ width: `${Math.min(100, Math.max(0, cat.averagePercent))}%` }}
+                            />
+                          </div>
+                        </div>
+                      )
+                    })}
                   </div>
                 </div>
 
-                {/* CỘT PHẢI (5 Cột): THANG ĐO 3 TRỤC TIÊU CHÍ RUBRIC */}
-                <div className="lg:col-span-5 bg-slate-50/70 p-4 rounded-2xl border border-slate-200 space-y-3 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#003B3A] flex items-center gap-1.5">
-                        <Award className="w-4 h-4 text-amber-600" />
-                        <span>2. Thang đo 3 tiêu chí Rubric (1 – 5)</span>
+                {/* Cột phải: 3 tiêu chí Rubric (1-5) */}
+                <div className="lg:col-span-5 p-4 bg-[#F8FAFC]/60 flex flex-col justify-between gap-3">
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-bold text-[#003B3A] flex items-center gap-1.5">
+                        <Award className="w-3.5 h-3.5 text-[#008B85]" />
+                        <span>Điểm 3 tiêu chí Rubric (thang 1–5)</span>
                       </span>
-                      <span className="text-[10px] font-bold text-teal-700">Có trọng số</span>
                     </div>
 
-                    <div className="space-y-2.5 pt-3">
-                      {/* Tiêu chí 1 */}
-                      <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 space-y-1.5 shadow-2xs">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-black text-amber-950 flex items-center gap-1">
-                            🎯 1. Hoàn thành mục tiêu:
-                          </span>
-                          <span className="font-black text-amber-900 text-sm">
-                            {overallEvalResult.overallGoalCompletion > 0 ? `${overallEvalResult.overallGoalCompletion} / 5.0` : "-"}
-                          </span>
+                    <div className="space-y-2">
+                      {[
+                        { label: "1. Mức hoàn thành mục tiêu", value: overallEvalResult.overallGoalCompletion, bar: "bg-[#003B3A]" },
+                        { label: "2. Mức độ chủ động", value: overallEvalResult.overallInitiative, bar: "bg-[#008B85]" },
+                        { label: "3. Thái độ tham gia", value: overallEvalResult.overallParticipation, bar: "bg-emerald-600" }
+                      ].map((axis, idx) => (
+                        <div key={idx} className="p-2.5 rounded-xl bg-white border border-[#E2E8F0] space-y-1.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-semibold text-slate-700">{axis.label}</span>
+                            <span className="font-bold text-[#003B3A]">
+                              {axis.value > 0 ? `${axis.value} / 5.0` : "—"}
+                            </span>
+                          </div>
+                          <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${axis.bar}`}
+                              style={{ width: `${Math.min(100, Math.max(0, (axis.value / 5) * 100))}%` }}
+                            />
+                          </div>
                         </div>
-                        <div className="w-full bg-amber-200/50 h-2 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-amber-500 rounded-full transition-all duration-700"
-                            style={{ width: `${(overallEvalResult.overallGoalCompletion / 5) * 100}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Tiêu chí 2 */}
-                      <div className="p-3 rounded-xl bg-blue-50/80 border border-blue-200 space-y-1.5 shadow-2xs">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-black text-blue-950 flex items-center gap-1">
-                            ⚡ 2. Mức độ chủ động:
-                          </span>
-                          <span className="font-black text-blue-900 text-sm">
-                            {overallEvalResult.overallInitiative > 0 ? `${overallEvalResult.overallInitiative} / 5.0` : "-"}
-                          </span>
-                        </div>
-                        <div className="w-full bg-blue-200/50 h-2 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-blue-500 rounded-full transition-all duration-700"
-                            style={{ width: `${(overallEvalResult.overallInitiative / 5) * 100}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      {/* Tiêu chí 3 */}
-                      <div className="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1.5 shadow-2xs">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-black text-emerald-950 flex items-center gap-1">
-                            🤝 3. Thái độ tham gia:
-                          </span>
-                          <span className="font-black text-emerald-900 text-sm">
-                            {overallEvalResult.overallParticipation > 0 ? `${overallEvalResult.overallParticipation} / 5.0` : "-"}
-                          </span>
-                        </div>
-                        <div className="w-full bg-emerald-200/50 h-2 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-emerald-500 rounded-full transition-all duration-700"
-                            style={{ width: `${(overallEvalResult.overallParticipation / 5) * 100}%` }}
-                          />
-                        </div>
-                      </div>
+                      ))}
                     </div>
                   </div>
 
-                  <div className="p-2.5 rounded-xl bg-white border border-slate-200 text-[11px] text-slate-700 font-medium flex items-center justify-between">
-                    <span>⭐ <strong>Quy đổi Rubric Tổng:</strong></span>
-                    <span className="text-xs font-black text-amber-700">{overallEvalResult.overallRubricScore} / 5.0 sao</span>
+                  <div className="px-3 py-2 rounded-xl bg-white border border-[#E2E8F0] flex items-center justify-between text-xs">
+                    <span className="font-semibold text-slate-600">Quy đổi Rubric tổng</span>
+                    <span className="font-bold text-[#003B3A]">{overallEvalResult.overallRubricScore} / 5.0</span>
                   </div>
                 </div>
-
               </div>
             </div>
 
-            {/* 3. PHIẾU ĐÁNH GIÁ KỲ CỐ VẤN HỌC TẬP (BẢNG CHẤM ĐIỂM CHI TIẾT) */}
-            <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            {/* 2. PHIẾU ĐÁNH GIÁ KỲ CỐ VẤN HỌC TẬP (BẢNG CHẤM ĐIỂM CHI TIẾT) */}
+            <div className="bg-white rounded-2xl p-5 border border-[#E2E8F0] shadow-xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1F5F9] pb-3.5">
                 <div>
-                  <h3 className="text-sm font-black text-[#003B3A] flex items-center gap-2">
-                    <Award className="w-4 h-4 text-amber-500" />
-                    <span>Phiếu Đánh Giá Kỳ Cố Vấn Học Tập ({activeStudent?.studentName})</span>
+                  <h3 className="text-sm font-bold text-[#003B3A] flex items-center gap-2">
+                    <Award className="w-4 h-4 text-[#008B85]" />
+                    <span>Phiếu đánh giá kỳ Cố vấn học tập ({activeStudent?.studentName})</span>
                   </h3>
-                  <p className="text-[11px] text-slate-500 font-medium">
-                    Đánh giá chi tiết từng mục tiêu nhỏ. Kết quả nhóm và tổng thể được tự động tính theo Trọng số chuẩn hóa
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Chấm điểm từng mục tiêu nhỏ theo thang 1–5. Kết quả nhóm và tổng thể tự động cập nhật theo ma trận trọng số.
                   </p>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-slate-600">Kỳ đánh giá:</span>
-                  <span className="px-3 py-1 rounded-xl bg-teal-100 text-teal-900 font-black text-xs border border-teal-300">
+                  <span className="px-2.5 py-1 rounded-lg bg-[#F0FDFA] text-[#00736E] font-semibold text-xs border border-teal-200">
                     {evalTerm === "HK1" ? "Học kỳ I" : "Học kỳ II"}
                   </span>
 
@@ -3167,11 +3067,11 @@ export default function TeacherAdvisoryPage() {
                       setAiModalMode("TERM_EVALUATION")
                       setShowAiModal(true)
                     }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white text-xs font-black shadow-xs transition-all cursor-pointer ml-1.5"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#008B85] hover:bg-[#00736E] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                     title="Sky-Line AI Advisor: Dự thảo nhận xét tiến bộ học kỳ theo rubric"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-300 animate-pulse" />
-                    <span>AI Nhận xét tiến bộ</span>
+                    <Sparkles className="w-3.5 h-3.5 text-[#5EEAD4]" />
+                    <span>AI nhận xét tiến bộ</span>
                   </button>
                 </div>
               </div>
@@ -3222,8 +3122,8 @@ export default function TeacherAdvisoryPage() {
                             {/* 2. Mục tiêu cụ thể */}
                             <td className="p-3 border-r border-slate-200 align-top">
                               <div className="space-y-1.5">
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#003B3A] text-white text-[10px] font-black shadow-2xs">
-                                  #{itemSubIdx} MỤC TIÊU CỤ THỂ #{itemSubIdx}
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#003B3A] text-white text-[10px] font-semibold">
+                                  Mục tiêu #{itemSubIdx}
                                 </span>
                                 <p className="text-xs font-bold text-slate-900 leading-snug p-2.5 bg-slate-50 rounded-xl border border-slate-200">
                                   {item.targetText && item.targetText !== "Em chưa điền nội dung mục tiêu nhóm này" ? item.targetText : "Em chưa điền nội dung mục tiêu nhóm này"}
@@ -3248,78 +3148,69 @@ export default function TeacherAdvisoryPage() {
                                   const avg = scores.reduce((a, b) => a + b, 0) / scores.length
                                   if (avg >= 4.5) {
                                     return (
-                                      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-100 text-emerald-900 border border-emerald-300 shadow-2xs">
-                                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                                        <span>🟢 Đạt (100%)</span>
+                                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        Đạt (100%)
                                       </span>
                                     )
                                   }
                                   if (avg >= 3.5) {
                                     return (
-                                      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-50 text-emerald-800 border border-emerald-200 shadow-2xs">
-                                        <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                                        <span>🟢 Đạt (75%)</span>
+                                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        Đạt (75%)
                                       </span>
                                     )
                                   }
                                   if (avg >= 2.5) {
                                     return (
-                                      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs">
-                                        <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-                                        <span>🟡 Tiến triển (50%)</span>
+                                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                        Tiến triển (50%)
                                       </span>
                                     )
                                   }
                                   if (avg >= 1.5) {
                                     return (
-                                      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-amber-50 text-amber-800 border border-amber-200 shadow-2xs">
-                                        <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-                                        <span>🟠 Cần cố gắng (25%)</span>
+                                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                        Cần cố gắng (25%)
                                       </span>
                                     )
                                   }
                                   return (
-                                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-rose-100 text-rose-900 border border-rose-300 shadow-2xs">
-                                      <span className="w-2 h-2 rounded-full bg-rose-500"></span>
-                                      <span>🔴 Chưa đạt (10%)</span>
+                                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                      Chưa đạt (10%)
                                     </span>
                                   )
                                 }
 
                                 if (item.progressStatus === "DAT" || item.progressStatus === "HOAN_THANH") {
                                   return (
-                                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-emerald-100 text-emerald-900 border border-emerald-300">
-                                      <span>🟢 Đạt (100%)</span>
+                                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                      Đạt (100%)
                                     </span>
                                   )
                                 }
                                 if (item.progressStatus === "TIEN_TRIEN") {
                                   return (
-                                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-amber-100 text-amber-900 border border-amber-300">
-                                      <span>🟡 Tiến triển (50%)</span>
+                                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                      Tiến triển (50%)
                                     </span>
                                   )
                                 }
                                 if (item.progressStatus === "CAN_CO_GANG") {
                                   return (
-                                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-amber-50 text-amber-800 border border-amber-200">
-                                      <span>🟠 Cần cố gắng (25%)</span>
+                                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                      Cần cố gắng (25%)
                                     </span>
                                   )
                                 }
                                 if (item.progressStatus === "CHUA_DAT") {
                                   return (
-                                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black bg-rose-100 text-rose-900 border border-rose-300">
-                                      <span>🔴 Chưa đạt (0%)</span>
+                                    <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                      Chưa đạt (0%)
                                     </span>
                                   )
                                 }
 
-                                return (
-                                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                                    <span>⚪ Chưa đánh giá</span>
-                                  </span>
-                                )
+                                return null
                               })()}
                             </td>
 
@@ -3338,17 +3229,19 @@ export default function TeacherAdvisoryPage() {
                                   if (scs.length > 0) {
                                     const avg = scs.reduce((a, b) => a + b, 0) / scs.length
                                     updated[idx].progressStatus = avg >= 3.5 ? "DAT" : avg >= 2.5 ? "TIEN_TRIEN" : avg >= 1.5 ? "CAN_CO_GANG" : "CHUA_DAT"
+                                  } else {
+                                    updated[idx].progressStatus = ""
                                   }
                                   setSingleStudentTrackingRows(updated)
                                   if (idx === 0) setRubricForm(prev => ({ ...prev, goalCompletionLevel: val }))
                                 }}
-                                className={`w-full p-2 rounded-xl border font-black text-xs shadow-xs focus:ring-2 focus:ring-amber-400 ${
+                                className={`w-full p-2 rounded-lg border font-semibold text-xs focus:outline-none focus:border-[#008B85] ${
                                   item.goalCompletionLevel
-                                    ? "bg-amber-50 text-amber-950 border-amber-300"
-                                    : "bg-slate-100 text-slate-700 border-slate-300"
+                                    ? "bg-[#F0FDFA] text-[#003B3A] border-teal-300"
+                                    : "bg-white text-slate-700 border-[#E2E8F0]"
                                 }`}
                               >
-                                <option value={0}>- Chưa đánh giá</option>
+                                <option value={0}></option>
                                 {[1, 2, 3, 4, 5].map(v => (
                                   <option key={v} value={v}>Mức {v}</option>
                                 ))}
@@ -3370,17 +3263,19 @@ export default function TeacherAdvisoryPage() {
                                   if (scs.length > 0) {
                                     const avg = scs.reduce((a, b) => a + b, 0) / scs.length
                                     updated[idx].progressStatus = avg >= 3.5 ? "DAT" : avg >= 2.5 ? "TIEN_TRIEN" : avg >= 1.5 ? "CAN_CO_GANG" : "CHUA_DAT"
+                                  } else {
+                                    updated[idx].progressStatus = ""
                                   }
                                   setSingleStudentTrackingRows(updated)
                                   if (idx === 0) setRubricForm(prev => ({ ...prev, initiativeLevel: val }))
                                 }}
-                                className={`w-full p-2 rounded-xl border font-black text-xs shadow-xs focus:ring-2 focus:ring-blue-400 ${
+                                className={`w-full p-2 rounded-lg border font-semibold text-xs focus:outline-none focus:border-[#008B85] ${
                                   item.initiativeLevel
-                                    ? "bg-blue-50 text-blue-950 border-blue-300"
-                                    : "bg-slate-100 text-slate-700 border-slate-300"
+                                    ? "bg-[#F0FDFA] text-[#003B3A] border-teal-300"
+                                    : "bg-white text-slate-700 border-[#E2E8F0]"
                                 }`}
                               >
-                                <option value={0}>- Chưa đánh giá</option>
+                                <option value={0}></option>
                                 {[1, 2, 3, 4, 5].map(v => (
                                   <option key={v} value={v}>Mức {v}</option>
                                 ))}
@@ -3402,17 +3297,19 @@ export default function TeacherAdvisoryPage() {
                                   if (scs.length > 0) {
                                     const avg = scs.reduce((a, b) => a + b, 0) / scs.length
                                     updated[idx].progressStatus = avg >= 3.5 ? "DAT" : avg >= 2.5 ? "TIEN_TRIEN" : avg >= 1.5 ? "CAN_CO_GANG" : "CHUA_DAT"
+                                  } else {
+                                    updated[idx].progressStatus = ""
                                   }
                                   setSingleStudentTrackingRows(updated)
                                   if (idx === 0) setRubricForm(prev => ({ ...prev, participationAttitude: val }))
                                 }}
-                                className={`w-full p-2 rounded-xl border font-black text-xs shadow-xs focus:ring-2 focus:ring-emerald-400 ${
+                                className={`w-full p-2 rounded-lg border font-semibold text-xs focus:outline-none focus:border-[#008B85] ${
                                   item.participationAttitude
-                                    ? "bg-emerald-50 text-emerald-950 border-emerald-300"
-                                    : "bg-slate-100 text-slate-700 border-slate-300"
+                                    ? "bg-[#F0FDFA] text-[#003B3A] border-teal-300"
+                                    : "bg-white text-slate-700 border-[#E2E8F0]"
                                 }`}
                               >
-                                <option value={0}>- Chưa đánh giá</option>
+                                <option value={0}></option>
                                 {[1, 2, 3, 4, 5].map(v => (
                                   <option key={v} value={v}>Mức {v}</option>
                                 ))}
@@ -3575,24 +3472,51 @@ export default function TeacherAdvisoryPage() {
       )}
 
       {/* ----------------- TAB 4: THEO DÕI HOẠT ĐỘNG TƯ VẤN & NHẬT KÝ THAM VẤN (GVCN) ----------------- */}
-      {activeTab === "consultations" && selectedStudentId && (
-        <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-xs space-y-6">
+      {activeTab === "consultations" && selectedStudentId && (() => {
+        const scopedConsultations = onlySelectedStudentForConsultation
+          ? consultations.filter(c => c.studentId === selectedStudentId)
+          : consultations
+        const activeConsultRow = classConsultationStats.studentRows.find(st => st.id === selectedStudentId)
+        return (
+        <div className="bg-white rounded-2xl p-5 border border-[#E2E8F0] border-l-4 border-l-[#003B3A] shadow-xs space-y-5 tabular-nums">
           {/* Header Banner & Title */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div>
-              <h3 className="text-base font-black text-[#003B3A] flex items-center gap-2">
-                <MessageSquare className="w-5 h-5 text-blue-600" />
-                <span>Theo Dõi Hoạt Động Tư Vấn & Sổ Tham Vấn — Lớp {activeClass?.name || activeClass?.className || "Lớp phụ trách"}</span>
+              <h3 className="text-base font-bold text-[#003B3A] flex items-center gap-2">
+                <MessageSquare className="w-5 h-5 text-[#00A19A]" />
+                <span>
+                  {onlySelectedStudentForConsultation && activeStudent
+                    ? `Tư vấn 1:1 & Nhật ký tham vấn — ${activeStudent.studentName} (${activeStudent.studentCode})`
+                    : `Theo dõi hoạt động tư vấn & Sổ tham vấn — Lớp ${activeClass?.name || activeClass?.className || "Lớp phụ trách"}`}
+                </span>
               </h3>
               <p className="text-xs text-slate-500 font-medium mt-0.5">
-                Giám sát tiến độ tư vấn cá nhân từng học sinh theo mẫu Sổ quan sát của Giáo viên Chủ nhiệm (GVCN).
+                {onlySelectedStudentForConsultation && activeStudent
+                  ? `Theo dõi lịch sử tư vấn 1:1, hành động tiếp theo và phản hồi sau tư vấn của học sinh ${activeStudent.studentName}.`
+                  : "Giám sát tiến độ tư vấn cá nhân từng học sinh theo mẫu Sổ quan sát của Giáo viên Chủ nhiệm (GVCN)."}
               </p>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-xl border cursor-pointer transition-colors ${
+                  onlySelectedStudentForConsultation
+                    ? "bg-[#F0FDFA] text-[#003B3A] border-[#99F6E4]"
+                    : "bg-slate-100 text-slate-700 border-slate-200"
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={onlySelectedStudentForConsultation}
+                  onChange={e => setOnlySelectedStudentForConsultation(e.target.checked)}
+                  className="rounded border-slate-300 text-[#003B3A] accent-[#003B3A]"
+                />
+                <span>Chỉ xem học sinh đang chọn</span>
+              </label>
+
               <button
                 onClick={exportClassConsultationsExcel}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center gap-1.5 hover:bg-emerald-700 shadow-sm transition-all"
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-emerald-700 shadow-xs transition-colors cursor-pointer"
                 title="Xuất file Excel tiến độ và sổ tham vấn của lớp"
               >
                 <Download className="w-4 h-4" />
@@ -3613,15 +3537,35 @@ export default function TeacherAdvisoryPage() {
                   })
                   setShowConsultationModal(true)
                 }}
-                className="px-4 py-2.5 rounded-xl bg-[#003B3A] text-white text-xs font-black flex items-center gap-2 hover:bg-[#004D4A] shadow-md transition-all"
+                className="px-3.5 py-2 rounded-xl bg-[#003B3A] text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-[#004D4A] shadow-xs transition-colors cursor-pointer"
               >
-                <Plus className="w-4 h-4 text-teal-300" />
-                <span>+ Thêm Mới Nhật Ký Tham Vấn</span>
+                <Plus className="w-4 h-4 text-[#5EEAD4]" />
+                <span>Thêm nhật ký tham vấn</span>
               </button>
             </div>
           </div>
 
-          {/* Executive KPI Metrics for Homeroom Teacher */}
+          {/* Per-student compact summary OR Class-wide KPI Metrics */}
+          {onlySelectedStudentForConsultation && activeStudent ? (
+            <div className="flex flex-wrap items-center gap-3 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-4 py-2.5 text-xs">
+              <span className="font-semibold text-[#003B3A]">
+                Học sinh: {activeStudent.studentName} ({activeStudent.studentCode})
+              </span>
+              <span className="text-slate-300">•</span>
+              <span className={`font-semibold ${activeConsultRow?.isConsulted ? "text-emerald-700" : "text-rose-600"}`}>
+                {activeConsultRow?.isConsulted
+                  ? `Đã tư vấn (${scopedConsultations.length} phiên)`
+                  : "Chưa có phiên tư vấn nào"}
+              </span>
+              <span className="text-slate-300">•</span>
+              <span className="text-slate-600">
+                Phản hồi 1:1:{" "}
+                <strong className="text-[#00736E]">
+                  {activeConsultRow?.respondedSessionCount || 0}/{scopedConsultations.length} phiên
+                </strong>
+              </span>
+            </div>
+          ) : (
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5 tabular-nums">
             <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 space-y-1">
               <span className="text-[10px] font-black uppercase text-slate-400 flex items-center gap-1.5">
@@ -3713,6 +3657,7 @@ export default function TeacherAdvisoryPage() {
               <p className="text-[11px] text-teal-800 font-medium">Đã ghi nhận trong năm học</p>
             </div>
           </div>
+          )}
 
           {/* View Mode Toggle & Filter Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
@@ -3721,32 +3666,36 @@ export default function TeacherAdvisoryPage() {
               <button
                 type="button"
                 onClick={() => setConsultationTabMode("BY_STUDENT")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 ${
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
                   consultationTabMode === "BY_STUDENT"
                     ? "bg-[#003B3A] text-white shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
-                <span>Theo Dõi Từng Học Sinh</span>
+                <span>{onlySelectedStudentForConsultation ? "Tiến độ & Timeline HS" : "Theo dõi từng học sinh"}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setConsultationTabMode("ALL_LOGS")}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-black transition-all flex items-center gap-1.5 ${
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer ${
                   consultationTabMode === "ALL_LOGS"
                     ? "bg-[#003B3A] text-white shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 <Table className="w-3.5 h-3.5" />
-                <span>Sổ Nhật Ký Toàn Lớp ({consultations.length})</span>
+                <span>
+                  {onlySelectedStudentForConsultation
+                    ? `Bảng nhật ký phiên gặp (${scopedConsultations.length})`
+                    : `Sổ nhật ký toàn lớp (${consultations.length})`}
+                </span>
               </button>
             </div>
 
-            {/* Sub-filters when in BY_STUDENT mode */}
-            {consultationTabMode === "BY_STUDENT" && (
+            {/* Sub-filters when viewing whole class in BY_STUDENT mode */}
+            {consultationTabMode === "BY_STUDENT" && !onlySelectedStudentForConsultation && (
               <div className="flex flex-wrap items-center gap-2">
                 {/* Search */}
                 <div className="relative min-w-56">
@@ -3830,22 +3779,26 @@ export default function TeacherAdvisoryPage() {
           {consultationTabMode === "BY_STUDENT" && (
             <div className="space-y-3">
               {(() => {
-                const searchLow = teacherStudentSearchQuery.trim().toLowerCase()
-                let list = classConsultationStats.studentRows.filter(st => {
-                  const matchSearch = !searchLow ||
-                    (st.studentName && st.studentName.toLowerCase().includes(searchLow)) ||
-                    (st.studentCode && st.studentCode.toLowerCase().includes(searchLow))
-                  return matchSearch
-                })
+                let list = onlySelectedStudentForConsultation
+                  ? classConsultationStats.studentRows.filter(st => st.id === selectedStudentId)
+                  : classConsultationStats.studentRows.filter(st => {
+                      const searchLow = teacherStudentSearchQuery.trim().toLowerCase()
+                      const matchSearch = !searchLow ||
+                        (st.studentName && st.studentName.toLowerCase().includes(searchLow)) ||
+                        (st.studentCode && st.studentCode.toLowerCase().includes(searchLow))
+                      return matchSearch
+                    })
 
-                if (teacherStudentFilterStatus === "CONSULTED") {
-                  list = list.filter(s => s.isConsulted)
-                } else if (teacherStudentFilterStatus === "NOT_CONSULTED") {
-                  list = list.filter(s => !s.isConsulted)
-                } else if (teacherStudentFilterStatus === "FEEDBACK_DONE") {
-                  list = list.filter(s => s.hasStudentResponded)
-                } else if (teacherStudentFilterStatus === "FEEDBACK_PENDING") {
-                  list = list.filter(s => s.isPendingFeedback)
+                if (!onlySelectedStudentForConsultation) {
+                  if (teacherStudentFilterStatus === "CONSULTED") {
+                    list = list.filter(s => s.isConsulted)
+                  } else if (teacherStudentFilterStatus === "NOT_CONSULTED") {
+                    list = list.filter(s => !s.isConsulted)
+                  } else if (teacherStudentFilterStatus === "FEEDBACK_DONE") {
+                    list = list.filter(s => s.hasStudentResponded)
+                  } else if (teacherStudentFilterStatus === "FEEDBACK_PENDING") {
+                    list = list.filter(s => s.isPendingFeedback)
+                  }
                 }
 
                 if (list.length === 0) {
@@ -3857,7 +3810,7 @@ export default function TeacherAdvisoryPage() {
                 }
 
                 return list.map((st, idx) => {
-                  const isExpanded = expandedStudentIdForConsultation === st.id
+                  const isExpanded = onlySelectedStudentForConsultation || expandedStudentIdForConsultation === st.id
                   return (
                     <div
                       key={st.id || idx}
@@ -4082,14 +4035,16 @@ export default function TeacherAdvisoryPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] font-semibold text-slate-800">
-                  {consultations.length === 0 ? (
+                  {scopedConsultations.length === 0 ? (
                     <tr>
                       <td colSpan={10} className="p-8 text-center text-slate-400 font-medium">
-                        Chưa có nhật ký tham vấn nào trong lớp {activeClass?.name || activeClass?.className}. Vui lòng bấm "+ Thêm Mới Nhật Ký Tham Vấn" để tạo mới.
+                        {onlySelectedStudentForConsultation && activeStudent
+                          ? `Học sinh ${activeStudent.studentName} chưa có nhật ký tham vấn nào. Vui lòng bấm "Thêm nhật ký tham vấn" để tạo mới.`
+                          : `Chưa có nhật ký tham vấn nào trong lớp ${activeClass?.name || activeClass?.className}. Vui lòng bấm "Thêm nhật ký tham vấn" để tạo mới.`}
                       </td>
                     </tr>
                   ) : (
-                    consultations.map((c, idx) => (
+                    scopedConsultations.map((c, idx) => (
                       <tr key={c.id} className="hover:bg-slate-50 transition-colors">
                         <td className="p-3 border-r border-slate-200 text-center font-bold text-slate-500">{idx + 1}</td>
                         <td className="p-3 border-r border-slate-200 font-bold text-slate-900 whitespace-nowrap">
@@ -4139,7 +4094,8 @@ export default function TeacherAdvisoryPage() {
             </div>
           )}
         </div>
-      )}
+        )
+      })()}
 
       {/* ----------------- GIAI ĐOẠN 3: YÊU CẦU HỖ TRỢ KHẨN CẤP (SOS) ----------------- */}
       {activeTab === "sos" && (
@@ -5066,8 +5022,7 @@ export default function TeacherAdvisoryPage() {
                 {/* Ngày gặp */}
                 <div>
                   <label className="block mb-1 font-bold text-slate-800">📅 Ngày gặp (*):</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={consultationForm.meetingDate}
                     onChange={(e) => setConsultationForm({ ...consultationForm, meetingDate: e.target.value })}
                     className="w-full p-2.5 rounded-xl border border-slate-200 font-bold text-xs bg-slate-50 focus:bg-white focus:border-teal-500 outline-none transition-colors"
@@ -5240,8 +5195,7 @@ export default function TeacherAdvisoryPage() {
                 </div>
                 <div>
                   <label className="block mb-1 font-bold text-slate-800">📅 Lịch theo dõi tiếp theo:</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={consultationForm.nextFollowUpDate || ""}
                     onChange={(e) => setConsultationForm({ ...consultationForm, nextFollowUpDate: e.target.value })}
                     className="w-full p-2.5 rounded-xl border border-slate-200 font-bold text-xs bg-slate-50 focus:bg-white focus:border-teal-500 outline-none transition-colors"
@@ -5251,8 +5205,7 @@ export default function TeacherAdvisoryPage() {
                 {/* Thời hạn */}
                 <div>
                   <label className="block mb-1 font-bold text-slate-800">⏰ Thời hạn:</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={consultationForm.deadline}
                     onChange={(e) => setConsultationForm({ ...consultationForm, deadline: e.target.value })}
                     className="w-full p-2.5 rounded-xl border border-slate-200 font-bold text-xs bg-slate-50 focus:bg-white focus:border-teal-500 outline-none transition-colors"

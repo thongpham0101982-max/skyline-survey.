@@ -8,6 +8,7 @@ import {
   UserCheck, Check, AlertCircle, History, ExternalLink, Bell
 } from 'lucide-react';
 import { normalizeGoalCategory, getStandardCategoryMeta } from '@/lib/advisory/advisoryWeights';
+import { DateInput } from "@/components/ui/date-input"
 
 // ============================================================================
 // 1. TEACHER OVERVIEW SUMMARY CARDS (Mục II - Tổng quan)
@@ -956,7 +957,7 @@ export function GoalPlanExtendedPanel({
       {/* Modal Lịch sử điều chỉnh mục tiêu */}
       {historyGoal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-xl w-full max-h-[90vh] overflow-y-auto">
             <div className="px-5 py-3.5 bg-[#003B3A] text-white flex items-center justify-between">
               <h4 className="text-sm font-bold">Lịch sử điều chỉnh mục tiêu</h4>
               <button type="button" onClick={() => setHistoryGoal(null)} className="text-white/80 hover:text-white">
@@ -991,24 +992,52 @@ export function GoalPlanExtendedPanel({
 // ============================================================================
 export function StudentFeedbackWorkspace({
   classId,
+  className,
+  gradeLevel,
   schoolYear,
   semester,
   selectedStudentId,
+  selectedStudentDbId,
+  selectedStudentName,
+  preselectedGoal,
+  initialWorkspaceView = 'feedback',
   onOpenScheduleConsult,
   onOpenAssignSupport,
 }: {
   classId: string;
+  className?: string;
+  gradeLevel?: string;
   schoolYear: string;
   semester: string;
   selectedStudentId?: string;
+  selectedStudentDbId?: string;
+  selectedStudentName?: string;
+  preselectedGoal?: { goalId: string; title: string; category: string } | null;
+  initialWorkspaceView?: 'feedback' | 'companion';
   onOpenScheduleConsult?: (studentCode: string, studentName: string) => void;
   onOpenAssignSupport?: (studentCode: string, studentName: string, goalId?: string) => void;
 }) {
+  const [workspaceView, setWorkspaceView] = useState<'feedback' | 'companion'>(initialWorkspaceView);
+  const [inlinePreselectedGoal, setInlinePreselectedGoal] = useState<{ goalId: string; title: string; category: string } | null>(preselectedGoal || null);
+  useEffect(() => {
+    setWorkspaceView(initialWorkspaceView);
+  }, [initialWorkspaceView]);
+  useEffect(() => {
+    if (preselectedGoal) {
+      setInlinePreselectedGoal(preselectedGoal);
+    }
+  }, [preselectedGoal]);
+  const hasSelectedStudent = Boolean(selectedStudentDbId || selectedStudentId);
   const [feedbacks, setFeedbacks] = useState<any[]>([]);
   const [summary, setSummary] = useState<any>({});
   const [loading, setLoading] = useState(false);
   const [filterMode, setFilterMode] = useState<'ALL' | 'POST_CONSULTATION' | 'GOAL_SELF_ASSESSMENT' | 'NEEDS_ATTENTION' | 'UNPROCESSED'>('ALL');
-  const [onlySelectedStudent, setOnlySelectedStudent] = useState(false);
+  const [onlySelectedStudent, setOnlySelectedStudent] = useState(hasSelectedStudent);
+  useEffect(() => {
+    if (hasSelectedStudent) {
+      setOnlySelectedStudent(true);
+    }
+  }, [selectedStudentDbId, selectedStudentId, hasSelectedStudent]);
   const [activeItem, setActiveItem] = useState<any | null>(null);
   const [actionType, setActionType] = useState<'REPLY' | 'ADJUST_PLAN' | 'ASSIGN_SUPPORT' | 'SCHEDULE_CONSULT' | 'CONFIRMED'>('CONFIRMED');
   const [replyText, setReplyText] = useState('');
@@ -1016,6 +1045,45 @@ export function StudentFeedbackWorkspace({
   const [saving, setSaving] = useState(false);
   const [aiReplySuggestions, setAiReplySuggestions] = useState<string[]>([]);
   const [loadingAiReply, setLoadingAiReply] = useState(false);
+
+  // Danh sách GVBM theo phân công giảng dạy lớp & GV Tổ TLHN để gán trực tiếp trong thẻ Xử lý phản hồi
+  const [supportClassTeachers, setSupportClassTeachers] = useState<any[]>([]);
+  const [supportTlhnTeachers, setSupportTlhnTeachers] = useState<any[]>([]);
+  const [supportCompanionType, setSupportCompanionType] = useState<'GVBM' | 'TLHN'>('GVBM');
+  const [selectedSupportKey, setSelectedSupportKey] = useState('');
+  const [selectedSupportTeacher, setSelectedSupportTeacher] = useState<{
+    teacherId: string;
+    teacherName: string;
+    teacherEmail: string;
+    subjectId: string;
+    subjectName: string;
+  } | null>(null);
+  const [supportDueDate, setSupportDueDate] = useState('');
+  const [supportAssignError, setSupportAssignError] = useState('');
+
+  useEffect(() => {
+    if (!classId) return;
+    const qs = new URLSearchParams({
+      classId,
+      ...(schoolYear ? { academicYearId: schoolYear, schoolYear } : {}),
+      includeClassTeachers: '1',
+    });
+    fetch(`/api/advisory/gvbm-tasks?${qs.toString()}`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (!data) return;
+        const parsedClass = Array.isArray(data.classSubjectTeachers)
+          ? data.classSubjectTeachers
+          : Array.isArray(data.classTeachers)
+            ? data.classTeachers
+            : [];
+        setSupportClassTeachers(parsedClass);
+        if (Array.isArray(data.tlhnTeachers)) {
+          setSupportTlhnTeachers(data.tlhnTeachers);
+        }
+      })
+      .catch(() => null);
+  }, [classId, schoolYear]);
 
   const handleLoadAiReplySuggestions = async () => {
     if (!activeItem?.studentId) return;
@@ -1057,8 +1125,9 @@ export function StudentFeedbackWorkspace({
         classId,
         ...(schoolYear ? { academicYearId: schoolYear, schoolYear } : {}),
       });
-      if (onlySelectedStudent && selectedStudentId) {
-        qs.set('studentId', selectedStudentId);
+      const targetStudentQuery = selectedStudentDbId || selectedStudentId || '';
+      if (onlySelectedStudent && targetStudentQuery) {
+        qs.set('studentId', targetStudentQuery);
       }
       const res = await fetch(`/api/advisory/student-feedback?${qs.toString()}`);
       const data = await res.json();
@@ -1076,7 +1145,7 @@ export function StudentFeedbackWorkspace({
     } finally {
       setLoading(false);
     }
-  }, [classId, schoolYear, onlySelectedStudent, selectedStudentId]);
+  }, [classId, schoolYear, onlySelectedStudent, selectedStudentDbId, selectedStudentId]);
 
   useEffect(() => {
     loadFeedbacks();
@@ -1098,8 +1167,23 @@ export function StudentFeedbackWorkspace({
   const handleProcessFeedback = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeItem) return;
+    setSupportAssignError('');
+    if (actionType === 'ASSIGN_SUPPORT' && !selectedSupportTeacher?.teacherName) {
+      setSupportAssignError(
+        supportCompanionType === 'TLHN'
+          ? 'Vui lòng chọn Giáo viên Tổ TLHN từ danh sách phân công.'
+          : 'Vui lòng chọn Giáo viên bộ môn từ danh sách phân công lớp.'
+      );
+      return;
+    }
     setSaving(true);
     try {
+      const assignedNote =
+        actionType === 'ASSIGN_SUPPORT' && selectedSupportTeacher
+          ? `Đã phân công ${supportCompanionType === 'TLHN' ? 'GV Tổ TLHN' : 'GVBM'} ${selectedSupportTeacher.teacherName}${selectedSupportTeacher.subjectName ? ` (${selectedSupportTeacher.subjectName})` : ''} hỗ trợ`
+          : '';
+      const combinedReply = [replyText, actionNote, assignedNote].filter(Boolean).join(' — ');
+
       const res = await fetch('/api/advisory/student-feedback', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -1107,7 +1191,7 @@ export function StudentFeedbackWorkspace({
           id: activeItem.id,
           studentId: activeItem.studentId,
           advisorResolutionAction: actionType,
-          advisorReplyText: [replyText, actionNote].filter(Boolean).join(' — '),
+          advisorReplyText: combinedReply,
           advisorProcessStatus: 'PROCESSED',
         }),
       });
@@ -1115,12 +1199,78 @@ export function StudentFeedbackWorkspace({
         const studentCode = activeItem.studentCode || activeItem.studentId;
         const studentName = activeItem.studentName || studentCode;
         const goalId = activeItem.goalId;
+
+        if (actionType === 'ASSIGN_SUPPORT' && selectedSupportTeacher) {
+          const teacherIdPayload =
+            selectedSupportTeacher.teacherId ||
+            selectedSupportTeacher.teacherEmail ||
+            selectedSupportTeacher.teacherName;
+          await fetch('/api/advisory/gvbm-tasks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              classId,
+              className,
+              schoolYear: schoolYear || '2026-2027',
+              companionType: supportCompanionType,
+              studentId: activeItem.studentId || studentCode,
+              studentCode,
+              studentName,
+              goalId: goalId || `GOAL_${studentCode}`,
+              goalTitle: activeItem.goalTitle || 'Hỗ trợ theo phản hồi của học sinh',
+              goalCategory: supportCompanionType === 'TLHN' ? 'DINH_HUONG' : 'HOC_TAP',
+              subjectId: selectedSupportTeacher.subjectId || undefined,
+              subjectName:
+                selectedSupportTeacher.subjectName ||
+                (supportCompanionType === 'TLHN' ? 'Tổ Tâm lý – Hướng nghiệp' : ''),
+              assignedToTeacherId: teacherIdPayload,
+              assignedToTeacherName: selectedSupportTeacher.teacherName,
+              assignedToName: selectedSupportTeacher.teacherName,
+              assignedToEmail: selectedSupportTeacher.teacherEmail,
+              requestSummary: replyText || activeItem.needSupportText || 'Hỗ trợ theo phản hồi của học sinh',
+              consultationPrompt: replyText || activeItem.needSupportText || 'Hỗ trợ theo phản hồi của học sinh',
+              expectedOutcome: actionNote || 'Phối hợp hỗ trợ học sinh giải quyết khó khăn sau buổi tư vấn',
+              supportGoal: actionNote || 'Hỗ trợ theo phản hồi của học sinh',
+              dueDate: supportDueDate || undefined,
+            }),
+          }).catch(() => null);
+
+          if (supportCompanionType === 'TLHN') {
+            await fetch('/api/advisory/orientation-tracking', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'ASSIGN_TLHN',
+                studentId: activeItem.studentId || studentCode,
+                studentCode,
+                studentName,
+                classId,
+                className,
+                schoolYear: schoolYear || '2026-2027',
+                semester: semester || 'HK1',
+                assignedTlhnTeacherId: teacherIdPayload,
+                assignedTlhnTeacherName: selectedSupportTeacher.teacherName,
+                assignedTeacherId: teacherIdPayload,
+                assignedTeacherName: selectedSupportTeacher.teacherName,
+                assignedTeacherEmail: selectedSupportTeacher.teacherEmail,
+                assignmentPrompt: replyText || activeItem.needSupportText || 'Hỗ trợ tâm lý / hướng nghiệp theo phản hồi HS',
+                expectedOutcome: actionNote || '',
+                dueDate: supportDueDate || undefined,
+              }),
+            }).catch(() => null);
+          }
+        }
+
         setActiveItem(null);
+        setSelectedSupportKey('');
+        setSelectedSupportTeacher(null);
+        setSupportDueDate('');
         await loadFeedbacks();
         if (actionType === 'SCHEDULE_CONSULT' && onOpenScheduleConsult) {
           onOpenScheduleConsult(studentCode, studentName);
-        } else if (actionType === 'ASSIGN_SUPPORT' && onOpenAssignSupport) {
-          onOpenAssignSupport(studentCode, studentName, goalId);
+        } else if (actionType === 'ASSIGN_SUPPORT') {
+          setInlinePreselectedGoal(null);
+          setWorkspaceView('companion');
         }
       }
     } finally {
@@ -1130,39 +1280,96 @@ export function StudentFeedbackWorkspace({
 
   return (
     <div className="space-y-4">
-      {/* Header & Summary Strip */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      {/* Header & Unified Mode Switcher: Phản hồi HS + Phối hợp GVBM & Tổ TLHN */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#003B3A] p-4 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-bold text-[#003B3A] flex items-center gap-2">
             <MessageSquare className="w-5 h-5 text-[#00A19A]" />
-            Học sinh tự đánh giá & Phản hồi sau tư vấn (Mục VI)
+            Xử lý phản hồi HS &amp; Phối hợp GVBM / Tổ TLHN
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Tách biệt rõ 3 trạng thái: <strong>Buổi tư vấn</strong> • <strong>Học sinh phản hồi</strong> • <strong>GVCN xử lý phản hồi</strong>. Không trừ điểm rèn luyện khi học sinh chia sẻ khó khăn.
+            {workspaceView === 'feedback'
+              ? <>Tách biệt rõ 3 trạng thái: <strong>Buổi tư vấn</strong> • <strong>Học sinh phản hồi</strong> • <strong>GVCN xử lý phản hồi</strong>. Không trừ điểm rèn luyện khi học sinh chia sẻ khó khăn.</>
+              : <>Phân công và theo dõi phối hợp hỗ trợ học sinh cùng Giáo viên bộ môn (GVBM) và Tổ Tâm lý Học đường (TLHN) ngay trong luồng xử lý phản hồi.</>}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {selectedStudentId && (
-            <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-100 px-3 py-1.5 rounded-lg cursor-pointer">
+          <div className="inline-flex items-center p-1 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] gap-1 tabular-nums">
+            <button
+              type="button"
+              onClick={() => setWorkspaceView('feedback')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                workspaceView === 'feedback'
+                  ? 'bg-[#003B3A] text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-[#003B3A] hover:bg-white'
+              }`}
+            >
+              <MessageSquare className={`w-3.5 h-3.5 ${workspaceView === 'feedback' ? 'text-[#5EEAD4]' : 'text-slate-400'}`} />
+              <span>Phản hồi HS</span>
+              <span className={`px-1.5 py-0.2 rounded-md text-[10px] font-bold ${
+                workspaceView === 'feedback' ? 'bg-white/15 text-white' : 'bg-slate-200/70 text-slate-600'
+              }`}>
+                {summary.total || feedbacks.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setWorkspaceView('companion')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                workspaceView === 'companion'
+                  ? 'bg-[#003B3A] text-white shadow-2xs'
+                  : 'text-slate-600 hover:text-[#003B3A] hover:bg-white'
+              }`}
+            >
+              <Users className={`w-3.5 h-3.5 ${workspaceView === 'companion' ? 'text-[#5EEAD4]' : 'text-slate-400'}`} />
+              <span>Phối hợp GVBM &amp; Tổ TLHN</span>
+            </button>
+          </div>
+
+          {workspaceView === 'feedback' && hasSelectedStudent && (
+            <label
+              className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border cursor-pointer transition-colors ${
+                onlySelectedStudent
+                  ? 'bg-[#F0FDFA] text-[#003B3A] border-[#99F6E4]'
+                  : 'bg-slate-100 text-slate-700 border-slate-200'
+              }`}
+            >
               <input
                 type="checkbox"
                 checked={onlySelectedStudent}
                 onChange={e => setOnlySelectedStudent(e.target.checked)}
-                className="rounded border-slate-300 text-[#003B3A]"
+                className="rounded border-slate-300 text-[#003B3A] accent-[#003B3A]"
               />
               Chỉ xem học sinh đang chọn
             </label>
           )}
-          <button
-            type="button"
-            onClick={loadFeedbacks}
-            className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+          {workspaceView === 'feedback' && (
+            <button
+              type="button"
+              onClick={loadFeedbacks}
+              className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+          )}
         </div>
       </div>
+
+      {workspaceView === 'companion' ? (
+        <CompanionSupportWorkspace
+          classId={classId}
+          className={className}
+          gradeLevel={gradeLevel}
+          schoolYear={schoolYear}
+          semester={semester}
+          selectedStudentId={selectedStudentDbId || selectedStudentId}
+          selectedStudentCode={selectedStudentId}
+          selectedStudentName={selectedStudentName}
+          preselectedGoal={inlinePreselectedGoal}
+        />
+      ) : (
+        <>
 
       {/* Filter Tabs */}
       <div className="flex flex-wrap items-center gap-2">
@@ -1200,13 +1407,14 @@ export function StudentFeedbackWorkspace({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs tabular-nums">
               <thead className="bg-[#003B3A] text-white border-b border-[#003B3A]">
-                <tr className="border-b text-[11px] font-semibold">
-                  <th className="py-3 px-4 font-semibold">Học sinh</th>
-                  <th className="py-3 px-4 font-semibold">Loại phản hồi</th>
-                  <th className="py-3 px-4 font-semibold">Nội dung phản hồi / Tự đánh giá</th>
-                  <th className="py-3 px-4 font-semibold">3 Trạng thái tách biệt</th>
-                  <th className="py-3 px-4 font-semibold">Chia sẻ PHHS</th>
-                  <th className="py-3 px-4 text-right font-semibold">GVCN xử lý</th>
+                <tr className="border-b border-[#003B3A] text-[11px] font-semibold whitespace-nowrap">
+                  <th className="py-3 px-4 text-white font-semibold">Học sinh</th>
+                  <th className="py-3 px-4 text-teal-100 font-semibold">Loại phản hồi</th>
+                  <th className="py-3 px-4 text-teal-100 font-semibold">Nội dung phản hồi / Tự đánh giá</th>
+                  <th className="py-3 px-4 text-teal-100 font-semibold">3 Trạng thái tách biệt</th>
+                  <th className="py-3 px-4 text-teal-100 font-semibold">Chia sẻ PHHS</th>
+                  <th className="py-3 px-4 text-[#5EEAD4] font-semibold">Trạng thái xử lý</th>
+                  <th className="py-3 px-4 text-right text-white font-semibold">GVCN xử lý</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0]">
@@ -1328,6 +1536,53 @@ export function StudentFeedbackWorkspace({
                       )}
                     </td>
 
+                    <td className="py-3.5 px-4 align-top">
+                      {(() => {
+                        const isProcessed =
+                          item.advisorProcessStatus === 'PROCESSED' || item.advisorStatus === 'CONFIRMED';
+                        const actionCode = item.advisorResolutionAction || item.advisorActionType || '';
+                        const actionLabelMap: Record<string, string> = {
+                          REPLY: 'Trả lời & động viên',
+                          ADJUST_PLAN: 'Điều chỉnh kế hoạch',
+                          ASSIGN_SUPPORT: 'Phân công hỗ trợ (GVBM/TLHN)',
+                          SCHEDULE_CONSULT: 'Đặt lịch tư vấn 1:1',
+                          CONFIRMED: 'Đã xác nhận xử lý',
+                        };
+                        const actionLabel = actionLabelMap[actionCode] || (actionCode ? actionCode : '');
+                        return (
+                          <div className="space-y-1">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${
+                                isProcessed
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                              }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  isProcessed ? 'bg-emerald-500' : 'bg-amber-500'
+                                }`}
+                              />
+                              {isProcessed ? 'Đã xử lý' : 'Chờ xử lý'}
+                            </span>
+                            {isProcessed && actionLabel && (
+                              <div className="text-[11px] font-medium text-[#003B3A] leading-snug">
+                                {actionLabel}
+                              </div>
+                            )}
+                            {isProcessed && (item.processedByName || item.advisorProcessedAt) && (
+                              <div className="text-[10px] text-slate-500">
+                                {item.processedByName ? `${item.processedByName}` : ''}
+                                {item.advisorProcessedAt
+                                  ? `${item.processedByName ? ' · ' : ''}${new Date(item.advisorProcessedAt).toLocaleDateString('vi-VN')}`
+                                  : ''}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </td>
+
                     <td className="py-3.5 px-4 align-top text-right">
                       <button
                         type="button"
@@ -1355,7 +1610,7 @@ export function StudentFeedbackWorkspace({
       {/* Modal GVCN xử lý phản hồi (5 hình thức xử lý Mục VI) */}
       {activeItem && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-xl w-full max-h-[90vh] overflow-y-auto">
             <div className="px-5 py-4 bg-[#003B3A] text-white flex items-center justify-between">
               <div>
                 <h4 className="text-sm font-bold">Xử lý phản hồi của học sinh</h4>
@@ -1396,6 +1651,145 @@ export function StudentFeedbackWorkspace({
                   ))}
                 </div>
               </div>
+
+              {/* Khối chọn & gán trực tiếp GVBM / GVTL từ danh sách phân công khi chọn Phân công hỗ trợ */}
+              {actionType === 'ASSIGN_SUPPORT' && (
+                <div className="p-3.5 rounded-xl bg-[#F0FDFA] border border-[#99F6E4] space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-[#003B3A] text-xs">
+                      Gán trực tiếp người hỗ trợ từ danh sách phân công
+                    </span>
+                    <div className="inline-flex rounded-lg bg-white border border-[#CCFBF1] p-0.5 gap-0.5 tabular-nums">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSupportCompanionType('GVBM');
+                          setSelectedSupportKey('');
+                          setSelectedSupportTeacher(null);
+                          setSupportAssignError('');
+                        }}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                          supportCompanionType === 'GVBM'
+                            ? 'bg-[#003B3A] text-white'
+                            : 'text-slate-600 hover:text-[#003B3A]'
+                        }`}
+                      >
+                        GVBM lớp ({supportClassTeachers.length})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSupportCompanionType('TLHN');
+                          setSelectedSupportKey('');
+                          setSelectedSupportTeacher(null);
+                          setSupportAssignError('');
+                        }}
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                          supportCompanionType === 'TLHN'
+                            ? 'bg-[#003B3A] text-white'
+                            : 'text-slate-600 hover:text-[#003B3A]'
+                        }`}
+                      >
+                        GV Tổ TLHN ({supportTlhnTeachers.length})
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        {supportCompanionType === 'TLHN'
+                          ? 'Chọn GV Tổ TLHN *'
+                          : 'Chọn GVBM theo phân công giảng dạy *'}
+                      </label>
+                      <select
+                        value={selectedSupportKey}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setSelectedSupportKey(val);
+                          setSupportAssignError('');
+                          if (!val) {
+                            setSelectedSupportTeacher(null);
+                            return;
+                          }
+                          if (supportCompanionType === 'TLHN') {
+                            const found = supportTlhnTeachers.find(
+                              (t) => (t.teacherId || t.id) === val || (t.email && t.email === val)
+                            );
+                            if (found) {
+                              setSelectedSupportTeacher({
+                                teacherId: found.teacherId || found.id || '',
+                                teacherName: found.teacherName || found.name || '',
+                                teacherEmail: found.teacherEmail || found.email || '',
+                                subjectId: '',
+                                subjectName: found.roleLabel || found.departmentName || 'Tổ Tâm lý – Hướng nghiệp',
+                              });
+                            }
+                          } else {
+                            const found = supportClassTeachers.find(
+                              (t) =>
+                                (t.optionKey || `${t.teacherId}__${t.subjectId || t.subjectName}`) === val ||
+                                t.teacherId === val
+                            );
+                            if (found) {
+                              setSelectedSupportTeacher({
+                                teacherId: found.teacherId || '',
+                                teacherName: found.teacherName || '',
+                                teacherEmail: found.teacherEmail || '',
+                                subjectId: found.subjectId || '',
+                                subjectName: found.subjectName || '',
+                              });
+                            }
+                          }
+                        }}
+                        className="w-full rounded-lg border border-[#99F6E4] bg-white px-2.5 py-2 text-xs font-semibold text-[#003B3A] outline-none focus:border-[#008B85]"
+                      >
+                        <option value="">
+                          {supportCompanionType === 'TLHN'
+                            ? supportTlhnTeachers.length > 0
+                              ? `-- Chọn GV Tổ TLHN (${supportTlhnTeachers.length}) --`
+                              : '-- Chưa có GV Tổ TLHN --'
+                            : supportClassTeachers.length > 0
+                              ? `-- Chọn GVBM phân công lớp (${supportClassTeachers.length}) --`
+                              : '-- Lớp chưa có phân công GVBM --'}
+                        </option>
+                        {supportCompanionType === 'TLHN'
+                          ? supportTlhnTeachers.map((t, i) => {
+                              const optVal = t.teacherId || t.id || t.email || String(i);
+                              return (
+                                <option key={optVal} value={optVal}>
+                                  {t.teacherName || t.name} ({t.roleLabel || t.departmentName || 'Tổ TLHN'})
+                                </option>
+                              );
+                            })
+                          : supportClassTeachers.map((t, i) => {
+                              const optVal = t.optionKey || `${t.teacherId}__${t.subjectId || t.subjectName}` || String(i);
+                              return (
+                                <option key={optVal} value={optVal}>
+                                  {t.teacherName} — {t.subjectName || 'GVBM'}
+                                </option>
+                              );
+                            })}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        Hạn hỗ trợ
+                      </label>
+                      <input
+                        type="date"
+                        value={supportDueDate}
+                        onChange={(e) => setSupportDueDate(e.target.value)}
+                        className="w-full rounded-lg border border-[#99F6E4] bg-white px-2.5 py-2 text-xs text-slate-700 outline-none focus:border-[#008B85]"
+                      />
+                    </div>
+                  </div>
+
+                  {supportAssignError && (
+                    <p className="text-[11px] font-semibold text-rose-600">{supportAssignError}</p>
+                  )}
+                </div>
+              )}
 
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1">
@@ -1459,14 +1853,20 @@ export function StudentFeedbackWorkspace({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 rounded-lg bg-[#003B3A] hover:bg-[#00524F] text-white font-bold"
+                  className="px-4 py-2 rounded-lg bg-[#003B3A] hover:bg-[#00524F] text-white font-bold cursor-pointer disabled:opacity-50"
                 >
-                  {saving ? 'Đang lưu...' : 'Xác nhận đã xử lý'}
+                  {saving
+                    ? 'Đang lưu...'
+                    : actionType === 'ASSIGN_SUPPORT'
+                      ? 'Xác nhận & Giao hỗ trợ'
+                      : 'Xác nhận đã xử lý'}
                 </button>
               </div>
             </form>
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );
@@ -1496,7 +1896,14 @@ export function CompanionSupportWorkspace({
   selectedStudentName?: string;
   preselectedGoal?: { goalId: string; title: string; category: string } | null;
 }) {
+  const hasSelectedStudent = Boolean(selectedStudentId || selectedStudentCode);
   const [subTab, setSubTab] = useState<'GVBM' | 'TLHN' | 'HOLLAND_PIPELINE' | 'MY_COMPANION_TASKS'>('GVBM');
+  const [onlySelectedStudent, setOnlySelectedStudent] = useState(hasSelectedStudent);
+  useEffect(() => {
+    if (hasSelectedStudent) {
+      setOnlySelectedStudent(true);
+    }
+  }, [selectedStudentId, selectedStudentCode, hasSelectedStudent]);
   const [tasks, setTasks] = useState<any[]>([]);
   const [myTasks, setMyTasks] = useState<any[]>([]);
   const [classTeachers, setClassTeachers] = useState<any[]>([]);
@@ -1632,10 +2039,22 @@ export function CompanionSupportWorkspace({
     }
   }, [preselectedGoal, selectedStudentCode, selectedStudentId, selectedStudentName]);
 
+  const scopedTasks = useMemo(() => {
+    if (!onlySelectedStudent || !hasSelectedStudent) return tasks;
+    return tasks.filter(t => {
+      const tid = String(t.studentId || '').trim();
+      const tcode = String(t.studentCode || '').trim();
+      if (selectedStudentId && (tid === selectedStudentId || tcode === selectedStudentId)) return true;
+      if (selectedStudentCode && (tid === selectedStudentCode || tcode === selectedStudentCode)) return true;
+      if (selectedStudentName && t.studentName && t.studentName === selectedStudentName) return true;
+      return false;
+    });
+  }, [tasks, onlySelectedStudent, hasSelectedStudent, selectedStudentId, selectedStudentCode, selectedStudentName]);
+
   const filteredTasks = useMemo(() => {
     if (subTab === 'MY_COMPANION_TASKS') return myTasks;
-    return tasks.filter(t => (t.companionType || 'GVBM') === subTab);
-  }, [tasks, myTasks, subTab]);
+    return scopedTasks.filter(t => (t.companionType || 'GVBM') === subTab);
+  }, [scopedTasks, myTasks, subTab]);
 
   const statusMeta = (t: any) => {
     switch (t.status) {
@@ -1778,7 +2197,7 @@ export function CompanionSupportWorkspace({
               subTab === 'GVBM' ? 'bg-[#003B3A] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            1. GVBM phối hợp ({tasks.filter(t => (t.companionType || 'GVBM') === 'GVBM').length})
+            1. GVBM phối hợp ({scopedTasks.filter(t => (t.companionType || 'GVBM') === 'GVBM').length})
           </button>
           <button
             type="button"
@@ -1787,7 +2206,7 @@ export function CompanionSupportWorkspace({
               subTab === 'TLHN' ? 'bg-[#003B3A] text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
           >
-            2. Tổ TLHN đồng hành ({tasks.filter(t => t.companionType === 'TLHN').length})
+            2. Tổ TLHN đồng hành ({scopedTasks.filter(t => t.companionType === 'TLHN').length})
           </button>
           <button
             type="button"
@@ -1809,7 +2228,24 @@ export function CompanionSupportWorkspace({
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {hasSelectedStudent && (subTab === 'GVBM' || subTab === 'TLHN') && (
+            <label
+              className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border cursor-pointer transition-colors ${
+                onlySelectedStudent
+                  ? 'bg-[#F0FDFA] text-[#003B3A] border-[#99F6E4]'
+                  : 'bg-slate-100 text-slate-700 border-slate-200'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={onlySelectedStudent}
+                onChange={e => setOnlySelectedStudent(e.target.checked)}
+                className="rounded border-slate-300 text-[#003B3A] accent-[#003B3A]"
+              />
+              Chỉ xem học sinh đang chọn
+            </label>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -2601,8 +3037,7 @@ export function CompanionSupportWorkspace({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Hạn tiếp nhận</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={assignForm.acceptDeadline}
                     onChange={e => setAssignForm(s => ({ ...s, acceptDeadline: e.target.value }))}
                     className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"
@@ -2619,8 +3054,7 @@ export function CompanionSupportWorkspace({
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">Hạn hoàn thành</label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={assignForm.dueDate}
                     onChange={e => setAssignForm(s => ({ ...s, dueDate: e.target.value }))}
                     className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5"
@@ -2658,7 +3092,7 @@ export function CompanionSupportWorkspace({
       {/* Modal xử lý chi tiết nhiệm vụ (Ghi nhật ký, Gửi báo cáo, Yêu cầu bổ sung, Xác nhận kết quả) */}
       {actionModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl border border-slate-200 shadow-xl max-w-lg w-full overflow-hidden">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-xl max-w-xl w-full max-h-[90vh] overflow-y-auto">
             <div className="px-5 py-3.5 bg-[#003B3A] text-white flex items-center justify-between">
               <h4 className="text-sm font-bold">
                 {actionModal.mode === 'LOG_ACTIVITY' && 'Cập nhật nhật ký thực hiện & Trao đổi'}

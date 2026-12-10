@@ -108,13 +108,42 @@ const HOMEROOM_SUBJECT_PATTERNS = [
   "SHDC",
   "SINH HOẠT DƯỚI CỜ",
   "HOẠT ĐỘNG TRẢI NGHIỆM",
+  "HOẠT ĐỘNG TẬP THỂ",
+  "HOAT DONG TAP THE",
   "HDTN",
+  "HĐTN",
+  "HTT",
+  "HĐTT",
+  "HDTT",
 ]
 
 export function isHomeroomDefaultSubject(subject: SubjectRef): boolean {
-  const code = String(subject.subjectCode || "").toUpperCase()
-  const name = String(subject.subjectName || "").toUpperCase()
+  const code = String(subject.subjectCode || "").trim().toUpperCase()
+  const name = String(subject.subjectName || "").trim().toUpperCase()
   return HOMEROOM_SUBJECT_PATTERNS.some((p) => code === p || name.includes(p))
+}
+
+export function areFixedSlotSubjectsEquivalent(
+  aId?: string | null,
+  aCodeOrName?: string | null,
+  bId?: string | null,
+  bCodeOrName?: string | null
+): boolean {
+  if (aId && bId && aId === bId) return true
+  const normA = String(aCodeOrName || "").trim().toUpperCase()
+  const normB = String(bCodeOrName || "").trim().toUpperCase()
+  if (normA && normB && normA === normB) return true
+  const isCollective = (raw: string) =>
+    raw === "HTT" ||
+    raw === "HĐTN" ||
+    raw === "HDTN" ||
+    raw.includes("HĐTT") ||
+    raw.includes("HDTT") ||
+    raw.includes("HĐTN") ||
+    raw.includes("HDTN") ||
+    raw.includes("CHÀO CỜ") ||
+    raw.includes("SINH HOẠT")
+  return Boolean(normA && normB && isCollective(normA) && isCollective(normB))
 }
 
 export function detectHighSchoolTrack(className?: string | null): "TN" | "XH" | null {
@@ -244,12 +273,17 @@ export function computeScheduledWeeklyMap(
 }
 
 const SPECIAL_CODE_ALIASES: Record<string, string[]> = {
+  ENG: ["ESL", "TIẾNG ANH QUỐC TẾ", "TIẾNG ANH"],
+  AE: ["INT-AE", "ACADEMIC ENGLISH", "ESL"],
+  GLOBAL_STUDIES: ["INT-GLOBAL", "GLOBAL STUDIES"],
+  AR: ["INT-AR", "A.R", "ACADEMIC RESEARCH"],
+  IELTS: ["IELTS", "IELTS PREPARATION SKILLS"],
   CXXH: ["CXXH", "GCX", "GIÁO DỤC CẢM XÚC - XÃ HỘI"],
   GCX: ["GCX", "CXXH", "GIÁO DỤC CẢM XÚC - XÃ HỘI"],
-  GDHN: ["GDHN", "HNG", "HƯỚNG NGHIỆP", "GIÁO DỤC HƯỚNG NGHIỆP"],
-  HNG: ["HNG", "GDHN", "HƯỚNG NGHIỆP", "GIÁO DỤC HƯỚNG NGHIỆP"],
-  GDGT: ["GDGT", "GIÁO DỤC GIỚI TÍNH"],
-  FIN_EDU: ["FIN_EDU", "GDTC_CN", "TÀI CHÍNH", "GIÁO DỤC TÀI CHÍNH CÁ NHÂN"],
+  GDHN: ["HTT", "HĐTT- GDCĐ", "GDHN", "HNG", "HƯỚNG NGHIỆP", "GIÁO DỤC HƯỚNG NGHIỆP"],
+  HNG: ["HNG", "GDHN", "HTT", "HĐTT- GDCĐ", "HƯỚNG NGHIỆP", "GIÁO DỤC HƯỚNG NGHIỆP"],
+  GDGT: ["HTT", "HĐTT- GDCĐ", "GDGT", "GIÁO DỤC GIỚI TÍNH"],
+  FIN_EDU: ["HTT", "HĐTT- GDCĐ", "FIN_EDU", "GDTC_CN", "TÀI CHÍNH", "GIÁO DỤC TÀI CHÍNH CÁ NHÂN"],
 }
 
 export function buildSubjectLookupMaps(subjects: SubjectRef[]): {
@@ -408,8 +442,27 @@ export function reconcileQuotasAndAssignments(params: {
       .split(",")
       .map((x) => x.trim())
       .filter(Boolean)
+    const homeroomSet = new Set(homeroomIds)
+
+    const resolveSubjectQuotaOnClass = (targetSub?: SubjectRef): number => {
+      if (!targetSub) return 0
+      const qRow =
+        quotaMap.get(`${targetSub.id}::${studyProgram}`) ||
+        quotaMap.get(`${targetSub.id}::DEFAULT`) ||
+        (studyProgram === "DEFAULT" ? quotaMap.get(`${targetSub.id}::Hệ S`) : undefined)
+      return resolveGradeQuotaValue(qRow, gradeNum, levelNorm, cls.className)
+    }
+
+    const eslSub = subjectByCodeOrName.get("ESL")
+    const taSub = subjectByCodeOrName.get("TA")
+    const gcxSub = subjectByCodeOrName.get("GCX")
+    const tlySub = subjectByCodeOrName.get("TLY")
+    const httSub = subjectByCodeOrName.get("HTT")
+    const hdtnSub = subjectByCodeOrName.get("HĐTN")
+    const hngSub = subjectByCodeOrName.get("HNG")
 
     for (const sub of params.subjects) {
+      const subCodeUpper = String(sub.subjectCode || "").trim().toUpperCase()
       const exactQuotaRow =
         quotaMap.get(`${sub.id}::${studyProgram}`) ||
         quotaMap.get(`${sub.id}::DEFAULT`) ||
@@ -422,8 +475,56 @@ export function reconcileQuotasAndAssignments(params: {
       const quotaGvvnPeriods = quotaSplit ? quotaSplit.gvvn : null
       const quotaGvnnPeriods = quotaSplit ? quotaSplit.gvnn : null
 
-      const rawTaRows = taMap.get(`${cls.id}::${sub.id}`) || []
-      // Deduplicate by teacherId while preserving explicit weeklyPeriods if present
+      const rawTaRows = [...(taMap.get(`${cls.id}::${sub.id}`) || [])]
+
+      // Bridge companion MOET/school assignment codes into canonical QĐ 82/2026 timetable subjects:
+      // 1) TA (GVVN English) -> ESL when TA itself has 0 quota on this class and ESL lacks a GVVN teacher
+      if (subCodeUpper === "ESL" && rawWeeklyQuota > 0 && taSub && resolveSubjectQuotaOnClass(taSub) <= 0) {
+        const hasGvvnInEsl = rawTaRows.some((r) => {
+          const roleU = String(r.teacherRole || "").trim().toUpperCase()
+          if (roleU === "GVVN") return true
+          if (roleU === "GVNN") return false
+          const tObj = teacherById.get(r.teacherId)
+          return tObj ? resolveTeacherGroup(tObj) === "GVVN" : false
+        })
+        if (!hasGvvnInEsl) {
+          const taCompanionRows = taMap.get(`${cls.id}::${taSub.id}`) || []
+          const firstGvvnTa = taCompanionRows.find((r) => {
+            const tObj = teacherById.get(r.teacherId)
+            return tObj && resolveTeacherGroup(tObj) === "GVVN"
+          }) || taCompanionRows[0]
+          if (firstGvvnTa) {
+            rawTaRows.push({ ...firstGvvnTa, teacherRole: "GVVN", weeklyPeriods: null })
+          }
+        }
+      }
+      // 2) TLY (Tâm lý) -> GCX (CXXH) when TLY has 0 quota and GCX has no direct assignment
+      if (
+        subCodeUpper === "GCX" &&
+        rawWeeklyQuota > 0 &&
+        rawTaRows.length === 0 &&
+        tlySub &&
+        resolveSubjectQuotaOnClass(tlySub) <= 0
+      ) {
+        const tlyRows = taMap.get(`${cls.id}::${tlySub.id}`) || []
+        if (tlyRows.length > 0) {
+          rawTaRows.push(tlyRows[0])
+        }
+      }
+      // 3) HĐTN / HNG -> HTT (HĐTT- GDCĐ) when HTT has 0 direct rows
+      if (subCodeUpper === "HTT" && rawWeeklyQuota > 0 && rawTaRows.length === 0) {
+        for (const compSub of [hdtnSub, hngSub]) {
+          if (compSub && resolveSubjectQuotaOnClass(compSub) <= 0) {
+            const compRows = taMap.get(`${cls.id}::${compSub.id}`) || []
+            if (compRows.length > 0) {
+              rawTaRows.push(compRows[0])
+              break
+            }
+          }
+        }
+      }
+
+      // Deduplicate by teacherId while preserving explicit weeklyPeriods, and prioritize Homeroom teacher when unexplicit
       const dedupTaByTeacher = new Map<string, TeachingAssignmentRow>()
       for (const ta of rawTaRows) {
         const prev = dedupTaByTeacher.get(ta.teacherId)
@@ -431,11 +532,28 @@ export function reconcileQuotasAndAssignments(params: {
           dedupTaByTeacher.set(ta.teacherId, ta)
         }
       }
-      const taRows = Array.from(dedupTaByTeacher.values())
+      const taRows = Array.from(dedupTaByTeacher.values()).sort((a, b) => {
+        const aHr = homeroomSet.has(a.teacherId) ? 0 : 1
+        const bHr = homeroomSet.has(b.teacherId) ? 0 : 1
+        return aHr - bHr
+      })
 
       const ctqtRow = ctqtMap.get(`${cls.id}::${sub.id}`)
       const specialRow = specialMap.get(`${cls.id}::${sub.id}`)
       const scheduledWeeklyEquivalent = scheduledMap.get(`${cls.id}::${sub.id}`) || 0
+
+      // Suppress zero-quota companion subjects (TA, TLY, HĐTN, HNG) when unscheduled & bridged into canonical subjects
+      if (rawWeeklyQuota <= 0 && scheduledWeeklyEquivalent <= 0) {
+        if (subCodeUpper === "TA" && eslSub && resolveSubjectQuotaOnClass(eslSub) > 0) continue
+        if (subCodeUpper === "TLY" && gcxSub && resolveSubjectQuotaOnClass(gcxSub) > 0) continue
+        if (
+          (subCodeUpper === "HĐTN" || subCodeUpper === "HNG") &&
+          httSub &&
+          resolveSubjectQuotaOnClass(httSub) > 0
+        ) {
+          continue
+        }
+      }
 
       // For generic THPT class names without explicit TN/XH suffix, a track-only elective
       // (e.g. TN=2/XH=0 or TN=0/XH=2) applies to this class only when assigned or scheduled on it.
@@ -546,7 +664,7 @@ export function reconcileQuotasAndAssignments(params: {
             explicitPeriods: null,
           })
         }
-        assignmentSource = primaryTeacher ? "TEACHING_ASSIGNMENT" : "MISSING"
+        assignmentSource = primaryTeacher ? "SPECIAL_ASSIGNMENT" : "MISSING"
       } else if (homeroomIds.length > 0 && isHomeroomDefaultSubject(sub)) {
         primaryTeacher = teacherById.get(homeroomIds[0])
         if (primaryTeacher) {
@@ -622,11 +740,19 @@ export function reconcileQuotasAndAssignments(params: {
 
       const distributeEvenly = (pool: number, count: number): number[] => {
         if (count <= 0) return []
-        if (count === 1) return [Math.round(pool * 100) / 100]
-        const base = Math.floor((pool / count) * 2) / 2
-        const arr = Array(count).fill(base)
-        const used = base * (count - 1)
-        arr[0] = Math.max(0, Math.round((pool - used) * 100) / 100)
+        const roundedPool = Math.max(0, Math.round(pool * 100) / 100)
+        if (count === 1) return [roundedPool]
+        const wholePool = Math.floor(roundedPool)
+        const fracRemainder = Math.round((roundedPool - wholePool) * 100) / 100
+        // Distribute whole periods in clean integers first (never inventing fake .5 splits on integer quotas!)
+        const baseInt = Math.floor(wholePool / count)
+        const extraOnes = wholePool - baseInt * count
+        const arr = Array.from({ length: count }, (_, idx) =>
+          idx < extraOnes ? baseInt + 1 : baseInt
+        )
+        if (fracRemainder > 0) {
+          arr[0] = Math.round((arr[0] + fracRemainder) * 100) / 100
+        }
         return arr
       }
 
@@ -779,12 +905,20 @@ export function hydrateSlotsFromAssignments(params: {
   let updatedCount = 0
 
   const allocatedFillCounter = new Map<string, number>()
+  const syncedAllocationCounter = new Map<string, number>()
   for (const s of params.slots) {
     if (s.classId && s.subjectId && s.teacherId) {
       const k = `${s.classId}::${s.subjectId}::${s.teacherId}`
       const w = s.weekType === "ODD" || s.weekType === "EVEN" ? 0.5 : 1
       allocatedFillCounter.set(k, (allocatedFillCounter.get(k) || 0) + w)
     }
+  }
+
+  const quotaItemsByClass = new Map<string, QuotaReconcileItem[]>()
+  for (const q of params.quotaItems) {
+    const list = quotaItemsByClass.get(q.classId) || []
+    list.push(q)
+    quotaItemsByClass.set(q.classId, list)
   }
 
   const nextSlots = params.slots.map((slot) => {
@@ -807,18 +941,42 @@ export function hydrateSlotsFromAssignments(params: {
         copy.subjectCode = mainSub.subjectCode || copy.subjectCode || null
         changed = true
       }
-      const mainQuota = quotaByClassSub.get(`${copy.classId}::${mainSub.id}`)
+      const mainQuota =
+        quotaByClassSub.get(`${copy.classId}::${mainSub.id}`) ||
+        (quotaItemsByClass.get(copy.classId) || []).find(
+          (q) =>
+            q.weeklyQuota > 0 &&
+            areFixedSlotSubjectsEquivalent(
+              mainSub.id,
+              mainSub.subjectCode || mainSub.subjectName,
+              q.subjectId,
+              q.subjectCode || q.subjectName
+            )
+        )
       const allocations = mainQuota?.teacherAllocations || []
       const isIndependentMultiTeacher =
         Boolean(mainQuota?.isDualGvvnGvnn) ||
         (allocations.length > 1 && mainQuota?.assignmentSource !== "CTQT_ASSIGNMENT")
 
-      if (isIndependentMultiTeacher && allocations.length > 0) {
+      if (isIndependentMultiTeacher && allocations.length > 0 && mainQuota) {
+        const slotWeight = copy.weekType === "ODD" || copy.weekType === "EVEN" ? 0.5 : 1
         const matchedAlloc = copy.teacherId
           ? allocations.find((a) => a.teacherId === copy.teacherId)
           : undefined
 
-        if (matchedAlloc) {
+        const matchedKey = matchedAlloc
+          ? `${copy.classId}::${mainQuota.subjectId}::${matchedAlloc.teacherId}`
+          : ""
+        const alreadySyncedForMatched = matchedKey
+          ? syncedAllocationCounter.get(matchedKey) || 0
+          : 0
+        const isMatchedWithinQuota =
+          Boolean(matchedAlloc) &&
+          (mode !== "SYNC_ALL_ASSIGNED" ||
+            alreadySyncedForMatched + slotWeight <= (matchedAlloc?.assignedPeriods || 0) + 0.001)
+
+        if (matchedAlloc && isMatchedWithinQuota) {
+          syncedAllocationCounter.set(matchedKey, alreadySyncedForMatched + slotWeight)
           if (
             mode === "SYNC_ALL_ASSIGNED" &&
             (copy.teacherName !== matchedAlloc.teacherName ||
@@ -830,22 +988,22 @@ export function hydrateSlotsFromAssignments(params: {
             changed = true
           }
         } else if (!copy.teacherId || mode === "SYNC_ALL_ASSIGNED") {
-          // Pick the assigned teacher who still needs periods according to their allocation
-          const slotWeight = copy.weekType === "ODD" || copy.weekType === "EVEN" ? 0.5 : 1
+          const counterMap =
+            mode === "SYNC_ALL_ASSIGNED" ? syncedAllocationCounter : allocatedFillCounter
           let chosen = allocations.find((a) => {
             const used =
-              allocatedFillCounter.get(`${copy.classId}::${mainSub.id}::${a.teacherId}`) || 0
+              counterMap.get(`${copy.classId}::${mainQuota.subjectId}::${a.teacherId}`) || 0
             return a.assignedPeriods > 0 && used + 0.001 < a.assignedPeriods
           })
-          if (!chosen && allocations.length === 1) {
-            chosen = allocations[0]
+          if (!chosen && allocations.length > 0) {
+            chosen = allocations.find((a) => a.assignedPeriods > 0) || allocations[0]
           }
           if (chosen) {
             copy.teacherId = chosen.teacherId
             copy.teacherCode = chosen.teacherCode || null
             copy.teacherName = chosen.teacherName || null
-            const k = `${copy.classId}::${mainSub.id}::${chosen.teacherId}`
-            allocatedFillCounter.set(k, (allocatedFillCounter.get(k) || 0) + slotWeight)
+            const k = `${copy.classId}::${mainQuota.subjectId}::${chosen.teacherId}`
+            counterMap.set(k, (counterMap.get(k) || 0) + slotWeight)
             filledPrimaryCount++
             changed = true
           }

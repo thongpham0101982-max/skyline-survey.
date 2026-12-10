@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
-import { getSurveyFormAgeGroup } from "@/lib/preschool"
+import { getSurveyFormAgeGroup, normalizePreschoolGradeKey } from "@/lib/preschool"
+import { sendEmail } from "@/lib/mail"
+import {
+  checkPreschoolDevFormCompleteness,
+  renderPreschoolPsychologyScreeningEmailHtml,
+  resolvePsychologyDepartmentHeadRecipients,
+  resolveRequestPublicBaseUrl,
+} from "@/lib/preschool-approval-service"
+import { appendPreschoolAuditLog, ensurePreschoolWorkflowSchema } from "@/lib/preschool-workflow-db"
 
 function isPreschoolCampusMatch(effCampus: string | null | undefined, cCode: string | null | undefined, cName: string | null | undefined): boolean {
   if (!effCampus) return false;
@@ -30,33 +38,32 @@ function isPreschoolCampusMatch(effCampus: string | null | undefined, cCode: str
 function isPreschoolAssignmentMatch(aGrade: string, formAgeGroup: string, isStage2: boolean): boolean {
   const ag = (aGrade || "").trim();
   const form = (formAgeGroup || "").trim();
+  if (!ag || ag.toLowerCase() === "tất cả" || ag.toLowerCase() === "all") return true;
 
-  if (ag === "Nhà trẻ 12-18 tháng" && form === "12 đến 18 tháng") return true;
-  if (ag === "Nhà trẻ 18-24 tháng" && form === "18 đến 24 tháng") return true;
-  if (ag === "Nhà trẻ 24-36 tháng") {
-    if (isStage2 && form === "24 đến 36 tháng") return true;
-    if (!isStage2 && form === "18 đến 24 tháng") return true;
+  const agKey = normalizePreschoolGradeKey(ag);
+  const formKey = normalizePreschoolGradeKey(form);
+
+  if (agKey === "NT_ALL" && (formKey === "NT_12_18" || formKey === "NT_18_24" || formKey === "NT_24_36")) {
+    return true;
   }
-
-  if (ag === "Nhà trẻ" && ["12 đến 18 tháng", "18 đến 24 tháng", "24 đến 36 tháng"].includes(form)) {
+  if (agKey === "MG_ALL" && (formKey === "MG_BE" || formKey === "MG_NHO" || formKey === "MG_LON")) {
     return true;
   }
 
-  if (isStage2) {
-    if (form === "12 đến 18 tháng" && ag === "12 đến 18 tháng") return true;
-    if (form === "18 đến 24 tháng" && ag === "18 đến 24 tháng") return true;
-    if (form === "24 đến 36 tháng" && ag === "24 đến 36 tháng") return true;
-    if (form === "3 đến 4 tuổi" && (ag === "Mẫu giáo bé" || ag === "3 đến 4 tuổi")) return true;
-    if (form === "4 đến 5 tuổi" && (ag === "Mẫu giáo nhỡ" || ag === "4 đến 5 tuổi")) return true;
-    if (form === "5 đến 6 tuổi" && (ag === "Mẫu giáo lớn" || ag === "5 đến 6 tuổi")) return true;
-  } else {
-    if (form === "12 đến 18 tháng" && ag === "12 đến 18 tháng") return true;
-    if (form === "18 đến 24 tháng" && (ag === "18 đến 24 tháng" || ag === "24 đến 36 tháng")) return true;
-    if (form === "24 đến 36 tháng" && (ag === "Mẫu giáo bé" || ag === "3 đến 4 tuổi")) return true;
-    if (form === "3 đến 4 tuổi" && (ag === "Mẫu giáo nhỡ" || ag === "4 đến 5 tuổi")) return true;
-    if (form === "4 đến 5 tuổi" && (ag === "Mẫu giáo lớn" || ag === "5 đến 6 tuổi")) return true;
+  if (agKey && formKey) {
+    if (isStage2) {
+      return agKey === formKey;
+    }
+    // Stage 1: Nhà trẻ 24-36m uses 18-24m form; MG Bé uses 24-36m form; MG Nhỡ uses 3-4t; MG Lớn uses 4-5t
+    if (formKey === "NT_12_18") return agKey === "NT_12_18";
+    if (formKey === "NT_18_24") return agKey === "NT_18_24" || agKey === "NT_24_36";
+    if (formKey === "NT_24_36") return agKey === "NT_24_36" || agKey === "MG_BE";
+    if (formKey === "MG_BE") return agKey === "MG_BE" || agKey === "MG_NHO";
+    if (formKey === "MG_NHO") return agKey === "MG_NHO" || agKey === "MG_LON";
+    if (formKey === "MG_LON") return agKey === "MG_LON";
   }
-  return ag === form;
+
+  return ag.toLowerCase() === form.toLowerCase();
 }
 
 export async function GET(req: NextRequest) {
@@ -67,6 +74,52 @@ export async function GET(req: NextRequest) {
     const studentId = searchParams.get("studentId")
     const periodId = searchParams.get("periodId")
     const batchId = searchParams.get("batchId")
+    const psychologistsMode = searchParams.get("psychologists")
+
+    // Mode 0: List active Psychology Department (Tổ TLHN / Tổ Tâm lý) teachers for immediate B7A referral
+    if (psychologistsMode === "1") {
+      try {
+        const depts = await prisma.department.findMany({
+          where: { status: "ACTIVE" },
+          include: {
+            teachers: {
+              where: { status: "ACTIVE" },
+              include: { user: { select: { id: true, fullName: true, email: true } } },
+            },
+          },
+        })
+        const psyDepts = depts.filter((d) => {
+          const hay = `${d.code || ""} ${d.name || ""}`.toLowerCase()
+          return hay.includes("tâm lý") || hay.includes("tam ly") || hay.includes("tlhn") || hay.includes("tham vấn") || hay.includes("tham van") || hay.startsWith("to_tl")
+        })
+        const list: any[] = []
+        const seen = new Set<string>()
+        for (const dept of psyDepts) {
+          for (const t of dept.teachers || []) {
+            const uid = t.user?.id || t.id
+            if (seen.has(uid)) continue
+            seen.add(uid)
+            const posText = `${t.position || ""} ${t.positions || ""}`.toUpperCase()
+            const isHead = posText.includes("TTCM") || posText.includes("TỔ TRƯỞNG") || posText.includes("TO TRUONG") || posText.includes("TRƯỞNG TỔ") || posText.includes("HEAD")
+            const realEmail = (t.email && t.email.includes("@") ? t.email : (t.user?.email && t.user.email.includes("@") ? t.user.email : "")).trim()
+            list.push({
+              id: uid,
+              teacherId: t.id,
+              userId: t.user?.id || null,
+              fullName: t.teacherName || t.user?.fullName || "",
+              email: realEmail,
+              position: t.position || "",
+              departmentName: dept.name || "Tổ TLHN",
+              isHead,
+            })
+          }
+        }
+        list.sort((a, b) => Number(b.isHead) - Number(a.isHead) || a.fullName.localeCompare(b.fullName, "vi"))
+        return NextResponse.json({ psychologists: list })
+      } catch (e: any) {
+        return NextResponse.json({ psychologists: [], error: e?.message || "Không tải được danh sách Tổ Tâm lý" })
+      }
+    }
 
     // Mode 1: Get all scores for a specific student
     if (studentId) {
@@ -137,6 +190,14 @@ export async function GET(req: NextRequest) {
           devAssessmentResult: true, 
           admissionResult: true,
           enrollmentStatus: true,
+          enrollmentClassId: true,
+          enrollmentClass: {
+            select: {
+              id: true,
+              className: true,
+              classCode: true
+            }
+          },
           bghApprovalStatus: true,
           bghApprovalComment: true,
           bghApprovalUser: true,
@@ -467,7 +528,22 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json()
-    const { studentId, scores, devProfessionalComment, devPsychologyComment, devImportantNote, devAssessmentResult, bghApprovalStatus, bghApprovalComment, gdcsApprovalStatus, gdcsApprovalComment } = body
+    const {
+      studentId,
+      scores,
+      devProfessionalComment,
+      devPsychologyComment,
+      devImportantNote,
+      devAssessmentResult,
+      bghApprovalStatus,
+      bghApprovalComment,
+      gdcsApprovalStatus,
+      gdcsApprovalComment,
+      needPsychologyImmediate,
+      psychologistUserId,
+      psychologistName,
+      psychologistEmail,
+    } = body
 
     if (!studentId || !Array.isArray(scores)) {
       return NextResponse.json({ error: "Cần studentId và mảng scores" }, { status: 400 })
@@ -558,6 +634,41 @@ export async function POST(req: NextRequest) {
           }
         })
       );
+    }
+
+    // Kiểm tra hoàn thành phiếu đánh giá phát triển (B5/B4B) trước khi cho phép BGH đề xuất trình B10 hoặc GĐCS phê duyệt
+    const approvalStatusesRequiringCompleteForm = new Set([
+      "DE_XUAT_DAT",
+      "DE_XUAT_CHUA_DAT",
+      "DAT",
+      "DAT_MIEN_HOC_THU",
+      "KHONG_DAT",
+      "CHUA_DAT",
+    ]);
+    const isSettingNewBghApproval =
+      canApproveBGH &&
+      typeof bghApprovalStatus === "string" &&
+      approvalStatusesRequiringCompleteForm.has(bghApprovalStatus.toUpperCase()) &&
+      bghApprovalStatus !== student.bghApprovalStatus;
+    const isSettingGdcsApproval =
+      canApproveGDCS &&
+      typeof gdcsApprovalStatus === "string" &&
+      approvalStatusesRequiringCompleteForm.has(gdcsApprovalStatus.toUpperCase());
+
+    if (isSettingNewBghApproval || isSettingGdcsApproval) {
+      const completeness = await checkPreschoolDevFormCompleteness(studentId, validScores);
+      if (!completeness.ready) {
+        return NextResponse.json(
+          {
+            error:
+              completeness.reason ||
+              "Phiếu đánh giá phát triển chưa hoàn thành đầy đủ tiêu chí B5/B4B. Vui lòng yêu cầu bổ sung phiếu trước khi duyệt.",
+            code: "PRESCHOOL_FORM_INCOMPLETE",
+            completeness,
+          },
+          { status: 400 }
+        );
+      }
     }
 
     // Determine user full name for logging approval
@@ -738,7 +849,149 @@ export async function POST(req: NextRequest) {
       console.error("Sync PreschoolAssessmentRound error:", syncRoundErr);
     }
 
-    return NextResponse.json({ success: true, count: changedScores.length })
+    // Xử lý đề nghị Khảo sát Tâm lý ngay lập tức (B7A) từ GV khảo sát: gửi email khẩn tới GV Tâm lý + CC Tổ trưởng Tổ Tâm lý
+    let psychologyEmailSent = false;
+    let psychologyRecipients: string[] = [];
+    if (needPsychologyImmediate === true) {
+      try {
+        await ensurePreschoolWorkflowSchema();
+        const nowIso = new Date().toISOString();
+        let resolvedPsyId: string | null = psychologistUserId ? String(psychologistUserId).trim() : null;
+        let resolvedPsyName: string = String(psychologistName || "").trim();
+        let resolvedPsyEmail: string = String(psychologistEmail || "").trim();
+
+        if (resolvedPsyId && (!resolvedPsyEmail || !resolvedPsyEmail.includes("@") || !resolvedPsyName)) {
+          try {
+            const teacherRow = await prisma.teacher.findFirst({
+              where: { OR: [{ userId: resolvedPsyId }, { id: resolvedPsyId }] },
+              include: { user: { select: { id: true, fullName: true, email: true } } },
+            });
+            if (teacherRow) {
+              resolvedPsyId = teacherRow.user?.id || teacherRow.id;
+              resolvedPsyName = resolvedPsyName || teacherRow.teacherName || teacherRow.user?.fullName || "";
+              const realEmail =
+                teacherRow.email && teacherRow.email.includes("@")
+                  ? teacherRow.email.trim()
+                  : teacherRow.user?.email && teacherRow.user.email.includes("@")
+                    ? teacherRow.user.email.trim()
+                    : "";
+              if (realEmail) resolvedPsyEmail = realEmail;
+            }
+          } catch {}
+        }
+
+        const psyHeads = await resolvePsychologyDepartmentHeadRecipients();
+        const primaryTo =
+          resolvedPsyEmail && resolvedPsyEmail.includes("@")
+            ? resolvedPsyEmail.toLowerCase()
+            : psyHeads.emails[0] || "";
+        const ccList = psyHeads.emails.filter((m) => m && m !== primaryTo);
+
+        const existingPsyRows = await prisma.$queryRawUnsafe<any[]>(
+          `SELECT "trialPsychologyStatus" FROM "PreschoolInputAssessmentStudent" WHERE "id" = ? LIMIT 1`,
+          studentId
+        );
+        const existingStatus = existingPsyRows?.[0]?.trialPsychologyStatus;
+        const nextPsyStatus =
+          existingStatus && ["CONFIRMED", "COMPLETED", "EVALUATED"].includes(String(existingStatus).toUpperCase())
+            ? existingStatus
+            : "PENDING";
+
+        await prisma.$executeRawUnsafe(
+          `UPDATE "PreschoolInputAssessmentStudent"
+           SET "trialPsychologyScreening" = 1,
+               "trialPsychologistId" = COALESCE(?, "trialPsychologistId"),
+               "trialPsychologistName" = COALESCE(?, "trialPsychologistName"),
+               "trialPsychologistEmail" = COALESCE(?, "trialPsychologistEmail"),
+               "trialPsychologyStatus" = ?,
+               "updatedAt" = ?
+           WHERE "id" = ?`,
+          resolvedPsyId,
+          resolvedPsyName || (psyHeads.names[0] ? `${psyHeads.names[0]} (Tổ trưởng Tổ Tâm lý)` : null),
+          primaryTo || null,
+          nextPsyStatus,
+          nowIso,
+          studentId
+        );
+
+        if (primaryTo) {
+          const baseUrl = resolveRequestPublicBaseUrl(req);
+          const recipientLabel = resolvedPsyName || psyHeads.names[0] || "Thầy/Cô Tổ Tâm lý";
+          const noteText =
+            String(devPsychologyComment || "").trim() ||
+            String(devImportantNote || "").trim() ||
+            `GV khảo sát (${approverName}) đề nghị khảo sát tâm lý ngay lập tức cho trẻ.`;
+
+          const html = renderPreschoolPsychologyScreeningEmailHtml({
+            student: {
+              id: student.id,
+              fullName: student.fullName || "Học sinh",
+              studentCode: student.studentCode || "",
+              grade: student.grade || "Mầm non",
+              admissionCampus: student.admissionCampus || "Hệ thống Giáo dục Sky-Line",
+              probationaryClass: student.probationaryClass || "Khảo sát đầu vào trực tiếp",
+              probationaryTeacher: approverName,
+              probationaryPeriod: `Khảo sát ngay (${new Date().toLocaleString("vi-VN")})`,
+            },
+            psychologistId: resolvedPsyId || undefined,
+            psychologistName: recipientLabel,
+            psychologistEmail: primaryTo,
+            note: `${noteText}${psyHeads.names.length > 0 ? ` (Đã đồng gửi Tổ trưởng Tổ Tâm lý: ${psyHeads.names.join(", ")})` : ""}`,
+            assignedByName: approverName,
+            baseUrl,
+          });
+
+          const sent = await sendEmail({
+            to: primaryTo,
+            cc: ccList.length > 0 ? ccList : undefined,
+            subject: `[Sky-Line SSM · KHẨN] Yêu cầu Khảo sát Tâm lý ngay (B7A) — Bé ${student.fullName || ""} (${student.studentCode || ""})`,
+            html,
+          });
+
+          if (sent?.success) {
+            psychologyEmailSent = true;
+            psychologyRecipients = [primaryTo, ...ccList];
+            await prisma.$executeRawUnsafe(
+              `UPDATE "PreschoolInputAssessmentStudent"
+               SET "trialPsychologyEmailSentAt" = ?, "updatedAt" = ?
+               WHERE "id" = ?`,
+              nowIso,
+              nowIso,
+              studentId
+            );
+          }
+
+          await appendPreschoolAuditLog({
+            studentId,
+            action: psychologyEmailSent ? "SEND_PSYCHOLOGY_SCREENING_EMAIL" : "REQUEST_PSYCHOLOGY_SCREENING",
+            fromStatus: null,
+            toStatus: null,
+            actorId: userId || null,
+            actorName: approverName,
+            actorRole: userRole || "TEACHER",
+            source: "TEACHER_PORTAL",
+            note: psychologyEmailSent
+              ? `GV đề nghị Khảo sát Tâm lý ngay (B7A) — Đã gửi email khẩn tới ${primaryTo}${ccList.length > 0 ? ` (CC Tổ trưởng Tổ Tâm lý: ${ccList.join(", ")})` : ""}`
+              : `GV đề nghị Khảo sát Tâm lý ngay (B7A) — Chưa gửi được email (${primaryTo})`,
+            payload: {
+              primaryTo,
+              ccList,
+              psychologistName: recipientLabel,
+              emailSent: psychologyEmailSent,
+            },
+          }).catch(() => {});
+        }
+      } catch (psyErr) {
+        console.error("Immediate psychology email error in preschool-dev-scores:", psyErr);
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      count: changedScores.length,
+      psychologyEmailSent,
+      psychologyRecipients,
+    })
   } catch (e: any) {
     console.error("Preschool Dev Scores POST error:", e);
     return NextResponse.json({ error: e.message || "Đã xảy ra lỗi khi lưu kết quả đánh giá." }, { status: 500 })

@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { staffAuth as auth } from "@/lib/security-guard";
 import { prisma } from "@/lib/db";
 import { sendExperientialActivityNotification } from "@/lib/experiential/email-notification";
 import { sendEmail } from "@/lib/mail";

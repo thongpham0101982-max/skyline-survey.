@@ -38,6 +38,7 @@ function Tabs({ value, defaultValue = "", onValueChange, className, children }: 
 function TabsList({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
     <div
+      role="tablist"
       className={cn(
         "inline-flex items-center gap-1 rounded-xl bg-slate-100/90 p-1 border border-slate-200/80 text-slate-600",
         className
@@ -67,9 +68,11 @@ function TabsTrigger({
   return (
     <button
       type="button"
+      role="tab"
+      aria-selected={isActive}
       onClick={() => ctx.onValueChange(value)}
       className={cn(
-        "inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all duration-200 cursor-pointer select-none",
+        "inline-flex items-center gap-2 rounded-lg px-3.5 py-1.5 text-xs font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00A19A] cursor-pointer select-none",
         isActive
           ? "bg-white text-[#003B3A] shadow-xs"
           : "text-slate-600 hover:text-slate-900 hover:bg-white/50",
@@ -97,7 +100,7 @@ function TabsContent({
   if (ctx.value !== value) return null
 
   return (
-    <div className={cn("animate-in fade-in-50 duration-200 outline-none", className)}>
+    <div role="tabpanel" className={cn("animate-in fade-in-50 duration-200 outline-none", className)}>
       {children}
     </div>
   )

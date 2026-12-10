@@ -891,38 +891,78 @@ export default function AdminAdvisoryRolePreview({
               {/* Student View: Goals, Actions & 1:1 Consultations */}
               <StudentGoalsAndLogsLedger loading={false} detail={detail} perspective="HOC_SINH" />
 
-              {/* Student View: Career Counseling Homework / Tasks */}
-              {detail.careerIntensiveGuidance?.sessions?.length > 0 && (
-                <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
-                  <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex items-center gap-2">
-                    <ClipboardCheck className="w-4 h-4 text-[#008B85]" />
-                    <h3 className="text-sm font-bold text-[#003B3A]">
-                      Nhiệm vụ sau buổi Tư vấn Hướng nghiệp chuyên sâu ({detail.careerIntensiveGuidance.sessionCount} buổi)
-                    </h3>
+              {/* Student View: Career Intensive Counseling Progress & Assigned Counselors */}
+              {detail.careerIntensiveGuidance && (
+                <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden tabular-nums">
+                  <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <ClipboardCheck className="w-4 h-4 text-[#008B85]" />
+                      <h3 className="text-sm font-bold text-[#003B3A]">
+                        Tiến trình tư vấn Hướng nghiệp chuyên sâu ({detail.careerIntensiveGuidance.sessionCount || 0} buổi)
+                      </h3>
+                    </div>
+                    {detail.careerIntensiveGuidance.latestLevel && (
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#F0FDFA] text-[#00736E] border border-teal-200">
+                        {detail.careerIntensiveGuidance.latestLevel}
+                      </span>
+                    )}
                   </div>
-                  <div className="divide-y divide-[#E2E8F0]">
-                    {detail.careerIntensiveGuidance.sessions.map((s: any, idx: number) => (
-                      <div key={s.id || idx} className="p-4 space-y-2 text-xs">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="font-bold text-[#003B3A]">{s.periodName}</span>
-                          <span className="text-[11px] text-slate-500 tabular-nums">
-                            {s.counselorName} • {formatDateVi(s.createdAt)}
+
+                  {Array.isArray(detail.careerIntensiveGuidance.assignedCounselors) &&
+                    detail.careerIntensiveGuidance.assignedCounselors.length > 0 && (
+                      <div className="px-4 py-2.5 bg-[#F0FDFA] border-b border-teal-200/70 flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-bold text-[#003B3A]">GV phụ trách hướng nghiệp:</span>
+                        {detail.careerIntensiveGuidance.assignedCounselors.map((c: any) => (
+                          <span
+                            key={c.teacherId}
+                            className="px-2 py-0.5 rounded-full bg-white text-[#00736E] border border-teal-200 font-semibold text-[11px]"
+                          >
+                            {c.teacherName}
+                            {c.teacherCode ? ` (${c.teacherCode})` : ""}
                           </span>
-                        </div>
-                        {s.discussion && (
-                          <p className="text-slate-700 whitespace-pre-line leading-relaxed">
-                            {s.discussion}
-                          </p>
-                        )}
-                        {s.homework && (
-                          <div className="rounded-xl bg-[#F0FDFA] border border-[#CCFBF1] px-3 py-2 text-[#003B3A]">
-                            <span className="font-semibold">Nhiệm vụ của em: </span>
-                            {s.homework}
-                          </div>
-                        )}
+                        ))}
                       </div>
-                    ))}
-                  </div>
+                    )}
+
+                  {detail.careerIntensiveGuidance.sessions?.length > 0 ? (
+                    <div className="divide-y divide-[#E2E8F0]">
+                      {detail.careerIntensiveGuidance.sessions.map((s: any, idx: number, arr: any[]) => (
+                        <div key={s.id || idx} className="p-4 space-y-2.5 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="px-2 py-0.5 rounded-md bg-[#003B3A] text-white text-[11px] font-bold">
+                                Buổi {arr.length - idx}
+                              </span>
+                              <span className="font-bold text-[#003B3A]">{s.periodName}</span>
+                              <span className="text-[11px] text-slate-500">
+                                • {s.counselorName} • {formatDateVi(s.createdAt)}
+                              </span>
+                            </div>
+                            {s.trackingLevel && (
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                {s.trackingLevel}
+                              </span>
+                            )}
+                          </div>
+                          {s.discussion && (
+                            <p className="text-slate-700 whitespace-pre-line leading-relaxed">
+                              {s.discussion}
+                            </p>
+                          )}
+                          {s.homework && (
+                            <div className="rounded-xl bg-amber-50/70 border border-amber-200/80 px-3 py-2 text-amber-950">
+                              <span className="font-bold text-amber-900">Nhiệm vụ sau buổi tư vấn: </span>
+                              {s.homework}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-4 text-xs text-slate-500">
+                      Đã phân công GV phụ trách hướng nghiệp; chưa có buổi tư vấn chuyên sâu nào được ghi nhận.
+                    </div>
+                  )}
                 </div>
               )}
 

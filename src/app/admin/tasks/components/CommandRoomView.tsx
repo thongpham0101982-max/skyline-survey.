@@ -827,7 +827,7 @@ export function CommandRoomView({
 
           {/* Màn hình trình chiếu lớn phía đầu bàn họp */}
           <div className="absolute top-3 left-1/2 -translate-x-1/2 bg-slate-900/95 border-2 border-teal-500/60 rounded-xl px-5 py-2.5 shadow-lg backdrop-blur-xs pointer-events-none text-center max-w-md">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-teal-700">
+            <div className="text-[10px] font-bold text-teal-700">
               MÀN HÌNH TRUNG TÂM — BAN KHẢO THÍ & ĐẢM BẢO CHẤT LƯỢNG
             </div>
             <div className="text-xs font-semibold text-slate-200 mt-0.5">

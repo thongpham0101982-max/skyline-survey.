@@ -180,7 +180,18 @@ export async function GET(req: NextRequest) {
     }
 
     if (academicYearId && academicYearId !== 'ALL') {
-      filtered = filtered.filter(item => !item.meta.academicYearId || item.meta.academicYearId === academicYearId);
+      let matchedYearName: string | null = null;
+      const ayRecord = await prisma.academicYear.findFirst({
+        where: { OR: [{ id: academicYearId }, { name: academicYearId }] },
+        select: { id: true, name: true }
+      });
+      if (ayRecord) matchedYearName = ayRecord.name;
+
+      filtered = filtered.filter(item => {
+        const metaYr = item.meta.academicYearId;
+        if (!metaYr) return true;
+        return metaYr === academicYearId || (matchedYearName && metaYr === matchedYearName);
+      });
     }
     if (level && level !== 'ALL') {
       filtered = filtered.filter(item => {

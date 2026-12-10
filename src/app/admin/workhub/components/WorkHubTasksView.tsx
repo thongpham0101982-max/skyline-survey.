@@ -22,6 +22,7 @@ import {
   XCircle,
 } from "lucide-react"
 import type { WorkHubTaskRecord, WorkHubTaskStatus } from "@/lib/workhub/types"
+import { DateInput } from "@/components/ui/date-input"
 
 interface WorkHubTasksViewProps {
   defaultViewMode: "MY_TASKS" | "ASSIGNED_BY_ME"
@@ -126,6 +127,12 @@ export function WorkHubTasksView({
   const [commentInput, setCommentInput] = useState<string>("")
   const [commentTypeInput, setCommentTypeInput] = useState<"GENERAL" | "BLOCKER">("GENERAL")
 
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(searchQuery)
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearchQuery(searchQuery), 300)
+    return () => clearTimeout(t)
+  }, [searchQuery])
+
   const loadTasks = useCallback(async () => {
     setLoading(true)
     setErrorMsg(null)
@@ -135,7 +142,7 @@ export function WorkHubTasksView({
         viewMode: defaultViewMode,
         status: statusFilter,
         planId: planFilter,
-        search: searchQuery,
+        search: debouncedSearchQuery,
       })
       const res = await fetch(`/api/workhub?${qs.toString()}`)
       const json = await res.json()
@@ -143,12 +150,12 @@ export function WorkHubTasksView({
         setErrorMsg(json.error || "Không tải được danh sách công việc.")
       } else {
         setPayload(json)
-        if (!newAssigneeId && json.actor?.userId) {
-          setNewAssigneeId(json.actor.userId)
-          setRecAssigneeId(json.actor.userId)
-          setNewReviewerId(json.actor.userId)
-          setNewDeptId(json.actor.primaryDepartmentId || "")
-          setNewCampusId(json.actor.primaryCampusId || "")
+        if (json.actor?.userId) {
+          setNewAssigneeId((prev) => prev || json.actor.userId)
+          setRecAssigneeId((prev) => prev || json.actor.userId)
+          setNewReviewerId((prev) => prev || json.actor.userId)
+          setNewDeptId((prev) => prev || json.actor.primaryDepartmentId || "")
+          setNewCampusId((prev) => prev || json.actor.primaryCampusId || "")
         }
       }
     } catch {
@@ -156,7 +163,7 @@ export function WorkHubTasksView({
     } finally {
       setLoading(false)
     }
-  }, [defaultViewMode, statusFilter, planFilter, searchQuery, newAssigneeId])
+  }, [defaultViewMode, statusFilter, planFilter, debouncedSearchQuery])
 
   useEffect(() => {
     loadTasks()
@@ -865,9 +872,8 @@ export function WorkHubTasksView({
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Ngày bắt đầu *</label>
-                <input
+                <DateInput
                   required
-                  type="date"
                   value={newStartDate}
                   onChange={(e) => setNewStartDate(e.target.value)}
                   className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2 text-slate-800 tabular-nums"
@@ -876,9 +882,8 @@ export function WorkHubTasksView({
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Hạn hoàn thành *</label>
-                <input
+                <DateInput
                   required
-                  type="date"
                   value={newEndDate}
                   onChange={(e) => setNewEndDate(e.target.value)}
                   className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2 text-slate-800 tabular-nums"
@@ -1343,8 +1348,7 @@ export function WorkHubTasksView({
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <div className="flex gap-1.5">
-                            <input
-                              type="date"
+                            <DateInput
                               value={newDeadlineInput}
                               onChange={(e) => setNewDeadlineInput(e.target.value)}
                               className="flex-1 rounded-xl border border-[#E2E8F0] px-2.5 py-1.5 tabular-nums"

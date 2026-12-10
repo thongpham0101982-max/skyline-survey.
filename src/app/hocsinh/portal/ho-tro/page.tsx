@@ -367,7 +367,7 @@ export default function StudentHelpPortalPage() {
                     onClick={() => setForm({ ...form, category: "KHAC" })}
                     className={`p-2.5 rounded-xl border text-left font-bold flex items-center gap-2 transition-all ${
                       form.category === "KHAC"
-                        ? "border-purple-500 bg-purple-50 text-purple-900 shadow-xs"
+                        ? "border-teal-500 bg-teal-50 text-teal-900 shadow-xs"
                         : "border-slate-200 hover:bg-slate-50 text-slate-700"
                     }`}
                   >

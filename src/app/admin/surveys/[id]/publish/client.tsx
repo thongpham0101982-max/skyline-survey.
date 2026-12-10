@@ -106,7 +106,7 @@ export default function PublishSurveyClient({ initialSurvey, classes, eduSystems
           <Link href="/admin/surveys" className="p-3 shadow-sm hover:bg-slate-50 transition-colors text-xs font-semibold">←</Link>
           <div>
             <h1 className="text-2xl font-black text-slate-900 leading-tight">Quản lý Phát hành & Thu hồi</h1>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">{survey.name} • {aud.label} • {survey.academicYear?.name}</p>
+            <p className="text-xs font-bold text-slate-400">{survey.name} • {aud.label} • {survey.academicYear?.name}</p>
           </div>
         </div>
         
@@ -161,7 +161,7 @@ export default function PublishSurveyClient({ initialSurvey, classes, eduSystems
         {/* Hệ học Filter Tabs - unified with Hệ học standard */}
         {eduSystems.length > 0 && (
           <div className="bg-white/50 p-2 rounded-[2.5rem] border border-teal-200 flex flex-wrap gap-2 items-center">
-            <div className="flex items-center gap-2 px-4 text-xs font-black text-teal-700 uppercase tracking-widest">
+            <div className="flex items-center gap-2 px-4 text-xs font-black text-teal-700">
               <Layers className="w-3.5 h-3.5" />
               Hệ học:
             </div>
@@ -231,7 +231,7 @@ export default function PublishSurveyClient({ initialSurvey, classes, eduSystems
                   )}
                   
                   <div className="text-sm font-black mb-1 text-center mt-4">{cls.className}</div>
-                  <div className={`text-[10px] font-bold opacity-40 uppercase tracking-widest`}>{cls.campus?.campusName}</div>
+                  <div className={`text-[10px] font-bold opacity-40  `}>{cls.campus?.campusName}</div>
                   
                   {isSelected && (
                     <div className="mt-2 text-[10px] font-black border-t border-white/20 pt-2 w-full text-center animate-in fade-in">ĐANG CHỌN</div>
@@ -247,7 +247,7 @@ export default function PublishSurveyClient({ initialSurvey, classes, eduSystems
       <div className="fixed bottom-8 left-0 right-0 max-w-5xl mx-auto px-4 z-50">
         <div className="bg-slate-900/90 backdrop-blur-2xl p-4 rounded-[3rem] border border-white/10 shadow-2xl flex items-center gap-4">
            <div className="px-6 border-r border-white/10 hidden md:block">
-              <span className="block text-[8px] font-black text-white/40 uppercase tracking-widest mb-1">Đã chọn</span>
+              <span className="block text-[8px] font-black text-white/40 mb-1">Đã chọn</span>
               <span className="text-xl font-black text-white">{selectedClassIds.length} lớp</span>
            </div>
 

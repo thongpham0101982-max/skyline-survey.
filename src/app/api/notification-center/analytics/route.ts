@@ -16,7 +16,6 @@ export async function GET(req: Request) {
       academicYearId: searchParams.get("academicYearId") || undefined,
       campusId: searchParams.get("campusId") || undefined,
       classId: searchParams.get("classId") || undefined,
-      testingPeriodId: searchParams.get("testingPeriodId") || undefined,
       category: searchParams.get("category") || undefined,
       senderUnit: searchParams.get("senderUnit") || undefined,
       notificationId: searchParams.get("notificationId") || undefined,

@@ -33,7 +33,7 @@ export default async function ParentAccountsPage() {
         <div className="space-y-1.5">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#48BFE3]" />
-            <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">Hệ thống quản trị Sky-Line</span>
+            <span className="text-[11px] font-black text-slate-400">Hệ thống quản trị Sky-Line</span>
           </div>
           <h1 className="text-3xl font-black text-[#003B3A] tracking-tight">Danh Mục Tài Khoản PHHS</h1>
           <p className="text-slate-500 font-medium text-xs">Kho lưu trữ, quản lý liên kết Phụ huynh - Học sinh & khởi tạo quyền truy cập hệ thống.</p>
@@ -44,7 +44,7 @@ export default async function ParentAccountsPage() {
               <ShieldCheck className="w-6 h-6" />
            </div>
            <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Bảo mật tài khoản</p>
+              <p className="text-[10px] font-black text-slate-400">Bảo mật tài khoản</p>
               <p className="text-xs font-bold text-[#003B3A]">Mã hóa bcrypt & Chuẩn AES-256</p>
            </div>
         </div>

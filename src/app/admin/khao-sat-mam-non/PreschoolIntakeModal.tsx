@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { X, Loader2, Calendar, UserPlus, AlertTriangle } from "lucide-react"
 import { suggestPreschoolForm } from "@/lib/preschool-workflow"
+import { DateInput, DateTimeInput } from "@/components/ui/date-input"
 
 const PRESCHOOL_GRADES = [
   "Nhà trẻ 12-18 tháng",
@@ -147,8 +148,7 @@ export function PreschoolIntakeModal({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1.5">Ngày sinh</label>
-                <input
-                  type="date"
+                <DateInput
                   value={dateOfBirth}
                   onChange={(e) => setDateOfBirth(e.target.value)}
                   className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-[#00A19A]"
@@ -250,8 +250,7 @@ export function PreschoolIntakeModal({
                 <Calendar className="w-3.5 h-3.5 text-[#00736E]" />
                 Lịch khảo sát
               </label>
-              <input
-                type="datetime-local"
+              <DateTimeInput
                 value={appointmentAt}
                 onChange={(e) => setAppointmentAt(e.target.value)}
                 className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2 text-sm tabular-nums focus:outline-none focus:border-[#00A19A]"

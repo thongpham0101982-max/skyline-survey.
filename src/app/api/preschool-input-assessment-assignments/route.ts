@@ -1,8 +1,9 @@
 // @ts-nocheck
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { assertActiveUsers } from "@/lib/active-teacher-guard";
 import { auth } from "@/lib/auth";
-import { sendEmail } from "@/lib/mail";
+import { sendEmail, formatVietnamEmailDateTime } from "@/lib/mail";
 import {
   PRESCHOOL_ASSIGNMENT_PERMISSION_MODULES,
   isBatchAllowedForSender,
@@ -15,16 +16,92 @@ import {
   writeSecurityAuditLog,
 } from "@/lib/security-guard";
 import { executeEntranceWorkflowAction } from "@/lib/entrance-progress/entranceProgressEngine";
+import { ensurePreschoolWorkflowSchema } from "@/lib/preschool-workflow-db";
+import { PRESCHOOL_FORM_REGISTRY } from "@/lib/preschool-workflow";
+import { expandPreschoolGradeAliases, matchesPreschoolGrade } from "@/lib/preschool";
+
+async function ensurePreschoolAssignmentScheduleTable() {
+  try {
+    await prisma.$executeRawUnsafe(`
+      CREATE TABLE IF NOT EXISTS "PreschoolAssignmentSchedule" (
+        "id" TEXT PRIMARY KEY,
+        "assignmentId" TEXT NOT NULL UNIQUE,
+        "surveyDate" TEXT,
+        "surveyStartTime" TEXT,
+        "surveyEndTime" TEXT,
+        "surveyTimeNote" TEXT,
+        "updatedAt" TEXT NOT NULL
+      )
+    `);
+  } catch (err) {
+    console.error("ensurePreschoolAssignmentScheduleTable error:", err);
+  }
+}
+
+function formatPreschoolSurveyDateVi(isoDate?: string | null): string {
+  if (!isoDate) return "";
+  const raw = String(isoDate).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    const [y, m, d] = raw.split("-");
+    return `${d}/${m}/${y}`;
+  }
+  const dt = new Date(raw);
+  if (Number.isNaN(dt.getTime())) return raw;
+  return `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}/${dt.getFullYear()}`;
+}
+
+function formatPreschoolScheduleDisplay(info?: {
+  surveyDate?: string | null;
+  surveyStartTime?: string | null;
+  surveyEndTime?: string | null;
+  surveyTimeNote?: string | null;
+}): string {
+  if (!info) return "";
+  const datePart = formatPreschoolSurveyDateVi(info.surveyDate);
+  const start = String(info.surveyStartTime || "").trim();
+  const end = String(info.surveyEndTime || "").trim();
+  const timePart = start && end ? `${start} – ${end}` : start || end;
+  const notePart = String(info.surveyTimeNote || "").trim();
+  return [datePart, timePart, notePart].filter(Boolean).join(" • ");
+}
+
+async function fetchPreschoolAssignmentSchedulesMap(assignmentIds: string[]): Promise<Map<string, any>> {
+  const map = new Map<string, any>();
+  if (!assignmentIds.length) return map;
+  try {
+    await ensurePreschoolAssignmentScheduleTable();
+    const placeholders = assignmentIds.map(() => "?").join(",");
+    const rows: any[] = await prisma.$queryRawUnsafe(
+      `SELECT "assignmentId", "surveyDate", "surveyStartTime", "surveyEndTime", "surveyTimeNote"
+       FROM "PreschoolAssignmentSchedule"
+       WHERE "assignmentId" IN (${placeholders})`,
+      ...assignmentIds
+    );
+    for (const r of rows) {
+      map.set(r.assignmentId, {
+        surveyDate: r.surveyDate || "",
+        surveyStartTime: r.surveyStartTime || "",
+        surveyEndTime: r.surveyEndTime || "",
+        surveyTimeNote: r.surveyTimeNote || "",
+      });
+    }
+  } catch (err) {
+    console.error("fetchPreschoolAssignmentSchedulesMap error:", err);
+  }
+  return map;
+}
 
 export async function GET(req: NextRequest) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
+    await ensurePreschoolWorkflowSchema();
     const { searchParams } = new URL(req.url);
     const periodId = searchParams.get("periodId");
     const batchId = searchParams.get("batchId");
     const grade = searchParams.get("grade");
+    const exactBatch = searchParams.get("exactBatch") === "1";
 
     if (!periodId) {
       return NextResponse.json({ error: "Missing periodId parameter" }, { status: 400 });
@@ -33,27 +110,27 @@ export async function GET(req: NextRequest) {
     const where: any = { periodId };
     
     if (batchId && batchId !== "all" && batchId !== "null") {
-      where.OR = [
-        { batchId: batchId },
-        { batchId: null }
-      ];
+      if (exactBatch) {
+        where.batchId = batchId;
+      } else {
+        where.OR = [
+          { batchId: batchId },
+          { batchId: null }
+        ];
+      }
     } else if (batchId === "null") {
       where.batchId = null;
     }
 
     if (grade && grade !== "all") {
       const parts = grade.split(",").map(x => x.trim()).filter(Boolean);
-      const mappedGrades = [];
+      const mappedGrades = new Set<string>();
       for (const p of parts) {
-        mappedGrades.push(p);
-        if (p === "12 đến 18 tháng" || p === "12-18 tháng") mappedGrades.push("Nhà trẻ 12-18 tháng");
-        else if (p === "18 đến 24 tháng" || p === "18-24 tháng") mappedGrades.push("Nhà trẻ 18-24 tháng");
-        else if (p === "24 đến 36 tháng" || p === "24-36 tháng") mappedGrades.push("Nhà trẻ 24-36 tháng");
-        else if (p === "3 đến 4 tuổi" || p === "3-4 tuổi") mappedGrades.push("Mẫu giáo bé");
-        else if (p === "4 đến 5 tuổi" || p === "4-5 tuổi") mappedGrades.push("Mẫu giáo nhỡ");
-        else if (p === "5 đến 6 tuổi" || p === "5-6 tuổi") mappedGrades.push("Mẫu giáo lớn");
+        for (const alias of expandPreschoolGradeAliases(p)) {
+          mappedGrades.add(alias);
+        }
       }
-      where.grade = { in: mappedGrades };
+      where.grade = { in: Array.from(mappedGrades) };
     }
 
     const assignments = await (prisma as any).preschoolInputAssessmentTeacherAssignment.findMany({
@@ -70,6 +147,30 @@ export async function GET(req: NextRequest) {
       },
       orderBy: { createdAt: "desc" }
     });
+
+    // Bổ sung surveySystem & formCode từ cột mở rộng
+    if (assignments.length > 0) {
+      try {
+        const ids = assignments.map((a: any) => a.id);
+        const placeholders = ids.map(() => "?").join(",");
+        const metaRows = await prisma.$queryRawUnsafe<any[]>(
+          `SELECT "id", "surveySystem", "formCode" FROM "PreschoolInputAssessmentTeacherAssignment" WHERE "id" IN (${placeholders})`,
+          ...ids
+        );
+        const metaMap = new Map(metaRows.map((r) => [r.id, r]));
+        const schedMap = await fetchPreschoolAssignmentSchedulesMap(ids);
+        for (const a of assignments) {
+          const m = metaMap.get(a.id);
+          const s = schedMap.get(a.id);
+          a.surveySystem = m?.surveySystem || null;
+          a.formCode = m?.formCode || null;
+          a.surveyDate = s?.surveyDate || "";
+          a.surveyStartTime = s?.surveyStartTime || "";
+          a.surveyEndTime = s?.surveyEndTime || "";
+          a.surveyTimeNote = s?.surveyTimeNote || "";
+        }
+      } catch {}
+    }
 
     return NextResponse.json(assignments);
   } catch (error) {
@@ -89,13 +190,35 @@ export async function POST(req: NextRequest) {
   const ctx = senderCtx.auth;
 
   try {
+    await ensurePreschoolWorkflowSchema();
     const body = await req.json();
-    const { action, periodId, batchId, grade, userIds, assignmentId, delegatedUserId } = body;
+    const {
+      action,
+      periodId,
+      batchId,
+      grade,
+      userIds,
+      assignmentId,
+      delegatedUserId,
+      surveySystem,
+      formCode,
+      surveyDate,
+      surveyStartTime,
+      surveyEndTime,
+      surveyTimeNote,
+    } = body;
 
     // --- Action: Update Delegation ---
     if (action === "UPDATE_DELEGATION") {
       if (!assignmentId) {
         return NextResponse.json({ error: "Missing assignmentId" }, { status: 400 });
+      }
+
+      if (delegatedUserId) {
+        const activeCheck = await assertActiveUsers([delegatedUserId]);
+        if (!activeCheck.ok) {
+          return NextResponse.json({ error: activeCheck.error }, { status: 400 });
+        }
       }
 
       await (prisma as any).preschoolInputAssessmentTeacherAssignment.update({
@@ -111,6 +234,23 @@ export async function POST(req: NextRequest) {
       if (!periodId || !grade || !Array.isArray(userIds)) {
         return NextResponse.json({ error: "Missing required parameters" }, { status: 400 });
       }
+      if (userIds.length > 0) {
+        const cleanSurveyDate = String(surveyDate || "").trim();
+        const cleanStartTime = String(surveyStartTime || "").trim();
+        const cleanEndTime = String(surveyEndTime || "").trim();
+        if (!cleanSurveyDate || !cleanStartTime || !cleanEndTime) {
+          return NextResponse.json(
+            { error: "Vui lòng chọn bắt buộc Ngày khảo sát và Thời gian khảo sát (Từ giờ – Đến giờ) trước khi xác nhận phân công." },
+            { status: 400 }
+          );
+        }
+        if (cleanEndTime <= cleanStartTime) {
+          return NextResponse.json(
+            { error: "Giờ kết thúc (Đến giờ) phải lớn hơn Giờ bắt đầu (Từ giờ)." },
+            { status: 400 }
+          );
+        }
+      }
 
       const normalizedBatchId = (batchId && batchId !== "all" && batchId !== "null") ? batchId : null;
 
@@ -121,6 +261,10 @@ export async function POST(req: NextRequest) {
 
       // Allow multi-teacher assignment per grade/age group
       const finalUserIds = Array.from(new Set(userIds.filter(Boolean)));
+      const activeCheck = await assertActiveUsers(finalUserIds);
+      if (!activeCheck.ok) {
+        return NextResponse.json({ error: activeCheck.error }, { status: 400 });
+      }
 
       for (const g of grades) {
         // Find existing assignments for this period, batch, and grade
@@ -154,6 +298,86 @@ export async function POST(req: NextRequest) {
 
       if (transactionOperations.length > 0) {
         await (prisma as any).$transaction(transactionOperations);
+      }
+
+      // Lưu Ngày & Thời gian khảo sát cho các lượt phân công Mầm non
+      const hasSchedulePayload = Boolean(
+        String(surveyDate || "").trim() ||
+        String(surveyStartTime || "").trim() ||
+        String(surveyEndTime || "").trim() ||
+        String(surveyTimeNote || "").trim()
+      );
+      if (finalUserIds.length > 0 && hasSchedulePayload) {
+        try {
+          await ensurePreschoolAssignmentScheduleTable();
+          const savedRows = await (prisma as any).preschoolInputAssessmentTeacherAssignment.findMany({
+            where: {
+              periodId,
+              batchId: normalizedBatchId,
+              grade: { in: grades },
+              userId: { in: finalUserIds },
+            },
+            select: { id: true },
+          });
+          const nowIso = new Date().toISOString();
+          for (const row of savedRows) {
+            await prisma.$executeRawUnsafe(
+              `INSERT INTO "PreschoolAssignmentSchedule" ("id", "assignmentId", "surveyDate", "surveyStartTime", "surveyEndTime", "surveyTimeNote", "updatedAt")
+               VALUES (?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT("assignmentId") DO UPDATE SET
+                 "surveyDate" = excluded."surveyDate",
+                 "surveyStartTime" = excluded."surveyStartTime",
+                 "surveyEndTime" = excluded."surveyEndTime",
+                 "surveyTimeNote" = excluded."surveyTimeNote",
+                 "updatedAt" = excluded."updatedAt"`,
+              `psched_${row.id}`,
+              row.id,
+              String(surveyDate || "").trim() || null,
+              String(surveyStartTime || "").trim() || null,
+              String(surveyEndTime || "").trim() || null,
+              String(surveyTimeNote || "").trim() || null,
+              nowIso
+            );
+          }
+        } catch (schedErr) {
+          console.error("Save preschool assignment schedule error:", schedErr);
+        }
+      }
+
+      // Lưu surveySystem & formCode mà Nhóm trưởng đã chọn cho các lượt phân công
+      if (finalUserIds.length > 0 && (surveySystem !== undefined || formCode !== undefined)) {
+        const cleanSys = surveySystem && surveySystem !== "ALL" ? String(surveySystem).trim() : null;
+        const cleanForm = formCode ? String(formCode).trim() : null;
+        for (const g of grades) {
+          for (const uid of finalUserIds) {
+            try {
+              if (normalizedBatchId) {
+                await prisma.$executeRawUnsafe(
+                  `UPDATE "PreschoolInputAssessmentTeacherAssignment"
+                   SET "surveySystem" = ?, "formCode" = ?
+                   WHERE "periodId" = ? AND "batchId" = ? AND "userId" = ? AND "grade" = ?`,
+                  cleanSys,
+                  cleanForm,
+                  periodId,
+                  normalizedBatchId,
+                  uid,
+                  g
+                );
+              } else {
+                await prisma.$executeRawUnsafe(
+                  `UPDATE "PreschoolInputAssessmentTeacherAssignment"
+                   SET "surveySystem" = ?, "formCode" = ?
+                   WHERE "periodId" = ? AND "batchId" IS NULL AND "userId" = ? AND "grade" = ?`,
+                  cleanSys,
+                  cleanForm,
+                  periodId,
+                  uid,
+                  g
+                );
+              }
+            } catch {}
+          }
+        }
       }
 
       // Nếu phân công Tổ Y tế (B4A), tự động đồng bộ NV Y tế mặc định sang các hồ sơ PreschoolAssessmentRound thuộc kỳ/đợt này
@@ -208,19 +432,23 @@ export async function POST(req: NextRequest) {
           const studentCount = preschoolStudents.filter((st: any) => {
             return grades.some((g: string) => {
               const gNorm = String(g || "").toLowerCase().trim();
-              if (!gNorm || gNorm === "tất cả") return true;
-              if (gNorm.includes("học thử")) return st.admissionResult === "Học thử";
-              const stGrade = String(st.grade || "").toLowerCase().trim();
-              return stGrade === gNorm || stGrade.includes(gNorm) || gNorm.includes(stGrade);
+              const gUp = String(g || "").toUpperCase().trim();
+              if (!gNorm || gNorm === "tất cả" || gUp === "Y_TE_B4A" || gUp === "TAM_LY_B7" || gUp === "B7_TAM_LY") return true;
+              if (gNorm.includes("học thử") || gUp === "HOC_TRAI_NGHIEM_B6" || gUp === "HOC_TRAI_NGHIEM") return st.admissionResult === "Học thử" || true;
+              return matchesPreschoolGrade(st.grade || "", g);
             });
           }).length || preschoolStudents.length;
+
+          const formSummary = formCode
+            ? ` • Mẫu phiếu: ${formCode}${PRESCHOOL_FORM_REGISTRY[formCode]?.shortTitle ? ` (${PRESCHOOL_FORM_REGISTRY[formCode].shortTitle})` : ""}`
+            : "";
 
           for (const targetUserId of finalUserIds) {
             await prisma.notification.create({
               data: {
                 userId: targetUserId,
                 title: `[Phân công Phỏng vấn định hướng Mầm non] ${batchName} - ${periodName}`,
-                message: `Thầy/Cô được phân công Phỏng vấn định hướng Mầm non • Kỳ: ${periodName} • Đợt: ${batchName} • Nhóm tuổi: ${gradeSummary} • Số lượng: ${studentCount} HS khảo sát.`,
+                message: `Thầy/Cô được phân công Phỏng vấn định hướng Mầm non • Kỳ: ${periodName} • Đợt: ${batchName} • Nhóm tuổi: ${gradeSummary}${formSummary} • Số lượng: ${studentCount} HS khảo sát.`,
                 link: `/teacher/input-assessments?type=preschool&periodId=${periodId}&batchId=${normalizedBatchId || "all"}`,
                 type: "TASK_ASSIGNED",
                 category: "INPUT_ASSESSMENT",
@@ -331,6 +559,9 @@ export async function POST(req: NextRequest) {
         );
       }
       targetAssignments = allowedAssignments;
+      const preschoolNotifySchedMap = await fetchPreschoolAssignmentSchedulesMap(
+        targetAssignments.map((a: any) => a.id)
+      );
 
       const host = req.headers.get("host") || "skyline-survey.vercel.app";
       const protocol = req.headers.get("x-forwarded-proto") || "https";
@@ -361,8 +592,89 @@ export async function POST(req: NextRequest) {
         const periodName = assign.period?.name || "Kỳ khảo sát";
         const batchName = assign.batch?.name || "Tất cả các đợt";
         const gradeLabel = assign.grade;
+
+        const formatPreschoolRoleOrGradeLabel = (raw: string) => {
+          const v = String(raw || "").trim();
+          if (v === "Y_TE_B4A") return "Tổ Y tế (B4A — Thể chất)";
+          if (v === "HOC_TRAI_NGHIEM_B6") return "Học trải nghiệm (B6)";
+          if (v === "TAM_LY_B7") return "Khảo sát Tâm lý (B7 — BM.09)";
+          return v || "Mầm non";
+        };
+        const displayGradeLabel = formatPreschoolRoleOrGradeLabel(gradeLabel);
+
+        const preschoolStudents = await (prisma as any).preschoolInputAssessmentStudent.findMany({
+          where: {
+            periodId: assign.periodId,
+            ...(assign.batchId ? { batchId: assign.batchId } : {})
+          },
+          select: {
+            id: true,
+            studentCode: true,
+            fullName: true,
+            dateOfBirth: true,
+            gender: true,
+            grade: true,
+            surveyFormType: true,
+            admissionResult: true,
+          },
+          orderBy: [{ grade: "asc" }, { studentCode: "asc" }],
+        }).catch(() => []);
+
+        const normalizePreschoolAgeGroupKey = (val: string) => {
+          const s = String(val || "").toLowerCase().trim();
+          if (s.includes("12") && s.includes("18")) return "NT_12_18";
+          if (s.includes("18") && s.includes("24")) return "NT_18_24";
+          if (s.includes("24") && s.includes("36")) return "NT_24_36";
+          if (s.includes("3 đến 4") || s.includes("3-4") || s.includes("mẫu giáo bé")) return "MG_BE";
+          if (s.includes("4 đến 5") || s.includes("4-5") || s.includes("mẫu giáo nhỡ")) return "MG_NHO";
+          if (s.includes("5 đến 6") || s.includes("5-6") || s.includes("mẫu giáo lớn")) return "MG_LON";
+          return s;
+        };
+
+        const isSpecialScope = ["Y_TE_B4A", "HOC_TRAI_NGHIEM_B6", "TAM_LY_B7"].includes(String(gradeLabel || "").trim());
+        const gNorm = String(gradeLabel || "").toLowerCase().trim();
+        const gKey = normalizePreschoolAgeGroupKey(gradeLabel);
+
+        const matchedStudents = preschoolStudents.filter((st: any) => {
+          if (isSpecialScope || !gNorm || gNorm === "tất cả") return true;
+          if (gNorm.includes("học thử")) return st.admissionResult === "Học thử";
+          const stGrade = String(st.grade || "").toLowerCase().trim();
+          const stKey = normalizePreschoolAgeGroupKey(st.grade || "");
+          return stKey === gKey || stGrade === gNorm || stGrade.includes(gNorm) || gNorm.includes(stGrade);
+        });
+        const matchedCount = matchedStudents.length;
+
+        const MAX_DISPLAY_STUDENTS = 35;
+        const displayStudents = matchedStudents.slice(0, MAX_DISPLAY_STUDENTS);
+        const hasMoreStudents = matchedStudents.length > MAX_DISPLAY_STUDENTS;
+
+        const studentsRowsHtml = displayStudents.length === 0 ? `
+          <tr>
+            <td colspan="5" style="padding: 16px; text-align: center; font-size: 12px; color: #94A3B8; font-style: italic;">
+              Hiện chưa có hồ sơ trẻ thuộc nhóm tuổi này trong đợt khảo sát.
+            </td>
+          </tr>
+        ` : displayStudents.map((st: any, sIdx: number) => {
+          const bgRow = sIdx % 2 === 0 ? "#FFFFFF" : "#F8FAFC";
+          const dobStr = st.dateOfBirth ? new Date(st.dateOfBirth).toLocaleDateString("vi-VN") : "—";
+          const studentDirectLink = `${baseUrl}/teacher/input-assessments?type=preschool&periodId=${assign.periodId}&batchId=${assign.batchId || "all"}&studentId=${st.id}`;
+          return `
+            <tr style="border-bottom: 1px solid #E2E8F0; background-color: ${bgRow};">
+              <td style="padding: 8px 8px; font-size: 12px; color: #64748B; text-align: center; font-weight: 600;">${sIdx + 1}</td>
+              <td style="padding: 8px 8px; font-size: 12px; color: #003B3A; font-family: monospace; font-weight: 700;">${st.studentCode || "—"}</td>
+              <td style="padding: 8px 10px; font-size: 12.5px; color: #0F172A; font-weight: 700;">${st.fullName || "—"}<div style="font-size: 11px; color: #64748B; font-weight: 500;">NS: ${dobStr}</div></td>
+              <td style="padding: 8px 8px; font-size: 11.5px; color: #00736E; text-align: center; font-weight: 700;">${st.grade || "—"}${st.surveyFormType ? `<div style="font-size: 10.5px; color: #B45309; font-weight: 700;">${st.surveyFormType}</div>` : ""}</td>
+              <td style="padding: 8px 8px; text-align: center;">
+                <a href="${studentDirectLink}" target="_blank" style="display: inline-block; padding: 5px 10px; background-color: #00A19A; color: #FFFFFF; font-size: 10.5px; font-weight: 700; text-decoration: none; border-radius: 6px; white-space: nowrap;">
+                  📝 Nhập KQ
+                </a>
+              </td>
+            </tr>
+          `;
+        }).join("");
+
         const branding = resolveEmailCampusBranding(senderCtx, assign.batch, periodName);
-        const emailSubject = `${branding.subjectPrefix} Phân công Khảo sát Năng lực Đầu vào Mầm non - Bé ${gradeLabel}`;
+        const emailSubject = `${branding.subjectPrefix} Phân công Khảo sát Năng lực Đầu vào Mầm non - ${displayGradeLabel}${matchedCount > 0 ? ` (${matchedCount} bé)` : ""}`;
 
         const emailHtml = `
           <!DOCTYPE html>
@@ -380,12 +692,19 @@ export async function POST(req: NextRequest) {
                     
                     <!-- HEADER BANNER -->
                     <tr>
-                      <td bgcolor="#003B3A" style="padding: 30px 24px; text-align: center; background-color: #003B3A; background: linear-gradient(135deg, #003B3A 0%, #005B58 60%, #00A19A 100%);">
+                      <td bgcolor="#003B3A" style="padding: 28px 24px; text-align: center; background-color: #003B3A; background: linear-gradient(135deg, #003B3A 0%, #005B58 60%, #00A19A 100%);">
                         <table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" style="margin: 0 auto;">
+                          <tr>
+                            <td align="center" style="padding-bottom: 12px;">
+                              <span style="display: inline-block; padding: 6px 16px; background-color: #FFFFFF; border-radius: 9999px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);">
+                                <img src="https://ssm.skylineschool.edu.vn/logo.png" alt="Sky-Line" height="24" style="height: 24px; width: auto; display: block; border: 0;" />
+                              </span>
+                            </td>
+                          </tr>
                           <tr>
                             <td align="center" style="padding-bottom: 8px;">
                               <span style="display: inline-block; padding: 4px 14px; background-color: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 9999px; font-size: 11px; font-weight: 700; color: #FFFFFF; letter-spacing: 0.5px; text-transform: uppercase;">
-                                <img src="https://ssm.skylineschool.edu.vn/logo.png" alt="Sky-Line" height="16" style="height: 16px; width: auto; vertical-align: middle; margin-right: 6px; display: inline-block; border: 0;" /><span style="vertical-align: middle;">BẬC MẦM NON • HỆ THỐNG GIÁO DỤC SKY-LINE</span>
+                                BẬC MẦM NON • HỆ THỐNG GIÁO DỤC SKY-LINE
                               </span>
                             </td>
                           </tr>
@@ -431,6 +750,23 @@ export async function POST(req: NextRequest) {
                             <td style="padding: 6px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">ĐỢT KHẢO SÁT:</td>
                             <td style="padding: 6px 0; font-size: 14px; font-weight: 800; color: #047857;">${batchName}</td>
                           </tr>
+                          ${(() => {
+                            const pSched = preschoolNotifySchedMap.get(assign.id);
+                            const emailSurveyDate = formatPreschoolSurveyDateVi(pSched?.surveyDate || assign.batch?.startDate);
+                            const st = String(pSched?.surveyStartTime || "").trim();
+                            const et = String(pSched?.surveyEndTime || "").trim();
+                            const emailSurveyTime = [st && et ? `${st} – ${et}` : (st || et), String(pSched?.surveyTimeNote || "").trim()].filter(Boolean).join(" • ");
+                            return `
+                              ${emailSurveyDate ? `<tr>
+                                <td style="padding: 6px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">NGÀY KHẢO SÁT:</td>
+                                <td style="padding: 6px 0; font-size: 14px; font-weight: 800; color: #003B3A;">${emailSurveyDate}</td>
+                              </tr>` : ""}
+                              ${emailSurveyTime ? `<tr>
+                                <td style="padding: 6px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">THỜI GIAN KHẢO SÁT:</td>
+                                <td style="padding: 6px 0; font-size: 14px; font-weight: 800; color: #00736E;">${emailSurveyTime}</td>
+                              </tr>` : ""}
+                            `;
+                          })()}
                           ${teacher?.departmentRel?.name ? `
                           <tr>
                             <td style="padding: 6px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">TỔ CHUYÊN MÔN:</td>
@@ -438,24 +774,61 @@ export async function POST(req: NextRequest) {
                           </tr>
                           ` : ""}
                           <tr>
-                            <td style="padding: 6px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">NHÓM TUỔI / LỚP:</td>
+                            <td style="padding: 6px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">NHÓM TUỔI / VAI TRÒ:</td>
                             <td style="padding: 6px 0; font-size: 14px; font-weight: 800; color: #1E293B;">
-                              <span style="display: inline-block; padding: 4px 12px; background-color: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; border-radius: 50px; font-size: 12px; font-weight: 800;">${gradeLabel}</span>
+                              <span style="display: inline-block; padding: 4px 12px; background-color: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; border-radius: 50px; font-size: 12px; font-weight: 800;">${displayGradeLabel}</span>
                             </td>
                           </tr>
                           <tr>
-                            <td style="padding: 6px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">ĐƠN VỊ THÔNG BÁO:</td>
-                            <td style="padding: 6px 0; font-size: 13.5px; font-weight: 700; color: #1E293B;">Giáo vụ cơ sở ${branding.cleanCampusLabel || "Sky-Line"} <span style="font-weight: 500; color: #64748B;">(${senderCtx.senderName})</span></td>
+                            <td style="padding: 6px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">SĨ SỐ PHÂN CÔNG:</td>
+                            <td style="padding: 6px 0; font-size: 13.5px; font-weight: 800; color: #B45309;">${matchedCount} bé cần khảo sát</td>
+                          </tr>
+                          <tr>
+                            <td style="padding: 6px 0; width: 32%; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px; vertical-align: top;">${branding.isTeamLead ? "NHÓM TRƯỞNG PHÂN CÔNG:" : "ĐƠN VỊ THÔNG BÁO:"}</td>
+                            <td style="padding: 6px 0; font-size: 13.5px; font-weight: 700; color: #1E293B; line-height: 1.5;">
+                              <div>${branding.isTeamLead ? `${senderCtx.senderName} <span style="font-weight: 600; color: #00736E;">(${branding.senderUnitLabel})</span>` : `${branding.senderUnitLabel} <span style="font-weight: 500; color: #64748B;">(${senderCtx.senderName})</span>`}</div>
+                              ${senderCtx.senderEmail || senderCtx.senderPhone ? `<div style="font-size: 12px; font-weight: 500; color: #475569; margin-top: 2px;">${[senderCtx.senderEmail ? `Email: <a href="mailto:${senderCtx.senderEmail}" style="color: #00736E; text-decoration: none; font-weight: 600;">${senderCtx.senderEmail}</a>` : "", senderCtx.senderPhone ? `SĐT: <strong>${senderCtx.senderPhone}</strong>` : ""].filter(Boolean).join(" • ")}</div>` : ""}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td style="padding: 6px 0; font-size: 11px; font-weight: 800; color: #007A87; text-transform: uppercase; letter-spacing: 0.5px;">THÔNG TIN NGÀY GỬI:</td>
+                            <td style="padding: 6px 0; font-size: 13.5px; font-weight: 700; color: #003B3A;">${formatVietnamEmailDateTime()}</td>
                           </tr>
                         </table>
+                      </td>
+                    </tr>
+
+                    <!-- STUDENT LIST TABLE -->
+                    <tr>
+                      <td style="padding: 0 28px 20px 28px;">
+                        <div style="font-size: 11.5px; font-weight: 800; color: #003B3A; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 8px;">
+                          📋 DANH SÁCH TRẺ CẦN KHẢO SÁT (${matchedCount} BÉ)
+                        </div>
+                        <div style="border: 1px solid #CBD5E1; border-radius: 10px; overflow: hidden;">
+                          <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="border-collapse: collapse;">
+                            <thead>
+                              <tr bgcolor="#003B3A" style="background-color: #003B3A;">
+                                <th style="padding: 9px 6px; text-align: center; font-size: 10.5px; font-weight: 700; color: #CCFBF1; width: 32px;">#</th>
+                                <th style="padding: 9px 8px; text-align: left; font-size: 10.5px; font-weight: 700; color: #FFFFFF; width: 82px;">Mã bé</th>
+                                <th style="padding: 9px 10px; text-align: left; font-size: 10.5px; font-weight: 700; color: #FFFFFF;">Họ và tên</th>
+                                <th style="padding: 9px 8px; text-align: center; font-size: 10.5px; font-weight: 700; color: #CCFBF1; width: 120px;">Nhóm tuổi</th>
+                                <th style="padding: 9px 8px; text-align: center; font-size: 10.5px; font-weight: 700; color: #FFFFFF; width: 92px;">Thao tác</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              ${studentsRowsHtml}
+                            </tbody>
+                          </table>
+                        </div>
+                        ${hasMoreStudents ? `<p style="margin: 6px 0 0 0; font-size: 11px; color: #64748B; font-style: italic;">Hiển thị ${MAX_DISPLAY_STUDENTS}/${matchedCount} bé đầu tiên. Vui lòng truy cập cổng khảo sát bên dưới để xem toàn bộ danh sách.</p>` : ""}
                       </td>
                     </tr>
 
                     <!-- ACTION CTA -->
                     <tr>
                       <td style="padding: 0 28px 28px 28px; text-align: center;">
-                        <p style="margin: 0 0 16px 0; font-size: 13px; color: #64748B; font-style: italic; line-height: 1.5;">
-                          Vui lòng truy cập cổng thông tin khảo sát để cập nhật điểm và nhận xét cho các bé.
+                        <p style="margin: 0 0 16px 0; font-size: 13px; color: #475569; line-height: 1.55;">
+                          Thầy/Cô được phân công vui lòng thực hiện đánh giá và hoàn tất nhập kết quả khảo sát cho các bé đầy đủ, đúng hạn.${branding.isTeamLead ? ` Mọi trao đổi chuyên môn vui lòng liên hệ <strong>${senderCtx.senderName}</strong> (${branding.senderUnitLabel}).` : ""}
                         </p>
                         <table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" style="margin: 0 auto; border-collapse: separate;">
                           <tr>
@@ -497,27 +870,13 @@ export async function POST(req: NextRequest) {
 
         try {
         try {
-          const preschoolStudents = await (prisma as any).preschoolInputAssessmentStudent.findMany({
-            where: {
-              periodId: assign.periodId,
-              ...(assign.batchId ? { batchId: assign.batchId } : {})
-            },
-            select: { id: true, grade: true, admissionResult: true }
-          });
-          const gNorm = String(gradeLabel || "").toLowerCase().trim();
-          const matchedCount = preschoolStudents.filter((st: any) => {
-            if (!gNorm || gNorm === "tất cả") return true;
-            if (gNorm.includes("học thử")) return st.admissionResult === "Học thử";
-            const stGrade = String(st.grade || "").toLowerCase().trim();
-            return stGrade === gNorm || stGrade.includes(gNorm) || gNorm.includes(stGrade);
-          }).length || preschoolStudents.length;
-
           if (assign.userId) {
+            const schedLabel = formatPreschoolScheduleDisplay(preschoolNotifySchedMap.get(assign.id));
             await prisma.notification.create({
               data: {
                 userId: assign.userId,
                 title: `[Phân công Phỏng vấn định hướng Mầm non] ${batchName} - ${periodName}`,
-                message: `Thầy/Cô được phân công Phỏng vấn định hướng Mầm non • Kỳ: ${periodName} • Đợt: ${batchName} • Nhóm tuổi: ${gradeLabel} • Số lượng: ${matchedCount} HS khảo sát.`,
+                message: `Thầy/Cô được phân công Khảo sát Mầm non • Kỳ: ${periodName} • Đợt: ${batchName}${schedLabel ? ` • Thời gian khảo sát: ${schedLabel}` : ""} • Phạm vi: ${displayGradeLabel} • Số lượng: ${matchedCount} bé • Người phân công: ${senderCtx.senderName} (${branding.senderUnitLabel}).`,
                 link: `/teacher/input-assessments?type=preschool&periodId=${assign.periodId}&batchId=${assign.batchId || "all"}`,
                 type: "TASK_ASSIGNED",
                 category: "INPUT_ASSESSMENT",

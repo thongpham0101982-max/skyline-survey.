@@ -948,7 +948,7 @@ export function StageGamePlayer({
     return (
       <div className="space-y-6">
         {/* Visual Nest Progress Header */}
-        <div className="bg-gradient-to-r from-amber-600 via-orange-500 to-teal-600 text-white rounded-3xl p-5 shadow-lg flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-gradient-to-r from-amber-600 via-amber-500 to-teal-600 text-white rounded-3xl p-5 shadow-lg flex flex-wrap items-center justify-between gap-4">
           <div>
             <span className="text-xs uppercase font-bold bg-white/20 px-3 py-1 rounded-full">
               🪺 Xây Tổ Ước Mơ & Hũ Xu Thông Thái
@@ -1435,7 +1435,7 @@ export function StageGamePlayer({
       const boards = cfg.adBillboards || [];
       return (
         <div className="space-y-6">
-          <div className="bg-gradient-to-r from-teal-600 via-fuchsia-600 to-amber-500 text-white rounded-3xl p-5 shadow-lg">
+          <div className="bg-gradient-to-r from-teal-600 via-teal-600 to-amber-500 text-white rounded-3xl p-5 shadow-lg">
             <span className="text-xs uppercase font-bold bg-white/20 px-3 py-1 rounded-full">
               🔍 Phố Quảng Cáo Rực Rỡ • Ví hiện có: {cfg.startingCoins} Xu
             </span>
@@ -1462,7 +1462,7 @@ export function StageGamePlayer({
                     <h5 className="font-extrabold text-slate-800 mt-3 text-base">
                       {b.productName}
                     </h5>
-                    <div className="mt-2 p-2.5 rounded-xl bg-fuchsia-50 border border-fuchsia-200 text-xs font-bold text-fuchsia-900">
+                    <div className="mt-2 p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-xs font-bold text-teal-900">
                       📢 &ldquo;{b.adSlogan}&rdquo;
                     </div>
                     <div className="mt-2 text-xs text-slate-600">
@@ -2360,7 +2360,7 @@ export function StageGamePlayer({
                             playSkylineSfx("WELCOME", muted);
                             onNavigateToStage(nextStageInJourney);
                           }}
-                          className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-500 hover:from-amber-400 hover:to-amber-600 text-slate-950 font-black text-sm sm:text-base shadow-xl flex items-center gap-2 transition transform hover:scale-105 cursor-pointer"
+                          className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-500 to-amber-500 hover:from-amber-400 hover:to-amber-600 text-slate-950 font-black text-sm sm:text-base shadow-xl flex items-center gap-2 transition transform hover:scale-105 cursor-pointer"
                         >
                           <span>🎮 Vào ngay Chặng {nextStageInJourney.periodIndex}</span>
                           <span>→</span>

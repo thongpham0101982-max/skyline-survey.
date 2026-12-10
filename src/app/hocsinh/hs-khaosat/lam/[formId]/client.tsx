@@ -177,12 +177,12 @@ export default function HsFormClient({
       <div className="text-white sticky top-0 z-50 shadow-xl" style={{ background: 'linear-gradient(135deg,#0284c7,#8b0000)' }}>
         <div className="max-w-2xl mx-auto px-6 py-6">
           <div className="flex items-center justify-between mb-4">
-            <Link href="/hocsinh/hs-khaosat/danh-sach" className="flex items-center gap-2 text-white/80 hover:text-white text-xs font-black uppercase tracking-widest transition-all">
+            <Link href="/hocsinh/hs-khaosat/danh-sach"className="flex items-center gap-2 text-white/80 hover:text-white text-xs font-black transition-all">
               <ArrowLeft className="w-4 h-4" /> Quay lại
             </Link>
             <div className="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded-full backdrop-blur-md">
               <GraduationCap className="w-3.5 h-3.5 text-white/70" />
-              <span className="text-[10px] font-black text-white/90 uppercase tracking-widest">{className}</span>
+              <span className="text-[10px] font-black text-white/90">{className}</span>
             </div>
           </div>
           <h1 className="text-lg font-black leading-tight truncate drop-shadow-sm">{periodName}</h1>
@@ -276,7 +276,7 @@ export default function HsFormClient({
                           </button>
                         ))}
                       </div>
-                      <div className="flex justify-between px-2 text-[10px] text-slate-400 font-black uppercase tracking-widest">
+                      <div className="flex justify-between px-2 text-[10px] text-slate-400 font-black">
                         <span>Thấp nhất ({q.ratingMin || 0})</span>
                         <span>Cao nhất ({q.ratingMax || 10})</span>
                       </div>

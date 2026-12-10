@@ -4,7 +4,7 @@ import { resolveTeacherPortfolioScope } from "@/lib/teacher-portfolio/permission
 import { getTeacherPortfolioDetail, PortfolioAccessError } from "@/lib/teacher-portfolio/detailService"
 import { TeacherPortfolioPrintView } from "@/components/teacher-portfolio/TeacherPortfolioPrintView"
 
-export const metadata = { title: "In / Xuất PDF Hồ sơ giáo viên | Sky-Line SSM" }
+export const metadata = { title: "In / Xuất PDF Hồ sơ năng lực Giáo viên | Sky-Line SSM" }
 export const dynamic = "force-dynamic"
 
 export default async function AdminTeacherPortfolioPrintPage(props: {

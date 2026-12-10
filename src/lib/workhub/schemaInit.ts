@@ -170,6 +170,12 @@ const WORKHUB_DDL_STATEMENTS: string[] = [
     "purpose" TEXT NOT NULL,
     "unit" TEXT NOT NULL DEFAULT '%',
     "targetScope" TEXT NOT NULL DEFAULT 'INDIVIDUAL',
+    "positionKey" TEXT,
+    "positionLabel" TEXT,
+    "gradeGroup" TEXT,
+    "evaluatorNote" TEXT,
+    "raciNote" TEXT,
+    "periodTargetsJson" TEXT,
     "evaluationCycle" TEXT NOT NULL DEFAULT 'MONTHLY',
     "effectiveFrom" DATETIME NOT NULL,
     "effectiveTo" DATETIME,
@@ -256,6 +262,15 @@ const WORKHUB_DDL_STATEMENTS: string[] = [
   )`,
 ]
 
+const WORKHUB_SAFE_ALTER_STATEMENTS: string[] = [
+  `ALTER TABLE "workhub_kpi_definitions" ADD COLUMN "positionKey" TEXT`,
+  `ALTER TABLE "workhub_kpi_definitions" ADD COLUMN "positionLabel" TEXT`,
+  `ALTER TABLE "workhub_kpi_definitions" ADD COLUMN "gradeGroup" TEXT`,
+  `ALTER TABLE "workhub_kpi_definitions" ADD COLUMN "evaluatorNote" TEXT`,
+  `ALTER TABLE "workhub_kpi_definitions" ADD COLUMN "raciNote" TEXT`,
+  `ALTER TABLE "workhub_kpi_definitions" ADD COLUMN "periodTargetsJson" TEXT`,
+]
+
 export function resetWorkHubSchemaInitForTest(): void {
   workHubSchemaPromise = null
 }
@@ -270,6 +285,13 @@ export async function ensureWorkHubSchema(): Promise<void> {
           await pAny.$executeRawUnsafe(ddl)
         } catch (err) {
           console.warn("[ensureWorkHubSchema] DDL warning:", err)
+        }
+      }
+      for (const alterSql of WORKHUB_SAFE_ALTER_STATEMENTS) {
+        try {
+          await pAny.$executeRawUnsafe(alterSql)
+        } catch {
+          // Column already exists — safe to ignore
         }
       }
     })().catch((err) => {

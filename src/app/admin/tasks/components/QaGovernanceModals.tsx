@@ -18,6 +18,7 @@ import {
   upsertCapaImprovementAction,
   triggerApprovedRecurringTasks,
 } from "../qa_workspace_actions"
+import { DateInput } from "@/components/ui/date-input"
 
 /* =========================================================================
  * 1. MODAL BÁO CÁO & DỮ LIỆU ĐA CHIỀU (MỤC IX)
@@ -703,8 +704,7 @@ export function QaCapaActionModal({
                   <label className="block font-bold text-slate-700 mb-1">
                     Hạn thực hiện *
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     value={dueDate}
                     onChange={e => setDueDate(e.target.value)}

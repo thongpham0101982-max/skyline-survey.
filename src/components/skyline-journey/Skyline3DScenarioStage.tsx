@@ -66,7 +66,7 @@ const GRADE_CLASSROOM_THEMES: Record<
   },
   3: {
     roomTitle: "Lớp Thực Hành Quyết Định & Hệ Quả • Khối 3 (TC03S)",
-    wallGradient: "from-sky-50 via-indigo-50/60 to-teal-50",
+    wallGradient: "from-sky-50 via-teal-50/60 to-teal-50",
     floorColor: "from-white via-sky-50/50 to-emerald-600/40",
     boardBorder: "border-sky-400",
     teacherRole: "Chim Sky-Line & Chuyên Gia Phân Tích Nhí 3S",

@@ -50,15 +50,16 @@ export function AdminUnifiedFilterBar({
 }: AdminUnifiedFilterBarProps) {
   // Filter available grades by selected level
   const filteredGradeOptions =
-    filters.level === "ALL"
+    !filters.level || filters.level === "ALL"
       ? availableGrades
       : availableGrades.filter((g) => g.level === filters.level)
 
   const activeFilterCount = [
-    filters.campusId !== "ALL",
-    filters.level !== "ALL",
-    filters.grade !== "ALL",
-    filters.timeRange !== "FULL_YEAR"
+    Boolean(filters.academicYearId),
+    Boolean(filters.campusId),
+    Boolean(filters.level),
+    Boolean(filters.grade),
+    Boolean(filters.timeRange)
   ].filter(Boolean).length
 
   return (
@@ -86,12 +87,12 @@ export function AdminUnifiedFilterBar({
               onChange={(e) => onFilterChange({ academicYearId: e.target.value })}
               className="bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer pr-1"
             >
+              <option value="">-- Chọn năm học --</option>
               {academicYears.map((y) => (
                 <option key={y.id} value={y.id}>
                   {y.name} {y.status === "ACTIVE" ? "(Hiện tại)" : ""}
                 </option>
               ))}
-              {academicYears.length === 0 && <option value="">2026-2027</option>}
             </select>
           </div>
 
@@ -105,6 +106,7 @@ export function AdminUnifiedFilterBar({
               onChange={(e) => onFilterChange({ campusId: e.target.value })}
               className="bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer pr-1"
             >
+              <option value="">-- Chọn cơ sở --</option>
               <option value="ALL">Tất cả Cơ sở (Toàn hệ thống)</option>
               {campuses.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -124,11 +126,12 @@ export function AdminUnifiedFilterBar({
               onChange={(e) =>
                 onFilterChange({
                   level: e.target.value,
-                  grade: "ALL" // Reset khối khi đổi cấp học
+                  grade: "" // Reset khối khi đổi cấp học
                 })
               }
               className="bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer pr-1"
             >
+              <option value="">-- Chọn cấp học --</option>
               <option value="ALL">Tất cả Cấp học</option>
               <option value="Mầm non">Mầm non</option>
               <option value="Tiểu học">Tiểu học (Khối 1 - 5)</option>
@@ -147,6 +150,7 @@ export function AdminUnifiedFilterBar({
               onChange={(e) => onFilterChange({ grade: e.target.value })}
               className="bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer pr-1"
             >
+              <option value="">-- Chọn khối --</option>
               <option value="ALL">Tất cả Khối</option>
               {filteredGradeOptions.map((g) => (
                 <option key={g.value} value={g.value}>
@@ -166,6 +170,7 @@ export function AdminUnifiedFilterBar({
               onChange={(e) => onFilterChange({ timeRange: e.target.value })}
               className="bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer pr-1"
             >
+              <option value="">-- Chọn thời gian --</option>
               <option value="FULL_YEAR">Toàn năm học</option>
               <option value="HK1">Học kỳ I (Tháng 8 - Tháng 12)</option>
               <option value="HK2">Học kỳ II (Tháng 1 - Tháng 5)</option>

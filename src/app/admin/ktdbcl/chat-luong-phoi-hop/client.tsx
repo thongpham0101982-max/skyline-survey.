@@ -28,6 +28,7 @@ import {
   PRIORITY_CONFIG,
   classifyAdminRole,
 } from '@/lib/coordination/constants';
+import { DateInput } from "@/components/ui/date-input"
 
 interface Props {
   user: {
@@ -547,8 +548,7 @@ export default function AdminQualityCoordinationClient({ user }: Props) {
               </select>
 
               {/* 11. Khoảng thời gian */}
-              <input
-                type="date"
+              <DateInput
                 value={filters.fromDate}
                 onChange={(e) => setFilters({ ...filters, fromDate: e.target.value })}
                 className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
@@ -1383,8 +1383,7 @@ export default function AdminQualityCoordinationClient({ user }: Props) {
                 </div>
                 <div>
                   <label className="font-semibold text-slate-700">Hạn hoàn thành *</label>
-                  <input
-                    type="date"
+                  <DateInput
                     required
                     value={impForm.dueDate}
                     onChange={(e) => setImpForm({ ...impForm, dueDate: e.target.value })}

@@ -19,6 +19,7 @@ import type {
   ObservationDetailItem,
   TeacherDevelopmentPlanItem,
 } from "@/lib/teacher-quality/types"
+import { DateInput } from "@/components/ui/date-input"
 
 export interface MentorOption {
   id: string
@@ -482,8 +483,7 @@ export function CoachingPlanModal({
                       Thời hạn hoàn thành
                     </span>
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     disabled={isEdit && !isManager}
                     value={dueDate}
                     onChange={(e) => setDueDate(e.target.value)}

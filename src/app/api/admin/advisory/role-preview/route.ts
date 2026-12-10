@@ -355,17 +355,26 @@ export async function GET(req: Request) {
               C: Number(sc.C || 0)
             },
             combinedInterpretation:
-              profileAnalysis?.combinedInterpretation || profileAnalysis?.summary || "",
+              profileAnalysis?.combinedInterpretation ||
+              profileAnalysis?.description ||
+              profileAnalysis?.summary ||
+              "",
             recommendedCareerClusters: Array.isArray(profileAnalysis?.recommendedCareerClusters)
               ? profileAnalysis.recommendedCareerClusters
               : [],
             studentReflection: p.studentReflection || "",
             advisorReviewNote: p.advisorReviewNote || "",
             advisorName: p.advisorName || "",
-            isPublishedToParent: true,
-            parentAcknowledged: false,
-            parentFeedback: "",
-            linkedGoalIds: [],
+            isPublishedToParent: Boolean(p.isPublishedToParent ?? 1),
+            parentAcknowledged: Boolean(p.parentAcknowledged),
+            parentFeedback: p.parentFeedback || "",
+            linkedGoalIds: (() => {
+              try {
+                return p.linkedGoalIdsJson ? JSON.parse(p.linkedGoalIdsJson) : []
+              } catch {
+                return []
+              }
+            })(),
             submittedAt: p.submittedAt || p.updatedAt || null
           }
         }

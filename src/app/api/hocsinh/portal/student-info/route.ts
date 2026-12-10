@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { getDefaultAcademicYear } from "@/lib/academicYear"
 import { checkRateLimit } from "@/lib/security-guard"
+import { buildSignedStudentPhotoUrl } from "@/lib/student-photo-access"
 import fs from "fs"
 import path from "path"
 
@@ -80,21 +81,26 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Không tìm thấy học sinh với mã này." }, { status: 404 })
     }
 
-    // 3. Compare Date of Birth if provided and student has it in DB
-    if (dateOfBirth) {
-      if (student.dateOfBirth) {
-        const dbDate = new Date(student.dateOfBirth)
-        const inputDate = new Date(dateOfBirth)
-        
-        const dbDateStr = `${dbDate.getFullYear()}-${String(dbDate.getMonth() + 1).padStart(2, '0')}-${String(dbDate.getDate()).padStart(2, '0')}`
-        const inputDateStr = `${inputDate.getFullYear()}-${String(inputDate.getMonth() + 1).padStart(2, '0')}-${String(inputDate.getDate()).padStart(2, '0')}`
-        
-        if (dateOfBirth !== dbDateStr && dateOfBirth !== inputDateStr) {
-          return NextResponse.json({ error: "Ngày sinh không chính xác." }, { status: 400 })
-        }
-      }
-    } else if (student.dateOfBirth) {
+    // 3. Always require Date of Birth verification to prevent unauthenticated PII enumeration
+    if (!dateOfBirth) {
       return NextResponse.json({ error: "Vui lòng cung cấp ngày sinh để xác thực." }, { status: 400 })
+    }
+    if (!student.dateOfBirth) {
+      return NextResponse.json(
+        { error: "Hồ sơ học sinh chưa có ngày sinh để xác thực. Vui lòng liên hệ Giáo vụ hoặc GVCN." },
+        { status: 403 }
+      )
+    }
+    const dbDate = new Date(student.dateOfBirth)
+    const inputDate = new Date(dateOfBirth)
+    if (isNaN(inputDate.getTime())) {
+      return NextResponse.json({ error: "Ngày sinh không hợp lệ." }, { status: 400 })
+    }
+    const dbDateStr = `${dbDate.getFullYear()}-${String(dbDate.getMonth() + 1).padStart(2, '0')}-${String(dbDate.getDate()).padStart(2, '0')}`
+    const inputDateStr = `${inputDate.getFullYear()}-${String(inputDate.getMonth() + 1).padStart(2, '0')}-${String(inputDate.getDate()).padStart(2, '0')}`
+
+    if (dbDateStr !== inputDateStr) {
+      return NextResponse.json({ error: "Ngày sinh không chính xác." }, { status: 400 })
     }
 
     // 4. Check if student already has a photo in DB or local
@@ -110,7 +116,7 @@ export async function GET(req: Request) {
         hasPhoto = fs.existsSync(filePath)
       } catch (e) {}
     }
-    const photoUrl = hasPhoto ? `/api/student-photos/${student.id}?t=${Date.now()}` : null
+    const photoUrl = hasPhoto ? buildSignedStudentPhotoUrl(student.id) : null
 
 
     return NextResponse.json({

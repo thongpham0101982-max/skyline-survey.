@@ -27,6 +27,8 @@ import { ExchangeStudentTab } from "./ExchangeStudentTab"
 import { HomeschoolingTab } from "./HomeschoolingTab"
 import { OverviewTab } from "./OverviewTab"
 import { PsychologyCommitmentTab } from "./PsychologyCommitmentTab"
+import { EmptyState } from "@/components/ui/EmptyState"
+import { useFilterCatalogs } from "@/hooks/useFilterCatalogs"
 
 interface ScopeMeta {
   roleDisplayLabel: string
@@ -40,29 +42,39 @@ interface ScopeMeta {
 }
 
 export function StudentStatisticsClient() {
+  const { academicYears: catalogYears, campuses: catalogCampuses } = useFilterCatalogs()
   const [activeTab, setActiveTab] = useState<StudentStatisticsTab>("overview")
 
   // Shared filters
   const [academicYearId, setAcademicYearId] = useState("")
-  const [campusId, setCampusId] = useState("ALL")
-  const [classId, setClassId] = useState("ALL")
+  const didAutoSelectYearRef = React.useRef(false)
+  useEffect(() => {
+    if (didAutoSelectYearRef.current || academicYearId || !catalogYears || catalogYears.length === 0) return
+    const activeYear = catalogYears.find((y: any) => y.status === "ACTIVE") || catalogYears[0]
+    if (activeYear?.id) {
+      didAutoSelectYearRef.current = true
+      setAcademicYearId(activeYear.id)
+    }
+  }, [catalogYears, academicYearId])
+  const [campusId, setCampusId] = useState("")
+  const [classId, setClassId] = useState("")
 
   // Tab 1 specific filters
-  const [level, setLevel] = useState("ALL")
-  const [grade, setGrade] = useState("ALL")
-  const [committedSubject, setCommittedSubject] = useState("ALL")
+  const [level, setLevel] = useState("")
+  const [grade, setGrade] = useState("")
+  const [committedSubject, setCommittedSubject] = useState("")
 
   // Tab 2 specific filters
   const [month, setMonth] = useState("")
-  const [teacherId, setTeacherId] = useState("ALL")
+  const [teacherId, setTeacherId] = useState("")
 
   // Tab 3 (Homeschooling) & Tab 4 (Exchange) specific filters
-  const [hsSubject, setHsSubject] = useState("ALL")
-  const [hsCommitmentFilter, setHsCommitmentFilter] = useState<"ALL" | "COMMITTED" | "NON_COMMITTED">("ALL")
-  const [exchangeSubject, setExchangeSubject] = useState("ALL")
+  const [hsSubject, setHsSubject] = useState("")
+  const [hsCommitmentFilter, setHsCommitmentFilter] = useState<"" | "ALL" | "COMMITTED" | "NON_COMMITTED">("")
+  const [exchangeSubject, setExchangeSubject] = useState("")
 
   // State
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [exportingPdf, setExportingPdf] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pdfError, setPdfError] = useState<string | null>(null)
@@ -73,7 +85,19 @@ export function StudentStatisticsClient() {
   const [exchangeData, setExchangeData] = useState<ExchangeStudentReportPayload | null>(null)
   const [overviewData, setOverviewData] = useState<OverviewReportPayload | null>(null)
 
-  const initializedRef = useRef(false)
+  const hasSelectedFilter = Boolean(
+    academicYearId ||
+      campusId ||
+      classId ||
+      level ||
+      grade ||
+      committedSubject ||
+      month ||
+      teacherId ||
+      hsSubject ||
+      hsCommitmentFilter ||
+      exchangeSubject
+  )
 
   const buildQueryString = useCallback(
     (tab: StudentStatisticsTab) => {
@@ -95,7 +119,7 @@ export function StudentStatisticsClient() {
         if (level && level !== "ALL") sp.set("level", level)
         if (grade && grade !== "ALL") sp.set("grade", grade)
         if (hsSubject && hsSubject !== "ALL") sp.set("subject", hsSubject)
-        if (hsCommitmentFilter !== "ALL") sp.set("commitmentFilter", hsCommitmentFilter)
+        if (hsCommitmentFilter && hsCommitmentFilter !== "ALL") sp.set("commitmentFilter", hsCommitmentFilter)
       } else if (tab === "exchange") {
         if (level && level !== "ALL") sp.set("level", level)
         if (grade && grade !== "ALL") sp.set("grade", grade)
@@ -123,6 +147,10 @@ export function StudentStatisticsClient() {
 
   const fetchData = useCallback(
     async (tab: StudentStatisticsTab) => {
+      if (!hasSelectedFilter) {
+        setLoading(false)
+        return
+      }
       setLoading(true)
       setError(null)
       try {
@@ -138,48 +166,15 @@ export function StudentStatisticsClient() {
         if (json.scope) setScope(json.scope)
 
         if (tab === "overview") {
-          const payload = json.data as OverviewReportPayload
-          setOverviewData(payload)
-          if (!initializedRef.current) {
-            initializedRef.current = true
-            if (payload.filters.academicYearId) setAcademicYearId(payload.filters.academicYearId)
-            if (payload.filters.campusId) setCampusId(payload.filters.campusId)
-          }
+          setOverviewData(json.data as OverviewReportPayload)
         } else if (tab === "academic") {
-          const payload = json.data as AcademicCommitmentReportPayload
-          setAcademicData(payload)
-          if (!initializedRef.current) {
-            initializedRef.current = true
-            if (payload.filters.academicYearId) setAcademicYearId(payload.filters.academicYearId)
-            if (payload.filters.campusId) setCampusId(payload.filters.campusId)
-          }
+          setAcademicData(json.data as AcademicCommitmentReportPayload)
         } else if (tab === "homeschooling") {
-          const payload = json.data as HomeschoolingReportPayload
-          setHsData(payload)
-          if (!initializedRef.current) {
-            initializedRef.current = true
-            if (payload.filters.academicYearId) setAcademicYearId(payload.filters.academicYearId)
-            if (payload.filters.campusId) setCampusId(payload.filters.campusId)
-          }
+          setHsData(json.data as HomeschoolingReportPayload)
         } else if (tab === "exchange") {
-          const payload = json.data as ExchangeStudentReportPayload
-          setExchangeData(payload)
-          if (!initializedRef.current) {
-            initializedRef.current = true
-            if (payload.filters.academicYearId) setAcademicYearId(payload.filters.academicYearId)
-            if (payload.filters.campusId) setCampusId(payload.filters.campusId)
-          }
+          setExchangeData(json.data as ExchangeStudentReportPayload)
         } else {
-          const payload = json.data as PsychologyCommitmentReportPayload
-          setPsychData(payload)
-          if (!month && payload.filters.month) {
-            setMonth(payload.filters.month)
-          }
-          if (!initializedRef.current) {
-            initializedRef.current = true
-            if (payload.filters.academicYearId) setAcademicYearId(payload.filters.academicYearId)
-            if (payload.filters.campusId) setCampusId(payload.filters.campusId)
-          }
+          setPsychData(json.data as PsychologyCommitmentReportPayload)
         }
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : "Đã xảy ra lỗi khi tải báo cáo")
@@ -187,12 +182,13 @@ export function StudentStatisticsClient() {
         setLoading(false)
       }
     },
-    [buildQueryString, month]
+    [buildQueryString, hasSelectedFilter]
   )
 
   useEffect(() => {
+    if (!hasSelectedFilter) return
     fetchData(activeTab)
-  }, [activeTab, fetchData])
+  }, [activeTab, fetchData, hasSelectedFilter])
 
   const handleExportPdf = async () => {
     setExportingPdf(true)
@@ -260,26 +256,26 @@ export function StudentStatisticsClient() {
   }
 
   const availableYears =
-    activeTab === "overview"
-      ? overviewData?.availableFilters.academicYears || []
+    (activeTab === "overview"
+      ? overviewData?.availableFilters.academicYears
       : activeTab === "academic"
-        ? academicData?.availableFilters.academicYears || []
+        ? academicData?.availableFilters.academicYears
         : activeTab === "homeschooling"
-          ? hsData?.availableFilters.academicYears || []
+          ? hsData?.availableFilters.academicYears
           : activeTab === "exchange"
-            ? exchangeData?.availableFilters.academicYears || []
-            : psychData?.availableFilters.academicYears || []
+            ? exchangeData?.availableFilters.academicYears
+            : psychData?.availableFilters.academicYears) || catalogYears
 
   const availableCampuses =
-    activeTab === "overview"
-      ? overviewData?.availableFilters.campuses || []
+    (activeTab === "overview"
+      ? overviewData?.availableFilters.campuses
       : activeTab === "academic"
-        ? academicData?.availableFilters.campuses || []
+        ? academicData?.availableFilters.campuses
         : activeTab === "homeschooling"
-          ? hsData?.availableFilters.campuses || []
+          ? hsData?.availableFilters.campuses
           : activeTab === "exchange"
-            ? exchangeData?.availableFilters.campuses || []
-            : psychData?.availableFilters.campuses || []
+            ? exchangeData?.availableFilters.campuses
+            : psychData?.availableFilters.campuses) || catalogCampuses
 
   const isSingleCampusLocked = Boolean(scope?.isCampusRestricted && availableCampuses.length <= 1)
 
@@ -446,6 +442,7 @@ export function StudentStatisticsClient() {
               onChange={(e) => handleYearChange(e.target.value)}
               className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#00A19A]"
             >
+              <option value="">-- Chọn năm học --</option>
               {availableYears.map((y) => (
                 <option key={y.id} value={y.id}>
                   {y.name} {y.status === "ACTIVE" ? "(Hiện hành)" : ""}
@@ -461,10 +458,11 @@ export function StudentStatisticsClient() {
                 Tháng / Chế độ xem
               </label>
               <select
-                value={month || psychData?.filters.month || ""}
+                value={month}
                 onChange={(e) => setMonth(e.target.value)}
                 className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#00A19A]"
               >
+                <option value="">-- Chọn tháng / chế độ --</option>
                 <option value="ALL_YEAR">Tổng hợp cả năm học</option>
                 {(psychData?.availableFilters.months || []).map((m) => (
                   <option key={m.value} value={m.value}>
@@ -486,10 +484,11 @@ export function StudentStatisticsClient() {
               onChange={(e) => handleCampusChange(e.target.value)}
               className="w-full rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:border-[#00A19A] disabled:bg-slate-50 disabled:text-slate-500"
             >
+              <option value="">-- Chọn cơ sở --</option>
               {!scope?.isCampusRestricted && <option value="ALL">Toàn hệ thống</option>}
               {availableCampuses.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.campusName} ({c.campusCode})
+                  {c.campusName} {c.campusCode ? `(${c.campusCode})` : ""}
                 </option>
               ))}
             </select>
@@ -764,8 +763,13 @@ export function StudentStatisticsClient() {
         </div>
       </div>
 
-      {/* 3. Content Area: Loading / Error / Tab Content */}
-      {loading ? (
+      {/* 3. Content Area: Blank / Loading / Error / Tab Content */}
+      {!hasSelectedFilter ? (
+        <EmptyState
+          variant="filter-required"
+          description="Vui lòng chọn Năm học, Cơ sở hoặc tiêu chí lọc phía trên để xem Báo cáo thống kê học sinh."
+        />
+      ) : loading ? (
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-12 flex flex-col items-center justify-center gap-3 text-slate-500">
           <Loader2 className="w-7 h-7 animate-spin text-[#00A19A]" />
           <div className="text-xs font-medium">Đang tải và đối soát dữ liệu báo cáo...</div>

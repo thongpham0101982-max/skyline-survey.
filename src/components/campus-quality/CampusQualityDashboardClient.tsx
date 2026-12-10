@@ -26,6 +26,8 @@ import { DrilldownDrawer } from "./DrilldownDrawer"
 import { ObservationTab } from "./ObservationTab"
 import { OverviewSection } from "./OverviewSection"
 import { StudentSupportTab } from "./StudentSupportTab"
+import { EmptyState } from "@/components/ui/EmptyState"
+import { useFilterCatalogs } from "@/hooks/useFilterCatalogs"
 
 const TABS: Array<{ key: DashboardTabKey; label: string }> = [
   { key: "overview", label: "Tổng quan" },
@@ -37,18 +39,19 @@ const TABS: Array<{ key: DashboardTabKey; label: string }> = [
 ]
 
 export function CampusQualityDashboardClient() {
+  const { academicYears: catalogYears, campuses: catalogCampuses } = useFilterCatalogs()
   const [activeTab, setActiveTab] = useState<DashboardTabKey>("overview")
   const [tabFocus, setTabFocus] = useState<string | undefined>(undefined)
 
   // Unified filters
   const [academicYearId, setAcademicYearId] = useState("")
   const [campusId, setCampusId] = useState("")
-  const [level, setLevel] = useState("ALL")
-  const [grade, setGrade] = useState("ALL")
-  const [classId, setClassId] = useState("ALL")
-  const [evaluationPeriod, setEvaluationPeriod] = useState("GK1")
+  const [level, setLevel] = useState("")
+  const [grade, setGrade] = useState("")
+  const [classId, setClassId] = useState("")
+  const [evaluationPeriod, setEvaluationPeriod] = useState("")
   const [month, setMonth] = useState("")
-  const [subjectId, setSubjectId] = useState("ALL")
+  const [subjectId, setSubjectId] = useState("")
   const [publishedOnly, setPublishedOnly] = useState(false)
   const [matchedCohortOnly, setMatchedCohortOnly] = useState(false)
   const [supportFilterMode, setSupportFilterMode] = useState<
@@ -59,8 +62,11 @@ export function CampusQualityDashboardClient() {
   const [autoRefresh, setAutoRefresh] = useState(true)
   const [lastUpdated, setLastUpdated] = useState<string>("")
   const [snapshotVersion, setSnapshotVersion] = useState<string>("")
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const hasSelectedFilter = Boolean(
+    academicYearId || campusId || level || grade || classId || evaluationPeriod || month || subjectId
+  )
 
   const [availableFilters, setAvailableFilters] = useState<AvailableDashboardFilters | null>(null)
   const [scopeInfo, setScopeInfo] = useState<{
@@ -130,6 +136,10 @@ export function CampusQualityDashboardClient() {
 
   const fetchTab = useCallback(
     async (view: DashboardTabKey, silent = false) => {
+      if (!hasSelectedFilter) {
+        setLoading(false)
+        return
+      }
       if (!silent) setLoading(true)
       setError(null)
       try {
@@ -150,14 +160,6 @@ export function CampusQualityDashboardClient() {
           )
         }
 
-        // Sync defaults on first load
-        if (!initializedRef.current && json.filters) {
-          initializedRef.current = true
-          if (json.filters.academicYearId) setAcademicYearId(json.filters.academicYearId)
-          if (json.filters.campusId) setCampusId(json.filters.campusId)
-          if (json.filters.month) setMonth(json.filters.month)
-        }
-
         if (view === "overview") setOverviewData(json.data)
         else if (view === "academic") setAcademicData(json.data)
         else if (view === "admissions") setAdmissionsData(json.data)
@@ -170,23 +172,24 @@ export function CampusQualityDashboardClient() {
         if (!silent) setLoading(false)
       }
     },
-    [buildQueryString]
+    [buildQueryString, hasSelectedFilter]
   )
 
   useEffect(() => {
+    if (!hasSelectedFilter) return
     fetchTab(activeTab)
-  }, [activeTab, fetchTab])
+  }, [activeTab, fetchTab, hasSelectedFilter])
 
   // Visibility-aware 60s Realtime auto-refresh
   useEffect(() => {
-    if (!autoRefresh) return
+    if (!autoRefresh || !hasSelectedFilter) return
     const timer = setInterval(() => {
       if (typeof document !== "undefined" && document.visibilityState === "visible") {
         fetchTab(activeTab, true)
       }
     }, 60000)
     return () => clearInterval(timer)
-  }, [autoRefresh, activeTab, fetchTab])
+  }, [autoRefresh, activeTab, fetchTab, hasSelectedFilter])
 
   const openDrilldown = useCallback(
     async (drilldownKey: string, extra?: { classId?: string; subjectId?: string }) => {
@@ -304,12 +307,13 @@ export function CampusQualityDashboardClient() {
               value={academicYearId}
               onChange={(e) => {
                 setAcademicYearId(e.target.value)
-                setGrade("ALL")
-                setClassId("ALL")
+                setGrade("")
+                setClassId("")
               }}
               className="w-full text-xs rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-slate-800 focus:outline-none focus:border-[#00A19A]"
             >
-              {(availableFilters?.academicYears || []).map((y) => (
+              <option value="">-- Chọn năm học --</option>
+              {(availableFilters?.academicYears?.length ? availableFilters.academicYears : catalogYears).map((y) => (
                 <option key={y.id} value={y.id}>
                   {y.name} {y.status === "ACTIVE" ? "(Hiện hành)" : ""}
                 </option>
@@ -323,17 +327,18 @@ export function CampusQualityDashboardClient() {
               value={campusId}
               onChange={(e) => {
                 setCampusId(e.target.value)
-                setClassId("ALL")
+                setClassId("")
               }}
               disabled={Boolean(
                 scopeInfo?.isCampusRestricted && (availableFilters?.campuses?.length || 0) <= 1
               )}
               className="w-full text-xs rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-slate-800 focus:outline-none focus:border-[#00A19A] disabled:opacity-70"
             >
+              <option value="">-- Chọn cơ sở --</option>
               {!scopeInfo?.isCampusRestricted && <option value="ALL">Toàn hệ thống</option>}
-              {(availableFilters?.campuses || []).map((c) => (
+              {(availableFilters?.campuses?.length ? availableFilters.campuses : catalogCampuses).map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.campusCode} · {c.campusName}
+                  {c.campusCode ? `${c.campusCode} · ` : ""}{c.campusName}
                 </option>
               ))}
             </select>
@@ -345,12 +350,19 @@ export function CampusQualityDashboardClient() {
               value={level}
               onChange={(e) => {
                 setLevel(e.target.value)
-                setGrade("ALL")
-                setClassId("ALL")
+                setGrade("")
+                setClassId("")
               }}
               className="w-full text-xs rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-slate-800 focus:outline-none focus:border-[#00A19A]"
             >
-              {(availableFilters?.levels || []).map((lv) => (
+              <option value="">-- Chọn bậc học --</option>
+              {(availableFilters?.levels || [
+                { code: "ALL", label: "Tất cả bậc học" },
+                { code: "Mầm non", label: "Mầm non" },
+                { code: "Tiểu học", label: "Tiểu học" },
+                { code: "THCS", label: "THCS" },
+                { code: "THPT", label: "THPT" },
+              ]).map((lv) => (
                 <option key={lv.code} value={lv.code}>
                   {lv.label}
                 </option>
@@ -364,10 +376,11 @@ export function CampusQualityDashboardClient() {
               value={grade}
               onChange={(e) => {
                 setGrade(e.target.value)
-                setClassId("ALL")
+                setClassId("")
               }}
               className="w-full text-xs rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-slate-800 focus:outline-none focus:border-[#00A19A]"
             >
+              <option value="">-- Chọn khối --</option>
               <option value="ALL">Tất cả khối</option>
               {(availableFilters?.grades || []).map((g) => (
                 <option key={g} value={g}>
@@ -384,9 +397,10 @@ export function CampusQualityDashboardClient() {
               onChange={(e) => setClassId(e.target.value)}
               className="w-full text-xs rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-slate-800 focus:outline-none focus:border-[#00A19A]"
             >
+              <option value="">-- Chọn lớp --</option>
               <option value="ALL">Tất cả lớp</option>
               {(availableFilters?.classes || [])
-                .filter((c) => grade === "ALL" || c.grade === grade)
+                .filter((c) => !grade || grade === "ALL" || c.grade === grade)
                 .map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.className}
@@ -404,6 +418,7 @@ export function CampusQualityDashboardClient() {
               onChange={(e) => setEvaluationPeriod(e.target.value)}
               className="w-full text-xs rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-slate-800 focus:outline-none focus:border-[#00A19A]"
             >
+              <option value="">-- Chọn kỳ kiểm tra --</option>
               {(availableFilters?.evaluationPeriods || [
                 { code: "GK1", label: "Giữa kỳ 1" },
                 { code: "CK1", label: "Cuối kỳ 1" },
@@ -426,6 +441,7 @@ export function CampusQualityDashboardClient() {
               onChange={(e) => setMonth(e.target.value)}
               className="w-full text-xs rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-2 text-slate-800 focus:outline-none focus:border-[#00A19A]"
             >
+              <option value="">-- Chọn tháng --</option>
               {(availableFilters?.months || []).map((m) => (
                 <option key={m.value} value={m.value}>
                   {m.label}
@@ -496,7 +512,12 @@ export function CampusQualityDashboardClient() {
       )}
 
       {/* Main Content */}
-      {loading ? (
+      {!hasSelectedFilter ? (
+        <EmptyState
+          variant="filter-required"
+          description="Vui lòng chọn Năm học, Cơ sở hoặc tiêu chí lọc phía trên để hiển thị Dashboard Quản trị chất lượng theo cơ sở."
+        />
+      ) : loading ? (
         <div className="bg-white rounded-2xl border border-[#E2E8F0] py-20 flex flex-col items-center justify-center gap-2 text-slate-500">
           <Loader2 className="w-6 h-6 animate-spin text-[#00A19A]" />
           <span className="text-xs">Đang tổng hợp dữ liệu thực tế từ SSM...</span>

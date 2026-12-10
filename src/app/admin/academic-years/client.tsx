@@ -5,6 +5,7 @@ import {
   BookOpen, Plus, Layers, Sparkles, ShieldCheck, Brain, Activity,
   Heart, Compass, Globe, RotateCcw, Sliders, Tag, AlertCircle
 } from "lucide-react"
+import { DateInput } from "@/components/ui/date-input"
 
 const EDU_SYSTEMS = [
   { code: "HNG", name: "Hội nhập Quốc tế" },
@@ -522,8 +523,7 @@ export function AcademicYearsClient({ initialYears, updateAction, deleteAction, 
                           </div>
                           <div>
                             <label className="block text-[11px] font-bold text-slate-500 mb-1">Ngày bắt đầu</label>
-                            <input
-                              type="date"
+                            <DateInput
                               value={editForm.startDate}
                               onChange={e => setEditForm({ ...editForm, startDate: e.target.value })}
                               className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none"
@@ -531,8 +531,7 @@ export function AcademicYearsClient({ initialYears, updateAction, deleteAction, 
                           </div>
                           <div>
                             <label className="block text-[11px] font-bold text-slate-500 mb-1">Ngày kết thúc</label>
-                            <input
-                              type="date"
+                            <DateInput
                               value={editForm.endDate}
                               onChange={e => setEditForm({ ...editForm, endDate: e.target.value })}
                               className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none"

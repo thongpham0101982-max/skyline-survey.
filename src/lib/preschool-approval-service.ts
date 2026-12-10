@@ -1,6 +1,9 @@
 import crypto from "crypto";
 import { prisma } from "@/lib/db";
-import { sendEmail } from "@/lib/mail";
+import { sendEmail, SKYLINE_LOGO_URL } from "@/lib/mail";
+import { isPreschoolPhysicalCriterion } from "@/lib/preschool-workflow";
+import { getSurveyFormAgeGroup } from "@/lib/preschool";
+import { buildEntranceLetterDownloadUrl } from "@/lib/entrance-letter-download";
 
 const SECRET = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || "skyline-preschool-approval-secret-key-2026";
 
@@ -55,6 +58,7 @@ export async function getPreschoolDevelopmentSummary(studentId: string) {
     let totalPassed = 0;
 
     for (const s of scores) {
+      if (isPreschoolPhysicalCriterion(s.criteria)) continue;
       const area = s.criteria?.area;
       const areaCode = area?.code || "KHAC";
       const areaName = area?.name || "Lĩnh vực khác";
@@ -203,6 +207,7 @@ export function renderPreschoolApprovalEmailHtml(params: {
   const bghDate = student.bghApprovalDate ? new Date(student.bghApprovalDate).toLocaleDateString("vi-VN") : new Date().toLocaleDateString("vi-VN");
 
   // Generate Direct Action Links (safe confirmation page, no GET side-effect)
+  const safeBaseUrl = resolvePublicEmailBaseUrl(baseUrl);
   const isBghMnEmail = targetRole === "BGH_MN";
   const tokenBghDat = generatePreschoolApprovalToken(student.id, "BGH_DE_XUAT_DAT", recipientEmail);
   const tokenBghChuaDat = generatePreschoolApprovalToken(student.id, "BGH_DE_XUAT_CHUA_DAT", recipientEmail);
@@ -210,12 +215,12 @@ export function renderPreschoolApprovalEmailHtml(params: {
   const tokenGdcsDat = generatePreschoolApprovalToken(student.id, "APPROVE_MIEN_HT", recipientEmail);
   const tokenGdcsChuaDat = generatePreschoolApprovalToken(student.id, "KHONG_DAT", recipientEmail);
 
-  const bghDatUrl = `${baseUrl}/api/admin/quick-approve/preschool?studentId=${student.id}&action=BGH_DE_XUAT_DAT&email=${encodeURIComponent(recipientEmail)}&token=${tokenBghDat}`;
-  const bghChuaDatUrl = `${baseUrl}/api/admin/quick-approve/preschool?studentId=${student.id}&action=BGH_DE_XUAT_CHUA_DAT&email=${encodeURIComponent(recipientEmail)}&token=${tokenBghChuaDat}`;
-  const bghHenTnUrl = `${baseUrl}/api/admin/quick-approve/preschool?studentId=${student.id}&action=BGH_HEN_TRAI_NGHIEM&email=${encodeURIComponent(recipientEmail)}&token=${tokenBghHenTn}`;
-  const gdcsDatUrl = `${baseUrl}/api/admin/quick-approve/preschool?studentId=${student.id}&action=APPROVE_MIEN_HT&email=${encodeURIComponent(recipientEmail)}&token=${tokenGdcsDat}`;
-  const gdcsChuaDatUrl = `${baseUrl}/api/admin/quick-approve/preschool?studentId=${student.id}&action=KHONG_DAT&email=${encodeURIComponent(recipientEmail)}&token=${tokenGdcsChuaDat}`;
-  const portalUrl = `${baseUrl}/admin/xet-duyet-ket-qua?tab=preschool`;
+  const bghDatUrl = `${safeBaseUrl}/api/admin/quick-approve/preschool?studentId=${student.id}&action=BGH_DE_XUAT_DAT&email=${encodeURIComponent(recipientEmail)}&token=${tokenBghDat}`;
+  const bghChuaDatUrl = `${safeBaseUrl}/api/admin/quick-approve/preschool?studentId=${student.id}&action=BGH_DE_XUAT_CHUA_DAT&email=${encodeURIComponent(recipientEmail)}&token=${tokenBghChuaDat}`;
+  const bghHenTnUrl = `${safeBaseUrl}/api/admin/quick-approve/preschool?studentId=${student.id}&action=BGH_HEN_TRAI_NGHIEM&email=${encodeURIComponent(recipientEmail)}&token=${tokenBghHenTn}`;
+  const gdcsDatUrl = `${safeBaseUrl}/api/admin/quick-approve/preschool?studentId=${student.id}&action=APPROVE_MIEN_HT&email=${encodeURIComponent(recipientEmail)}&token=${tokenGdcsDat}`;
+  const gdcsChuaDatUrl = `${safeBaseUrl}/api/admin/quick-approve/preschool?studentId=${student.id}&action=KHONG_DAT&email=${encodeURIComponent(recipientEmail)}&token=${tokenGdcsChuaDat}`;
+  const portalUrl = `${safeBaseUrl}/admin/xet-duyet-ket-qua?tab=preschool`;
 
   // Render Development Summary Table Rows
   let devTableHtml = "";
@@ -811,9 +816,10 @@ export function generatePreschoolB10ApprovalEmailHtml(params: {
     approverName: recipientName,
   });
 
-  const urlDat = `${baseUrl}/api/admin/quick-approve/preschool?wt=${encodeURIComponent(tokenDat)}`;
-  const urlChuaDat = `${baseUrl}/api/admin/quick-approve/preschool?wt=${encodeURIComponent(tokenChuaDat)}`;
-  const portalUrl = `${baseUrl}/admin/khao-sat-mam-non?studentId=${encodeURIComponent(student.id)}`;
+  const safeBaseUrl = resolvePublicEmailBaseUrl(baseUrl);
+  const urlDat = `${safeBaseUrl}/api/admin/quick-approve/preschool?wt=${encodeURIComponent(tokenDat)}`;
+  const urlChuaDat = `${safeBaseUrl}/api/admin/quick-approve/preschool?wt=${encodeURIComponent(tokenChuaDat)}`;
+  const portalUrl = `${safeBaseUrl}/admin/khao-sat-mam-non?studentId=${encodeURIComponent(student.id)}`;
 
   const campusLabel = student.registeredCampus || student.admissionCampus || "Sky-Line";
   const reviewLabel =
@@ -954,6 +960,69 @@ export function verifyPreschoolPsychologyToken(
 /**
  * Tạo nội dung Email mời GV Tâm lý đánh giá sàng lọc tâm lý & phản hồi xác nhận (giai đoạn Học trải nghiệm Mầm non).
  */
+export async function resolvePsychologyDepartmentHeadRecipients(): Promise<{
+  emails: string[]
+  names: string[]
+}> {
+  try {
+    const depts = await (prisma as any).department.findMany({
+      where: {
+        status: "ACTIVE",
+        OR: [
+          { code: { contains: "TL" } },
+          { name: { contains: "Tâm lý" } },
+          { name: { contains: "TLHN" } },
+          { name: { contains: "Tham vấn" } },
+        ],
+      },
+      include: {
+        teachers: {
+          where: { status: "ACTIVE" },
+          select: {
+            teacherName: true,
+            email: true,
+            position: true,
+            positions: true,
+            user: { select: { email: true, fullName: true } },
+          },
+        },
+      },
+    })
+
+    const emailSet = new Set<string>()
+    const nameSet = new Set<string>()
+
+    for (const d of depts || []) {
+      for (const t of d.teachers || []) {
+        const pos = `${t.position || ""} ${t.positions || ""}`.toUpperCase()
+        const isHead =
+          pos.includes("TTCM") ||
+          pos.includes("TỔ TRƯỞNG") ||
+          pos.includes("TO TRUONG") ||
+          pos.includes("TRƯỞNG TỔ") ||
+          pos.includes("TRUONG TO") ||
+          pos.includes("HEAD")
+        if (!isHead) continue
+        const mail =
+          t.email && t.email.includes("@")
+            ? t.email.trim().toLowerCase()
+            : t.user?.email && t.user.email.includes("@")
+              ? t.user.email.trim().toLowerCase()
+              : ""
+        if (mail) {
+          emailSet.add(mail)
+          nameSet.add(t.teacherName || t.user?.fullName || mail)
+        }
+      }
+    }
+
+    return { emails: Array.from(emailSet), names: Array.from(nameSet) }
+  } catch (err) {
+    console.error("resolvePsychologyDepartmentHeadRecipients error:", err)
+    return { emails: [], names: [] }
+  }
+}
+
 export function renderPreschoolPsychologyScreeningEmailHtml(params: {
   student: {
     id: string;
@@ -991,8 +1060,9 @@ export function renderPreschoolPsychologyScreeningEmailHtml(params: {
     psychologistEmail,
   });
 
-  const confirmUrl = `${baseUrl}/api/admin/quick-approve/preschool?pt=${encodeURIComponent(token)}`;
-  const portalUrl = `${baseUrl}/admin/xet-duyet-ket-qua?tab=preschool`;
+  const safeBaseUrl = resolvePublicEmailBaseUrl(baseUrl);
+  const confirmUrl = `${safeBaseUrl}/api/admin/quick-approve/preschool?pt=${encodeURIComponent(token)}`;
+  const portalUrl = `${safeBaseUrl}/admin/xet-duyet-ket-qua?tab=preschool`;
 
   const criteriaHtml =
     flaggedCriteriaNames.length > 0
@@ -1087,9 +1157,10 @@ export function renderPreschoolBatchApprovalEmailHtml(params: {
     recipientEmail,
     targetRole,
     isArchiveCopy = false,
-    baseUrl,
+    baseUrl: rawBaseUrl,
   } = params;
 
+  const baseUrl = resolvePublicEmailBaseUrl(rawBaseUrl);
   const isBghMn = targetRole === "BGH_MN";
   const portalUrl = `${baseUrl}/admin/xet-duyet-ket-qua?tab=preschool`;
 
@@ -1251,7 +1322,7 @@ export async function resolvePreschoolStakeholderRecipients(student: any): Promi
     if (!raw) return;
     for (const part of String(raw).split(/[,;\n]+/)) {
       const e = part.trim().toLowerCase();
-      if (e.includes("@") && e !== "admin@skyline.edu" && !recMap.has(e)) {
+      if (e.includes("@") && e !== "admin@skyline.edu" && e !== "ktdbcl@skylineschool.edu.vn" && !recMap.has(e)) {
         recMap.set(e, {
           fullName: e.split("@")[0],
           email: e,
@@ -1365,13 +1436,118 @@ export async function resolvePreschoolStakeholderRecipients(student: any): Promi
 }
 
 /**
+ * Định dạng mốc thời gian xét duyệt theo giờ Việt Nam (Asia/Ho_Chi_Minh), dạng "HH:mm · dd/MM/yyyy".
+ */
+export function formatPreschoolApprovalTimestamp(input?: string | Date | null): string {
+  const parsed = input ? new Date(input) : new Date();
+  const safeDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  try {
+    const parts = new Intl.DateTimeFormat("vi-VN", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      hour: "2-digit",
+      minute: "2-digit",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour12: false,
+    }).formatToParts(safeDate);
+    const get = (type: string) => parts.find((p) => p.type === type)?.value || "";
+    const hh = get("hour");
+    const mm = get("minute");
+    const dd = get("day");
+    const mo = get("month");
+    const yyyy = get("year");
+    if (hh && mm && dd && mo && yyyy) {
+      return `${hh}:${mm} · ${dd}/${mo}/${yyyy}`;
+    }
+  } catch {
+    // Fallback below
+  }
+  return safeDate.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+}
+
+function escapeEmailHtml(raw?: string | null): string {
+  if (!raw) return "";
+  return String(raw)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+const DEFAULT_PUBLIC_SSM_URL = "https://ssm.skylineschool.edu.vn";
+
+/**
+ * Chuẩn hóa baseUrl công khai dùng trong link email (tránh tuyệt đối 0.0.0.0, 127.0.0.1, localhost khi chạy sau reverse proxy/Docker).
+ */
+export function resolvePublicEmailBaseUrl(candidate?: string | null): string {
+  const isInternalHost = (urlStr: string): boolean => {
+    try {
+      const parsed = new URL(urlStr);
+      const host = parsed.hostname.toLowerCase();
+      return (
+        host === "0.0.0.0" ||
+        host === "localhost" ||
+        host === "127.0.0.1" ||
+        host === "::1" ||
+        host === "[::1]" ||
+        host === "[::]" ||
+        host === "::"
+      );
+    } catch {
+      return /(^|\/\/)(0\.0\.0\.0|localhost|127\.0\.0\.1|\[::1?\]|::1?)(:|\/|$)/i.test(urlStr);
+    }
+  };
+
+  const candidates = [
+    candidate,
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.NEXTAUTH_URL,
+    DEFAULT_PUBLIC_SSM_URL,
+  ];
+
+  for (const raw of candidates) {
+    const clean = String(raw || "").trim().replace(/\/+$/, "");
+    if (!clean) continue;
+    if (!/^https?:\/\//i.test(clean)) continue;
+    if (isInternalHost(clean)) continue;
+    return clean;
+  }
+
+  return DEFAULT_PUBLIC_SSM_URL;
+}
+
+/**
+ * Resolve public baseUrl from an incoming NextRequest-like headers/origin without ever returning 0.0.0.0 or localhost.
+ */
+export function resolveRequestPublicBaseUrl(req?: {
+  headers?: { get?: (name: string) => string | null };
+  nextUrl?: { origin?: string };
+}): string {
+  const fwdHost = req?.headers?.get?.("x-forwarded-host")?.split(",")[0]?.trim() || "";
+  const host = fwdHost || req?.headers?.get?.("host")?.split(",")[0]?.trim() || "";
+  const fwdProto = req?.headers?.get?.("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  const fromHeaders = host ? `${fwdProto}://${host}` : "";
+  return resolvePublicEmailBaseUrl(
+    process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || fromHeaders || req?.nextUrl?.origin
+  );
+}
+
+function resolveEmailLogoUrl(baseUrl?: string): string {
+  const safeBase = resolvePublicEmailBaseUrl(baseUrl);
+  return safeBase ? `${safeBase}/logo.png` : SKYLINE_LOGO_URL;
+}
+
+/**
  * Render HTML email thông báo kết quả phê duyệt GĐCS (B10) gửi Tư vấn, Giáo vụ, BGH / Nhóm trưởng cơ sở.
+ * Tuân thủ chuẩn giao diện Sky-Line Academic Ledger & tương thích Outlook/Gmail.
  */
 export function renderPreschoolGdcsResultNotificationEmailHtml(params: {
   student: any;
   outcome: "DAT" | "CHUA_DAT";
   admissionResult: string;
   approverName: string;
+  approvedAt?: string | Date | null;
   comment?: string | null;
   campusStr?: string;
   campusCode?: string;
@@ -1382,56 +1558,230 @@ export function renderPreschoolGdcsResultNotificationEmailHtml(params: {
     outcome,
     admissionResult,
     approverName,
+    approvedAt,
     comment,
     campusStr = String(student?.admissionCampus || student?.registeredCampus || "").trim(),
     campusCode = "",
     baseUrl = "https://ssm.skylineschool.edu.vn",
   } = params;
   const isPass = outcome === "DAT";
-  const badgeBg = isPass ? "#D1FAE5" : "#FFE4E6";
-  const badgeColor = isPass ? "#065F46" : "#9F1239";
-  const subject = `[Sky-Line SSM · Mầm non] Kết quả phê duyệt GĐCS (${admissionResult}) — Bé ${student.fullName} (${student.studentCode})`;
+  const badgeBg = isPass ? "#ECFDF5" : "#FFF1F2";
+  const badgeColor = isPass ? "#059669" : "#E11D48";
+  const badgeBorder = isPass ? "#A7F3D0" : "#FECDD3";
+  const calloutBg = isPass ? "#F0FDFA" : "#FFF1F2";
+  const calloutBorder = isPass ? "#059669" : "#E11D48";
+  const calloutColor = isPass ? "#0F172A" : "#881337";
+  const campusDisplay = campusStr || campusCode || "Sky-Line";
+  const gradeAndCampus = [
+    student?.grade || "Mầm non",
+    student?.surveySystem || null,
+    campusDisplay,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const approvedAtDisplay = formatPreschoolApprovalTimestamp(
+    approvedAt ?? student?.gdcsApprovalDate ?? new Date()
+  );
+  const safeBaseUrl = resolvePublicEmailBaseUrl(baseUrl);
+  const logoUrl = resolveEmailLogoUrl(safeBaseUrl);
+  const safeStudentName = escapeEmailHtml(student?.fullName || "Học sinh");
+  const safeStudentCode = escapeEmailHtml(student?.studentCode || "");
+  const safeAdmissionResult = escapeEmailHtml(admissionResult);
+  const safeApproverName = escapeEmailHtml(approverName || "Giám đốc Điều hành Cơ sở");
+  const safeComment = escapeEmailHtml(comment);
+  const safeCampusDisplay = escapeEmailHtml(campusDisplay);
+  const safeGradeAndCampus = escapeEmailHtml(gradeAndCampus);
+  const studentKeyForDownload = String(student?.id || student?.studentCode || "").trim();
+  const congratsDownloadUrl =
+    isPass && studentKeyForDownload
+      ? buildEntranceLetterDownloadUrl({
+          originUrl: safeBaseUrl,
+          studentId: studentKeyForDownload,
+          docType: "thu_chuc_mung",
+          level: "preschool",
+        })
+      : "";
+
+  const subject = `[Sky-line SMS - Mầm non] Kết quả phê duyệt GĐCS (${admissionResult}) — Bé ${student.fullName} (${student.studentCode})`;
   const html = `
 <!DOCTYPE html>
 <html lang="vi">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background:#F8FAFC;font-family:'Segoe UI',Arial,sans-serif;color:#0F172A;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="padding:20px 12px;">
-    <tr><td align="center">
-      <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;">
-        <tr>
-          <td style="background:#003B3A;padding:20px 26px;color:#FFFFFF;border-bottom:4px solid ${isPass ? "#059669" : "#E11D48"};">
-            <div style="font-size:11px;color:#5EEAD4;font-weight:700;">Hệ thống Giáo dục Sky-Line · Thông báo kết quả phê duyệt B10</div>
-            <div style="font-size:18px;font-weight:800;margin-top:4px;">GĐCS đã phê duyệt kết quả Khảo sát Mầm non</div>
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:22px 26px;font-size:13.5px;line-height:1.6;">
-            <p style="margin:0 0 12px 0;">Kính gửi Bộ phận <strong>Giáo vụ cơ sở</strong>, <strong>Tư vấn tuyển sinh</strong> và <strong>Nhóm trưởng chuyên môn Mầm non ${campusStr || campusCode}</strong>,</p>
-            <p style="margin:0 0 14px 0;color:#334155;">Giám đốc Điều hành Cơ sở đã hoàn tất phê duyệt kết quả khảo sát đầu vào cho học sinh dưới đây:</p>
-            <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;font-size:13px;margin-bottom:16px;">
-              <tr style="background:#F8FAFC;"><td style="padding:9px 14px;color:#64748B;width:36%;">Học sinh</td><td style="padding:9px 14px;font-weight:700;color:#003B3A;">${student.fullName} (${student.studentCode})</td></tr>
-              <tr><td style="padding:9px 14px;color:#64748B;border-top:1px solid #F1F5F9;">Nhóm tuổi / Cơ sở</td><td style="padding:9px 14px;border-top:1px solid #F1F5F9;">${student.grade || "Mầm non"} &bull; ${campusStr || campusCode}</td></tr>
-              <tr style="background:#F8FAFC;"><td style="padding:9px 14px;color:#64748B;border-top:1px solid #F1F5F9;">Kết quả GĐCS duyệt</td><td style="padding:9px 14px;border-top:1px solid #F1F5F9;"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;background:${badgeBg};color:${badgeColor};">${admissionResult}</span></td></tr>
-              <tr><td style="padding:9px 14px;color:#64748B;border-top:1px solid #F1F5F9;">Người phê duyệt</td><td style="padding:9px 14px;border-top:1px solid #F1F5F9;font-weight:600;">${approverName}</td></tr>
-              ${comment ? `<tr style="background:#F8FAFC;"><td style="padding:9px 14px;color:#64748B;border-top:1px solid #F1F5F9;">Ý kiến GĐCS</td><td style="padding:9px 14px;border-top:1px solid #F1F5F9;font-style:italic;">&ldquo;${comment}&rdquo;</td></tr>` : ""}
-            </table>
-            <p style="margin:0 0 16px 0;font-size:13px;color:#334155;">
-              ${
-                isPass
-                  ? "Bộ phận <strong>Giáo vụ / Tư vấn</strong> vui lòng tiến hành xuất <strong>Thư chúc mừng (BM.KTĐBCL.17)</strong> và trả kết quả chính thức cho Quý Phụ huynh."
-                  : "Bộ phận <strong>Tư vấn / Giáo vụ</strong> vui lòng phối hợp trao đổi với Quý Phụ huynh và xuất <strong>Thư cảm ơn (BM.KTĐBCL.04)</strong> theo quy trình."
-              }
-            </p>
-            <div style="text-align:center;">
-              <a href="${baseUrl}/admin/xet-duyet-ket-qua?tab=preschool" style="display:inline-block;padding:10px 22px;border-radius:10px;background:#003B3A;color:#FFFFFF;font-size:13px;font-weight:700;text-decoration:none;">
-                Mở bảng Xét duyệt Mầm non trên SSM &rarr;
-              </a>
-            </div>
-          </td>
-        </tr>
-      </table>
-    </td></tr>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeEmailHtml(subject)}</title>
+  <style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @media only screen and (max-width: 600px) {
+      .outer-wrap { padding: 12px 6px !important; }
+      .header-pad { padding: 20px 18px !important; }
+      .body-pad { padding: 18px 18px !important; }
+      .footer-pad { padding: 18px 16px !important; }
+    }
+  </style>
+  <!--[if mso]>
+  <style type="text/css">
+    body, table, td, h1, p, a, div, span { font-family: Arial, Helvetica, sans-serif !important; }
+  </style>
+  <![endif]-->
+</head>
+<body style="margin:0;padding:0;background-color:#F1F5F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;color:#0F172A;">
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#FFFFFF;opacity:0;">
+    GĐCS đã phê duyệt kết quả Khảo sát Mầm non (${safeAdmissionResult}) cho bé ${safeStudentName} (${safeStudentCode}) lúc ${approvedAtDisplay}.
+  </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F1F5F9" class="outer-wrap" style="background-color:#F1F5F9;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="max-width:640px;width:100%;background-color:#FFFFFF;border:1px solid #CBD5E1;border-radius:16px;overflow:hidden;box-shadow:0 8px 28px rgba(0,59,58,0.08);">
+          <!-- BRAND HEADER -->
+          <tr>
+            <td bgcolor="#003B3A" class="header-pad" style="background-color:#003B3A;padding:24px 28px;color:#FFFFFF;border-bottom:4px solid #00A19A;">
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:10px;">
+                <tr>
+                  <td bgcolor="#064E3B" style="background-color:#064E3B;border:1px solid #00A19A;border-radius:20px;padding:4px 12px;font-size:11px;font-weight:700;color:#5EEAD4;">
+                    <img src="${logoUrl}" alt="Sky-Line" height="16" style="height:16px;width:auto;vertical-align:middle;margin-right:6px;display:inline-block;border:0;" /><span style="vertical-align:middle;">Hệ thống Giáo dục Sky-Line &bull; Khảo sát Mầm non</span>
+                  </td>
+                </tr>
+              </table>
+              <h1 style="margin:0;font-size:20px;font-weight:800;color:#FFFFFF;line-height:1.35;">
+                GĐCS đã phê duyệt kết quả Khảo sát Mầm non
+              </h1>
+              <div style="margin-top:6px;font-size:12.5px;color:#CCFBF1;font-weight:500;">
+                Cơ sở: <strong style="color:#FFFFFF;">${safeCampusDisplay}</strong> &bull; Thông báo kết quả phê duyệt B10
+              </div>
+            </td>
+          </tr>
+
+          <!-- BODY -->
+          <tr>
+            <td class="body-pad" style="padding:24px 28px;font-size:13.5px;line-height:1.65;color:#1E293B;">
+              <p style="margin:0 0 10px 0;">
+                Kính gửi Bộ phận <strong>Giáo vụ cơ sở</strong>, <strong>Tư vấn tuyển sinh</strong> và <strong>Nhóm trưởng chuyên môn Mầm non ${safeCampusDisplay}</strong>,
+              </p>
+              <p style="margin:0 0 18px 0;color:#334155;">
+                Giám đốc Điều hành Cơ sở đã hoàn tất phê duyệt kết quả khảo sát đầu vào cho học sinh dưới đây:
+              </p>
+
+              <!-- ACADEMIC LEDGER TABLE -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="tabular-nums" style="border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;border-collapse:separate;margin-bottom:18px;font-size:13px;">
+                <tr bgcolor="#003B3A" style="background-color:#003B3A;">
+                  <td style="padding:10px 14px;font-size:11.5px;font-weight:600;color:#FFFFFF;border-bottom:2px solid #00A19A;">
+                    Thông tin hồ sơ &amp; kết quả xét duyệt
+                  </td>
+                  <td align="right" style="padding:10px 14px;font-size:11.5px;font-weight:600;color:#5EEAD4;border-bottom:2px solid #00A19A;white-space:nowrap;">
+                    Mã HS: ${safeStudentCode}
+                  </td>
+                </tr>
+                <tr bgcolor="#F8FAFC" style="background-color:#F8FAFC;">
+                  <td style="padding:10px 14px;color:#64748B;width:36%;font-weight:500;">Học sinh</td>
+                  <td style="padding:10px 14px;font-weight:700;color:#003B3A;">${safeStudentName} (${safeStudentCode})</td>
+                </tr>
+                <tr bgcolor="#FFFFFF" style="background-color:#FFFFFF;">
+                  <td style="padding:10px 14px;color:#64748B;border-top:1px solid #E2E8F0;font-weight:500;">Nhóm tuổi / Cơ sở</td>
+                  <td style="padding:10px 14px;color:#0F172A;border-top:1px solid #E2E8F0;">${safeGradeAndCampus}</td>
+                </tr>
+                <tr bgcolor="#F8FAFC" style="background-color:#F8FAFC;">
+                  <td style="padding:10px 14px;color:#64748B;border-top:1px solid #E2E8F0;font-weight:500;">Kết quả GĐCS duyệt</td>
+                  <td style="padding:10px 14px;border-top:1px solid #E2E8F0;">
+                    <span style="display:inline-block;padding:3px 12px;border-radius:999px;font-size:12.5px;font-weight:700;background-color:${badgeBg};color:${badgeColor};border:1px solid ${badgeBorder};">
+                      ${safeAdmissionResult}
+                    </span>
+                  </td>
+                </tr>
+                <tr bgcolor="#FFFFFF" style="background-color:#FFFFFF;">
+                  <td style="padding:10px 14px;color:#64748B;border-top:1px solid #E2E8F0;font-weight:500;">Người phê duyệt</td>
+                  <td style="padding:10px 14px;border-top:1px solid #E2E8F0;font-weight:600;color:#0F172A;">${safeApproverName}</td>
+                </tr>
+                <tr bgcolor="#F8FAFC" style="background-color:#F8FAFC;">
+                  <td style="padding:10px 14px;color:#64748B;border-top:1px solid #E2E8F0;font-weight:500;">Thời gian xét duyệt</td>
+                  <td style="padding:10px 14px;border-top:1px solid #E2E8F0;font-weight:600;color:#003B3A;">${approvedAtDisplay}</td>
+                </tr>
+                ${
+                  safeComment
+                    ? `<tr bgcolor="#FFFFFF" style="background-color:#FFFFFF;">
+                  <td style="padding:10px 14px;color:#64748B;border-top:1px solid #E2E8F0;font-weight:500;vertical-align:top;">Ý kiến GĐCS</td>
+                  <td style="padding:10px 14px;border-top:1px solid #E2E8F0;color:#334155;font-style:italic;">&ldquo;${safeComment}&rdquo;</td>
+                </tr>`
+                    : ""
+                }
+              </table>
+
+              <!-- NEXT STEP CALLOUT -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${calloutBg};border-left:4px solid ${calloutBorder};border-top:1px solid #E2E8F0;border-right:1px solid #E2E8F0;border-bottom:1px solid #E2E8F0;border-radius:0 10px 10px 0;margin-bottom:22px;">
+                <tr>
+                  <td style="padding:12px 16px;font-size:13px;line-height:1.6;color:${calloutColor};">
+                    ${
+                      isPass
+                        ? congratsDownloadUrl
+                          ? `Bộ phận <strong>Giáo vụ / Tư vấn</strong> vui lòng bấm nút bên dưới để tải trực tiếp <strong>Thư chúc mừng (BM.KTĐBCL.17)</strong> dạng PDF khổ A4 cho bé <strong>${safeStudentName}</strong> (không cần đăng nhập) và trả kết quả chính thức cho Quý Phụ huynh.`
+                          : "Bộ phận <strong>Giáo vụ / Tư vấn</strong> vui lòng tiến hành xuất <strong>Thư chúc mừng (BM.KTĐBCL.17)</strong> và trả kết quả chính thức cho Quý Phụ huynh."
+                        : "Bộ phận <strong>Tư vấn / Giáo vụ</strong> vui lòng phối hợp trao đổi với Quý Phụ huynh và xuất <strong>Thư cảm ơn (BM.KTĐBCL.04)</strong> theo quy trình."
+                    }
+                  </td>
+                </tr>
+              </table>
+
+              <!-- CTA BUTTONS -->
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto;">
+                ${
+                  congratsDownloadUrl
+                    ? `<tr>
+                  <td align="center" style="padding-bottom:10px;">
+                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center">
+                      <tr>
+                        <td align="center" bgcolor="#00736E" style="background-color:#00736E;border-radius:10px;">
+                          <a href="${escapeEmailHtml(congratsDownloadUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 24px;font-size:13.5px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:10px;">
+                            &#8595; Tải Thư chúc mừng (BM.KTĐBCL.17 — PDF A4)
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                    <div style="margin-top:6px;font-size:11px;color:#64748B;">
+                      Bấm để tải trực tiếp Thư chúc mừng của bé <strong>${safeStudentName}</strong> (${safeStudentCode}) — không cần đăng nhập SSM.
+                    </div>
+                  </td>
+                </tr>`
+                    : ""
+                }
+                <tr>
+                  <td align="center">
+                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center">
+                      <tr>
+                        <td align="center" bgcolor="#003B3A" style="background-color:#003B3A;border-radius:10px;">
+                          <a href="${safeBaseUrl}/admin/xet-duyet-ket-qua?tab=preschool" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:11px 24px;font-size:13px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:10px;">
+                            Mở bảng Xét duyệt Mầm non trên SSM &rarr;
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- OFFICIAL SKY-LINE BRAND FOOTER -->
+          <tr>
+            <td bgcolor="#003B3A" class="footer-pad" style="background-color:#003B3A;border-top:3px solid #00A19A;padding:20px 24px;text-align:center;font-size:11px;color:#CCFBF1;line-height:1.6;">
+              <div style="font-weight:800;color:#FFFFFF;font-size:12px;letter-spacing:0.4px;text-transform:uppercase;">
+                HỆ THỐNG GIÁO DỤC SKY-LINE (SKY-LINE EDUCATION SYSTEM)
+              </div>
+              <div style="color:#99F6E4;font-weight:700;font-size:11px;margin-top:3px;">
+                Ban KT&amp;ĐBCL
+              </div>
+              <div style="margin-top:8px;color:#E2E8F0;font-size:11px;">
+                Email hỗ trợ: <a href="mailto:ktdbcl@skylineschool.edu.vn" style="color:#5EEAD4;text-decoration:none;font-weight:700;">ktdbcl@skylineschool.edu.vn</a> &bull; Website: <a href="https://skylineschool.edu.vn" target="_blank" style="color:#5EEAD4;text-decoration:none;font-weight:700;">skylineschool.edu.vn</a>
+              </div>
+              <div style="margin-top:8px;font-size:10px;color:#94A3B8;line-height:1.5;">
+                Email được gửi tự động từ Hệ thống Quản lý Khảo sát Tuyển sinh Sky-Line (SSM).<br/>
+                Vui lòng không trả lời trực tiếp email này. &copy; ${new Date().getFullYear()} Sky-Line Education System.
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
   </table>
 </body>
 </html>
@@ -1448,10 +1798,19 @@ export async function notifyPreschoolGdcsResultToStakeholders(params: {
   outcome: "DAT" | "CHUA_DAT";
   admissionResult: string;
   approverName: string;
+  approvedAt?: string | Date | null;
   comment?: string | null;
   baseUrl?: string;
 }): Promise<{ emailsSent: number; recipients: string[] }> {
-  const { student, outcome, admissionResult, approverName, comment, baseUrl = "https://ssm.skylineschool.edu.vn" } = params;
+  const {
+    student,
+    outcome,
+    admissionResult,
+    approverName,
+    approvedAt,
+    comment,
+    baseUrl = "https://ssm.skylineschool.edu.vn",
+  } = params;
   const { campusStr, campusCode, recipients } = await resolvePreschoolStakeholderRecipients(student);
   const list = recipients.map((r) => r.email);
   if (list.length === 0) return { emailsSent: 0, recipients: [] };
@@ -1461,6 +1820,7 @@ export async function notifyPreschoolGdcsResultToStakeholders(params: {
     outcome,
     admissionResult,
     approverName,
+    approvedAt: approvedAt ?? new Date(),
     comment,
     campusStr,
     campusCode,
@@ -1504,7 +1864,7 @@ export async function resolvePreschoolBghReviewRecipients(
     if (!raw) return;
     for (const part of String(raw).split(/[,;\n]+/)) {
       const e = part.trim().toLowerCase();
-      if (e.includes("@") && e !== "admin@skyline.edu" && !recMap.has(e)) {
+      if (e.includes("@") && e !== "admin@skyline.edu" && e !== "ktdbcl@skylineschool.edu.vn" && !recMap.has(e)) {
         recMap.set(e, {
           fullName: e.split("@")[0],
           email: e,
@@ -1536,7 +1896,7 @@ export async function resolvePreschoolBghReviewRecipients(
   } catch {}
 
   if (!foundKtdbcl || recMap.size === 0) {
-    addEmails("ktdbcl@skylineschool.edu.vn", "Khảo thí tổng hợp");
+    addEmails("vypnk@skylineschool.edu.vn, nguyentt@skyline.edu.vn, thongpn@skylineschool.edu.vn", "Khảo thí tổng hợp");
   }
 
   return { campusStr, campusCode, recipients: Array.from(recMap.values()) };
@@ -1544,11 +1904,13 @@ export async function resolvePreschoolBghReviewRecipients(
 
 /**
  * Render HTML email thông báo kết quả BGH / NT Mầm non xét duyệt (Bước 1 — B6/B9A).
+ * Tuân thủ chuẩn giao diện Sky-Line Academic Ledger & tương thích Outlook/Gmail.
  */
 export function renderPreschoolBghReviewNotificationEmailHtml(params: {
   student: any;
   decision: string;
   approverName: string;
+  approvedAt?: string | Date | null;
   comment?: string | null;
   trialInfo?: {
     grade?: string | null;
@@ -1564,6 +1926,7 @@ export function renderPreschoolBghReviewNotificationEmailHtml(params: {
     student,
     decision,
     approverName,
+    approvedAt,
     comment,
     trialInfo,
     campusStr = String(student?.admissionCampus || student?.registeredCampus || "").trim(),
@@ -1571,93 +1934,243 @@ export function renderPreschoolBghReviewNotificationEmailHtml(params: {
     baseUrl = "https://ssm.skylineschool.edu.vn",
   } = params;
 
-  const decisionMap: Record<string, { label: string; bg: string; color: string; accent: string; nextStep: string }> = {
+  const decisionMap: Record<
+    string,
+    { label: string; bg: string; color: string; border: string; accent: string; calloutBg: string; nextStep: string }
+  > = {
     DE_XUAT_DAT: {
       label: "Đề xuất Đạt → Trình GĐCS (B10)",
-      bg: "#D1FAE5",
-      color: "#065F46",
+      bg: "#ECFDF5",
+      color: "#059669",
+      border: "#A7F3D0",
       accent: "#059669",
+      calloutBg: "#F0FDFA",
       nextStep: "Hồ sơ đã hoàn tất Bước 1 (NT Mầm non / BGH). Khảo thí tổng hợp & Giáo vụ vui lòng theo dõi để trình GĐCS phê duyệt B10.",
     },
     DE_XUAT_CHUA_DAT: {
       label: "Đề xuất Chưa đạt → Trình GĐCS (B10)",
-      bg: "#FFE4E6",
-      color: "#9F1239",
+      bg: "#FFF1F2",
+      color: "#E11D48",
+      border: "#FECDD3",
       accent: "#E11D48",
+      calloutBg: "#FFF1F2",
       nextStep: "Hồ sơ đã hoàn tất Bước 1 với đề xuất Chưa đạt. Khảo thí tổng hợp & Tư vấn vui lòng phối hợp trình GĐCS phê duyệt B10.",
     },
     HEN_TRAI_NGHIEM_BO_SUNG: {
       label: "Hẹn Học trải nghiệm (B7B)",
-      bg: "#CCFBF1",
-      color: "#115E59",
+      bg: "#F0FDFA",
+      color: "#00736E",
+      border: "#99F6E4",
       accent: "#008B85",
+      calloutBg: "#F0FDFA",
       nextStep: "Bộ phận Tư vấn & Giáo vụ cơ sở vui lòng thông báo lịch Học trải nghiệm tới Quý Phụ huynh và phối hợp GV phụ trách theo dõi đánh giá.",
     },
     HEN_TRAI_NGHIEM: {
       label: "Hẹn Học trải nghiệm (B7B)",
-      bg: "#CCFBF1",
-      color: "#115E59",
+      bg: "#F0FDFA",
+      color: "#00736E",
+      border: "#99F6E4",
       accent: "#008B85",
+      calloutBg: "#F0FDFA",
       nextStep: "Bộ phận Tư vấn & Giáo vụ cơ sở vui lòng thông báo lịch Học trải nghiệm tới Quý Phụ huynh và phối hợp GV phụ trách theo dõi đánh giá.",
     },
     CAN_TAM_LY: {
       label: "Cần phỏng vấn tâm lý (B7A)",
-      bg: "#FEF3C7",
-      color: "#92400E",
+      bg: "#FFFBEB",
+      color: "#D97706",
+      border: "#FDE68A",
       accent: "#D97706",
+      calloutBg: "#FFFBEB",
       nextStep: "Bộ phận Tư vấn & Giáo vụ cơ sở vui lòng sắp xếp lịch phỏng vấn tâm lý (BM.KTĐBCL.09) với GV Tâm lý và thông báo Quý Phụ huynh.",
     },
   };
 
   const meta = decisionMap[decision] || {
     label: decision || "Đã xét duyệt B6/B9A",
-    bg: "#E0F2FE",
-    color: "#075985",
+    bg: "#F0FDFA",
+    color: "#00736E",
+    border: "#99F6E4",
     accent: "#00A19A",
+    calloutBg: "#F0FDFA",
     nextStep: "Vui lòng kiểm tra chi tiết trên hệ thống SSM để thực hiện các bước tiếp theo.",
   };
 
-  const subject = `[Sky-Line SSM · Mầm non] Kết quả NT MN/BGH duyệt (${meta.label}) — Bé ${student.fullName} (${student.studentCode})`;
+  const campusDisplay = campusStr || campusCode || "Sky-Line";
+  const gradeAndCampus = [
+    student?.grade || "Mầm non",
+    student?.surveySystem || null,
+    campusDisplay,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const approvedAtDisplay = formatPreschoolApprovalTimestamp(
+    approvedAt ?? student?.bghApprovalDate ?? new Date()
+  );
+  const safeBaseUrl = resolvePublicEmailBaseUrl(baseUrl);
+  const logoUrl = resolveEmailLogoUrl(safeBaseUrl);
+  const safeStudentName = escapeEmailHtml(student?.fullName || "Học sinh");
+  const safeStudentCode = escapeEmailHtml(student?.studentCode || "");
+  const safeApproverName = escapeEmailHtml(approverName || "BGH / Nhóm trưởng Mầm non");
+  const safeComment = escapeEmailHtml(comment);
+  const safeCampusDisplay = escapeEmailHtml(campusDisplay);
+  const safeGradeAndCampus = escapeEmailHtml(gradeAndCampus);
+
+  const subject = `[Sky-line SMS - Mầm non] Kết quả NT MN/BGH duyệt (${meta.label}) — Bé ${student.fullName} (${student.studentCode})`;
   const html = `
 <!DOCTYPE html>
 <html lang="vi">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
-<body style="margin:0;padding:0;background:#F8FAFC;font-family:'Segoe UI',Arial,sans-serif;color:#0F172A;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="padding:20px 12px;">
-    <tr><td align="center">
-      <table width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;">
-        <tr>
-          <td style="background:#003B3A;padding:20px 26px;color:#FFFFFF;border-bottom:4px solid ${meta.accent};">
-            <div style="font-size:11px;color:#5EEAD4;font-weight:700;">Hệ thống Giáo dục Sky-Line · Thông báo kết quả rà soát B6/B9A</div>
-            <div style="font-size:18px;font-weight:800;margin-top:4px;">BGH / Nhóm trưởng Mầm non đã xét duyệt</div>
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:22px 26px;font-size:13.5px;line-height:1.6;">
-            <p style="margin:0 0 12px 0;">Kính gửi Bộ phận <strong>Khảo thí tổng hợp (KT&amp;ĐBCL)</strong>,</p>
-            <p style="margin:0 0 14px 0;color:#334155;">BGH / Nhóm trưởng Mầm non vừa hoàn tất rà soát &amp; định tuyến (Bước 1 — B6/B9A) cho hồ sơ khảo sát đầu vào sau:</p>
-            <table width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;font-size:13px;margin-bottom:16px;">
-              <tr style="background:#F8FAFC;"><td style="padding:9px 14px;color:#64748B;width:36%;">Học sinh</td><td style="padding:9px 14px;font-weight:700;color:#003B3A;">${student.fullName} (${student.studentCode})</td></tr>
-              <tr><td style="padding:9px 14px;color:#64748B;border-top:1px solid #F1F5F9;">Nhóm tuổi / Cơ sở</td><td style="padding:9px 14px;border-top:1px solid #F1F5F9;">${student.grade || "Mầm non"} &bull; ${campusStr || campusCode}</td></tr>
-              <tr style="background:#F8FAFC;"><td style="padding:9px 14px;color:#64748B;border-top:1px solid #F1F5F9;">Kết quả NT MN / BGH</td><td style="padding:9px 14px;border-top:1px solid #F1F5F9;"><span style="display:inline-block;padding:3px 10px;border-radius:999px;font-weight:700;background:${meta.bg};color:${meta.color};">${meta.label}</span></td></tr>
-              <tr><td style="padding:9px 14px;color:#64748B;border-top:1px solid #F1F5F9;">Người xét duyệt</td><td style="padding:9px 14px;border-top:1px solid #F1F5F9;font-weight:600;">${approverName}</td></tr>
-              ${
-                trialInfo && (trialInfo.className || trialInfo.teacherName || trialInfo.period)
-                  ? `<tr style="background:#F0FDFA;"><td style="padding:9px 14px;color:#0F766E;border-top:1px solid #CCFBF1;font-weight:600;">Lịch Học trải nghiệm</td><td style="padding:9px 14px;border-top:1px solid #CCFBF1;color:#003B3A;">${[trialInfo.grade, trialInfo.className].filter(Boolean).join(" · ")}${trialInfo.teacherName ? ` · GV: <strong>${trialInfo.teacherName}</strong>` : ""}${trialInfo.period ? `<br/>Thời gian: <strong>${trialInfo.period}</strong>` : ""}</td></tr>`
-                  : ""
-              }
-              ${comment ? `<tr style="background:#F8FAFC;"><td style="padding:9px 14px;color:#64748B;border-top:1px solid #F1F5F9;">Ý kiến BGH / NT MN</td><td style="padding:9px 14px;border-top:1px solid #F1F5F9;font-style:italic;">&ldquo;${comment}&rdquo;</td></tr>` : ""}
-            </table>
-            <p style="margin:0 0 16px 0;font-size:13px;color:#334155;">${meta.nextStep}</p>
-            <div style="text-align:center;">
-              <a href="${baseUrl}/admin/xet-duyet-ket-qua?tab=preschool" style="display:inline-block;padding:10px 22px;border-radius:10px;background:#003B3A;color:#FFFFFF;font-size:13px;font-weight:700;text-decoration:none;">
-                Mở bảng Xét duyệt Mầm non trên SSM &rarr;
-              </a>
-            </div>
-          </td>
-        </tr>
-      </table>
-    </td></tr>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeEmailHtml(subject)}</title>
+  <style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @media only screen and (max-width: 600px) {
+      .outer-wrap { padding: 12px 6px !important; }
+      .header-pad { padding: 20px 18px !important; }
+      .body-pad { padding: 18px 18px !important; }
+      .footer-pad { padding: 18px 16px !important; }
+    }
+  </style>
+  <!--[if mso]>
+  <style type="text/css">
+    body, table, td, h1, p, a, div, span { font-family: Arial, Helvetica, sans-serif !important; }
+  </style>
+  <![endif]-->
+</head>
+<body style="margin:0;padding:0;background-color:#F1F5F9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased;color:#0F172A;">
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#FFFFFF;opacity:0;">
+    BGH / Nhóm trưởng Mầm non đã xét duyệt (${escapeEmailHtml(meta.label)}) cho bé ${safeStudentName} (${safeStudentCode}) lúc ${approvedAtDisplay}.
+  </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F1F5F9" class="outer-wrap" style="background-color:#F1F5F9;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" bgcolor="#FFFFFF" style="max-width:640px;width:100%;background-color:#FFFFFF;border:1px solid #CBD5E1;border-radius:16px;overflow:hidden;box-shadow:0 8px 28px rgba(0,59,58,0.08);">
+          <!-- BRAND HEADER -->
+          <tr>
+            <td bgcolor="#003B3A" class="header-pad" style="background-color:#003B3A;padding:24px 28px;color:#FFFFFF;border-bottom:4px solid #00A19A;">
+              <table role="presentation" border="0" cellpadding="0" cellspacing="0" style="margin-bottom:10px;">
+                <tr>
+                  <td bgcolor="#064E3B" style="background-color:#064E3B;border:1px solid #00A19A;border-radius:20px;padding:4px 12px;font-size:11px;font-weight:700;color:#5EEAD4;">
+                    <img src="${logoUrl}" alt="Sky-Line" height="16" style="height:16px;width:auto;vertical-align:middle;margin-right:6px;display:inline-block;border:0;" /><span style="vertical-align:middle;">Hệ thống Giáo dục Sky-Line &bull; Khảo sát Mầm non</span>
+                  </td>
+                </tr>
+              </table>
+              <h1 style="margin:0;font-size:20px;font-weight:800;color:#FFFFFF;line-height:1.35;">
+                BGH / Nhóm trưởng Mầm non đã xét duyệt
+              </h1>
+              <div style="margin-top:6px;font-size:12.5px;color:#CCFBF1;font-weight:500;">
+                Cơ sở: <strong style="color:#FFFFFF;">${safeCampusDisplay}</strong> &bull; Thông báo kết quả rà soát B6/B9A
+              </div>
+            </td>
+          </tr>
+
+          <!-- BODY -->
+          <tr>
+            <td class="body-pad" style="padding:24px 28px;font-size:13.5px;line-height:1.65;color:#1E293B;">
+              <p style="margin:0 0 10px 0;">
+                Kính gửi Bộ phận <strong>Khảo thí tổng hợp (KT&amp;ĐBCL)</strong>,
+              </p>
+              <p style="margin:0 0 18px 0;color:#334155;">
+                BGH / Nhóm trưởng Mầm non vừa hoàn tất rà soát &amp; định tuyến (Bước 1 — B6/B9A) cho hồ sơ khảo sát đầu vào sau:
+              </p>
+
+              <!-- ACADEMIC LEDGER TABLE -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="tabular-nums" style="border:1px solid #E2E8F0;border-radius:12px;overflow:hidden;border-collapse:separate;margin-bottom:18px;font-size:13px;">
+                <tr bgcolor="#003B3A" style="background-color:#003B3A;">
+                  <td style="padding:10px 14px;font-size:11.5px;font-weight:600;color:#FFFFFF;border-bottom:2px solid #00A19A;">
+                    Thông tin hồ sơ &amp; kết quả rà soát
+                  </td>
+                  <td align="right" style="padding:10px 14px;font-size:11.5px;font-weight:600;color:#5EEAD4;border-bottom:2px solid #00A19A;white-space:nowrap;">
+                    Mã HS: ${safeStudentCode}
+                  </td>
+                </tr>
+                <tr bgcolor="#F8FAFC" style="background-color:#F8FAFC;">
+                  <td style="padding:10px 14px;color:#64748B;width:36%;font-weight:500;">Học sinh</td>
+                  <td style="padding:10px 14px;font-weight:700;color:#003B3A;">${safeStudentName} (${safeStudentCode})</td>
+                </tr>
+                <tr bgcolor="#FFFFFF" style="background-color:#FFFFFF;">
+                  <td style="padding:10px 14px;color:#64748B;border-top:1px solid #E2E8F0;font-weight:500;">Nhóm tuổi / Cơ sở</td>
+                  <td style="padding:10px 14px;color:#0F172A;border-top:1px solid #E2E8F0;">${safeGradeAndCampus}</td>
+                </tr>
+                <tr bgcolor="#F8FAFC" style="background-color:#F8FAFC;">
+                  <td style="padding:10px 14px;color:#64748B;border-top:1px solid #E2E8F0;font-weight:500;">Kết quả NT MN / BGH</td>
+                  <td style="padding:10px 14px;border-top:1px solid #E2E8F0;">
+                    <span style="display:inline-block;padding:3px 12px;border-radius:999px;font-size:12.5px;font-weight:700;background-color:${meta.bg};color:${meta.color};border:1px solid ${meta.border};">
+                      ${escapeEmailHtml(meta.label)}
+                    </span>
+                  </td>
+                </tr>
+                <tr bgcolor="#FFFFFF" style="background-color:#FFFFFF;">
+                  <td style="padding:10px 14px;color:#64748B;border-top:1px solid #E2E8F0;font-weight:500;">Người xét duyệt</td>
+                  <td style="padding:10px 14px;border-top:1px solid #E2E8F0;font-weight:600;color:#0F172A;">${safeApproverName}</td>
+                </tr>
+                <tr bgcolor="#F8FAFC" style="background-color:#F8FAFC;">
+                  <td style="padding:10px 14px;color:#64748B;border-top:1px solid #E2E8F0;font-weight:500;">Thời gian xét duyệt</td>
+                  <td style="padding:10px 14px;border-top:1px solid #E2E8F0;font-weight:600;color:#003B3A;">${approvedAtDisplay}</td>
+                </tr>
+                ${
+                  trialInfo && (trialInfo.className || trialInfo.teacherName || trialInfo.period)
+                    ? `<tr bgcolor="#F0FDFA" style="background-color:#F0FDFA;">
+                  <td style="padding:10px 14px;color:#0F766E;border-top:1px solid #CCFBF1;font-weight:600;vertical-align:top;">Lịch Học trải nghiệm</td>
+                  <td style="padding:10px 14px;border-top:1px solid #CCFBF1;color:#003B3A;">${escapeEmailHtml([trialInfo.grade, trialInfo.className].filter(Boolean).join(" · "))}${trialInfo.teacherName ? ` · GV: <strong>${escapeEmailHtml(trialInfo.teacherName)}</strong>` : ""}${trialInfo.period ? `<br/>Thời gian: <strong>${escapeEmailHtml(trialInfo.period)}</strong>` : ""}</td>
+                </tr>`
+                    : ""
+                }
+                ${
+                  safeComment
+                    ? `<tr bgcolor="#FFFFFF" style="background-color:#FFFFFF;">
+                  <td style="padding:10px 14px;color:#64748B;border-top:1px solid #E2E8F0;font-weight:500;vertical-align:top;">Ý kiến BGH / NT MN</td>
+                  <td style="padding:10px 14px;border-top:1px solid #E2E8F0;color:#334155;font-style:italic;">&ldquo;${safeComment}&rdquo;</td>
+                </tr>`
+                    : ""
+                }
+              </table>
+
+              <!-- NEXT STEP CALLOUT -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:${meta.calloutBg};border-left:4px solid ${meta.accent};border-top:1px solid #E2E8F0;border-right:1px solid #E2E8F0;border-bottom:1px solid #E2E8F0;border-radius:0 10px 10px 0;margin-bottom:22px;">
+                <tr>
+                  <td style="padding:12px 16px;font-size:13px;line-height:1.6;color:#1E293B;">
+                    ${meta.nextStep}
+                  </td>
+                </tr>
+              </table>
+
+              <!-- CTA BUTTON -->
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto;">
+                <tr>
+                  <td align="center" bgcolor="#003B3A" style="background-color:#003B3A;border-radius:10px;">
+                    <a href="${safeBaseUrl}/admin/xet-duyet-ket-qua?tab=preschool" target="_blank" style="display:inline-block;padding:11px 24px;font-size:13px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:10px;">
+                      Mở bảng Xét duyệt Mầm non trên SSM &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- OFFICIAL SKY-LINE BRAND FOOTER -->
+          <tr>
+            <td bgcolor="#003B3A" class="footer-pad" style="background-color:#003B3A;border-top:3px solid #00A19A;padding:20px 24px;text-align:center;font-size:11px;color:#CCFBF1;line-height:1.6;">
+              <div style="font-weight:800;color:#FFFFFF;font-size:12px;letter-spacing:0.4px;text-transform:uppercase;">
+                HỆ THỐNG GIÁO DỤC SKY-LINE (SKY-LINE EDUCATION SYSTEM)
+              </div>
+              <div style="color:#99F6E4;font-weight:700;font-size:11px;margin-top:3px;">
+                Ban KT&amp;ĐBCL
+              </div>
+              <div style="margin-top:8px;color:#E2E8F0;font-size:11px;">
+                Email hỗ trợ: <a href="mailto:ktdbcl@skylineschool.edu.vn" style="color:#5EEAD4;text-decoration:none;font-weight:700;">ktdbcl@skylineschool.edu.vn</a> &bull; Website: <a href="https://skylineschool.edu.vn" target="_blank" style="color:#5EEAD4;text-decoration:none;font-weight:700;">skylineschool.edu.vn</a>
+              </div>
+              <div style="margin-top:8px;font-size:10px;color:#94A3B8;line-height:1.5;">
+                Email được gửi tự động từ Hệ thống Quản lý Khảo sát Tuyển sinh Sky-Line (SSM).<br/>
+                Vui lòng không trả lời trực tiếp email này. &copy; ${new Date().getFullYear()} Sky-Line Education System.
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
   </table>
 </body>
 </html>
@@ -1674,6 +2187,7 @@ export async function notifyPreschoolBghReviewResultToStakeholders(params: {
   decision: string;
   approverName: string;
   approverEmail?: string | null;
+  approvedAt?: string | Date | null;
   comment?: string | null;
   trialInfo?: {
     grade?: string | null;
@@ -1688,6 +2202,7 @@ export async function notifyPreschoolBghReviewResultToStakeholders(params: {
     decision,
     approverName,
     approverEmail,
+    approvedAt,
     comment,
     trialInfo,
     baseUrl = "https://ssm.skylineschool.edu.vn",
@@ -1701,6 +2216,7 @@ export async function notifyPreschoolBghReviewResultToStakeholders(params: {
     student,
     decision,
     approverName,
+    approvedAt: approvedAt ?? new Date(),
     comment,
     trialInfo,
     campusStr,
@@ -1716,4 +2232,258 @@ export async function notifyPreschoolBghReviewResultToStakeholders(params: {
     } catch {}
   }
   return { emailsSent: sent, recipients: list };
+}
+
+/**
+ * Kiểm tra mức độ hoàn thành tiêu chí phát triển (B5/B4B) của Phiếu đánh giá Mầm non trước khi Duyệt.
+ * Không tính 2 chỉ số đo thể chất Y tế (Chiều cao / Cân nặng - B4A) vào bộ đếm tiêu chí phát triển.
+ */
+export async function checkPreschoolDevFormCompleteness(
+  studentId: string,
+  pendingScores: Array<{ criteriaId?: string; result?: string }> = []
+): Promise<{
+  ready: boolean;
+  totalRequired: number;
+  scoredCount: number;
+  missingCount: number;
+  ageGroup: string;
+  reason: string | null;
+}> {
+  try {
+    const student = await (prisma as any).preschoolInputAssessmentStudent.findUnique({
+      where: { id: studentId },
+      select: { id: true, grade: true, fullName: true },
+    });
+    if (!student) {
+      return {
+        ready: false,
+        totalRequired: 0,
+        scoredCount: 0,
+        missingCount: 0,
+        ageGroup: "",
+        reason: "Không tìm thấy hồ sơ học sinh.",
+      };
+    }
+
+    const existingScores = await (prisma as any).preschoolDevScore.findMany({
+      where: { studentId },
+      include: { criteria: { include: { area: true } } },
+    });
+
+    let ageGroup = "";
+    for (const sc of existingScores) {
+      if (sc?.criteria?.ageGroup) {
+        ageGroup = sc.criteria.ageGroup;
+        break;
+      }
+    }
+    if (!ageGroup) {
+      ageGroup = getSurveyFormAgeGroup(student.grade, new Date());
+    }
+
+    const activeCriteria = await (prisma as any).preschoolDevCriteria.findMany({
+      where: {
+        status: "ACTIVE",
+        ageGroup,
+        area: { type: "INPUT", status: "ACTIVE" },
+      },
+      include: { area: true },
+    });
+
+    const devCriteria = (activeCriteria || []).filter(
+      (c: any) => !isPreschoolPhysicalCriterion(c)
+    );
+    const devCriteriaIdSet = new Set<string>(devCriteria.map((c: any) => c.id));
+
+    const scoredIdSet = new Set<string>();
+    for (const sc of existingScores) {
+      if (sc?.criteriaId && sc?.result && devCriteriaIdSet.has(sc.criteriaId)) {
+        scoredIdSet.add(sc.criteriaId);
+      }
+    }
+    for (const ps of pendingScores || []) {
+      if (ps?.criteriaId && ps?.result && devCriteriaIdSet.has(ps.criteriaId)) {
+        scoredIdSet.add(ps.criteriaId);
+      }
+    }
+
+    const totalRequired = devCriteria.length;
+    const scoredCount = scoredIdSet.size;
+    const missingCount = Math.max(0, totalRequired - scoredCount);
+    const ready = totalRequired === 0 || scoredCount >= totalRequired;
+
+    const reason = ready
+      ? null
+      : scoredCount === 0
+        ? `Phiếu đánh giá phát triển chưa được chấm tiêu chí nào (0/${totalRequired} tiêu chí B5/B4B). Vui lòng yêu cầu bổ sung phiếu trước khi duyệt.`
+        : `Phiếu đánh giá phát triển mới chấm ${scoredCount}/${totalRequired} tiêu chí (còn thiếu ${missingCount} tiêu chí B5/B4B). Vui lòng yêu cầu bổ sung phiếu trước khi duyệt.`;
+
+    return {
+      ready,
+      totalRequired,
+      scoredCount,
+      missingCount,
+      ageGroup,
+      reason,
+    };
+  } catch (err) {
+    console.error("[checkPreschoolDevFormCompleteness Error]:", err);
+    return {
+      ready: true,
+      totalRequired: 0,
+      scoredCount: 0,
+      missingCount: 0,
+      ageGroup: "",
+      reason: null,
+    };
+  }
+}
+
+/**
+ * Tạo nội dung Email Yêu cầu bổ sung phiếu đánh giá phát triển Mầm non trước khi Duyệt.
+ */
+export function renderPreschoolFormSupplementEmailHtml(params: {
+  student: {
+    id: string;
+    fullName: string;
+    studentCode?: string | null;
+    grade?: string | null;
+    admissionCampus?: string | null;
+  };
+  requesterName: string;
+  requesterRole?: string | null;
+  missingItems: string[];
+  note?: string | null;
+  scoredCount?: number;
+  totalRequired?: number;
+  resetBghApplied?: boolean;
+  baseUrl?: string;
+}): { subject: string; html: string } {
+  const {
+    student,
+    requesterName,
+    requesterRole,
+    missingItems,
+    note,
+    scoredCount,
+    totalRequired,
+    resetBghApplied = false,
+    baseUrl = "https://ssm.skylineschool.edu.vn",
+  } = params;
+
+  const safeBaseUrl = resolvePublicEmailBaseUrl(baseUrl);
+  const teacherPortalUrl = `${safeBaseUrl}/teacher/input-assessments`;
+  const adminPortalUrl = `${safeBaseUrl}/admin/xet-duyet-ket-qua?tab=preschool`;
+  const esc = (v: string) =>
+    String(v || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+  const campusLabel = student.admissionCampus || "Hệ thống Giáo dục Sky-Line";
+  const subject = `[Sky-Line SSM] Yêu cầu bổ sung phiếu đánh giá Mầm non trước khi duyệt — ${student.fullName}${student.studentCode ? ` (${student.studentCode})` : ""}`;
+
+  const missingListHtml = (missingItems || [])
+    .filter(Boolean)
+    .map(
+      (item) =>
+        `<li style="margin: 0 0 6px 0; color: #92400E; font-size: 13px; line-height: 1.5;">${esc(item)}</li>`
+    )
+    .join("");
+
+  const html = `<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${esc(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1E293B;">
+  <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#F8FAFC;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="640" border="0" cellspacing="0" cellpadding="0" style="max-width:640px;width:100%;background-color:#FFFFFF;border-radius:16px;overflow:hidden;border:1px solid #E2E8F0;">
+          <tr>
+            <td bgcolor="#003B3A" style="background-color:#003B3A;padding:22px 26px;border-bottom:4px solid #D97706;">
+              <div style="font-size:11px;font-weight:700;color:#5EEAD4;letter-spacing:0.4px;text-transform:uppercase;">
+                Hệ thống Giáo dục Sky-Line &bull; Khảo sát Mầm non
+              </div>
+              <h1 style="margin:6px 0 0 0;font-size:19px;font-weight:800;color:#FFFFFF;line-height:1.35;">
+                Yêu cầu bổ sung phiếu đánh giá trước khi Duyệt
+              </h1>
+              <div style="margin-top:4px;font-size:12px;color:#CCFBF1;">
+                Cơ sở ${esc(campusLabel)} &bull; Người yêu cầu: ${esc(requesterName)}${requesterRole ? ` (${esc(requesterRole)})` : ""}
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:22px 26px;">
+              <p style="margin:0 0 12px 0;font-size:14px;line-height:1.6;color:#1E293B;">
+                Kính gửi Quý Thầy/Cô phụ trách khảo sát và Bộ phận Giáo vụ Cơ sở,
+              </p>
+              <p style="margin:0 0 14px 0;font-size:14px;line-height:1.6;color:#334155;">
+                Hồ sơ khảo sát đầu vào Mầm non của bé <strong>${esc(student.fullName)}</strong>${student.studentCode ? ` (Mã bé: <strong>${esc(student.studentCode)}</strong>)` : ""} hiện chưa hoàn thiện đầy đủ nội dung trên phiếu đánh giá để thực hiện xét duyệt. Kính đề nghị Thầy/Cô bổ sung hoàn thiện sớm nhất:
+              </p>
+
+              <table role="presentation" width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;margin-bottom:16px;">
+                <tr>
+                  <td style="padding:10px 14px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;width:32%;">Họ và tên trẻ</td>
+                  <td style="padding:10px 14px;font-size:13px;font-weight:700;color:#003B3A;border-bottom:1px solid #E2E8F0;">${esc(student.fullName)}${student.studentCode ? ` (${esc(student.studentCode)})` : ""}</td>
+                </tr>
+                <tr>
+                  <td style="padding:10px 14px;font-size:12px;color:#64748B;border-bottom:1px solid #E2E8F0;">Nhóm tuổi / Cơ sở</td>
+                  <td style="padding:10px 14px;font-size:13px;font-weight:600;color:#1E293B;border-bottom:1px solid #E2E8F0;">${esc(student.grade || "Mầm non")} &bull; ${esc(campusLabel)}</td>
+                </tr>
+                ${typeof totalRequired === "number" && totalRequired > 0 ? `
+                <tr>
+                  <td style="padding:10px 14px;font-size:12px;color:#64748B;">Tiến độ chấm tiêu chí</td>
+                  <td style="padding:10px 14px;font-size:13px;font-weight:700;color:#D97706;">Đã chấm ${scoredCount ?? 0}/${totalRequired} tiêu chí phát triển (B5/B4B)</td>
+                </tr>` : ""}
+              </table>
+
+              <div style="background-color:#FFFBEB;border:1px solid #FDE68A;border-left:4px solid #D97706;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
+                <div style="font-size:12px;font-weight:800;color:#92400E;margin-bottom:8px;">
+                  Hạng mục cần bổ sung trước khi Duyệt:
+                </div>
+                <ul style="margin:0;padding-left:18px;">
+                  ${missingListHtml || `<li style="color:#92400E;font-size:13px;">Hoàn thiện chấm tiêu chí và nhận xét trên phiếu đánh giá phát triển.</li>`}
+                </ul>
+                ${note ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid #FDE68A;font-size:13px;color:#78350F;"><strong>Ghi chú cụ thể:</strong> ${esc(note)}</div>` : ""}
+              </div>
+
+              ${resetBghApplied ? `
+              <div style="background-color:#F0FDFA;border:1px solid #99F6E4;border-radius:10px;padding:10px 14px;margin-bottom:16px;font-size:12.5px;color:#005854;">
+                Trạng thái đề xuất trước đó đã được tạm hoàn trả về <strong>Chờ bổ sung phiếu</strong> để đảm bảo chỉ xét duyệt sau khi có đầy đủ dữ liệu phiếu đánh giá.
+              </div>` : ""}
+
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:18px auto 8px auto;">
+                <tr>
+                  <td align="center" bgcolor="#003B3A" style="background-color:#003B3A;border-radius:10px;">
+                    <a href="${teacherPortalUrl}" target="_blank" style="display:inline-block;padding:12px 24px;font-size:13px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:10px;">
+                      Mở cổng Giáo viên để bổ sung phiếu &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <div style="text-align:center;margin-top:8px;">
+                <a href="${adminPortalUrl}" target="_blank" style="font-size:12px;color:#00736E;text-decoration:underline;font-weight:600;">
+                  Hoặc xem hồ sơ trên trang Xét duyệt Mầm non (SSM)
+                </a>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td bgcolor="#003B3A" style="background-color:#003B3A;border-top:3px solid #00A19A;padding:16px 24px;text-align:center;font-size:11px;color:#CCFBF1;">
+              <div style="font-weight:800;color:#FFFFFF;font-size:12px;">HỆ THỐNG GIÁO DỤC SKY-LINE &bull; BAN KT&amp;ĐBCL</div>
+              <div style="margin-top:4px;color:#94A3B8;font-size:10px;">Email tự động từ Hệ thống Khảo sát Tuyển sinh Sky-Line (SSM).</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return { subject, html };
 }

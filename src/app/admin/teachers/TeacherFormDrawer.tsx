@@ -5,6 +5,7 @@ import {
   UserCircle2, AlertCircle, Shield
 } from "lucide-react"
 import { ACADEMIC_DIVISIONS } from "@/config/divisions"
+import { DateInput } from "@/components/ui/date-input"
 
 export interface TeacherFormState {
   teacherCode: string
@@ -280,8 +281,7 @@ export function TeacherFormDrawer({
                 <label className="block text-xs font-medium text-slate-700 mb-1.5">
                   Ngày sinh
                 </label>
-                <input
-                  type="date"
+                <DateInput
                   value={form.dateOfBirth}
                   onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
                   className="w-full border border-[#CBD5E1] rounded-xl px-3 py-2 text-sm text-slate-800 bg-white outline-none focus:border-[#00A19A] focus:ring-2 focus:ring-[#00A19A]/15 transition-colors tabular-nums"

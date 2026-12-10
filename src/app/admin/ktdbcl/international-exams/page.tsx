@@ -5,6 +5,6 @@ import IntlExamsWorkspaceClient from './IntlExamsWorkspaceClient';
 export const dynamic = 'force-dynamic';
 
 export default async function InternationalExamsPage() {
-  const initialData = await getIntlExamsWorkspaceData({ academicYear: '2026-2027' });
+  const initialData = await getIntlExamsWorkspaceData();
   return <IntlExamsWorkspaceClient initialData={initialData} />;
 }

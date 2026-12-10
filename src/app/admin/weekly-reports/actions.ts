@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import { sendEmail } from "@/lib/mail"
 import { getOperationalScope } from "@/lib/session"
 import { dispatchKtdbclWednesdayReminders } from "@/lib/qa-workspace/weeklyReportEmailService"
+import { assertActiveTeachers } from "@/lib/active-teacher-guard"
 
 function resolveUserEmail(u: any) {
   let email = u?.teacher?.email || u?.email;
@@ -996,6 +997,9 @@ export async function assignTeachersToDepartment(departmentId: string, teacherId
     const dept = await prisma.department.findUnique({ where: { id: departmentId } });
     if (!dept) return { success: false, error: "Không tìm thấy Tổ chuyên môn" };
 
+    const activeCheck = await assertActiveTeachers(teacherIds);
+    if (!activeCheck.ok) return { success: false, error: activeCheck.error };
+
     const pAny = prisma as any;
 
     for (const teacherId of teacherIds) {
@@ -1087,6 +1091,9 @@ export async function updateTeacherDepartmentPosition(departmentId: string, teac
       return { success: false, error: "Bạn không có quyền quản lý cấu hình Tổ chuyên môn" };
     }
 
+    const activeCheck = await assertActiveTeachers([teacherId]);
+    if (!activeCheck.ok) return { success: false, error: activeCheck.error };
+
     const pAny = prisma as any;
     if (pAny.teacherDepartmentAssignment) {
       await pAny.teacherDepartmentAssignment.upsert({
@@ -1169,6 +1176,9 @@ export async function setTeacherPrimaryDepartment(departmentId: string, teacherI
     if (!opScope.isManager) {
       return { success: false, error: "Bạn không có quyền quản lý cấu hình Tổ chuyên môn" };
     }
+
+    const activeCheck = await assertActiveTeachers([teacherId]);
+    if (!activeCheck.ok) return { success: false, error: activeCheck.error };
 
     const pAny = prisma as any;
     if (pAny.teacherDepartmentAssignment) {

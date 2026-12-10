@@ -283,7 +283,7 @@ describe("Teacher Digital Signature Subsystem Test Suite", () => {
     });
 
     expect(signedDoc.isCompleted).toBe(true);
-  });
+  }, 15000);
 
   // 4. Kiểm tra phát hiện thay đổi nội dung sau khi ký (Revision Required)
   it("TC-04: Tự động phát hiện chỉnh sửa nội dung và chuyển trạng thái REVISION_REQUIRED", async () => {

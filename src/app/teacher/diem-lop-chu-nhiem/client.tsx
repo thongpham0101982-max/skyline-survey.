@@ -85,7 +85,7 @@ export function HomeroomGradesClient({
   subjects = []
 }: Props) {
   // Filters
-  const [selectedYearId, setSelectedYearId] = useState(activeYearId)
+  const [selectedYearId, setSelectedYearId] = useState("")
   const [selectedClassId, setSelectedClassId] = useState<string>(homeroomClasses[0]?.id || "")
   const [selectedSubjectId, setSelectedSubjectId] = useState<string>("ALL")
   const [selectedPeriod, setSelectedPeriod] = useState<string>("KSĐN")
@@ -717,6 +717,7 @@ export function HomeroomGradesClient({
               onChange={(e) => setSelectedYearId(e.target.value)}
               className="bg-white/15 border border-white/20 text-white rounded-xl px-3.5 py-2 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-teal-300"
             >
+              <option value="" className="text-slate-800">-- Chọn năm học --</option>
               {academicYears.map(y => (
                 <option key={y.id} value={y.id} className="text-slate-800">
                   Năm học: {y.name}

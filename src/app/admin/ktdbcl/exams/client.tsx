@@ -19,6 +19,7 @@ import {
   AlertCircle,
   Copy,
   ArrowRightLeft,
+  RotateCcw,
 } from "lucide-react"
 import {
   createExamAction,
@@ -26,7 +27,10 @@ import {
   deleteExamAction,
   bulkAssignExamYearAction,
   cloneExamsToYearAction,
+  toggleExamCompletionAction,
+  bulkSetExamCompletionAction,
 } from "./actions"
+import { DateTimeInput } from "@/components/ui/date-input"
 
 const LEVEL_LABELS: Record<string, string> = {
   TIEU_HOC: "Tiểu học",
@@ -100,12 +104,19 @@ const PLAN_LABELS: Record<string, string> = {
   TU_DANG_KY: "Tự đăng ký",
 }
 
-function getExamStatus(startDate: any, endDate: any) {
+function getExamStatus(startDate: any, endDate: any, isCompleted?: boolean) {
+  if (isCompleted) {
+    return {
+      key: "COMPLETED",
+      label: "Đã hoàn thành",
+      className: "bg-emerald-50 text-[#059669] border-emerald-200",
+    }
+  }
   if (!startDate && !endDate) {
     return {
       key: "UNSCHEDULED",
       label: "Chưa xếp lịch",
-      className: "bg-slate-100 text-slate-600 border-slate-200",
+      className: "bg-slate-50 text-slate-500 border-slate-200",
     }
   }
   const now = new Date()
@@ -129,7 +140,7 @@ function getExamStatus(startDate: any, endDate: any) {
   return {
     key: "ACTIVE",
     label: "Đang diễn ra",
-    className: "bg-emerald-50 text-[#059669] border-emerald-200",
+    className: "bg-[#F0FDFA] text-[#00736E] border-[#CCFBF1]",
   }
 }
 
@@ -150,13 +161,9 @@ export function ExamsClient({
   academicYears,
   initialYearId = "",
 }: ExamsClientProps) {
-  const [yearId, setYearId] = useState<string>(() => {
-    if (initialYearId) return initialYearId
-    const active = academicYears.find((y: any) => y.status === "ACTIVE")
-    return active ? active.id : academicYears[0]?.id || ""
-  })
+  const [yearId, setYearId] = useState<string>(() => initialYearId || "")
 
-  // Đồng bộ năm học với bộ chọn toàn cục
+  // Đồng bộ năm học khi người dùng chủ động thay đổi bộ chọn toàn cục (Blank-First: không tự chọn khi mới mở trang)
   useEffect(() => {
     const syncYear = () => {
       try {
@@ -166,7 +173,6 @@ export function ExamsClient({
         }
       } catch {}
     }
-    syncYear()
     window.addEventListener("academicYearChanged", syncYear)
     return () => window.removeEventListener("academicYearChanged", syncYear)
   }, [academicYears])
@@ -191,10 +197,12 @@ export function ExamsClient({
   const [showFilters, setShowFilters] = useState(false)
   const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null)
 
-  // Batch Reassign Year State
+  // Batch Reassign Year & Completion State
   const [selectedExamIds, setSelectedExamIds] = useState<Set<string>>(new Set())
   const [targetMoveYearId, setTargetMoveYearId] = useState("")
   const [movingBatch, setMovingBatch] = useState(false)
+  const [togglingCompletionId, setTogglingCompletionId] = useState<string | null>(null)
+  const [updatingBatchCompletion, setUpdatingBatchCompletion] = useState(false)
 
   // Clone Exams From Another Academic Year Modal State
   const [cloneModalOpen, setCloneModalOpen] = useState(false)
@@ -241,12 +249,15 @@ export function ExamsClient({
     departmentId: "",
     plan: "HE_THONG",
     isPriority: false,
+    isCompleted: false,
     grade: "ALL",
   })
 
   // Filter states
   const [searchTerm, setSearchTerm] = useState("")
-  const [quickFilter, setQuickFilter] = useState<"ALL" | "ACTIVE" | "UPCOMING" | "PRIORITY">("ALL")
+  const [quickFilter, setQuickFilter] = useState<
+    "ALL" | "ACTIVE" | "UPCOMING" | "COMPLETED" | "PRIORITY"
+  >("ALL")
   const [filterCategory, setFilterCategory] = useState("")
   const [filterExamId, setFilterExamId] = useState("")
   const [filterRound, setFilterRound] = useState("")
@@ -319,6 +330,7 @@ export function ExamsClient({
       departmentId: "",
       plan: "HE_THONG",
       isPriority: false,
+      isCompleted: false,
       grade: "ALL",
     })
     setCustomPlan("")
@@ -344,6 +356,7 @@ export function ExamsClient({
       departmentId: exam.departmentId || "",
       plan: isStandard ? exam.plan : exam.plan ? "KHAC" : "HE_THONG",
       isPriority: exam.isPriority || false,
+      isCompleted: exam.isCompleted || false,
       grade: exam.grade || "ALL",
     })
     setCustomPlan(isStandard ? "" : exam.plan || "")
@@ -419,6 +432,67 @@ export function ExamsClient({
       showToast("success", `Đã xóa kỳ thi "${name}".`)
     } catch (e: any) {
       showToast("error", e?.message || "Có lỗi xảy ra khi xóa kỳ thi.")
+    }
+  }
+
+  const handleToggleCompletion = async (exam: any) => {
+    const nextCompleted = !exam.isCompleted
+    if (
+      !nextCompleted &&
+      !confirm(`Hủy xác nhận hoàn thành cho kỳ thi "${exam.name}"?`)
+    ) {
+      return
+    }
+    setTogglingCompletionId(exam.id)
+    try {
+      const res = await toggleExamCompletionAction({
+        id: exam.id,
+        isCompleted: nextCompleted,
+      })
+      if (res.exam) {
+        setExams((prev) => prev.map((e) => (e.id === exam.id ? res.exam : e)))
+      }
+      showToast(
+        "success",
+        nextCompleted
+          ? `Đã xác nhận hoàn thành kỳ thi "${exam.name}".`
+          : `Đã mở lại trạng thái kỳ thi "${exam.name}".`
+      )
+    } catch (e: any) {
+      showToast("error", e?.message || "Không thể cập nhật trạng thái hoàn thành.")
+    } finally {
+      setTogglingCompletionId(null)
+    }
+  }
+
+  const handleBatchCompletion = async (isCompleted: boolean) => {
+    if (selectedExamIds.size === 0) return
+    const msg = isCompleted
+      ? `Xác nhận hoàn thành cho ${selectedExamIds.size} kỳ thi đã chọn?`
+      : `Hủy xác nhận hoàn thành cho ${selectedExamIds.size} kỳ thi đã chọn?`
+    if (!confirm(msg)) return
+
+    setUpdatingBatchCompletion(true)
+    try {
+      const res = await bulkSetExamCompletionAction({
+        examIds: Array.from(selectedExamIds),
+        isCompleted,
+      })
+      if (res.exams) {
+        const map = new Map(res.exams.map((ex: any) => [ex.id, ex]))
+        setExams((prev) => prev.map((e) => map.get(e.id) || e))
+      }
+      setSelectedExamIds(new Set())
+      showToast(
+        "success",
+        isCompleted
+          ? `Đã xác nhận hoàn thành ${res.exams?.length || 0} kỳ thi.`
+          : `Đã hủy xác nhận hoàn thành ${res.exams?.length || 0} kỳ thi.`
+      )
+    } catch (e: any) {
+      showToast("error", e?.message || "Không thể cập nhật hàng loạt trạng thái kỳ thi.")
+    } finally {
+      setUpdatingBatchCompletion(false)
     }
   }
 
@@ -541,9 +615,10 @@ export function ExamsClient({
       if (!matchesSearch) return false
 
       if (quickFilter !== "ALL") {
-        const status = getExamStatus(exam.startDate, exam.endDate)
+        const status = getExamStatus(exam.startDate, exam.endDate, exam.isCompleted)
         if (quickFilter === "ACTIVE" && status.key !== "ACTIVE") return false
         if (quickFilter === "UPCOMING" && status.key !== "UPCOMING") return false
+        if (quickFilter === "COMPLETED" && status.key !== "COMPLETED") return false
         if (quickFilter === "PRIORITY" && !exam.isPriority) return false
       }
 
@@ -570,11 +645,12 @@ export function ExamsClient({
 
   const statsTotal = examsInYear.length
   const statsActive = examsInYear.filter(
-    (e) => getExamStatus(e.startDate, e.endDate).key === "ACTIVE"
+    (e) => getExamStatus(e.startDate, e.endDate, e.isCompleted).key === "ACTIVE"
   ).length
   const statsUpcoming = examsInYear.filter(
-    (e) => getExamStatus(e.startDate, e.endDate).key === "UPCOMING"
+    (e) => getExamStatus(e.startDate, e.endDate, e.isCompleted).key === "UPCOMING"
   ).length
+  const statsCompleted = examsInYear.filter((e) => !!e.isCompleted).length
   const statsTotalRegs = examsInYear.reduce((acc, e) => acc + (e._count?.students || 0), 0)
   const statsTotalAchs = examsInYear.reduce((acc, e) => acc + (e._count?.achievements || 0), 0)
 
@@ -660,11 +736,15 @@ export function ExamsClient({
             <span className="text-slate-200 hidden sm:inline">|</span>
             <div className="flex items-center gap-1.5">
               <span className="text-slate-500">Đang diễn ra:</span>
-              <strong className="text-[#059669] font-bold">{statsActive}</strong>
+              <strong className="text-[#00736E] font-bold">{statsActive}</strong>
             </div>
             <div className="flex items-center gap-1.5">
               <span className="text-slate-500">Sắp diễn ra:</span>
               <strong className="text-[#D97706] font-bold">{statsUpcoming}</strong>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500">Đã hoàn thành:</span>
+              <strong className="text-[#059669] font-bold">{statsCompleted}</strong>
             </div>
             <span className="text-slate-200 hidden sm:inline">|</span>
             <div className="flex items-center gap-1.5">
@@ -731,6 +811,7 @@ export function ExamsClient({
                   { id: "ALL", label: "Tất cả" },
                   { id: "ACTIVE", label: "Đang diễn ra" },
                   { id: "UPCOMING", label: "Sắp diễn ra" },
+                  { id: "COMPLETED", label: "Đã hoàn thành" },
                   { id: "PRIORITY", label: "Ưu tiên (*)" },
                 ] as const
               ).map((pill) => (
@@ -908,6 +989,29 @@ export function ExamsClient({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={updatingBatchCompletion || movingBatch}
+                onClick={() => handleBatchCompletion(true)}
+                className="px-3 py-1 rounded-lg bg-[#059669] hover:bg-emerald-700 text-white font-semibold disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5"
+              >
+                {updatingBatchCompletion ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                )}
+                <span>Xác nhận hoàn thành</span>
+              </button>
+              <button
+                type="button"
+                disabled={updatingBatchCompletion || movingBatch}
+                onClick={() => handleBatchCompletion(false)}
+                className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-50 border border-[#E2E8F0] text-slate-700 font-medium disabled:opacity-50 cursor-pointer inline-flex items-center gap-1"
+              >
+                <RotateCcw className="w-3 h-3 text-slate-500" />
+                <span>Hủy hoàn thành</span>
+              </button>
+              <span className="text-slate-300 hidden sm:inline">|</span>
               <span className="text-slate-600 font-medium inline-flex items-center gap-1">
                 <ArrowRightLeft className="w-3.5 h-3.5 text-[#008B85]" />
                 <span>Chuyển sang năm học:</span>
@@ -1025,10 +1129,11 @@ export function ExamsClient({
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
                   {pagedExams.map((exam) => {
-                    const status = getExamStatus(exam.startDate, exam.endDate)
+                    const status = getExamStatus(exam.startDate, exam.endDate, exam.isCompleted)
                     const regCount = exam._count?.students || 0
                     const achCount = exam._count?.achievements || 0
                     const isChecked = selectedExamIds.has(exam.id)
+                    const isToggling = togglingCompletionId === exam.id
                     const examYearName =
                       exam.academicYear?.name ||
                       academicYears.find((y) => y.id === exam.academicYearId)?.name ||
@@ -1138,11 +1243,30 @@ export function ExamsClient({
 
                         {/* Trạng thái */}
                         <td className="py-3 px-3 align-middle text-center whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${status.className}`}
-                          >
-                            {status.label}
-                          </span>
+                          <div className="inline-flex flex-col items-center gap-0.5">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${status.className}`}
+                              title={
+                                exam.isCompleted
+                                  ? `Xác nhận hoàn thành${
+                                      exam.completedAt
+                                        ? ` ngày ${new Date(exam.completedAt).toLocaleDateString("vi-VN")}`
+                                        : ""
+                                    }${exam.completedBy ? ` bởi ${exam.completedBy}` : ""}`
+                                  : status.label
+                              }
+                            >
+                              {exam.isCompleted && (
+                                <CheckCircle2 className="w-3 h-3 text-[#059669] shrink-0" />
+                              )}
+                              <span>{status.label}</span>
+                            </span>
+                            {exam.isCompleted && exam.completedAt && (
+                              <span className="text-[10px] text-slate-400">
+                                {new Date(exam.completedAt).toLocaleDateString("vi-VN")}
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         {/* Đăng ký / Giải */}
@@ -1170,6 +1294,37 @@ export function ExamsClient({
                         {/* Thao tác */}
                         <td className="py-3 px-3 align-middle text-right whitespace-nowrap">
                           <div className="inline-flex items-center justify-end gap-1.5">
+                            {exam.isCompleted ? (
+                              <button
+                                type="button"
+                                disabled={isToggling}
+                                onClick={() => handleToggleCompletion(exam)}
+                                className="inline-flex items-center gap-1 bg-white hover:bg-amber-50 text-slate-500 hover:text-[#D97706] border border-[#E2E8F0] hover:border-amber-200 px-2 py-1.5 rounded-lg text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+                                title="Hủy xác nhận hoàn thành kỳ thi"
+                              >
+                                {isToggling ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                )}
+                                <span>Mở lại</span>
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isToggling}
+                                onClick={() => handleToggleCompletion(exam)}
+                                className="inline-flex items-center gap-1 bg-emerald-50 hover:bg-[#059669] text-[#059669] hover:text-white border border-emerald-200 hover:border-[#059669] px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer disabled:opacity-50"
+                                title="Xác nhận kỳ thi đã hoàn thành"
+                              >
+                                {isToggling ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                )}
+                                <span>Hoàn thành</span>
+                              </button>
+                            )}
                             <Link
                               href={`/admin/ktdbcl/results?examId=${exam.id}`}
                               className="inline-flex items-center gap-1 bg-[#003B3A] hover:bg-[#00736E] text-white px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors"
@@ -1436,8 +1591,7 @@ export function ExamsClient({
 
                 <div className="space-y-1">
                   <label className="block font-semibold text-slate-700">Thời gian bắt đầu</label>
-                  <input
-                    type="datetime-local"
+                  <DateTimeInput
                     value={form.startDate}
                     onChange={(e) => setForm({ ...form, startDate: e.target.value })}
                     className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2 focus:border-[#00A19A] outline-none text-slate-800 bg-[#F8FAFC] tabular-nums"
@@ -1446,8 +1600,7 @@ export function ExamsClient({
 
                 <div className="space-y-1">
                   <label className="block font-semibold text-slate-700">Thời gian kết thúc</label>
-                  <input
-                    type="datetime-local"
+                  <DateTimeInput
                     value={form.endDate}
                     onChange={(e) => setForm({ ...form, endDate: e.target.value })}
                     className="w-full border border-[#E2E8F0] rounded-xl px-3 py-2 focus:border-[#00A19A] outline-none text-slate-800 bg-[#F8FAFC] tabular-nums"
@@ -1484,6 +1637,25 @@ export function ExamsClient({
                   Đánh dấu là kỳ thi trọng điểm / ưu tiên (*)
                 </span>
               </label>
+
+              {editingId && (
+                <label className="flex items-center gap-2.5 bg-emerald-50/60 px-3.5 py-2.5 rounded-xl border border-emerald-200 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={form.isCompleted}
+                    onChange={(e) => setForm({ ...form, isCompleted: e.target.checked })}
+                    className="w-4 h-4 accent-[#059669] rounded cursor-pointer"
+                  />
+                  <CheckCircle2
+                    className={`w-4 h-4 ${
+                      form.isCompleted ? "text-[#059669]" : "text-slate-400"
+                    }`}
+                  />
+                  <span className="font-semibold text-slate-700">
+                    Xác nhận kỳ thi đã hoàn thành
+                  </span>
+                </label>
+              )}
             </div>
 
             <div className="bg-[#F8FAFC] border-t border-[#E2E8F0] px-5 py-3 flex items-center justify-end gap-2.5 shrink-0">

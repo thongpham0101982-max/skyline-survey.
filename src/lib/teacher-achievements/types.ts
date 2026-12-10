@@ -102,8 +102,12 @@ export const SO_NGANH_TYPES = [
   { code: "SANG_KIEN", label: "Sáng kiến được công nhận" },
 ] as const
 
+export const AI_T2_ACHIEVEMENT_TYPE = "DANH_HIEU_AI_T2" as const
+export const AI_T2_DEFAULT_TITLE = "T2 – Nhà giáo dẫn dắt tác động AI"
+
 export const SKY_LINE_TYPES = [
   { code: "VINH_DANH_HE_THONG", label: "Vinh danh cơ sở / hệ thống" },
+  { code: "DANH_HIEU_AI_T2", label: "T2 – Nhà giáo dẫn dắt tác động AI" },
   { code: "HOC_LIEU_NGAN_HANG_CH", label: "Xây dựng học liệu và ngân hàng câu hỏi" },
   { code: "CAI_TIEN_DAY_HOC_KHAO_THI", label: "Cải tiến dạy học hoặc khảo thí" },
   { code: "UNG_DUNG_AI_CONG_NGHE", label: "Ứng dụng AI và công nghệ" },

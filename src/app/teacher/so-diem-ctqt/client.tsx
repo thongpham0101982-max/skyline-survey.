@@ -1133,6 +1133,7 @@ export function SoDiemCtqtTeacherClient({
               onChange={e => setSelectedYearId(e.target.value)}
               className="text-xs font-bold px-3 py-2 bg-[#F8FAFC] border border-slate-300 rounded-xl text-slate-800 focus:outline-[#008B85]"
             >
+              <option value="">-- Chọn năm học --</option>
               {academicYears.map(y => (
                 <option key={y.id} value={y.id}>
                   Năm học: {y.name}

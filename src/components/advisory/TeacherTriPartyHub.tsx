@@ -20,7 +20,7 @@ import {
   Lock
 } from "lucide-react"
 import GvbmAdvisoryTasksPanel from "./GvbmAdvisoryTasksPanel"
-import HollandAdvisoryOverviewCard from "./HollandAdvisoryOverviewCard"
+import { DateInput } from "@/components/ui/date-input"
 
 interface TeacherTriPartyHubProps {
   studentId: string
@@ -42,6 +42,8 @@ export default function TeacherTriPartyHub({
   onRefreshParent
 }: TeacherTriPartyHubProps) {
   const [goalsData, setGoalsData] = useState<any>(null)
+  const [hollandSummary, setHollandSummary] = useState<any>(null)
+  const [togglingHollandPublish, setTogglingHollandPublish] = useState(false)
   const [actionItems, setActionItems] = useState<any[]>([])
   const [exchanges, setExchanges] = useState<any[]>([])
   const [reflections, setReflections] = useState<any[]>([])
@@ -89,7 +91,7 @@ export default function TeacherTriPartyHub({
     if (!studentId) return
     try {
       setLoading(true)
-      const [resGoals, resActions, resExchanges, resReflections, resHelp] = await Promise.all([
+      const [resGoals, resActions, resExchanges, resReflections, resHelp, resHolland] = await Promise.all([
         fetch(
           `/api/advisory/goals?studentId=${studentId}&studentCode=${studentCode}&academicYearId=${academicYearId || ""}&_t=${Date.now()}`,
           { cache: "no-store" }
@@ -108,6 +110,10 @@ export default function TeacherTriPartyHub({
         ).catch(() => null),
         fetch(
           `/api/advisory/help-requests?studentId=${studentId}&academicYearId=${academicYearId || ""}&_t=${Date.now()}`,
+          { cache: "no-store" }
+        ).catch(() => null),
+        fetch(
+          `/api/advisory/holland?studentId=${studentId}&studentCode=${studentCode}&_t=${Date.now()}`,
           { cache: "no-store" }
         ).catch(() => null)
       ])
@@ -137,6 +143,10 @@ export default function TeacherTriPartyHub({
       if (resHelp && resHelp.ok) {
         const hData = await resHelp.json()
         setHelpRequests(Array.isArray(hData) ? hData : [])
+      }
+      if (resHolland && resHolland.ok) {
+        const holData = await resHolland.json()
+        setHollandSummary(holData?.latestCompleted || null)
       }
     } catch (e) {
       console.error("TeacherTriPartyHub load error:", e)
@@ -413,14 +423,100 @@ export default function TeacherTriPartyHub({
         </div>
       )}
 
-      {/* Khảo sát Holland (SKL_PSYCH v2.6.1) – hiển thị ở chế độ ALL hoặc PARENT_ONLY */}
+      {/* Dải trạng thái công bố Kết quả Khảo sát Holland tới Phụ huynh (gọn, không trùng lặp với tab Holland & Hướng nghiệp) */}
       {(stageMode === "ALL" || isParentOnly) && studentId && (
-        <HollandAdvisoryOverviewCard
-          studentId={studentId}
-          studentName={studentName}
-          academicYearId={academicYearId}
-          mode="TEACHER"
-        />
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 space-y-2.5 tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-xs font-bold text-[#003B3A]">
+                Công bố Khảo sát Holland tới Phụ huynh
+              </span>
+              {hollandSummary ? (
+                <>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#003B3A] text-[#5EEAD4] font-mono text-xs font-bold">
+                    Mã {hollandSummary.hollandCode || "RIASEC"}
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Nộp bài:{" "}
+                    {hollandSummary.submittedAt
+                      ? new Date(hollandSummary.submittedAt).toLocaleDateString("vi-VN")
+                      : "—"}
+                  </span>
+                </>
+              ) : (
+                <span className="text-xs text-slate-500">
+                  Học sinh chưa hoàn thành bài Khảo sát Holland.
+                </span>
+              )}
+            </div>
+
+            {hollandSummary?.id && (
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#003B3A] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  disabled={togglingHollandPublish}
+                  checked={Boolean(hollandSummary.isPublishedToParent)}
+                  onChange={async e => {
+                    const nextVal = e.target.checked
+                    try {
+                      setTogglingHollandPublish(true)
+                      const res = await fetch("/api/advisory/holland", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          id: hollandSummary.id,
+                          action: "ADVISOR_REVIEW_AND_PUBLISH",
+                          isPublishedToParent: nextVal
+                        })
+                      })
+                      const json = await res.json().catch(() => ({}))
+                      if (res.ok && json.assessment) {
+                        setHollandSummary(json.assessment)
+                        setToastMsg(
+                          nextVal
+                            ? "Đã công bố báo cáo Holland trên Cổng Phụ huynh."
+                            : "Đã tạm ẩn báo cáo Holland khỏi Cổng Phụ huynh."
+                        )
+                        setTimeout(() => setToastMsg(""), 4000)
+                      }
+                    } finally {
+                      setTogglingHollandPublish(false)
+                    }
+                  }}
+                  className="rounded border-slate-300 text-[#008B85] focus:ring-[#008B85]"
+                />
+                <span>
+                  {hollandSummary.isPublishedToParent
+                    ? "Đang công bố trên Cổng Phụ huynh"
+                    : "Chưa công bố tới Phụ huynh"}
+                </span>
+              </label>
+            )}
+          </div>
+
+          {hollandSummary && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F1F5F9] text-xs">
+              <div className="text-slate-600 min-w-0 flex-1">
+                {hollandSummary.advisorReviewNote ? (
+                  <span>
+                    <strong className="text-[#003B3A]">Nhận định GVCN:</strong>{" "}
+                    {hollandSummary.advisorReviewNote}
+                  </span>
+                ) : (
+                  <span className="text-slate-500">
+                    Chưa có nhận định định kỳ (Thầy/Cô xem chi tiết & cập nhật tại tab{" "}
+                    <strong className="text-[#003B3A]">2. Holland & Hướng nghiệp</strong>).
+                  </span>
+                )}
+              </div>
+              {hollandSummary.parentAcknowledged && (
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold shrink-0">
+                  PHHS đã xem{hollandSummary.parentFeedback ? `: “${hollandSummary.parentFeedback}”` : ""}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       {/* KHỐI B3-B4: DUYỆT MỤC TIÊU SMART & HÀNH ĐỘNG 7 NGÀY */}
@@ -529,8 +625,7 @@ export default function TeacherTriPartyHub({
                   className="w-full p-2 rounded-lg bg-white border border-teal-200 text-xs font-medium"
                 />
                 <div className="flex items-center justify-between gap-2">
-                  <input
-                    type="date"
+                  <DateInput
                     value={newActionDeadline}
                     onChange={e => setNewActionDeadline(e.target.value)}
                     className="p-1.5 rounded-lg bg-white border border-teal-200 text-[11px] font-semibold"

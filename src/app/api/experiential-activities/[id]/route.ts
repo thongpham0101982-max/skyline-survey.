@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { hasModulePermission } from "@/lib/permissions";
+import { assertActiveTeachers } from "@/lib/active-teacher-guard";
 function parseDbJson<T>(value: string | null | undefined, fallback: T): T {
   if (!value) return fallback;
   try {
@@ -226,6 +227,7 @@ export async function GET(
       status: meta.status || activity.status || "ASSIGNED",
       deadline: meta.deadline || "",
       assignedClasses: meta.assignedClasses || [],
+      classImplementationStatus: meta.classImplementationStatus || {},
       emailSettings: meta.emailSettings || null,
       creatorName: meta.creatorName || activity.teacher?.teacherName || activity.teacher?.user?.fullName || null,
       creatorEmail: meta.creatorEmail || activity.teacher?.email || activity.teacher?.user?.email || null,
@@ -381,6 +383,14 @@ export async function PUT(
       const resolvedCampusCode = actualCampusCodes.length > 0 ? actualCampusCodes.join(', ') : (body.campusCode || '');
       const resolvedCampusName = actualCampusCodes.length > 0 ? actualCampusCodes.map((code: any) => `Sky-Line ${code}`).join(', ') : (body.campusName || '');
       const resolvedGrades = actualGrades.length > 0 ? actualGrades : (body.grades || []);
+
+      const cthsTeacherIds = Array.isArray(body.cthsTeachers)
+        ? body.cthsTeachers.map((t: any) => (typeof t === 'string' ? t : t?.teacherId || t?.id))
+        : [];
+      const activeTeacherCheck = await assertActiveTeachers([body.leadTeacherId, ...cthsTeacherIds]);
+      if (!activeTeacherCheck.ok) {
+        return NextResponse.json({ error: activeTeacherCheck.error }, { status: 400 });
+      }
 
       const fullMetadata = {
         campusId: body.campusId || teacher.campusId || '',
@@ -578,6 +588,77 @@ export async function PUT(
     const canManage = isManagement || isMyCreated || hasExpManageUpdate;
     const canConfigureProfessional = canManage || isAssignedSubjectTeacher;
 
+    if (action === "SET_CLASS_IMPLEMENTATION_STATUS") {
+      if (!session?.user?.id || ["PARENT", "STUDENT"].includes(upperRole)) {
+        return NextResponse.json({ error: "Bạn không có quyền cập nhật trạng thái triển khai cho lớp" }, { status: 403 });
+      }
+
+      const targetClassId = typeof body.classId === "string" ? body.classId.trim() : "";
+      const targetClassName = typeof body.className === "string" ? body.className.trim() : "";
+      const classKey = targetClassId || targetClassName;
+      if (!classKey) {
+        return NextResponse.json({ error: "Thiếu thông tin lớp học để cập nhật trạng thái triển khai" }, { status: 400 });
+      }
+
+      const implStatus = body.status === "NOT_DEPLOYED" ? "NOT_DEPLOYED" : "DEPLOYED";
+      const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 300) : "";
+
+      const nextMap: Record<string, any> = {
+        ...(currentMeta.classImplementationStatus && typeof currentMeta.classImplementationStatus === "object"
+          ? currentMeta.classImplementationStatus
+          : {})
+      };
+
+      if (implStatus === "NOT_DEPLOYED") {
+        nextMap[classKey] = {
+          status: "NOT_DEPLOYED",
+          reason,
+          classId: targetClassId,
+          className: targetClassName,
+          updatedAt: new Date().toISOString(),
+          updatedBy: session?.user?.name || session?.user?.email || "GVCN"
+        };
+      } else {
+        delete nextMap[classKey];
+        if (targetClassId) delete nextMap[targetClassId];
+        if (targetClassName) delete nextMap[targetClassName];
+      }
+
+      const nextAssignedClasses = Array.isArray(currentMeta.assignedClasses)
+        ? currentMeta.assignedClasses.map((c: any) => {
+            const isMatch =
+              (targetClassId && c.classId === targetClassId) ||
+              (targetClassName && c.className === targetClassName);
+            if (!isMatch) return c;
+            return {
+              ...c,
+              implementationStatus: implStatus,
+              notDeployedReason: implStatus === "NOT_DEPLOYED" ? reason : ""
+            };
+          })
+        : currentMeta.assignedClasses;
+
+      const updatedMeta = {
+        ...currentMeta,
+        classImplementationStatus: nextMap,
+        assignedClasses: nextAssignedClasses
+      };
+
+      await prisma.activityRecord.update({
+        where: { id: existing.id },
+        data: {
+          locationId: JSON.stringify(updatedMeta)
+        }
+      });
+
+      return NextResponse.json({
+        success: true,
+        status: implStatus,
+        reason,
+        classImplementationStatus: nextMap
+      });
+    }
+
     if (action === "LOCK" || action === "UNLOCK" || action === "DUPLICATE") {
       if (!canManage) {
         return NextResponse.json({ error: "Bạn không có quyền thực hiện thao tác quản lý này" }, { status: 403 });
@@ -632,6 +713,23 @@ export async function PUT(
       });
 
       return NextResponse.json(duplicated);
+    }
+
+    // Validate active teachers if leadTeacherId or cthsTeachers is updated
+    const updatedTeacherIds: Array<string | null | undefined> = [];
+    if (body.leadTeacherId !== undefined && body.leadTeacherId && body.leadTeacherId !== currentMeta.leadTeacherId) {
+      updatedTeacherIds.push(body.leadTeacherId);
+    }
+    if (Array.isArray(body.cthsTeachers)) {
+      for (const t of body.cthsTeachers) {
+        updatedTeacherIds.push(typeof t === 'string' ? t : t?.teacherId || t?.id);
+      }
+    }
+    if (updatedTeacherIds.length > 0) {
+      const activeTeacherCheck = await assertActiveTeachers(updatedTeacherIds);
+      if (!activeTeacherCheck.ok) {
+        return NextResponse.json({ error: activeTeacherCheck.error }, { status: 400 });
+      }
     }
 
     // Comprehensive Meta update

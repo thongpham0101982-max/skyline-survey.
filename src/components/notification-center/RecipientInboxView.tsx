@@ -273,7 +273,7 @@ export function RecipientInboxView({ portalRole }: RecipientInboxViewProps) {
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-white/15 text-teal-700 border border-white/20">
+                <span className="text-[10px] font-black px-2.5 py-0.5 rounded-full bg-white/15 text-teal-700 border border-white/20">
                   SKY-LINE SSM
                 </span>
                 {unreadCount > 0 && (

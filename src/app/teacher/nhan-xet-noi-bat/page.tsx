@@ -242,7 +242,7 @@ export default function TeacherHighlightCommentsPage() {
           </div>
           <div className="min-w-0">
             <h1 className="text-base font-black text-slate-800 tracking-tight leading-tight truncate">Nhận xét nổi bật (GVCN)</h1>
-            <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-widest hidden sm:block">GVCN nhập nhận xét nổi bật định kỳ về học tập và rèn luyện của học sinh lớp chủ nhiệm</p>
+            <p className="text-[10px] text-slate-400 font-semibold hidden sm:block">GVCN nhập nhận xét nổi bật định kỳ về học tập và rèn luyện của học sinh lớp chủ nhiệm</p>
           </div>
         </div>
       </div>

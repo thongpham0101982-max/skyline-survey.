@@ -1267,7 +1267,7 @@ const STAGE_VISUAL_META_MAP: Record<number, Omit<StageVisualMeta, "periodIndex">
     accentBgCls: "bg-emerald-700 text-white"
   },
   5: {
-    skyGradient: "from-amber-200 via-orange-100 to-sky-200",
+    skyGradient: "from-amber-200 via-amber-100 to-sky-200",
     hillPrimary: "#0EA5E9",
     hillSecondary: "#0284C7",
     mainIcon: "📓",
@@ -1287,7 +1287,7 @@ const STAGE_VISUAL_META_MAP: Record<number, Omit<StageVisualMeta, "periodIndex">
     accentBgCls: "bg-amber-500 text-white"
   },
   7: {
-    skyGradient: "from-sky-200 via-indigo-100 to-amber-200",
+    skyGradient: "from-sky-200 via-teal-100 to-amber-200",
     hillPrimary: "#0D9488",
     hillSecondary: "#0F766E",
     mainIcon: "🛠️",

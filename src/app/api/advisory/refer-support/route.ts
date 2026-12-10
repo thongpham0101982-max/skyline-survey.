@@ -14,6 +14,8 @@ export async function POST(req: Request) {
   try {
     const session = await auth()
     if (!session) return jsonResponse({ error: "Unauthorized" }, 401)
+    const role = String((session.user as any)?.role || "").toUpperCase().trim()
+    if (["PARENT", "STUDENT"].includes(role)) return jsonResponse({ error: "Forbidden" }, 403)
 
     const currentUserId = (session.user as any)?.id || ""
     const teacher = await prisma.teacher.findUnique({

@@ -1,5 +1,14 @@
 import { prisma } from "@/lib/db"
 import { calculateHollandResult } from "@/lib/advisory/holland-skl-psych"
+import { ensureCareerGuidanceAssignmentTable } from "@/lib/advisory/career-guidance-assignments"
+
+export interface AssignedCareerCounselorItem {
+  teacherId: string
+  teacherName: string
+  teacherCode: string
+  scopeType: "CLASS" | "STUDENT" | "SUPPORT"
+  note?: string
+}
 
 export interface CareerIntensiveSessionItem {
   id: string
@@ -25,6 +34,7 @@ export interface CareerIntensiveGuidanceSummary {
   createdAt: string
   sessionCount: number
   latestLevel: string
+  assignedCounselors: AssignedCareerCounselorItem[]
   sessions: CareerIntensiveSessionItem[]
 }
 
@@ -89,19 +99,103 @@ export async function fetchCareerIntensiveGuidanceForStudents(
 ): Promise<CareerIntensiveGuidanceSummary | null> {
   if (!studentIds || studentIds.length === 0) return null
 
-  const targets = await prisma.learningSupportTarget
-    .findMany({
-      where: { studentId: { in: studentIds } },
-      include: {
-        createdBy: { select: { id: true, teacherName: true } },
-        evaluations: { orderBy: { createdAt: "desc" } }
-      },
-      orderBy: { updatedAt: "desc" }
-    })
-    .catch(() => [])
+  const [targets, studentRows] = await Promise.all([
+    prisma.learningSupportTarget
+      .findMany({
+        where: { studentId: { in: studentIds } },
+        include: {
+          createdBy: { select: { id: true, teacherName: true } },
+          assignments: {
+            include: {
+              teacher: { select: { id: true, teacherName: true, teacherCode: true } }
+            }
+          },
+          evaluations: { orderBy: { createdAt: "desc" } }
+        },
+        orderBy: { updatedAt: "desc" }
+      })
+      .catch(() => []),
+    prisma.student
+      .findMany({
+        where: { id: { in: studentIds } },
+        select: { id: true, classId: true }
+      })
+      .catch(() => [])
+  ])
 
   const careerTargets = targets.filter(isCareerIntensiveRecord)
-  if (careerTargets.length === 0) return null
+
+  // Resolve assigned career counselors from CareerGuidanceAssignment & LearningSupportAssignment
+  const counselorMap = new Map<string, AssignedCareerCounselorItem>()
+  for (const t of careerTargets) {
+    for (const a of (t as any).assignments || []) {
+      if (a?.teacher?.id && !counselorMap.has(a.teacher.id)) {
+        counselorMap.set(a.teacher.id, {
+          teacherId: a.teacher.id,
+          teacherName: a.teacher.teacherName || "GV phụ trách hướng nghiệp",
+          teacherCode: a.teacher.teacherCode || "",
+          scopeType: "SUPPORT",
+          note: a.notes || ""
+        })
+      }
+    }
+  }
+
+  try {
+    await ensureCareerGuidanceAssignmentTable()
+    const classIds = Array.from(new Set(studentRows.map(s => s.classId).filter(Boolean))) as string[]
+    const sPlaceholders = studentIds.map(() => "?").join(", ")
+    const cPlaceholders = classIds.length > 0 ? classIds.map(() => "?").join(", ") : ""
+    const cgaQuery =
+      classIds.length > 0
+        ? `SELECT * FROM "CareerGuidanceAssignment"
+           WHERE "status" = 'ACTIVE'
+             AND (
+               ("scopeType" = 'STUDENT' AND "studentId" IN (${sPlaceholders}))
+               OR ("scopeType" = 'CLASS' AND "classId" IN (${cPlaceholders}))
+             )
+           ORDER BY "updatedAt" DESC`
+        : `SELECT * FROM "CareerGuidanceAssignment"
+           WHERE "status" = 'ACTIVE'
+             AND "scopeType" = 'STUDENT' AND "studentId" IN (${sPlaceholders})
+           ORDER BY "updatedAt" DESC`
+    const cgaRows = await prisma.$queryRawUnsafe<any[]>(
+      cgaQuery,
+      ...studentIds,
+      ...(classIds.length > 0 ? classIds : [])
+    )
+    for (const r of cgaRows || []) {
+      if (r?.teacherId) {
+        counselorMap.set(r.teacherId, {
+          teacherId: r.teacherId,
+          teacherName: r.teacherName || "GV phụ trách hướng nghiệp",
+          teacherCode: r.teacherCode || "",
+          scopeType: r.scopeType === "STUDENT" ? "STUDENT" : "CLASS",
+          note: r.note || ""
+        })
+      }
+    }
+  } catch {}
+
+  const assignedCounselors = Array.from(counselorMap.values())
+
+  if (careerTargets.length === 0 && assignedCounselors.length === 0) return null
+
+  if (careerTargets.length === 0) {
+    return {
+      targetId: "",
+      studentId: studentIds[0],
+      status: "Đã phân công GV phụ trách",
+      terminationStatus: "ACTIVE",
+      outcome: "",
+      notes: "",
+      createdAt: "",
+      sessionCount: 0,
+      latestLevel: "Chờ buổi tư vấn đầu tiên",
+      assignedCounselors,
+      sessions: []
+    }
+  }
 
   const primary = careerTargets[0]
 
@@ -170,6 +264,7 @@ export async function fetchCareerIntensiveGuidanceForStudents(
       primary.terminationStatus === "TERMINATED"
         ? primary.outcome || "Đã chốt định hướng"
         : latest?.trackingLevel || "Đang theo dõi",
+    assignedCounselors,
     sessions
   }
 }
@@ -266,7 +361,11 @@ export async function fetchAllCompletedHollandStudents(
           C: Number(sc.C || 0)
         },
         top3: scoresSummary?.HOLLAND?.top3 || [],
-        combinedInterpretation: profileAnalysis?.combinedInterpretation || profileAnalysis?.summary || "",
+        combinedInterpretation:
+          profileAnalysis?.combinedInterpretation ||
+          profileAnalysis?.description ||
+          profileAnalysis?.summary ||
+          "",
         recommendedCareerClusters: Array.isArray(profileAnalysis?.recommendedCareerClusters)
           ? profileAnalysis.recommendedCareerClusters
           : [],

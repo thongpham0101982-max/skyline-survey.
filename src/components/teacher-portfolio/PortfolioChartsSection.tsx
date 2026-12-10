@@ -39,7 +39,7 @@ export function PortfolioChartsSection({
   data: TeacherPortfolioDetailResponse
   onNavigateTab?: (tab: "tasks" | "quality" | "competency" | "nps") => void
 }) {
-  const { tasks, quality, competency, nps } = data
+  const { tasks, quality, advisoryProgress, competency, nps } = data
 
   // 1. Task Donut Data
   const taskChartData = [
@@ -382,6 +382,149 @@ export function PortfolioChartsSection({
           </div>
         )}
       </div>
+
+      {/* CHART 5 (Full-width, GVCN CVHT only): Tỷ lệ HS tiến bộ sau khi cố vấn */}
+      {advisoryProgress?.isAssigned && (() => {
+        const useConsultedCohort = advisoryProgress.consultedEvaluatedCount > 0
+        const denom = useConsultedCohort
+          ? advisoryProgress.consultedEvaluatedCount
+          : advisoryProgress.evaluatedCount
+        const achieved = useConsultedCohort
+          ? advisoryProgress.consultedAchievedCount
+          : advisoryProgress.achievedCount
+        const making = useConsultedCohort
+          ? advisoryProgress.consultedMakingProgressCount
+          : advisoryProgress.makingProgressCount
+        const noProg = useConsultedCohort
+          ? advisoryProgress.consultedNoProgressCount
+          : advisoryProgress.noProgressCount
+        const mainRate = useConsultedCohort
+          ? advisoryProgress.progressRateAfterConsultation
+          : advisoryProgress.overallProgressRate
+        const mainDisplay = useConsultedCohort
+          ? advisoryProgress.progressDisplayAfterConsultation
+          : advisoryProgress.overallProgressDisplay
+
+        const achPct = denom > 0 ? (achieved / denom) * 100 : 0
+        const makPct = denom > 0 ? (making / denom) * 100 : 0
+        const noPct = denom > 0 ? (noProg / denom) * 100 : 0
+
+        return (
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-[#E2E8F0] border-l-4 border-l-[#003B3A] p-4 sm:p-5 shadow-xs space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 className="text-xs sm:text-sm font-bold text-[#003B3A]">
+                  Hiệu quả Cố vấn học tập (GVCN) — Tỷ lệ HS tiến bộ sau cố vấn
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {advisoryProgress.totalClasses} lớp chủ nhiệm CVHT ({advisoryProgress.rows.map((r) => r.className).join(", ")}) •{" "}
+                  {advisoryProgress.appliedTermLabel}
+                </p>
+              </div>
+              {onNavigateTab && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab("quality")}
+                  className="text-[11px] font-semibold text-[#00736E] hover:underline"
+                >
+                  Xem chi tiết lớp & HS
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+              {/* Highlighted Primary Metric */}
+              <div className="lg:col-span-4 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1] p-3.5 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[11px] font-medium text-[#00736E]">
+                    {useConsultedCohort ? "Tiến bộ sau cố vấn 1:1" : "Tiến bộ toàn lớp CVHT (đã ĐG)"}
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-bold text-[#003B3A] mt-0.5">
+                    {mainRate !== null ? formatPercentVi(mainRate) : "—"}
+                  </div>
+                  <div className="text-[11px] text-[#00736E] mt-0.5">
+                    {denom > 0 ? mainDisplay : "Chưa có bằng chứng đánh giá tiến bộ"}
+                  </div>
+                </div>
+                <div className="text-right text-[11px] text-slate-600 space-y-0.5 shrink-0">
+                  <div>
+                    Đạt mục tiêu: <strong className="text-emerald-700">{achieved}</strong>
+                  </div>
+                  <div>
+                    Có tiến bộ: <strong className="text-[#00736E]">{making}</strong>
+                  </div>
+                  <div>
+                    Chưa tiến bộ: <strong className="text-rose-600">{noProg}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* 4-Stage Advisory Funnel Strip */}
+              <div className="lg:col-span-8 space-y-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <div className="text-[11px] text-slate-500">Sĩ số CVHT</div>
+                    <div className="text-base font-bold text-[#003B3A] mt-0.5">
+                      {advisoryProgress.totalStudents} HS
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <div className="text-[11px] text-slate-500">Có mục tiêu SMART</div>
+                    <div className="text-base font-bold text-[#003B3A] mt-0.5">
+                      {advisoryProgress.withGoalsCount}/{advisoryProgress.totalStudents}
+                    </div>
+                    <div className="text-[10.5px] text-slate-500">
+                      {advisoryProgress.withGoalsRate !== null ? formatPercentVi(advisoryProgress.withGoalsRate) : "—"}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <div className="text-[11px] text-slate-500">Đã cố vấn 1:1</div>
+                    <div className="text-base font-bold text-[#00736E] mt-0.5">
+                      {advisoryProgress.consultedStudentsCount}/{advisoryProgress.totalStudents}
+                    </div>
+                    <div className="text-[10.5px] text-slate-500">
+                      {advisoryProgress.totalConsultationSessions} phiên 1:1
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+                    <div className="text-[11px] text-slate-500">Chờ đánh giá sau CV</div>
+                    <div className="text-base font-bold text-amber-700 mt-0.5">
+                      {advisoryProgress.consultedInsufficientDataCount} HS
+                    </div>
+                    <div className="text-[10.5px] text-slate-500">Đã 1:1, chưa chốt KQ</div>
+                  </div>
+                </div>
+
+                {/* Stacked Outcome Bar */}
+                {denom > 0 ? (
+                  <div className="space-y-1">
+                    <div className="h-2.5 rounded-full overflow-hidden flex bg-slate-100">
+                      <div style={{ width: `${achPct}%` }} className="bg-emerald-600" title={`Đạt mục tiêu: ${achieved}`} />
+                      <div style={{ width: `${makPct}%` }} className="bg-[#00A19A]" title={`Có tiến bộ: ${making}`} />
+                      <div style={{ width: `${noPct}%` }} className="bg-rose-500" title={`Chưa tiến bộ: ${noProg}`} />
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-600">
+                      <span className="text-emerald-700 font-semibold">
+                        Đạt mục tiêu: {achieved} ({formatPercentVi(achPct)})
+                      </span>
+                      <span className="text-[#00736E] font-semibold">
+                        Có tiến bộ: {making} ({formatPercentVi(makPct)})
+                      </span>
+                      <span className="text-rose-600 font-semibold">
+                        Chưa tiến bộ: {noProg} ({formatPercentVi(noPct)})
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-[11px] text-slate-500 bg-[#F8FAFC] rounded-xl px-3 py-2 border border-dashed border-[#E2E8F0]">
+                    {advisoryProgress.note || "Chưa có dữ liệu đánh giá tiến bộ sau cố vấn trong kỳ này."}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )
+      })()}
     </div>
   )
 }
