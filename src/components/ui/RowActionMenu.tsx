@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useRef, useState } from "react"
-import { MoreHorizontal } from "lucide-react"
+import { ChevronDown, MoreHorizontal } from "lucide-react"
 
 export interface RowActionItem {
   id: string
@@ -20,6 +20,10 @@ interface RowActionMenuProps {
   ariaLabel?: string
   align?: "left" | "right"
   buttonClassName?: string
+  /** Khi có nhãn: hiển thị nút dạng "Thêm ▾" (dùng cho thanh công cụ trang) thay vì nút "⋯". */
+  label?: string
+  /** Icon đứng trước nhãn (chỉ dùng khi có label). */
+  labelIcon?: React.ReactNode
 }
 
 /**
@@ -32,6 +36,8 @@ export function RowActionMenu({
   ariaLabel = "Thao tác khác",
   align = "right",
   buttonClassName = "",
+  label,
+  labelIcon,
 }: RowActionMenuProps) {
   const [open, setOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -74,13 +80,23 @@ export function RowActionMenu({
           e.stopPropagation()
           setOpen((prev) => !prev)
         }}
-        aria-label={ariaLabel}
+        aria-label={label ? undefined : ariaLabel}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={ariaLabel}
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:border-[#00A19A]/40 hover:bg-[#F0FDFA] hover:text-[#00736E] focus:outline-none focus:ring-2 focus:ring-[#00A19A]/30 ${buttonClassName}`}
+        title={label ? undefined : ariaLabel}
+        className={`inline-flex h-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:border-[#00A19A]/40 hover:bg-[#F0FDFA] hover:text-[#00736E] focus:outline-none focus:ring-2 focus:ring-[#00A19A]/30 ${
+          label ? "gap-1.5 px-3 text-xs font-medium" : "w-8"
+        } ${buttonClassName}`}
       >
-        <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+        {label ? (
+          <>
+            {labelIcon && <span className="flex h-3.5 w-3.5 items-center justify-center" aria-hidden="true">{labelIcon}</span>}
+            <span>{label}</span>
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" />
+          </>
+        ) : (
+          <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+        )}
       </button>
 
       {open && (

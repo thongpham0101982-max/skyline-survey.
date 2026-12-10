@@ -401,6 +401,21 @@ export default function TeacherDashboard() {
     : filteredEntranceBatches.slice(0, INITIAL_VISIBLE_ENTRANCE_ROWS)
 
   const workspaceProfile = workspaceHighlight?.profile || null
+
+  // Một nguồn duy nhất cho số liệu phân công giảng dạy (CT Bộ + CTQT của năm học đang chọn).
+  // Lưu ý: finalMetrics.totalAssignments đếm phân công chấm KSĐV đầu vào, KHÔNG phải phân công giảng dạy.
+  const teachingSummary = useMemo(() => {
+    if (!workspaceProfile) return null
+    const all = [
+      ...(workspaceProfile.teachingAssignments || []),
+      ...(workspaceProfile.ctqtAssignments || []),
+    ] as { classId?: string; subjectId?: string }[]
+    return {
+      subjects: new Set(all.map((a) => a.subjectId).filter(Boolean)).size,
+      classes: new Set(all.map((a) => a.classId).filter(Boolean)).size,
+      pairs: all.length,
+    }
+  }, [workspaceProfile])
   const moduleCounts = useMemo(
     () => workspaceHighlight?.counts?.byModule || {},
     [workspaceHighlight?.counts?.byModule]
@@ -418,7 +433,7 @@ export default function TeacherDashboard() {
 
     const homeroomCount = workspaceProfile?.homeroomClasses?.length || (finalMetrics.teacherInfo?.homeroomClass ? 1 : 0)
     const isGVCN = Boolean(workspaceProfile?.rolesDetected?.isGVCN || homeroomCount > 0)
-    const teachingCount = workspaceProfile?.teachingAssignments?.length || finalMetrics.totalAssignments || 0
+    const teachingCount = workspaceProfile?.teachingAssignments?.length || 0
     const specialList = workspaceProfile?.specialAssignments || []
     const specialSubjectNames = Array.from(new Set(specialList.map(s => s.subjectName).filter(Boolean)))
     const hasSpecialSubjects = Boolean(workspaceProfile?.rolesDetected?.isGVMonDacThu || specialList.length > 0 || (moduleCounts.MON_DAC_THU || 0) > 0)
@@ -621,12 +636,12 @@ export default function TeacherDashboard() {
         desc: "Tra cứu phân công chuyên môn, định mức tiết dạy và danh sách lớp được giao.",
         href: "/teacher/phan-cong-giang-day",
         icon: BookMarked,
-        badgeText: `${finalMetrics.totalAssignments} môn`,
+        badgeText: `${teachingSummary?.subjects ?? 0} môn`,
         badgeVariant: "secondary",
-        metricValue: finalMetrics.totalAssignments,
+        metricValue: teachingSummary?.pairs ?? 0,
         accent: "pine",
-        isAssigned: finalMetrics.totalAssignments > 0,
-        assignedLabel: finalMetrics.totalAssignments > 0 ? `${finalMetrics.totalAssignments} phân công` : undefined,
+        isAssigned: (teachingSummary?.pairs ?? 0) > 0,
+        assignedLabel: teachingSummary?.pairs ? `${teachingSummary.pairs} lớp/môn` : undefined,
         ctaLabel: "Xem phân công"
       },
       {
@@ -675,7 +690,7 @@ export default function TeacherDashboard() {
     ]
 
     return baseCards
-  }, [finalMetrics, workspaceProfile, moduleCounts, workspaceHighlight?.kpiAttainment])
+  }, [finalMetrics, workspaceProfile, moduleCounts, workspaceHighlight?.kpiAttainment, teachingSummary])
 
   const managerActionItems: ActionCard[] = useMemo(() => [
     {
@@ -1193,8 +1208,15 @@ export default function TeacherDashboard() {
                 </div>
                 <div>
                   <div className="flex items-baseline gap-1.5">
-                    <span className="text-2xl font-extrabold text-[#059669]">{finalMetrics.totalAssignments}</span>
-                    <span className="text-xs font-medium text-slate-500">môn học</span>
+                    <span className="text-2xl font-extrabold text-[#059669] tabular-nums">{teachingSummary ? teachingSummary.subjects : "–"}</span>
+                    <span className="text-xs font-medium text-slate-500">môn</span>
+                    {teachingSummary && teachingSummary.classes > 0 && (
+                      <>
+                        <span className="text-slate-300">/</span>
+                        <span className="text-lg font-bold text-[#059669] tabular-nums">{teachingSummary.classes}</span>
+                        <span className="text-xs font-medium text-slate-500">lớp</span>
+                      </>
+                    )}
                   </div>
                   <div className="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
                     <span className="truncate">

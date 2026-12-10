@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useMemo, useRef, Suspense } from "react"
 import Link from "next/link"
+import { RowActionMenu } from "@/components/ui/RowActionMenu"
+import { AdminPageHeader, AdminTabBar, SegmentedControl, headerSelectClass } from "@/components/admin/AdminPageHeader"
 import { useRouter, useSearchParams } from "next/navigation"
 import * as XLSX from "xlsx"
 import { 
@@ -2431,174 +2433,94 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
   }
 
   return (
-    <div className="space-y-6">
-      {/* Top Header Card */}
-      <div className="bg-gradient-to-r from-[#003B3A] via-[#005B58] to-[#48BFE3] rounded-2xl p-6 text-white shadow-xl">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-medium text-teal-200 mb-2">
-              <Award className="w-3.5 h-3.5 text-teal-300" />
-              Sổ điểm - Nhận xét
+    <div className="space-y-4">
+      <AdminPageHeader
+        eyebrow="Sổ điểm - Nhận xét"
+        title="Sổ điểm vnEdu"
+        icon={<Award className="w-4.5 h-4.5" />}
+        description="Cấu hình mẫu file nhập điểm theo khối (1–8 cột), chọn kỳ đánh giá (KSĐN, GK1, CK1, GK2, CK2) và quản lý sổ điểm học sinh."
+        meta={
+          isSubjectScoped && subjects.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-slate-500">Môn được phân quyền:</span>
+              {subjects.map((s: any) => (
+                <span key={s.id} className="px-1.5 py-px rounded bg-[#F0FDFA] ring-1 ring-teal-100 text-[11px] font-medium text-[#00736E]">
+                  {s.subjectName}
+                </span>
+              ))}
             </div>
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">Sổ điểm Vnedu</h1>
-            <p className="text-teal-100 text-xs md:text-sm mt-1 max-w-2xl">
-              Cấu hình mẫu file nhập điểm các môn học theo Khối (1-8 cột điểm tùy chỉnh), chọn Kỳ đánh giá (KSĐN, GK1, CK1, GK2, CK2) và quản lý sổ điểm học sinh.
-            </p>
-            {isSubjectScoped && subjects.length > 0 && (
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-teal-200">Môn học được phân quyền:</span>
-                {subjects.map((s: any) => (
-                  <span key={s.id} className="px-2 py-0.5 rounded-md bg-white/15 border border-white/25 text-[11px] font-semibold text-white">
-                    {s.subjectName}
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 tabular-nums">
+          ) : undefined
+        }
+        controls={
+          <>
             <select
               value={selectedYearId}
               onChange={(e) => setSelectedYearId(e.target.value)}
-              className="bg-white/10 border border-white/20 text-white rounded-xl px-4 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-teal-400"
+              aria-label="Năm học"
+              className={headerSelectClass}
             >
-              <option value="" className="text-slate-800">-- Chọn năm học --</option>
+              <option value="">Chọn năm học</option>
               {academicYears.map((y) => (
-                <option key={y.id} value={y.id} className="text-slate-800">
-                  Năm học: {y.name}
+                <option key={y.id} value={y.id}>
+                  Năm học {y.name}
                 </option>
               ))}
             </select>
-
-            <div className="inline-flex p-1 bg-white/10 rounded-xl border border-white/20">
-              <button
-                type="button"
-                onClick={() => handleSelectSemester(1)}
-                className={`text-xs font-bold px-3 py-1.5 rounded-lg transition-all ${
-                  activeSemester === 1
-                    ? "bg-white text-[#003B3A] shadow-xs"
-                    : "text-white/80 hover:text-white"
-                }`}
-              >
-                Học kỳ 1
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectSemester(2)}
-                className={`text-xs font-bold px-3 py-1.5 rounded-lg transition-all ${
-                  activeSemester === 2
-                    ? "bg-white text-[#003B3A] shadow-xs"
-                    : "text-white/80 hover:text-white"
-                }`}
-              >
-                Học kỳ 2
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Tab Navigation */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mt-6 border-t border-white/10 pt-4">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setActiveTab("config")}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                activeTab === "config"
-                  ? "bg-white text-[#003B3A] shadow-lg shadow-black/10 scale-105"
-                  : "text-white/80 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              <Settings className="w-4 h-4" />
-              1. Cấu hình Mẫu File & Cột điểm theo Khối
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("grades")}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                activeTab === "grades"
-                  ? "bg-white text-[#003B3A] shadow-lg shadow-black/10 scale-105"
-                  : "text-white/80 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              <FileSpreadsheet className="w-4 h-4" />
-              2. Quản lý & Nhập Sổ điểm Học sinh
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("term-grades")}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                activeTab === "term-grades"
-                  ? "bg-white text-[#003B3A] shadow-lg shadow-black/10 scale-105"
-                  : "text-white/80 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              <Award className="w-4 h-4" />
-              3. Điểm tổng kết (Tiểu học, THCS & THPT)
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("parent-visibility")}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === "parent-visibility"
-                  ? "bg-white text-[#003B3A] shadow-lg shadow-black/10 scale-105"
-                  : "text-white/80 hover:bg-white/10 hover:text-white"
-              }`}
-            >
-              <Lock className="w-4 h-4" />
-              <span>4. Khóa điểm xem PHHS</span>
-              {parentLockedPeriods.length > 0 && (
-                <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold tabular-nums ${
-                  activeTab === "parent-visibility"
-                    ? "bg-amber-100 text-amber-800 border border-amber-200"
-                    : "bg-amber-400/25 border border-amber-300/40 text-amber-100"
-                }`}>
-                  {parentLockedPeriods.length}/5
-                </span>
-              )}
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href="/admin/ktdbcl/phan-tich-thkq"
-              className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-white/15 hover:bg-white/25 border border-white/20 text-white transition-all backdrop-blur-sm shadow-sm hover:scale-105 group"
-            >
-              <BarChart3 className="w-4 h-4 text-teal-300 group-hover:scale-110 transition-transform" />
-              <span>Phân tích THKQ & Tiến độ</span>
-              <ChevronRight className="w-3.5 h-3.5 text-white/70 group-hover:translate-x-0.5 transition-transform" />
-            </Link>
-          </div>
-        </div>
-      </div>
+            <SegmentedControl
+              ariaLabel="Học kỳ"
+              value={activeSemester}
+              onChange={(v) => handleSelectSemester(v)}
+              options={[
+                { value: 1, label: "HK1" },
+                { value: 2, label: "HK2" },
+              ]}
+            />
+          </>
+        }
+        actions={
+          <Link
+            href="/admin/ktdbcl/phan-tich-thkq"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E2E8F0] px-3 text-xs font-medium text-slate-600 hover:border-[#00A19A]/40 hover:bg-[#F0FDFA] hover:text-[#00736E] transition-colors"
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            Phân tích THKQ
+            <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+          </Link>
+        }
+        tabs={
+          <AdminTabBar
+            ariaLabel="Chức năng sổ điểm"
+            value={activeTab}
+            onChange={setActiveTab}
+            items={[
+              { id: "config", label: "Cấu hình mẫu & cột điểm", icon: <Settings className="w-3.5 h-3.5" /> },
+              { id: "grades", label: "Nhập sổ điểm", icon: <FileSpreadsheet className="w-3.5 h-3.5" /> },
+              { id: "term-grades", label: "Điểm tổng kết", icon: <Award className="w-3.5 h-3.5" /> },
+              {
+                id: "parent-visibility",
+                label: "Khóa điểm xem PHHS",
+                icon: <Lock className="w-3.5 h-3.5" />,
+                badge: parentLockedPeriods.length > 0 ? `${parentLockedPeriods.length}/5` : undefined,
+                badgeTone: "warning",
+              },
+            ]}
+          />
+        }
+      />
 
       {/* TAB 1: CONFIG FORM */}
       {activeTab === "config" && (
         <div className="space-y-4">
-          <div className="bg-white rounded-2xl p-2 border border-[#E2E8F0] inline-flex flex-wrap items-center gap-1.5 shadow-xs">
-            <button
-              type="button"
-              onClick={() => setConfigModeTab("VNEDU")}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-                configModeTab === "VNEDU"
-                  ? "bg-[#003B3A] text-white shadow-xs"
-                  : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              1. Sổ điểm theo vnEdu (Môn Bộ GD&amp;ĐT)
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfigModeTab("INTERNAL")}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-                configModeTab === "INTERNAL"
-                  ? "bg-[#003B3A] text-white shadow-xs"
-                  : "text-slate-600 hover:bg-slate-100"
-              }`}
-            >
-              2. Đánh giá nội bộ Sky-Line (Môn Song ngữ &amp; Quốc tế)
-            </button>
-          </div>
+          <SegmentedControl
+            size="md"
+            ariaLabel="Loại sổ điểm"
+            value={configModeTab}
+            onChange={setConfigModeTab}
+            options={[
+              { value: "VNEDU", label: "Môn Bộ GD&ĐT (vnEdu)", title: "Sổ điểm theo vnEdu" },
+              { value: "INTERNAL", label: "Môn Song ngữ & Quốc tế (nội bộ)", title: "Đánh giá nội bộ Sky-Line" },
+            ]}
+          />
 
           {configModeTab === "VNEDU" ? (
             <VnEduConfigMatrixPanel
@@ -2623,25 +2545,24 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
           ) : (
         <div className="space-y-5">
           {/* KHUNG 1: ĐIỀU HƯỚNG TRỰC QUAN THEO BẬC -> KHỐI -> KỲ & CHỌN MÔN SONG NGỮ QUỐC TẾ */}
-          <div className="bg-white rounded-2xl p-5 border border-[#E2E8F0] shadow-xs space-y-4 border-l-4 border-l-[#003B3A]">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-3.5">
-              <div>
-                <h2 className="text-base font-bold text-[#003B3A] flex items-center gap-2">
-                  <Sliders className="w-5 h-5 text-[#008B85]" />
-                  Cấu hình Đánh giá nội bộ Sky-Line — Trực quan theo Khối &amp; Kỳ (Môn Song ngữ &amp; Quốc tế)
+          <div className="bg-white rounded-xl p-4 border border-[#E2E8F0] shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className="text-sm font-bold text-[#003B3A]">
+                  Cấu hình đánh giá nội bộ Sky-Line — môn Song ngữ &amp; Quốc tế
                 </h2>
-                <span className="text-xs text-slate-500 font-normal">
-                  Chọn <strong>Bậc học → Khối áp dụng → Kỳ đánh giá → Môn Song ngữ &amp; Quốc tế</strong> để xem toàn cảnh trên <strong>Ma trận theo Khối &amp; Kỳ</strong> và thiết lập cấu trúc cột điểm, thang điểm, công thức riêng.
-                </span>
+                <p className="text-xs text-slate-500 truncate" title="Chọn bậc học → khối → kỳ đánh giá → môn để xem ma trận và thiết lập cột điểm, thang điểm, công thức riêng.">
+                  Chọn bậc → khối → kỳ → môn, rồi thiết lập cột điểm, thang điểm và công thức.
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => openBatchAssignModal(configPeriod !== "ALL" ? configPeriod : undefined, configGrade !== "ALL" ? configGrade : undefined)}
-                  className="flex items-center gap-1.5 px-3.5 py-2 bg-[#003B3A] hover:bg-[#002b2a] text-white rounded-xl text-xs font-semibold shadow-xs transition-all"
+                  className="inline-flex h-8 items-center gap-1.5 px-3.5 bg-[#003B3A] hover:bg-[#002b2a] text-white rounded-lg text-xs font-semibold transition-colors"
                 >
-                  <Sparkles className="w-4 h-4 text-[#5EEAD4]" />
-                  Gán môn hàng loạt theo Kỳ
+                  <Sparkles className="w-3.5 h-3.5 text-[#5EEAD4]" />
+                  Gán môn hàng loạt theo kỳ
                 </button>
               </div>
             </div>
@@ -2653,7 +2574,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-[#003B3A] flex items-center gap-1.5">
                     <Layers className="w-3.5 h-3.5 text-[#008B85]" />
-                    1. Chọn Bậc học &amp; Khối áp dụng:
+                    Bậc học &amp; khối áp dụng
                   </span>
                   <div className="inline-flex items-center bg-white border border-[#E2E8F0] rounded-xl p-0.5 gap-0.5">
                     {[
@@ -2741,7 +2662,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-[#003B3A] flex items-center gap-1.5">
                     <Calendar className="w-3.5 h-3.5 text-[#008B85]" />
-                    2. Chọn Kỳ đánh giá / Học kỳ ({configGrade === "ALL" ? "Tất cả Khối" : configGrade}):
+                    Kỳ đánh giá ({configGrade === "ALL" ? "Tất cả Khối" : configGrade}):
                   </span>
                   <button
                     type="button"
@@ -2804,7 +2725,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="px-3 py-1 rounded-lg text-[11px] font-semibold bg-[#003B3A] text-white shadow-xs">
-                    3. Danh mục Môn Song ngữ &amp; Quốc tế ({bilingualSubjectsForInternal.length} môn)
+                    Môn Song ngữ &amp; Quốc tế ({bilingualSubjectsForInternal.length} môn)
                   </span>
                   {extraAddedSubjectsForInternal.length > 0 && (
                     <span className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-teal-50 text-[#00736E] border border-teal-200">
@@ -3139,7 +3060,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
                         : "text-slate-600 hover:bg-white"
                     }`}
                   >
-                    1. Bảng Ma trận theo Khối &amp; Kỳ
+                    Ma trận theo khối &amp; kỳ
                   </button>
                   <button
                     type="button"
@@ -3150,7 +3071,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
                         : "text-slate-600 hover:bg-white"
                     }`}
                   >
-                    2. Thẻ nhóm theo Khối &amp; Kỳ ({filteredSavedConfigs.length})
+                    Thẻ nhóm ({filteredSavedConfigs.length})
                   </button>
                 </div>
 
@@ -3248,7 +3169,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
                         <td colSpan={11} className="py-10 text-center text-slate-500">
                           Chưa có môn học nào được chọn hoặc cấu hình cho{" "}
                           <strong>{configGrade === "ALL" ? "bộ lọc hiện tại" : configGrade}</strong>. Hãy tick chọn môn ở mục{" "}
-                          <strong>3. Danh mục Môn Song ngữ &amp; Quốc tế</strong> phía trên để đưa vào Ma trận.
+                          <strong>Môn Song ngữ &amp; Quốc tế</strong> phía trên để đưa vào Ma trận.
                         </td>
                       </tr>
                     ) : (
@@ -4308,286 +4229,101 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
         const currentSubject = subjects.find(s => s.id === selectedSubjectId)
         const currentYearName = academicYears.find(y => y.id === selectedYearId)?.name || "2026-2027"
         const currentPeriodObj = EVAL_PERIODS.find(p => p.code === selectedPeriod)
+        const switchToVnEduBook = () => {
+          if (isKsdnSelected) {
+            setSelectedPeriod("CK1")
+          }
+          setGradebookSourceMode("VNEDU")
+          if (isSelectedSubjectInternalOnly) {
+            const firstMoet = subjects.find(s => getSubjectCurriculumGroup(s) === "MOET")
+            if (firstMoet) setSelectedSubjectId(firstMoet.id)
+          }
+        }
+        const switchToInternalBook = () => {
+          setGradebookSourceMode("INTERNAL")
+          if (!isSelectedSubjectInternalOnly && !isKsdnSelected) {
+            const firstBil = subjects.find(s => getSubjectCurriculumGroup(s) === "BILINGUAL")
+            if (firstBil) setSelectedSubjectId(firstBil.id)
+          }
+        }
+        // Khi hiển thị bảng vnEdu Tiểu học / THCS-THPT, các công cụ nhận xét nằm ngay trong bảng.
+        const isPrimaryView = isPrimaryGrade(currentClass?.grade || currentClass?.className || selectedGradeFilter)
+        const usesVnEduGradebookView =
+          effectiveGradebookSourceMode === "VNEDU" &&
+          gradeSheetData.config?.configType !== "INTERNAL" &&
+          (!isPrimaryView || (!gradeSheetData.config?.hasCompositeColumn && activeColNames.length <= 1))
 
         return (
-          <div className="space-y-4">
-            {/* BANNER ĐIỀU HƯỚNG NHANH SANG THỐNG KÊ BÁO CÁO */}
-            <div className="bg-gradient-to-r from-teal-50 via-sky-50 to-emerald-50 border border-teal-200/80 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-xs">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-teal-600/10 text-teal-700 flex items-center justify-center shrink-0">
-                  <BarChart3 className="w-4 h-4 text-teal-700" />
-                </div>
-                <div>
-                  <span className="font-bold text-slate-800">Cần xem Báo cáo ĐTB môn, Phổ điểm, Tiến độ nộp điểm hoặc Duyệt mở sổ?</span>
-                  <p className="text-[11px] text-slate-500">Các tính năng báo cáo thống kê chuyên sâu và giám sát nhập điểm đã được chuyển sang phân hệ chuyên biệt.</p>
-                </div>
-              </div>
-              <Link
-                href="/admin/ktdbcl/phan-tich-thkq"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#005B58] hover:bg-[#004845] text-white font-bold text-xs shrink-0 shadow-sm transition-all"
-              >
-                <span>Mở Phân tích THKQ</span>
-                <ChevronRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
+          <div className="space-y-3">
+            {/* THANH CÔNG CỤ SỔ ĐIỂM — 1 khối: bộ lọc (hàng 1) + loại sổ & thao tác (hàng 2) */}
+            <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-xs text-xs">
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleImportExcel}
+                accept=".xlsx, .xls"
+                className="hidden"
+              />
 
-            {/* THANH HEADER BỘ LỌC CHUẨN SIS TRƯỜNG HỌC */}
-            <div className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
-              {/* Dòng 1: Bộ lọc chính */}
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-[#005B58]/10 text-[#005B58] flex items-center justify-center">
-                      <BookOpen className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h2 className="text-base font-black text-slate-800 tracking-tight flex items-center gap-2">
-                        <span className="text-[#005B58]">[{currentYearName}]</span> Sổ điểm
-                      </h2>
-                      <p className="text-[11px] text-slate-500">Quản lý và nhập bảng điểm điện tử học sinh • Đang chọn: <strong className="text-[#003B3A]">{savePeriodMeta.full}</strong></p>
-                    </div>
-                  </div>
-
-                  {/* Bộ chọn nhanh Học kỳ 1 / Học kỳ 2 ngay tại thanh nhập điểm */}
-                  <div className="inline-flex items-center gap-1 p-1 bg-slate-100 rounded-xl border border-[#E2E8F0] tabular-nums">
-                    <button
-                      type="button"
-                      onClick={() => handleSelectSemester(1)}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                        activeSemester === 1
-                          ? "bg-[#003B3A] text-white shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      Học kỳ 1
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleSelectSemester(2)}
-                      className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
-                        activeSemester === 2
-                          ? "bg-[#003B3A] text-white shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      Học kỳ 2
-                    </button>
-                  </div>
-                </div>
-
-                {/* Nút hành động */}
-                <div className="flex items-center gap-2 flex-wrap">
-                  <input
-                    type="file"
-                    ref={fileInputRef}
-                    onChange={handleImportExcel}
-                    accept=".xlsx, .xls"
-                    className="hidden"
-                  />
-
-                  <button
-                    type="button"
-                    onClick={() => handleDownloadTemplateExcel(false)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-[#F0FDFA] text-[#003B3A] border border-teal-300 hover:bg-teal-100 rounded-xl text-xs font-semibold transition-all"
-                    title="Tải file Excel mẫu chuẩn vnEdu có sẵn danh sách học sinh lớp này để nhập điểm offline"
-                  >
-                    <Download className="w-3.5 h-3.5 text-[#008B85]" />
-                    Tải File Mẫu vnEdu
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleOpenAssignTeacherModal}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-white text-[#003B3A] border border-[#E2E8F0] hover:bg-slate-50 rounded-xl text-xs font-semibold transition-all"
-                    title="Phân công Giáo viên Chủ nhiệm (GVCN) và Giáo viên Bộ môn (GVBM) cho lớp đang chọn"
-                  >
-                    <Users className="w-3.5 h-3.5 text-[#008B85]" />
-                    Phân công GV ({assignedTeacher && assignedTeacher !== "Chưa phân công" ? assignedTeacher : "Gán GV"})
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsCommentModalOpen(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 rounded-xl text-xs font-bold transition-all shadow-sm"
-                    title="Tự động điền nhận xét sư phạm theo mức điểm"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                    Nhập nhận xét theo khoảng điểm
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsBulkExportModalOpen(true)}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#005B58] hover:bg-[#004845] text-white rounded-xl text-xs font-black shadow-md hover:shadow-lg transition-all"
-                    title="Xuất bảng điểm tất cả các môn theo cơ sở, mỗi môn 1 Sheet"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-300" />
-                    Xuất Excel Kỳ khảo sát (Đa Sheet)
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleExportExcel}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-xl text-xs font-bold transition-all"
-                    title="Xuất bảng điểm cho lớp và môn đang chọn"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Xuất Excel (1 Lớp)
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPendingVnEduFiles([])
-                      setIsVnEduImportOpen(true)
-                    }}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 bg-[#008B85] hover:bg-[#00736E] text-white rounded-xl text-xs font-semibold shadow-xs transition-all"
-                    title="Import 1 hoặc nhiều file Excel nhiều sheet (mỗi sheet là 1 môn học)"
-                  >
-                    <FileSpreadsheet className="w-3.5 h-3.5" />
-                    Import Excel (Nhiều sheet / Các môn)
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100 rounded-xl text-xs font-bold transition-all"
-                  >
-                    <Upload className="w-3.5 h-3.5" />
-                    Upload Excel
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleSaveGradeSheet}
-                    disabled={savingEntries || isSheetLocked}
-                    title={isSheetLocked ? "Sổ điểm đang bị khóa — vui lòng Mở điểm trước khi lưu" : `Lưu sổ điểm ${savePeriodMeta.full}`}
-                    className="flex items-center gap-1.5 px-4 py-1.5 bg-[#003B3A] hover:bg-[#002B2A] text-white rounded-xl text-xs font-bold shadow-md hover:shadow-lg transition-all disabled:opacity-50"
-                  >
-                    {savingEntries ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5 text-[#5EEAD4]" />}
-                    {savingEntries ? "Đang lưu..." : `Lưu điểm ${savePeriodMeta.short}`}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleToggleCurrentSheetLock}
-                    disabled={togglingLock || !selectedClassId || !selectedSubjectId}
-                    title={isSheetLocked ? "Mở khóa sổ điểm lớp và môn đang xem" : "Khóa sổ điểm lớp và môn đang xem"}
-                    className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold border transition-all disabled:opacity-50 ${
-                      isSheetLocked
-                        ? "bg-emerald-50 text-[#059669] border-emerald-200 hover:bg-emerald-100"
-                        : "bg-rose-50 text-[#E11D48] border-rose-200 hover:bg-rose-100"
-                    }`}
-                  >
-                    {isSheetLocked ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
-                    {togglingLock ? "Đang xử lý..." : isSheetLocked ? "Mở điểm" : "Khóa điểm"}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsLockModalOpen(true)}
-                    title="Quản lý khóa/mở điểm toàn kỳ hoặc hàng loạt nhiều lớp, môn học"
-                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 border border-[#E2E8F0] rounded-xl text-xs font-semibold transition-all"
-                  >
-                    <Sliders className="w-3.5 h-3.5 text-[#003B3A]" />
-                    Quản lý khóa
-                  </button>
-                </div>
-              </div>
-
-              {/* Dòng 2: Các Dropdown lọc chuẩn trường học (Cơ sở -> Khối -> Lớp -> Môn -> Kỳ) */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                {/* 1. Cơ sở (Lấy từ bảng Campus) */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Cơ sở:</label>
-                  <select
-                    value={selectedCampusId}
-                    onChange={(e) => setSelectedCampusId(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-[#005B58] outline-none bg-slate-50"
-                  >
-                    <option value="ALL">-- Tất cả Cơ sở --</option>
+              {/* Hàng 1: Cơ sở → Khối → Lớp → Kỳ → Môn · Tìm kiếm */}
+              <div className="flex flex-wrap items-end gap-2 px-3 pt-3 pb-2.5">
+                <label className="flex flex-col gap-1 w-36">
+                  <span className="text-[11px] text-slate-500">Cơ sở</span>
+                  <select value={selectedCampusId} onChange={(e) => setSelectedCampusId(e.target.value)} className={headerSelectClass}>
+                    <option value="ALL">Tất cả cơ sở</option>
                     {campuses.map((cp: any) => (
                       <option key={cp.id} value={cp.id}>{cp.campusName}</option>
                     ))}
                   </select>
-                </div>
-
-                {/* 2. Khối */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Khối:</label>
-                  <select
-                    value={selectedGradeFilter}
-                    onChange={(e) => setSelectedGradeFilter(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-[#005B58] outline-none bg-slate-50"
-                  >
-                    <option value="ALL">-- Tất cả Khối --</option>
+                </label>
+                <label className="flex flex-col gap-1 w-28">
+                  <span className="text-[11px] text-slate-500">Khối</span>
+                  <select value={selectedGradeFilter} onChange={(e) => setSelectedGradeFilter(e.target.value)} className={headerSelectClass}>
+                    <option value="ALL">Tất cả khối</option>
                     {GRADES.map(g => (
                       <option key={g} value={g}>{g}</option>
                     ))}
                   </select>
-                </div>
-
-                {/* 3. Lớp học */}
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    Lớp ({filteredClasses.length}):
-                  </label>
-                  <select
-                    value={selectedClassId}
-                    onChange={(e) => setSelectedClassId(e.target.value)}
-                    className="w-full border border-teal-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#005B58] focus:ring-2 focus:ring-[#005B58] outline-none bg-teal-50/40"
-                  >
+                </label>
+                <label className="flex flex-col gap-1 w-28">
+                  <span className="text-[11px] text-slate-500">Lớp <span className="tabular-nums text-slate-400">({filteredClasses.length})</span></span>
+                  <select value={selectedClassId} onChange={(e) => setSelectedClassId(e.target.value)} className={`${headerSelectClass} font-semibold text-[#003B3A]`}>
                     {filteredClasses.map(c => (
                       <option key={c.id} value={c.id}>{c.className}</option>
                     ))}
                   </select>
-                </div>
-
-                {/* 4. Học kỳ / Kỳ khảo sát */}
-                <div>
-                  <label className="block text-[11px] font-bold text-teal-800 mb-1 flex items-center gap-1">
-                    <Calendar className="w-3.5 h-3.5 text-teal-600" />
-                    Kỳ khảo sát:
-                  </label>
-                  <select
-                    value={selectedPeriod}
-                    onChange={(e) => setSelectedPeriod(e.target.value)}
-                    className="w-full border border-teal-300 rounded-xl px-2.5 py-1.5 text-xs font-bold text-teal-900 focus:ring-2 focus:ring-[#005B58] outline-none bg-teal-50"
-                  >
+                </label>
+                <label className="flex flex-col gap-1 w-32">
+                  <span className="text-[11px] text-slate-500">Kỳ đánh giá</span>
+                  <select value={selectedPeriod} onChange={(e) => setSelectedPeriod(e.target.value)} className={`${headerSelectClass} font-semibold text-[#003B3A]`}>
                     {EVAL_PERIODS.map(p => (
                       <option key={p.code} value={p.code}>{p.name}</option>
                     ))}
                   </select>
-                </div>
-
-                {/* 5. Môn theo Kỳ khảo sát */}
-                <div className="min-w-[210px] flex-1">
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
-                      <span>Môn học:</span>
+                </label>
+                <div className="flex flex-col gap-1 min-w-[220px] flex-1 max-w-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-slate-500">
+                      Môn học
                       {availableSubjectsForTab2.length > 0 && (
-                        <span className="text-[10px] font-bold text-teal-700 bg-teal-50 px-1.5 py-0.2 rounded border border-teal-200">
-                          {availableSubjectsForTab2.length} môn theo kỳ
-                        </span>
+                        <span className="tabular-nums text-slate-400"> ({availableSubjectsForTab2.length} theo kỳ)</span>
                       )}
+                    </span>
+                    <label className="inline-flex items-center gap-1 text-[11px] text-slate-500 cursor-pointer select-none" title="Hiện cả các môn chưa gán cho kỳ này">
+                      <input
+                        type="checkbox"
+                        checked={showAllTab2Subjects}
+                        onChange={(e) => setShowAllTab2Subjects(e.target.checked)}
+                        className="h-3 w-3 rounded border-slate-300 text-[#00A19A]"
+                      />
+                      Tất cả môn
                     </label>
-                    <button
-                      type="button"
-                      onClick={() => setShowAllTab2Subjects(!showAllTab2Subjects)}
-                      className={`text-[10px] px-2 py-0.5 rounded font-semibold transition-colors border ${
-                        showAllTab2Subjects
-                          ? "bg-amber-50 text-amber-700 border-amber-300 hover:bg-amber-100"
-                          : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200"
-                      }`}
-                      title={showAllTab2Subjects ? "Chỉ hiển thị các môn đã gán theo kỳ" : "Mở rộng hiển thị toàn bộ môn học"}
-                    >
-                      {showAllTab2Subjects ? "Chỉ môn theo kỳ" : "+ Tất cả môn"}
-                    </button>
                   </div>
                   <select
                     value={selectedSubjectId}
                     onChange={(e) => setSelectedSubjectId(e.target.value)}
-                    className="w-full border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-[#005B58] outline-none bg-white shadow-sm cursor-pointer"
+                    aria-label="Môn học"
+                    className={`${headerSelectClass} w-full`}
                   >
                     {availableSubjectsForTab2.length > 0 ? (
                       <>
@@ -4669,120 +4405,107 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
                     )}
                   </select>
                 </div>
-
-                {/* Nút Refresh */}
-                <div className="flex items-end">
-                  <button
-                    onClick={fetchGradeSheet}
-                    disabled={loadingSheet}
-                    className="w-full flex items-center justify-center gap-1.5 p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors"
-                    title="Tải lại bảng điểm"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${loadingSheet ? "animate-spin text-[#005B58]" : ""}`} />
-                    Tải lại
-                  </button>
+                <div className="relative ml-auto w-full sm:w-60">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" aria-hidden="true" />
+                  <input
+                    type="search"
+                    value={gradebookSearch}
+                    onChange={(e) => setGradebookSearch(e.target.value)}
+                    placeholder="Tìm mã HS, mã vnEdu, họ tên…"
+                    aria-label="Tìm học sinh"
+                    className="h-8 w-full rounded-lg border border-[#E2E8F0] pl-8 pr-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-[#00A19A]/30"
+                  />
                 </div>
               </div>
-            </div>
 
-            {/* THANH CHỌN LOẠI SỔ ĐIỂM & TÌM KIẾM MÃ HS / MÃ VNEDU / HỌ TÊN */}
-            <div className="bg-white border border-[#E2E8F0] rounded-2xl p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (isKsdnSelected) {
-                        setSelectedPeriod("CK1")
-                      }
-                      setGradebookSourceMode("VNEDU")
-                      if (isSelectedSubjectInternalOnly) {
-                        const firstMoet = subjects.find(s => getSubjectCurriculumGroup(s) === "MOET")
-                        if (firstMoet) setSelectedSubjectId(firstMoet.id)
-                      }
-                    }}
-                    className={`px-3 py-1.5 rounded-lg font-semibold transition-all ${
-                      effectiveGradebookSourceMode === "VNEDU"
-                        ? "bg-[#003B3A] text-white shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                    title="Sổ điểm theo vnEdu (Môn Bộ GD&ĐT)"
-                  >
-                    1. Sổ điểm theo vnEdu (Môn Bộ GD&amp;ĐT)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setGradebookSourceMode("INTERNAL")
-                      if (!isSelectedSubjectInternalOnly && !isKsdnSelected) {
-                        const firstBil = subjects.find(s => getSubjectCurriculumGroup(s) === "BILINGUAL")
-                        if (firstBil) setSelectedSubjectId(firstBil.id)
-                      }
-                    }}
-                    className={`px-3 py-1.5 rounded-lg font-semibold transition-all ${
-                      effectiveGradebookSourceMode === "INTERNAL"
-                        ? "bg-[#003B3A] text-white shadow-xs"
-                        : "text-slate-600 hover:text-slate-900"
-                    }`}
-                  >
-                    2. Sổ điểm riêng: Đánh giá nội bộ Sky-Line (Môn Song ngữ &amp; Quốc tế)
-                  </button>
-                </div>
-                {isSelectedSubjectInternalOnly && (
-                  <span className="px-2.5 py-1 rounded-lg bg-[#F0FDFA] text-[#003B3A] border border-[#008B85]/40 text-[11px] font-semibold">
-                    Sổ điểm riêng Môn Song ngữ &amp; Quốc tế: {selectedSubjectObjForTab2?.subjectName}
+              {/* Hàng 2: Loại sổ · trạng thái  |  Lưu · Khóa · Excel ▾ · Thêm ▾ */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 rounded-b-xl">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <SegmentedControl
+                    ariaLabel="Loại sổ điểm"
+                    value={effectiveGradebookSourceMode}
+                    onChange={(mode) => (mode === "VNEDU" ? switchToVnEduBook() : switchToInternalBook())}
+                    options={[
+                      { value: "VNEDU", label: "Sổ vnEdu", title: "Sổ điểm theo vnEdu (môn Bộ GD&ĐT)" },
+                      { value: "INTERNAL", label: "Sổ nội bộ", title: "Đánh giá nội bộ Sky-Line (môn Song ngữ & Quốc tế)" },
+                    ]}
+                  />
+                  <span className="truncate text-[11px] text-slate-500">
+                    {isKsdnSelected
+                      ? "KSĐN dùng cấu hình đánh giá nội bộ"
+                      : isSelectedSubjectInternalOnly
+                        ? `Môn Song ngữ & Quốc tế: ${selectedSubjectObjForTab2?.subjectName || ""}`
+                        : `GV: ${assignedTeacher && assignedTeacher !== "Chưa phân công" ? assignedTeacher : "chưa phân công"}`}
                   </span>
-                )}
-                {isKsdnSelected && (
-                  <span className="px-2.5 py-1 rounded-lg bg-teal-50 text-[#003B3A] border border-teal-200 text-[11px] font-semibold">
-                    KSĐN lấy cấu hình các môn theo 2. Đánh giá nội bộ Sky-Line
-                  </span>
-                )}
-              </div>
-              <div className="relative flex-1 max-w-sm">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                <input
-                  type="text"
-                  value={gradebookSearch}
-                  onChange={(e) => setGradebookSearch(e.target.value)}
-                  placeholder="Tìm theo Mã HS, Mã vnEdu hoặc Họ tên..."
-                  className="w-full border border-[#E2E8F0] rounded-xl pl-8 pr-3 py-1.5 text-xs focus:ring-2 focus:ring-[#003B3A] outline-none"
-                />
-              </div>
-            </div>
-
-            {/* THANH TRẠNG THÁI KHÓA SỔ ĐIỂM */}
-            {isSheetLocked && (
-              <div className="bg-rose-50/90 border border-rose-200 border-l-4 border-l-[#E11D48] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex items-start gap-2.5">
-                  <Lock className="w-4 h-4 text-[#E11D48] mt-0.5 shrink-0" />
-                  <div className="space-y-0.5">
-                    <div className="font-semibold text-[#E11D48]">
-                      {sheetLockInfo?.classId === "ALL" && sheetLockInfo?.subjectId === "ALL"
-                        ? `Sổ điểm đang bị khóa theo chế độ Khóa toàn kỳ (${selectedPeriod})`
-                        : `Sổ điểm lớp ${currentClass?.className || ""} - môn ${currentSubject?.subjectName || ""} (${selectedPeriod}) đang bị khóa`}
-                    </div>
-                    <div className="text-slate-600 text-[11px]">
-                      {sheetLockInfo?.lockedBy ? `Khóa bởi ${sheetLockInfo.lockedBy}` : "Đã khóa bởi Quản trị viên"}
-                      {sheetLockInfo?.lockedAt
-                        ? ` • ${new Date(sheetLockInfo.lockedAt).toLocaleString("vi-VN")}`
-                        : ""}
-                      {sheetLockInfo?.lockReason ? ` • Lý do: ${sheetLockInfo.lockReason}` : ""}
-                      {" — Giáo viên và quản trị viên hiện ở chế độ chỉ xem cho đến khi mở điểm."}
-                    </div>
-                  </div>
+                  {isSheetLocked && (
+                    <span className="inline-flex items-center gap-1 rounded px-1.5 py-px text-[11px] font-semibold text-[#E11D48] bg-rose-50 ring-1 ring-rose-200">
+                      <Lock className="w-3 h-3" aria-hidden="true" /> Đã khóa
+                    </span>
+                  )}
                 </div>
-                <div className="flex items-center gap-2">
+
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    disabled={togglingLock}
+                    onClick={handleSaveGradeSheet}
+                    disabled={savingEntries || isSheetLocked}
+                    title={isSheetLocked ? "Sổ điểm đang khóa — mở điểm trước khi lưu" : `Lưu sổ điểm ${savePeriodMeta.full}`}
+                    className="inline-flex h-8 items-center gap-1.5 px-3.5 bg-[#003B3A] hover:bg-[#002B2A] text-white rounded-lg text-xs font-semibold transition-colors disabled:opacity-50"
+                  >
+                    {savingEntries ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5 text-[#5EEAD4]" />}
+                    {savingEntries ? "Đang lưu…" : `Lưu điểm ${savePeriodMeta.short}`}
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleToggleCurrentSheetLock}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#059669] hover:bg-emerald-700 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                    disabled={togglingLock || !selectedClassId || !selectedSubjectId}
+                    title={isSheetLocked ? "Mở khóa sổ điểm lớp và môn đang xem" : "Khóa sổ điểm lớp và môn đang xem"}
+                    className="inline-flex h-8 items-center gap-1.5 px-3 rounded-lg border border-[#E2E8F0] bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors disabled:opacity-50"
                   >
-                    <Unlock className="w-3.5 h-3.5" />
-                    {togglingLock ? "Đang mở..." : "Mở điểm ngay"}
+                    {isSheetLocked ? <Unlock className="w-3.5 h-3.5 text-[#059669]" /> : <Lock className="w-3.5 h-3.5 text-slate-500" />}
+                    {togglingLock ? "Đang xử lý…" : isSheetLocked ? "Mở điểm" : "Khóa điểm"}
                   </button>
+                  <RowActionMenu
+                    label="Excel"
+                    labelIcon={<FileSpreadsheet className="w-3.5 h-3.5 text-[#00736E]" />}
+                    ariaLabel="Nhập / xuất Excel"
+                    items={[
+                      { id: "tpl", label: "Tải file mẫu vnEdu (lớp đang chọn)", icon: <Download className="w-3.5 h-3.5" />, onClick: () => handleDownloadTemplateExcel(false) },
+                      { id: "upload", label: "Nhập điểm từ Excel (1 môn)", icon: <Upload className="w-3.5 h-3.5" />, onClick: () => fileInputRef.current?.click(), disabled: isSheetLocked, disabledReason: "Sổ điểm đang khóa" },
+                      { id: "multi", label: "Nhập nhiều sheet / nhiều môn", icon: <FileSpreadsheet className="w-3.5 h-3.5" />, onClick: () => { setPendingVnEduFiles([]); setIsVnEduImportOpen(true) } },
+                      { id: "exp1", label: "Xuất Excel lớp đang xem", icon: <Download className="w-3.5 h-3.5" />, onClick: handleExportExcel, dividerBefore: true },
+                      { id: "expAll", label: "Xuất Excel cả kỳ (mỗi môn 1 sheet)", icon: <FileSpreadsheet className="w-3.5 h-3.5" />, onClick: () => setIsBulkExportModalOpen(true) },
+                    ]}
+                  />
+                  <RowActionMenu
+                    label="Thêm"
+                    ariaLabel="Thao tác khác"
+                    items={[
+                      { id: "remark", label: "Nhập nhận xét theo khoảng điểm", icon: <Sparkles className="w-3.5 h-3.5" />, onClick: () => setIsCommentModalOpen(true), hidden: usesVnEduGradebookView },
+                      { id: "assign", label: `Phân công GV${assignedTeacher && assignedTeacher !== "Chưa phân công" ? ` (${assignedTeacher})` : ""}`, icon: <Users className="w-3.5 h-3.5" />, onClick: handleOpenAssignTeacherModal },
+                      { id: "locks", label: "Khóa / mở điểm hàng loạt", icon: <Sliders className="w-3.5 h-3.5" />, onClick: () => setIsLockModalOpen(true) },
+                      { id: "reload", label: loadingSheet ? "Đang tải lại…" : "Tải lại bảng điểm", icon: <RefreshCw className="w-3.5 h-3.5" />, onClick: fetchGradeSheet, disabled: loadingSheet, dividerBefore: true },
+                    ]}
+                  />
                 </div>
+              </div>
+            </div>
+
+            {/* DẢI TRẠNG THÁI KHÓA (1 dòng; nút Mở điểm nằm ở thanh công cụ) */}
+            {isSheetLocked && (
+              <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-slate-600">
+                <Lock className="w-3.5 h-3.5 shrink-0 text-[#E11D48]" aria-hidden="true" />
+                <span className="font-semibold text-[#E11D48]">
+                  {sheetLockInfo?.classId === "ALL" && sheetLockInfo?.subjectId === "ALL"
+                    ? `Khóa toàn kỳ ${selectedPeriod}`
+                    : `Đã khóa ${currentClass?.className || ""} · ${currentSubject?.subjectName || ""} (${selectedPeriod})`}
+                </span>
+                <span className="truncate tabular-nums">
+                  {sheetLockInfo?.lockedBy ? `bởi ${sheetLockInfo.lockedBy}` : "bởi quản trị viên"}
+                  {sheetLockInfo?.lockedAt ? ` · ${new Date(sheetLockInfo.lockedAt).toLocaleString("vi-VN")}` : ""}
+                  {sheetLockInfo?.lockReason ? ` · ${sheetLockInfo.lockReason}` : ""}
+                  {" · chỉ xem"}
+                </span>
               </div>
             )}
 
@@ -4807,12 +4530,9 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
                   classObj={currentClass}
                   subjectObj={currentSubject}
                   evaluationPeriod={selectedPeriod}
-                  onChangePeriod={(nextP) => setSelectedPeriod(nextP)}
                   teacherName={assignedTeacher || "Chưa phân công"}
                   roleLabel="Quản trị viên (Bạn có quyền nhập điểm)"
                   isLocked={isSheetLocked}
-                  onToggleLock={handleToggleCurrentSheetLock}
-                  togglingLock={togglingLock}
                   config={gradeSheetData.config}
                   students={gradeSheetData.students}
                   entries={gradeSheetData.entries}
@@ -4826,12 +4546,6 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
                       entries: updater(prev.entries),
                     }))
                   }
-                  onOpenMultiSheetImport={() => {
-                    setPendingVnEduFiles([])
-                    setIsVnEduImportOpen(true)
-                  }}
-                  onSave={handleSaveGradeSheet}
-                  saving={savingEntries}
                 />
               )
             ) : effectiveGradebookSourceMode === "VNEDU" &&
@@ -4856,8 +4570,6 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
                   teacherName={assignedTeacher || "Chưa phân công"}
                   roleLabel="Bạn có quyền Admin"
                   isLocked={isSheetLocked}
-                  onToggleLock={handleToggleCurrentSheetLock}
-                  togglingLock={togglingLock}
                   config={gradeSheetData.config}
                   students={gradeSheetData.students}
                   entries={gradeSheetData.entries}
@@ -4871,37 +4583,16 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
                       entries: updater(prev.entries),
                     }))
                   }
-                  onOpenMultiSheetImport={() => {
-                    setPendingVnEduFiles([])
-                    setIsVnEduImportOpen(true)
-                  }}
-                  onSave={handleSaveGradeSheet}
-                  saving={savingEntries}
                 />
               )
             ) : (
               <>
-            {/* BANNER THÔNG TIN NGỮ CẢNH SỔ ĐIỂM CHI TIẾT */}
-            <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-sm text-xs">
-              <div className="space-y-0.5">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-black text-slate-800 uppercase tracking-wide bg-slate-200 px-2 py-0.5 rounded text-[11px]">
-                    SỔ ĐIỂM CHI TIẾT
-                  </span>
-                  <span className="text-slate-400">•</span>
-                  <span>Lớp: <strong className="text-teal-800 font-bold">{currentClass?.className || "Chưa chọn"}</strong></span>
-                  <span className="text-slate-400">•</span>
-                  <span>Môn học: <strong className="text-teal-800 font-bold">{currentSubject?.subjectName || "Chưa chọn"}</strong> ({currentPeriodObj?.name || selectedPeriod})</span>
-                  <span className="text-slate-400">•</span>
-                  <span>Giáo viên dạy: <strong className="text-slate-800 font-semibold">{assignedTeacher || "Lê Thành Danh"}</strong></span>
-                  <span className="text-slate-400">•</span>
-                  <span className="text-emerald-700 font-medium">Quyền hạn: <strong>Quản trị viên (Admin)</strong></span>
-                </div>
-                <div className="text-[11px] text-rose-600 font-medium italic pt-0.5">
-                  (Ghi chú: Sau khi có điểm thi học kỳ hệ thống mới tính Điểm DTBmhk của môn học. Giáo viên giảng dạy chỉ có thể sửa các con điểm chưa bị khóa sổ).
-                </div>
-              </div>
-            </div>
+            <p className="px-1 text-[11px] text-slate-500">
+              <strong className="text-[#003B3A]">{currentClass?.className || "Chưa chọn lớp"}</strong>
+              {" · "}{currentSubject?.subjectName || "Chưa chọn môn"} ({currentPeriodObj?.name || selectedPeriod})
+              {" · "}GV: {assignedTeacher || "Chưa phân công"}
+              <span className="text-slate-400"> — ĐTBmhk chỉ tính khi đã có điểm thi học kỳ; giáo viên chỉ sửa được điểm chưa khóa.</span>
+            </p>
 
             {/* BẢNG SỔ ĐIỂM ĐIỆN TỬ CHUẨN TRƯỜNG HỌC (KHÔNG CÓ CỘT LIÊN LẠC) */}
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">

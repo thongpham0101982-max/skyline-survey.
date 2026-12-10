@@ -10,16 +10,17 @@ export interface SidebarTranslations {
 
 export const SIDEBAR_TRANSLATIONS: SidebarTranslations = {
   categories: {
-    ANALYTICS_HUB: { vi: "Phân tích tổng hợp", en: "Integrated Analytics" },
-    SYSTEM_KPIS: { vi: "KPIs Hệ thống", en: "System KPIs" },
+    ANALYTICS_HUB: { vi: "Phân tích & Báo cáo", en: "Analytics & Reports" },
     SYSTEM: { vi: "Hệ thống", en: "System Administration" },
     KTDBCL: { vi: "Khảo thí & ĐBCL", en: "Testing & Quality Assurance" },
     GRADEBOOK_REMARKS: { vi: "Sổ điểm - Nhận xét", en: "Gradebooks & Remarks" },
     COMPETENCY_ASSESSMENT: { vi: "QL ĐG Năng lực", en: "Competency Assessment" },
     SPECIAL_SUBJECTS: { vi: "Môn học đặc thù Sky-Line", en: "Special Subjects Management" },
     EXPERIENTIAL: { vi: "Hoạt động trải nghiệm", en: "Experiential Activities" },
-    TRAINING: { vi: "Quản lý Đào tạo", en: "Academic Management" },
-    STUDENTS: { vi: "Học sinh", en: "Students" },
+    TRAINING: { vi: "Đào tạo & Giảng dạy", en: "Teaching & Training" },
+    STUDENTS: { vi: "Lớp & Học sinh", en: "Classes & Students" },
+    STAFF: { vi: "Nhân sự & Tổ chuyên môn", en: "Staff & Departments" },
+    CATALOGS: { vi: "Danh mục nền", en: "Master Data" },
     ALUMNI_MANAGEMENT: { vi: "Quản lý Cựu học sinh (Alumni)", en: "Sky-Line Alumni Management" },
     ASSESSMENT: { vi: "Khảo sát định hướng", en: "Orientation Assessment" },
     SURVEY: { vi: "Khảo sát", en: "Surveys & Feedback" },

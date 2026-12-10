@@ -28,7 +28,12 @@ import {
   getModuleName
 } from "@/config/sidebarTranslations"
 import { VietnamFlag, UKFlag } from "@/components/LanguageSwitcher"
-import { TeacherNav } from "@/components/teacher-nav/TeacherNav"
+import {
+  TeacherNav,
+  useTeacherNavGroupPrefs,
+  isAnyTeacherNavGroupOpen,
+  setAllTeacherNavGroups,
+} from "@/components/teacher-nav/TeacherNav"
 
 interface SidebarProps {
   role: "ADMIN" | "TEACHER" | "PARENT"
@@ -42,6 +47,9 @@ interface SidebarProps {
   hasSkylineJourneyAccess?: boolean
   hasCtqtAccess?: boolean
 }
+
+/** Bỏ tiền tố đánh số kiểu "1. " / "2.1 " khỏi nhãn menu (giữ "Bước N."). */
+const stripOrdinal = (label: string) => label.replace(/^\d+(\.\d+)*\.?\s+(?=\S)/, "")
 
 function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, isTTCM = false, isGVCN = false, isPreschoolTeacher = false, assignedSpecialSubjects, hasSkylineJourneyAccess = false, hasCtqtAccess = false }: SidebarProps) {
   const rawPathname = usePathname()
@@ -245,6 +253,11 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
     }
     return false
   }
+
+  const teacherNavPrefs = useTeacherNavGroupPrefs()
+  const anyNavGroupOpen =
+    Object.values(expandedCategories).some(Boolean) ||
+    (role === "TEACHER" && isAnyTeacherNavGroupOpen(teacherNavPrefs))
 
   const isPreschoolRole = isPreschoolTeacher || ['GV_MN', 'BGH_MN', 'MN', 'MAM_NON', 'BGH MAM NON', 'BGH_MAM_NON'].includes(normalizedRole);
   const showPreschoolObservation = isPreschoolRole || hasPreschool || isSuperAdmin || checkPermission("DU_GIO_MAM_NON");
@@ -453,23 +466,27 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
                   </button>
                 )}
               </div>
-              {!sidebarSearch.trim() && (role !== "TEACHER" || (permissionModules && permissionModules.length > 0)) && (
+              {!sidebarSearch.trim() && (
                 <div className="flex items-center justify-end gap-2 px-1 text-[11px] text-white/50">
                   <button
                     type="button"
                     onClick={() => {
-                      const anyOpen = Object.values(expandedCategories).some(Boolean)
-                      if (anyOpen) {
+                      // Giáo viên: thao tác cả nhóm menu giáo viên lẫn danh mục quản trị (nếu có)
+                      if (anyNavGroupOpen) {
                         setExpandedCategories({})
+                        if (role === "TEACHER") setAllTeacherNavGroups(false)
                       } else {
                         const allOpen: Record<string, boolean> = {}
                         APP_CATEGORIES.forEach((c) => { allOpen[c.id] = true })
                         setExpandedCategories(allOpen)
+                        if (role === "TEACHER") setAllTeacherNavGroups(true)
                       }
                     }}
                     className="hover:text-[#5EEAD4] transition-colors cursor-pointer"
                   >
-                    {Object.values(expandedCategories).some(Boolean) ? "Thu gọn nhóm" : "Mở tất cả nhóm"}
+                    {anyNavGroupOpen
+                      ? (lang === "en" ? "Collapse groups" : "Thu gọn nhóm")
+                      : (lang === "en" ? "Expand all groups" : "Mở tất cả nhóm")}
                   </button>
                 </div>
               )}
@@ -538,12 +555,15 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
             return (
               <div 
                 key={cat.id} 
-                className="pt-3 border-t border-white/10 mt-1.5 group/cat transition-all duration-300"
+                className="pt-2 border-t border-white/10 mt-1 group/cat"
               >
                 {/* Category Header */}
-                <div 
+                <button
+                  type="button"
                   onClick={() => toggleCategory(cat.id)}
-                  className="px-3 py-1.5 cursor-pointer select-none flex items-center justify-between text-white/60 hover:text-white/90 transition-colors group"
+                  aria-expanded={isCategoryExpanded}
+                  title={isCollapsed ? getCategoryName(cat.id, cat.name, lang) : undefined}
+                  className="w-full px-3 py-1.5 select-none flex items-center justify-between text-white/60 hover:text-white/90 transition-colors group rounded-md focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-teal-300/60"
                 >
                   {!isCollapsed ? (
                     <div className="flex items-center gap-2 min-w-0">
@@ -565,17 +585,17 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
                       }`} 
                     />
                   )}
-                </div>
+                </button>
 
                 {/* Sub-items Container */}
                 <div 
-                  className={`overflow-hidden transition-all duration-300 ease-in-out space-y-1 ${
+                  className={`overflow-hidden transition-all duration-200 ease-in-out space-y-0.5 ${
                     isCategoryExpanded
-                      ? "max-h-[1400px] opacity-100 visible mt-1" 
+                      ? "max-h-[1600px] opacity-100 visible mt-0.5" 
                       : "max-h-0 opacity-0 invisible"
                   }`}
                 >
-                  {visibleModules.map((m: any, index: number) => {
+                  {visibleModules.map((m: any) => {
                     const isActive = pathname === m.href || (m.subModules && m.subModules.some((sub: any) => pathname === sub.href || (sub.href && pathname.startsWith(sub.href + "/"))))
                     
                     // Uniform Sky-Line Brand Theme
@@ -606,32 +626,32 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
                     const isSubExpanded = expandedSubModules[m.code] ?? (isActive || m.code === "QL_DGNL" || m.code === "COMPETENCY_ASSESSMENT");
 
                     return (
-                      <div key={m.code} className="space-y-1 mb-1.5">
+                      <div key={m.code} className="space-y-0.5">
                         <div className="flex items-center">
                           <Link 
                             href={effectiveHref || "/admin"}
                             onClick={() => {
                               if (!hasSubModules) setIsOpen(false);
                             }}
-                            className={`flex-1 group relative flex items-center justify-between ${isCollapsed ? 'px-2' : 'px-3'} py-2 rounded-xl transition-all duration-300 text-xs font-medium ${
+                            className={`flex-1 min-w-0 group relative flex items-center justify-between ${isCollapsed ? 'px-2' : 'px-2.5'} py-1.5 rounded-lg transition-colors text-xs font-medium ${
                               isActive 
-                                ? "bg-gradient-to-r from-white/15 to-white/5 border border-white/10 text-white shadow-md shadow-black/10" 
-                                : "text-white/70 hover:text-white hover:bg-white/5 hover:translate-x-1"
+                                ? "bg-white/12 border border-white/10 text-white"
+                                : "border border-transparent text-white/70 hover:text-white hover:bg-white/5"
                             }`}
                           >
-                            <div className="flex items-center">
-                              <div className={`w-7 h-7 rounded-lg flex items-center justify-center transition-all ${isCollapsed ? 'mx-auto' : 'mr-2.5'} ${
+                            <div className="flex items-center min-w-0" title={isCollapsed ? stripOrdinal(getModuleName(m.code, m.name, lang)) : undefined}>
+                              <div className={`w-6 h-6 shrink-0 rounded-md flex items-center justify-center transition-all ${isCollapsed ? 'mx-auto' : 'mr-2.5'} ${
                                 isActive
                                   ? `${v.activeBg} border ${v.activeBorder} ${v.activeShadow}`
                                   : `bg-white/5 border border-white/10 ${v.hoverBorder}`
                               }`}>
-                                <m.icon className={`w-4 h-4 transition-all ${
-                                  isActive ? v.activeText : `text-slate-400 ${v.hoverText} group-hover:scale-110`
+                                <m.icon className={`w-3.5 h-3.5 ${
+                                  isActive ? v.activeText : `text-slate-400 ${v.hoverText}`
                                 }`} />
                               </div>
                               {!isCollapsed && (
                                 <span className="whitespace-nowrap overflow-hidden text-ellipsis">
-                                  {index + 1}. {getModuleName(m.code, m.name, lang)}
+                                  {stripOrdinal(getModuleName(m.code, m.name, lang))}
                                 </span>
                               )}
                             </div>
@@ -649,7 +669,9 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
                                 e.stopPropagation();
                                 setExpandedSubModules(prev => ({ ...prev, [m.code]: !isSubExpanded }));
                               }}
-                              className="p-1.5 text-white/50 hover:text-white hover:bg-white/10 rounded-lg ml-1 transition-all"
+                              aria-expanded={isSubExpanded}
+                              aria-label={isSubExpanded ? "Thu gọn" : "Mở rộng"}
+                              className="p-1 text-white/50 hover:text-white hover:bg-white/10 rounded-md ml-0.5 transition-colors"
                             >
                               <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-300 ${isSubExpanded ? 'rotate-180 text-teal-400' : ''}`} />
                             </button>
@@ -658,7 +680,7 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
 
                         {/* Render SubModules dropdown */}
                         {hasSubModules && isSubExpanded && (
-                          <div className="pl-9 pr-1 space-y-1 py-1 border-l-2 border-teal-500/30 ml-4 animate-in fade-in slide-in-from-top-1 duration-200">
+                          <div className="pl-3 pr-1 space-y-0.5 py-0.5 border-l border-teal-500/30 ml-5">
                             {effectiveSubModules.map((sub: any) => {
                               const currentTab = searchParams?.get("tab");
                               const currentReport = searchParams?.get("report");
@@ -674,13 +696,14 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
                                   key={sub.code}
                                   href={sub.href || m.href}
                                   onClick={() => setIsOpen(false)}
-                                  className={`block px-2.5 py-1.5 rounded-lg text-[11px] font-medium transition-all ${
+                                  aria-current={isSubActive ? "page" : undefined}
+                                  className={`block px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors ${
                                     isSubActive
-                                      ? "bg-teal-500/25 text-teal-300 font-medium border border-teal-500/30 shadow-xs"
-                                      : "text-white/65 hover:text-white hover:bg-white/10"
+                                      ? "bg-teal-500/20 text-teal-200"
+                                      : "text-white/60 hover:text-white hover:bg-white/10"
                                   }`}
                                 >
-                                  • {getModuleName(sub.code, sub.name, lang)}
+                                  {stripOrdinal(getModuleName(sub.code, sub.name, lang))}
                                 </Link>
                               );
                             })}

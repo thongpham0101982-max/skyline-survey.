@@ -2,9 +2,9 @@
 
 import React, { useEffect, useMemo, useState } from "react"
 import {
-  BookOpen,
   CheckCircle2,
   CheckSquare,
+  ChevronDown,
   Copy,
   History,
   Layers,
@@ -19,6 +19,8 @@ import {
   X,
 } from "lucide-react"
 import toast from "react-hot-toast"
+import { RowActionMenu } from "@/components/ui/RowActionMenu"
+import { SegmentedControl, headerSelectClass } from "@/components/admin/AdminPageHeader"
 import {
   buildSecondaryTt22VnEduDefaultConfig,
   DEFAULT_RATING_CODES_TT27,
@@ -116,6 +118,7 @@ export function VnEduConfigMatrixPanel({
   const [subjectId, setSubjectId] = useState<string>("")
   const [selectedSubjectIds, setSelectedSubjectIds] = useState<string[]>([])
   const [subjectSearch, setSubjectSearch] = useState("")
+  const [pickerExpanded, setPickerExpanded] = useState<boolean | null>(null)
   const [onlyPrimarySubjectsForGrade, setOnlyPrimarySubjectsForGrade] = useState(true)
   const [subjectCategoryTab, setSubjectCategoryTab] = useState<"MOET_AND_SKL" | "MOET" | "SKL" | "BILINGUAL" | "ALL">("MOET_AND_SKL")
   const [confirmationStatus, setConfirmationStatus] = useState<"CONFIRMED" | "UNCONFIRMED">("CONFIRMED")
@@ -379,7 +382,7 @@ export function VnEduConfigMatrixPanel({
     if (!cfg) {
       return {
         shortLabel: "Chưa gán ở 2. ĐG nội bộ",
-        fullTitle: "Môn này chưa được gán trong 2. Đánh giá nội bộ Sky-Line cho kỳ KSĐN",
+        fullTitle: "Môn này chưa được gán trong Đánh giá nội bộ Sky-Line cho kỳ KSĐN",
       }
     }
     let colNames: string[] = []
@@ -392,7 +395,7 @@ export function VnEduConfigMatrixPanel({
     const compLabel = cfg.hasCompositeColumn !== false ? (cfg.compositeColumnName || "Điểm TP") : ""
     const shortCols = cleanCols.length <= 2 ? cleanCols.join(" + ") : `${cleanCols.length} cột điểm`
     const shortLabel = [shortCols, compLabel].filter(Boolean).join(" + ") || "Theo 2. ĐG nội bộ"
-    const fullTitle = `2. Đánh giá nội bộ Sky-Line (KSĐN): ${cleanCols.join(", ")}${compLabel ? ` → ${compLabel}` : ""}${cfg.hasRemarkColumn !== false ? " + Nhận xét" : ""}`
+    const fullTitle = `Đánh giá nội bộ Sky-Line (KSĐN): ${cleanCols.join(", ")}${compLabel ? ` → ${compLabel}` : ""}${cfg.hasRemarkColumn !== false ? " + Nhận xét" : ""}`
     return { shortLabel, fullTitle }
   }
 
@@ -2178,7 +2181,7 @@ export function VnEduConfigMatrixPanel({
           changeNote:
             changeNote ||
             (isInternalMode
-              ? `Áp dụng Mẫu 3. Đánh giá nội bộ Sky-Line cho ${targetIds.length} môn (${grade} - ${pCode})`
+              ? `Áp dụng mẫu đánh giá nội bộ Sky-Line cho ${targetIds.length} môn (${grade} - ${pCode})`
               : editorStructureMode === "RATING_DAT"
               ? `Áp dụng Mẫu 2. Môn đánh giá bằng Nhận xét (Đ/CĐ) cho ${targetIds.length} môn (${grade} - ${pCode})`
               : `Lưu Mẫu Sổ điểm chi tiết (${colsForPeriod.filter(c => c.group === "TX").length || numericCols.length} cột) cho ${targetIds.length} môn (${grade} - ${pCode})`),
@@ -2342,102 +2345,42 @@ export function VnEduConfigMatrixPanel({
     [subjects, inspectedSubjectId, subjectId]
   )
 
+  // Khung chọn môn: mặc định mở khi chưa chọn môn nào, thu gọn khi đã có lựa chọn
+  const isPickerExpanded = pickerExpanded ?? selectedSubjectIds.length === 0
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Main Card */}
-      <div className="bg-white rounded-2xl p-6 border border-[#E2E8F0] shadow-xs space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] pb-4">
-          <div>
-            <h3 className="text-base font-bold text-[#003B3A]">
-              Cấu hình Sổ điểm theo vnEdu — {currentLevelMeta.fullLabel} ({currentLevelMeta.circularLabel})
+      <div className="bg-white rounded-xl p-4 border border-[#E2E8F0] shadow-xs space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-[#003B3A]">
+              Cấu hình sổ điểm vnEdu — {currentLevelMeta.fullLabel} ({currentLevelMeta.circularLabel})
             </h3>
-            <p className="text-xs text-slate-500">
-              Chọn <strong>Bậc học (Tiểu học, THCS, THPT)</strong> → <strong>Khối áp dụng</strong> → <strong>Môn học SSM</strong> để thiết lập trên bảng <strong>Ma trận Khởi tạo chuẩn theo Bậc, Khối, Hệ</strong>. Nhấp vào tên môn trong bảng để xem chi tiết bố cục Sổ điểm.
+            <p className="text-xs text-slate-500 truncate" title="Chọn bậc học → khối → môn học; nhấp tên môn trong ma trận để xem và chỉnh bố cục sổ điểm.">
+              Chọn bậc → khối → môn; nhấp tên môn trong ma trận để xem bố cục sổ điểm.
             </p>
           </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Thanh chọn nhanh Bậc học: Tiểu học | THCS | THPT */}
-            <div className="inline-flex items-center bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-1 gap-1">
-              {EDUCATION_LEVEL_OPTIONS.map(lvl => {
-                const active = educationLevel === lvl.code
-                return (
-                  <button
-                    key={lvl.code}
-                    type="button"
-                    onClick={() => handleSelectEducationLevel(lvl.code)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                      active
-                        ? "bg-[#003B3A] text-white shadow-xs"
-                        : "text-slate-600 hover:bg-white hover:text-[#003B3A]"
-                    }`}
-                  >
-                    Bậc {lvl.shortLabel}
-                  </button>
-                )
-              })}
-            </div>
-
-            <button
-              type="button"
-              disabled={autoGeneratingPrimary}
-              onClick={() => handleInitializePrimaryTt27ByMatrix("SELECTED_PERIODS")}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-[#059669] border border-emerald-200 hover:bg-emerald-100 rounded-xl text-xs font-semibold disabled:opacity-50"
-            >
-              <Wand2 className="w-3.5 h-3.5" />
-              {autoGeneratingPrimary
-                ? "Đang khởi tạo..."
-                : `Khởi tạo chuẩn ${isPrimary ? "TT27" : "TT22"} (${grade})`}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setBatchPreviewRows([])
-                if (selectedSubjectIds.length > 0) {
-                  setBatchTargetSubjectIds(selectedSubjectIds)
-                }
-                setBatchModalOpen(true)
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#003B3A] hover:bg-[#002b2a] text-white rounded-xl text-xs font-semibold"
-            >
-              <Copy className="w-3.5 h-3.5" />
-              Sao chép sang nhiều Khối / Kỳ
-            </button>
-          </div>
+          <SegmentedControl
+            ariaLabel="Bậc học"
+            value={educationLevel}
+            onChange={(v) => handleSelectEducationLevel(v)}
+            options={EDUCATION_LEVEL_OPTIONS.map(lvl => ({ value: lvl.code, label: lvl.shortLabel, title: lvl.fullLabel }))}
+          />
         </div>
 
-        {/* Scope Selectors: 1. Chương trình / Hệ | 2. Bậc học | 3. Chọn Khối áp dụng | 4. Kỳ đánh giá / Học kỳ | 5. Trạng thái xác nhận */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">1. Chương trình / Hệ</label>
-            <select
-              value={program}
-              onChange={(e) => setProgram(e.target.value)}
-              className="w-full border border-[#E2E8F0] rounded-xl px-2.5 py-2 bg-white"
-            >
+        {/* Phạm vi cấu hình: Hệ · Khối · Kỳ · Trạng thái */}
+        <div className="flex flex-wrap items-end gap-2 text-xs">
+          <label className="flex flex-col gap-1 w-44">
+            <span className="text-[11px] text-slate-500">Chương trình / Hệ</span>
+            <select value={program} onChange={(e) => setProgram(e.target.value)} className={headerSelectClass}>
               {PROGRAM_OPTIONS.map(p => (
                 <option key={p.code} value={p.code}>{p.name}</option>
               ))}
             </select>
-          </div>
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">2. Bậc học (Tiểu học, THCS, THPT)</label>
-            <select
-              value={educationLevel}
-              onChange={(e) => handleSelectEducationLevel(e.target.value as EducationLevelCode)}
-              className="w-full border border-[#E2E8F0] rounded-xl px-2.5 py-2 bg-white font-semibold text-[#003B3A]"
-            >
-              {EDUCATION_LEVEL_OPTIONS.map(lvl => (
-                <option key={lvl.code} value={lvl.code}>
-                  {lvl.fullLabel}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">
-              3. Chọn Khối áp dụng ({currentLevelMeta.shortLabel})
-            </label>
+          </label>
+          <label className="flex flex-col gap-1 w-32">
+            <span className="text-[11px] text-slate-500">Khối</span>
             <select
               value={grade}
               onChange={(e) => {
@@ -2445,48 +2388,44 @@ export function VnEduConfigMatrixPanel({
                 setSelectedSubjectIds([])
                 setInspectedSubjectId(null)
               }}
-              className="w-full border border-[#E2E8F0] rounded-xl px-2.5 py-2 bg-white font-semibold text-[#003B3A]"
+              className={`${headerSelectClass} font-semibold text-[#003B3A]`}
             >
               {gradesInSelectedLevel.map(g => (
-                <option key={g} value={g}>{g} — Bậc {getEducationLevelShortLabel(g)}</option>
+                <option key={g} value={g}>{g}</option>
               ))}
             </select>
-          </div>
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">4. Kỳ đánh giá / Học kỳ</label>
-            <select
-              value={period}
-              onChange={(e) => setPeriod(e.target.value)}
-              className="w-full border border-[#E2E8F0] rounded-xl px-2.5 py-2 bg-white font-semibold"
-            >
+          </label>
+          <label className="flex flex-col gap-1 w-40">
+            <span className="text-[11px] text-slate-500">Kỳ đánh giá</span>
+            <select value={period} onChange={(e) => setPeriod(e.target.value)} className={`${headerSelectClass} font-semibold text-[#003B3A]`}>
               {effectiveEvalPeriods.map(p => (
                 <option key={p.code} value={p.code}>{p.name}</option>
               ))}
             </select>
-          </div>
-          <div>
-            <label className="block font-semibold text-slate-700 mb-1">5. Trạng thái xác nhận</label>
+          </label>
+          <label className="flex flex-col gap-1 w-48">
+            <span className="text-[11px] text-slate-500">Trạng thái xác nhận</span>
             <select
               value={confirmationStatus}
               onChange={(e) => setConfirmationStatus(e.target.value as "CONFIRMED" | "UNCONFIRMED")}
-              className="w-full border border-[#E2E8F0] rounded-xl px-2.5 py-2 bg-white font-medium"
+              className={headerSelectClass}
             >
               <option value="CONFIRMED">Đã xác nhận cấu hình vnEdu</option>
               <option value="UNCONFIRMED">Chưa xác nhận cấu hình vnEdu</option>
             </select>
-          </div>
+          </label>
         </div>
 
         {/* Thông báo khi chọn Kỳ Khảo sát đầu năm (KSĐN) */}
         {isCurrentPeriodKsdn && (
-          <div className="bg-[#F0FDFA] border border-[#008B85]/40 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="bg-[#F0FDFA] border border-[#008B85]/40 rounded-lg px-3 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="space-y-0.5">
               <div className="font-bold text-[#003B3A] flex items-center gap-2">
                 <CheckCircle2 className="w-4 h-4 text-[#059669]" />
                 <span>
                   {isGrade6
-                    ? "Với Khối 6 • KSĐN: Các môn khảo sát lấy ở bậc Tiểu học của Khối 5 (theo 2. Đánh giá nội bộ Sky-Line)"
-                    : "Kỳ Khảo sát đầu năm (KSĐN) lấy cấu hình các môn theo “2. Đánh giá nội bộ Sky-Line”"}
+                    ? "Khối 6 · KSĐN: các môn khảo sát lấy ở Tiểu học Khối 5 (đánh giá nội bộ)"
+                    : "KSĐN lấy cấu hình môn theo đánh giá nội bộ Sky-Line"}
                 </span>
               </div>
               <p className="text-[11px] text-slate-600">
@@ -2498,7 +2437,7 @@ export function VnEduConfigMatrixPanel({
                   </>
                 ) : (
                   <>
-                    Hiện tại {grade} có <strong>{ksdnInternalConfigsForCurrentGradeBySubjectId.size} môn</strong> đã được gán cấu hình KSĐN trong mục 2. Đánh giá nội bộ Sky-Line.
+                    Hiện tại {grade} có <strong>{ksdnInternalConfigsForCurrentGradeBySubjectId.size} môn</strong> đã được gán cấu hình KSĐN trong đánh giá nội bộ.
                   </>
                 )}
               </p>
@@ -2510,175 +2449,119 @@ export function VnEduConfigMatrixPanel({
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#003B3A] hover:bg-[#002b2a] text-white text-xs font-semibold shadow-xs"
               >
                 <Sliders className="w-3.5 h-3.5 text-[#5EEAD4]" />
-                Mở 2. Đánh giá nội bộ Sky-Line ({isGrade6 ? "Tiểu học Khối 5 → Khối 6" : grade} • KSĐN)
+                Mở cấu hình nội bộ ({isGrade6 ? "Khối 5 → Khối 6" : grade} · KSĐN)
               </button>
             )}
           </div>
         )}
 
-        {/* KHUNG CHỌN NHIỀU MÔN HỌC GÁN THEO KHỐI (HIỂN THỊ DANH MỤC MÔN HỌC BỘ GD&ĐT & ĐẶC THÙ SKY-LINE) */}
-        <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-2xl p-4 space-y-3 text-xs">
+        {/* CHỌN MÔN ÁP DỤNG — 1 dòng tóm tắt; mở rộng để tích chọn */}
+        <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-lg p-3 space-y-2.5 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 flex-wrap">
-              <BookOpen className="w-4 h-4 text-[#008B85]" />
-              <span className="font-bold text-[#003B3A]">
-                6. Chọn Môn học SSM gán cho Bậc {currentLevelMeta.shortLabel} • {grade} • {period === "CN" ? "Cả năm (CN)" : period}
-                {isGrade6Ksdn ? " (Lấy môn ở Tiểu học của Khối 5)" : ""}
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-[#003B3A] text-white text-[11px] font-semibold tabular-nums">
-                Đã chọn {selectedSubjectIds.length}/{filteredSubjectsForPicker.length} môn
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              <button
+                type="button"
+                onClick={() => setPickerExpanded(!isPickerExpanded)}
+                aria-expanded={isPickerExpanded}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#003B3A] hover:text-[#00736E]"
+              >
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${isPickerExpanded ? "" : "-rotate-90"}`} />
+                Môn áp dụng · {grade} · {period === "CN" ? "Cả năm" : period}
+                {isGrade6Ksdn ? " (môn Tiểu học Khối 5)" : ""}
+              </button>
+              <span className="px-1.5 py-px rounded bg-white ring-1 ring-[#E2E8F0] text-[11px] font-semibold text-slate-700 tabular-nums">
+                Đã chọn {selectedSubjectIds.length}/{filteredSubjectsForPicker.length}
               </span>
               {configsInCurrentScopeBySubjectId.size > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-[#059669] border border-emerald-200 text-[11px] font-semibold tabular-nums">
-                  {configsInCurrentScopeBySubjectId.size} môn đã có cấu hình ở {grade} ({period}{isGrade6Ksdn ? " • Tiểu học Khối 5" : isCurrentPeriodKsdn ? " • 2. ĐG nội bộ" : ""})
+                <span className="px-1.5 py-px rounded bg-emerald-50 ring-1 ring-emerald-200 text-[11px] font-semibold text-[#059669] tabular-nums">
+                  {configsInCurrentScopeBySubjectId.size} đã cấu hình
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[11px] font-semibold text-[#003B3A] bg-white px-2.5 py-1.5 rounded-xl border border-[#E2E8F0]">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <label
+                className="inline-flex items-center gap-1.5 cursor-pointer select-none text-[11px] text-slate-600"
+                title={
+                  isGrade6Ksdn
+                    ? `Lọc môn KSĐN lấy ở Tiểu học Khối 5 (${ksdnInternalConfigsForCurrentGradeBySubjectId.size} môn)`
+                    : isCurrentPeriodKsdn
+                    ? `Lọc môn KSĐN theo đánh giá nội bộ (${ksdnInternalConfigsForCurrentGradeBySubjectId.size} môn)`
+                    : `Lọc môn theo ${grade} (${isPrimary ? "TT27" : "TT22"} + đặc thù Sky-Line)`
+                }
+              >
                 <input
                   type="checkbox"
                   checked={onlyPrimarySubjectsForGrade}
                   onChange={(e) => setOnlyPrimarySubjectsForGrade(e.target.checked)}
                   className="rounded border-slate-300 text-[#003B3A]"
                 />
-                <span>
-                  {isGrade6Ksdn
-                    ? `Lọc môn KSĐN lấy ở Tiểu học của Khối 5 (${ksdnInternalConfigsForCurrentGradeBySubjectId.size} môn)`
-                    : isCurrentPeriodKsdn
-                    ? `Lọc môn KSĐN theo 2. Đánh giá nội bộ Sky-Line (${ksdnInternalConfigsForCurrentGradeBySubjectId.size} môn)`
-                    : isPrimary
-                    ? `Lọc môn theo ${grade} (TT27 + Đặc thù Sky-Line)`
-                    : `Lọc môn theo ${grade} (TT22 + Đặc thù Sky-Line)`}
-                </span>
+                <span>Chỉ môn của {isGrade6Ksdn ? "Khối 5" : grade}</span>
               </label>
-
-              {/* Search subject input */}
-              <div className="relative min-w-[210px]">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+              <div className="relative w-48">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
                 <input
                   type="text"
                   value={subjectSearch}
-                  onChange={(e) => setSubjectSearch(e.target.value)}
-                  placeholder="Tìm nhanh tên hoặc mã môn..."
-                  className="w-full border border-[#E2E8F0] rounded-xl pl-8 pr-7 py-1.5 text-xs bg-white focus:border-[#008B85] outline-none"
+                  onChange={(e) => {
+                    setSubjectSearch(e.target.value)
+                    if (e.target.value) setPickerExpanded(true)
+                  }}
+                  placeholder="Tìm tên / mã môn…"
+                  aria-label="Tìm môn học"
+                  className="h-8 w-full border border-[#E2E8F0] rounded-lg pl-8 pr-7 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-[#00A19A]/30"
                 />
                 {subjectSearch && (
                   <button
                     type="button"
                     onClick={() => setSubjectSearch("")}
-                    className="absolute right-2 top-2 text-slate-400 hover:text-slate-600"
+                    aria-label="Xóa tìm kiếm"
+                    className="absolute right-2 top-2.5 text-slate-400 hover:text-slate-600"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
+              <RowActionMenu
+                label="Chọn nhanh"
+                ariaLabel="Chọn nhanh nhóm môn"
+                items={[
+                  { id: "moet", label: `Tất cả môn Bộ GD&ĐT (${moetSubjectsForCurrentGrade.length})`, onClick: () => handleQuickSelectGroup("MOET_ONLY") },
+                  ...(isPrimary
+                    ? [
+                        { id: "kt", label: `Môn có điểm ${primaryMeta.ktColumnLabel}`, onClick: () => handleQuickSelectGroup("PRIMARY_KT") },
+                        { id: "rmk", label: `Môn chỉ nhận xét & ${primaryMeta.xlColumnLabel}`, onClick: () => handleQuickSelectGroup("PRIMARY_REMARK") },
+                      ]
+                    : [
+                        { id: "score", label: "Môn tính điểm + nhận xét (TT22)", onClick: () => handleQuickSelectGroup("TT22_SCORE") },
+                        { id: "rating", label: "Môn nhận xét Đ/CĐ (GDTC, NT, HĐTN, GDĐP)", onClick: () => handleQuickSelectGroup("TT22_RATING") },
+                        { id: "core", label: "Môn cốt lõi (Toán, Văn, Anh)", onClick: () => handleQuickSelectGroup("CORE") },
+                      ]),
+                  { id: "cfg", label: `Môn đã cấu hình (${configsInCurrentScopeBySubjectId.size})`, onClick: () => handleQuickSelectGroup("CONFIGURED_IN_GRADE"), hidden: configsInCurrentScopeBySubjectId.size === 0 },
+                  { id: "all", label: `Tất cả đang hiển thị (${filteredSubjectsForPicker.length})`, onClick: () => handleQuickSelectGroup("ALL"), dividerBefore: true },
+                  { id: "none", label: "Bỏ chọn tất cả", onClick: () => handleQuickSelectGroup("NONE"), danger: true },
+                ]}
+              />
             </div>
           </div>
 
-          {/* THANH DANH MỤC MÔN HỌC BỘ GD&ĐT & NÚT CHUYỂN SANG CẤU HÌNH / SỔ ĐIỂM RIÊNG ĐÁNH GIÁ NỘI BỘ SKY-LINE */}
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-[#E2E8F0] rounded-xl p-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-[#003B3A] text-white shadow-xs">
-                Danh mục Môn học Bộ GD&amp;ĐT ({moetSubjectsForCurrentGrade.length} môn)
-              </span>
-              <span className="text-[11px] text-slate-500">
-                Các môn Song ngữ &amp; Quốc tế ({bilingualSubjectsForCurrentGrade.length} môn) được cấu hình và quản lý Sổ điểm riêng tại <strong>2. Đánh giá nội bộ Sky-Line</strong>.
-              </span>
-            </div>
+          {isPickerExpanded && (
+          <>
+          <p className="text-[11px] text-slate-500">
+            Môn Song ngữ &amp; Quốc tế (<span className="tabular-nums">{bilingualSubjectsForCurrentGrade.length}</span>) dùng sổ điểm riêng ở phần đánh giá nội bộ.
             {onSwitchToInternalConfig && (
-              <button
-                type="button"
-                onClick={() => onSwitchToInternalConfig(grade, period, undefined)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F0FDFA] hover:bg-teal-100 text-[#003B3A] border border-[#008B85]/40 text-[11px] font-bold transition-colors"
-              >
-                <Sliders className="w-3.5 h-3.5 text-[#008B85]" />
-                <span>
-                  Mở 2. Đánh giá nội bộ Sky-Line (Môn Song ngữ &amp; Quốc tế)
-                </span>
-              </button>
-            )}
-          </div>
-
-          {/* Quick select group buttons */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-slate-500 mr-1">Chọn nhanh nhóm môn Bộ GD&amp;ĐT:</span>
-            <button
-              type="button"
-              onClick={() => handleQuickSelectGroup("MOET_ONLY")}
-              className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#003B3A] border border-slate-300 text-[11px] font-semibold transition-colors"
-            >
-              + Chọn hết Môn học Bộ ({moetSubjectsForCurrentGrade.length})
-            </button>
-            {isPrimary ? (
               <>
+                {" "}
                 <button
                   type="button"
-                  onClick={() => handleQuickSelectGroup("PRIMARY_KT")}
-                  className="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-[#003B3A] border border-teal-200 text-[11px] font-semibold transition-colors"
+                  onClick={() => onSwitchToInternalConfig(grade, period, undefined)}
+                  className="font-semibold text-[#00736E] hover:underline"
                 >
-                  Môn có điểm {primaryMeta.ktColumnLabel} ({grade})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleQuickSelectGroup("PRIMARY_REMARK")}
-                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] text-[11px] font-semibold transition-colors"
-                >
-                  Môn chỉ Nhận xét &amp; {primaryMeta.xlColumnLabel}
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleQuickSelectGroup("TT22_SCORE")}
-                  className="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-[#003B3A] border border-teal-200 text-[11px] font-semibold transition-colors"
-                >
-                  Môn tính điểm + Nhận xét (TT22)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleQuickSelectGroup("TT22_RATING")}
-                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] text-[11px] font-semibold transition-colors"
-                >
-                  Môn nhận xét Đ/CĐ (GDTC, Nghệ thuật, HĐTN, GDĐP)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleQuickSelectGroup("CORE")}
-                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] text-[11px] font-semibold transition-colors"
-                >
-                  Môn cốt lõi (Toán, Văn, Anh)
+                  Mở cấu hình nội bộ →
                 </button>
               </>
             )}
-
-            {configsInCurrentScopeBySubjectId.size > 0 && (
-              <button
-                type="button"
-                onClick={() => handleQuickSelectGroup("CONFIGURED_IN_GRADE")}
-                className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-[#059669] border border-emerald-200 text-[11px] font-semibold transition-colors"
-              >
-                Môn đã cấu hình ({configsInCurrentScopeBySubjectId.size})
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() => handleQuickSelectGroup("ALL")}
-              className="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] text-[11px] font-medium transition-colors"
-            >
-              Chọn tất cả đang hiển thị ({filteredSubjectsForPicker.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => handleQuickSelectGroup("NONE")}
-              className="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-slate-600 hover:text-[#E11D48] border border-[#E2E8F0] text-[11px] font-medium transition-colors"
-            >
-              Bỏ chọn
-            </button>
-          </div>
+          </p>
 
           {/* Multi-select Subject Checkbox Grid grouped by Danh mục Môn học Bộ GD&ĐT & Đặc thù Sky-Line */}
           <div className="space-y-3 max-h-64 overflow-y-auto pr-1 pt-0.5">
@@ -2829,31 +2712,25 @@ export function VnEduConfigMatrixPanel({
               )
             })}
           </div>
+          </>
+          )}
         </div>
 
         {/* MA TRẬN KHỞI TẠO CHUẨN THEO BẬC, KHỐI, HỆ (TIỂU HỌC TT27 • THCS TT22 • THPT TT22) — CLICK VÀO MÔN ĐỂ XEM CHI TIẾT */}
         <div className="bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden shadow-xs">
-          <div className="bg-[#F0FDFA] border-b border-[#CCFBF1] px-4 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-            <div>
-              <div className="font-bold text-[#003B3A] flex items-center gap-2 flex-wrap">
-                <Wand2 className="w-4 h-4 text-[#008B85]" />
-                <span>
-                  Ma trận Khởi tạo chuẩn theo Bậc, Khối, Hệ — Bậc {currentLevelMeta.shortLabel} ({matrixViewAllGradesInLevel ? `Tất cả Khối Bậc ${currentLevelMeta.shortLabel}` : grade})
+          <div className="bg-[#F8FAFC] border-b border-[#E2E8F0] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 flex-wrap min-w-0" title="Nhấp tên môn (hoặc Chi tiết) để xem trước bố cục sổ điểm vnEdu và chỉnh cột.">
+              <span className="font-bold text-[#003B3A]">
+                Ma trận khởi tạo — {matrixViewAllGradesInLevel ? `tất cả khối ${currentLevelMeta.shortLabel}` : grade}
+              </span>
+              <span className="text-[11px] text-slate-500 tabular-nums">{matrixRowsByLevelAndGrade.length} môn</span>
+              {selectedMatrixSubjectIds.length > 0 && (
+                <span className="px-1.5 py-px rounded bg-[#F0FDFA] ring-1 ring-teal-200 text-[11px] font-semibold text-[#00736E] tabular-nums">
+                  Đã tích {selectedMatrixSubjectIds.length}
                 </span>
-                <span className="px-2 py-0.5 rounded-full bg-[#003B3A] text-white text-[11px] font-semibold tabular-nums">
-                  {matrixRowsByLevelAndGrade.length} dòng môn học
-                </span>
-                {selectedMatrixSubjectIds.length > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-semibold tabular-nums">
-                    Đã tích chọn {selectedMatrixSubjectIds.length} dòng
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-slate-600 mt-0.5">
-                Trực quan theo <strong>Bậc ({currentLevelMeta.shortLabel}) • Khối • Hệ S / Hệ I • Các kỳ</strong>. <strong>Nhấp vào tên Môn học</strong> (hoặc bấm <strong>Chi tiết</strong>) để mở xem trước bố cục Sổ điểm chi tiết vnEdu và chỉnh sửa cột.
-              </p>
+              )}
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap">
               {/* Chế độ hiển thị Khối trong bảng Ma trận */}
               <div className="inline-flex items-center bg-white border border-[#E2E8F0] rounded-xl p-0.5 text-[11px]">
                 <button
@@ -2896,32 +2773,39 @@ export function VnEduConfigMatrixPanel({
 
               <button
                 type="button"
-                onClick={resetTt27MatrixToStrictStandard}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-[#E2E8F0] text-[11px] font-semibold"
-              >
-                <RefreshCw className="w-3 h-3" />
-                Đặt lại mặc định {isPrimary ? "TT27" : "TT22"} ({grade})
-              </button>
-              <button
-                type="button"
                 disabled={autoGeneratingPrimary || subjectsShownInTt27Matrix.length === 0}
                 onClick={() => handleInitializePrimaryTt27ByMatrix("SELECTED_PERIODS")}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#059669] hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs disabled:opacity-50"
-              >
-                <Save className="w-3.5 h-3.5" />
-                {autoGeneratingPrimary ? "Đang lưu..." : `Lưu tùy chọn (${grade})`}
-              </button>
-              <button
-                type="button"
-                disabled={autoGeneratingPrimary || subjectsShownInTt27Matrix.length === 0}
-                onClick={() => handleInitializePrimaryTt27ByMatrix("SELECTED_PERIODS")}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#003B3A] hover:bg-[#002b2a] text-white text-xs font-semibold shadow-xs disabled:opacity-50"
+                className="inline-flex h-8 items-center gap-1.5 px-3.5 rounded-lg bg-[#003B3A] hover:bg-[#002b2a] text-white text-xs font-semibold disabled:opacity-50"
               >
                 <Wand2 className="w-3.5 h-3.5 text-[#5EEAD4]" />
                 {autoGeneratingPrimary
                   ? "Đang khởi tạo..."
-                  : `Áp dụng & Khởi tạo ${subjectsShownInTt27Matrix.length} môn ${grade} (${tt27ActivePeriods.join(", ")})`}
+                  : `Áp dụng & khởi tạo ${subjectsShownInTt27Matrix.length} môn (${tt27ActivePeriods.join(", ")})`}
               </button>
+              <RowActionMenu
+                label="Thêm"
+                ariaLabel="Thao tác khác với ma trận"
+                items={[
+                  {
+                    id: "copy",
+                    label: "Sao chép sang nhiều khối / kỳ",
+                    icon: <Copy className="w-3.5 h-3.5" />,
+                    onClick: () => {
+                      setBatchPreviewRows([])
+                      if (selectedSubjectIds.length > 0) {
+                        setBatchTargetSubjectIds(selectedSubjectIds)
+                      }
+                      setBatchModalOpen(true)
+                    },
+                  },
+                  {
+                    id: "reset",
+                    label: `Đặt lại mặc định ${isPrimary ? "TT27" : "TT22"} (${grade})`,
+                    icon: <RefreshCw className="w-3.5 h-3.5" />,
+                    onClick: resetTt27MatrixToStrictStandard,
+                  },
+                ]}
+              />
             </div>
           </div>
 
@@ -2931,7 +2815,7 @@ export function VnEduConfigMatrixPanel({
                 Chưa có môn học nào được chọn hoặc gán cho <strong>Bậc {currentLevelMeta.shortLabel} • {grade}</strong>.
               </p>
               <p className="text-[11px] text-slate-500">
-                Vui lòng tích chọn môn học tại mục <strong>6. Chọn Môn học SSM gán cho Bậc {currentLevelMeta.shortLabel} • {grade}</strong> phía trên (hoặc bấm nút bên dưới) để hiển thị trong Ma trận.
+                Tích chọn môn ở khung <strong>Môn áp dụng</strong> phía trên (hoặc bấm nút bên dưới) để hiển thị trong Ma trận.
               </p>
               <div className="pt-1 flex items-center justify-center gap-2">
                 <button
@@ -3039,8 +2923,8 @@ export function VnEduConfigMatrixPanel({
                                 className="px-2 py-0.5 rounded bg-white/15 hover:bg-white/25 text-teal-100"
                                 title={
                                   isGrade6
-                                    ? "Với Khối 6 KSĐN thì các môn khảo sát lấy ở Tiểu học của Khối 5 (theo 2. Đánh giá nội bộ Sky-Line)"
-                                    : "Kỳ Khảo sát đầu năm lấy cấu hình các môn theo 2. Đánh giá nội bộ Sky-Line"
+                                    ? "Với Khối 6 KSĐN thì các môn khảo sát lấy ở Tiểu học của Khối 5 (theo Đánh giá nội bộ Sky-Line)"
+                                    : "Kỳ Khảo sát đầu năm lấy cấu hình các môn theo Đánh giá nội bộ Sky-Line"
                                 }
                               >
                                 {isGrade6
@@ -3635,7 +3519,7 @@ export function VnEduConfigMatrixPanel({
                     {editorStructureMode === "INTERNAL_SKL" && <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />}
                   </div>
                   <p className="text-[11px] text-slate-600 leading-relaxed">
-                    Kế thừa cấu trúc cột điểm thành phần &amp; công thức từ <strong>2. Đánh giá nội bộ Sky-Line</strong> (phù hợp cho kỳ KSĐN, môn Song ngữ, ESL, Toán Tiếng Anh, Khoa học...).
+                    Kế thừa cấu trúc cột điểm thành phần &amp; công thức từ <strong>Đánh giá nội bộ Sky-Line</strong> (phù hợp cho kỳ KSĐN, môn Song ngữ, ESL, Toán Tiếng Anh, Khoa học...).
                   </p>
                 </button>
               </div>
@@ -3694,7 +3578,7 @@ export function VnEduConfigMatrixPanel({
                         }
                         className="px-2.5 py-1 rounded-lg bg-[#003B3A] hover:bg-[#002b2a] text-white text-[11px] font-semibold"
                       >
-                        Mở 2. Đánh giá nội bộ Sky-Line
+                        Mở đánh giá nội bộ Sky-Line
                       </button>
                     )}
                   </div>
@@ -3960,7 +3844,7 @@ export function VnEduConfigMatrixPanel({
                     {editorStructureMode === "INTERNAL_SKL" && <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0" />}
                   </div>
                   <p className="text-[11px] text-slate-600 leading-relaxed">
-                    Kế thừa cấu trúc cột điểm thành phần &amp; công thức từ <strong>2. Đánh giá nội bộ Sky-Line</strong> (phù hợp cho kỳ KSĐN, môn Đặc thù Sky-Line, Song ngữ &amp; Quốc tế...).
+                    Kế thừa cấu trúc cột điểm thành phần &amp; công thức từ <strong>Đánh giá nội bộ Sky-Line</strong> (phù hợp cho kỳ KSĐN, môn Đặc thù Sky-Line, Song ngữ &amp; Quốc tế...).
                   </p>
                 </button>
               </div>
@@ -4018,7 +3902,7 @@ export function VnEduConfigMatrixPanel({
                         }
                         className="px-2.5 py-1 rounded-lg bg-[#003B3A] hover:bg-[#002b2a] text-white text-[11px] font-semibold"
                       >
-                        Mở 2. Đánh giá nội bộ Sky-Line
+                        Mở đánh giá nội bộ Sky-Line
                       </button>
                     )}
                   </div>

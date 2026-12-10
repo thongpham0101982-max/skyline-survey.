@@ -70,10 +70,17 @@ export const WORKHUB_MODULE_CODES = [
   "WORKHUB_KPIS",
 ] as const
 
+/**
+ * Danh mục chức năng quản trị — sắp theo tần suất & luồng công việc:
+ * theo dõi (Phân tích) → vận hành đào tạo → học sinh → nhân sự → chuyên môn/khảo thí →
+ * phân hệ chuyên đề → QA Workspace → danh mục nền & hệ thống (ít dùng, để cuối).
+ * Thứ tự này cũng quyết định trang đích mặc định sau đăng nhập (getDefaultRouteForRole).
+ * Giữ nguyên mã module (code) vì là khóa phân quyền.
+ */
 export const APP_CATEGORIES: AppCategoryItem[] = [
   {
     id: "ANALYTICS_HUB",
-    name: "Phân tích tổng hợp",
+    name: "Phân tích & Báo cáo",
     color: "teal",
     icon: LayoutDashboard,
     modules: [
@@ -101,14 +108,6 @@ export const APP_CATEGORIES: AppCategoryItem[] = [
         icon: TrendingUp,
         href: "/admin/phan-tich-tong-hop/thong-ke-hs-duoi-chuan",
       },
-    ],
-  },
-  {
-    id: "SYSTEM_KPIS",
-    name: "KPIs Hệ thống",
-    color: "teal",
-    icon: BarChart3,
-    modules: [
       {
         code: "KPI_PHAM_CHAT_TU_HAO",
         name: "Phẩm chất HS & Tự hào Sky-Line",
@@ -118,20 +117,167 @@ export const APP_CATEGORIES: AppCategoryItem[] = [
     ],
   },
   {
-    id: "SYSTEM",
-    name: "Hệ thống",
-    color: "teal",
-    icon: Settings,
+    id: "TRAINING",
+    name: "Đào tạo & Giảng dạy",
+    color: "blue",
+    icon: GraduationCap,
     modules: [
-      { code: "AUDIT_LOGS", name: "Nhật ký Hệ thống", icon: ClipboardList, href: "/admin/logs" },
-      { code: "MAINTENANCE", name: "Sao lưu & Bảo trì", icon: Database, href: "/admin/maintenance", requiresAdmin: true },
-      { code: "ROLES", name: "Quản lý Nhóm quyền", icon: Shield, href: "/admin/roles", requiresAdmin: true },
-      { code: "USERS", name: "Tài khoản Nhân sự", icon: Users, href: "/admin/users", requiresAdmin: true },
-      { code: "CAMPUSES", name: "Quản lý Cơ sở", icon: Building2, href: "/admin/campuses", requiresAdmin: true },
-      { code: "PARENTS", name: "Tài khoản PHHS", icon: UserPlus, href: "/admin/parents" },
-      { code: "STUDENT_PORTAL_CONFIG", name: "Cổng ảnh học sinh", icon: Globe, href: "/admin/student-portal", requiresAdmin: true },
-      { code: "API_INTEGRATIONS", name: "Kết nối API", icon: KeyRound, href: "/admin/api-integrations", requiresAdmin: true },
-      { code: "DIGITAL_SIGNATURES", name: "Cấu hình Chữ ký số", icon: PenTool, href: "/admin/chu-ky-so", requiresAdmin: true },
+      { code: "ASSIGNMENTS", name: "Phân công giảng dạy", icon: Layout, href: "/admin/teaching-assignments" },
+      {
+        code: "TIMETABLE",
+        name: "Thời khóa biểu",
+        icon: Calendar,
+        href: "/admin/thoi-khoa-bieu",
+        subModules: [
+          { code: "TIMETABLE_OVERVIEW", name: "Tổng quan", href: "/admin/thoi-khoa-bieu" },
+          { code: "TIMETABLE_CONFIG", name: "Bước 1. Khung giờ & Quy tắc", href: "/admin/thoi-khoa-bieu/cau-hinh" },
+          { code: "TIMETABLE_QUOTA", name: "Bước 2. Định mức 40t & Phân công", href: "/admin/thoi-khoa-bieu/phan-cong" },
+          { code: "TIMETABLE_SCHEDULE", name: "Bước 3. Xếp TKB (Kéo thả & Tự động)", href: "/admin/thoi-khoa-bieu/xep-lich" },
+          { code: "TIMETABLE_PUBLISH", name: "Bước 4. Duyệt & Ban hành", href: "/admin/thoi-khoa-bieu/ban-hanh" },
+          { code: "TIMETABLE_LOOKUP", name: "Tra cứu thời khóa biểu", href: "/admin/thoi-khoa-bieu/tra-cuu" },
+          { code: "TIMETABLE_ADJUST", name: "Điều chỉnh & Dạy thay", href: "/admin/thoi-khoa-bieu/dieu-chinh" },
+        ],
+      },
+      { code: "TEACHING_PLAN", name: "Kế hoạch dạy học", icon: BookOpen, href: "/admin/ke-hoach-day-hoc" },
+      {
+        code: "CO_VAN_HOC_TAP",
+        name: "QL Cố vấn học tập",
+        icon: Compass,
+        href: "/admin/co-van-hoc-tap",
+        subModules: [
+          { code: "CO_VAN_PRESETS", name: "QL Phiếu mẫu Mục tiêu", href: "/admin/co-van-hoc-tap?tab=presets" },
+          { code: "CO_VAN_DASHBOARD", name: "Dashboard Theo dõi", href: "/admin/co-van-hoc-tap?tab=dashboard" },
+          { code: "CO_VAN_CONSULTATIONS", name: "Báo cáo tổng hợp", href: "/admin/co-van-hoc-tap?tab=consultations" },
+        ]
+      },
+    ],
+  },
+  {
+    id: "STUDENTS",
+    name: "Học sinh", // tên hiển thị: sidebarTranslations → "Lớp & Học sinh"
+    color: "teal",
+    icon: Users2,
+    modules: [
+      { code: "MANAGE_CLASSES", name: "Quản lý Lớp học", icon: Layers, href: "/admin/classes" },
+      { code: "ADMIN_STUDENT_PROFILES", name: "Hồ sơ học sinh (CV năng lực)", icon: Users, href: "/admin/ho-so-hoc-sinh?v=2.1" },
+      { code: "STUDENT_TRANSFERS", name: "Quản lý HS lưu chuyển", icon: ArrowRightLeft, href: "/admin/student-transfers" },
+      { code: "MONTHLY_ENROLLMENT", name: "Theo dõi Sỹ số Tháng", icon: TrendingUp, href: "/admin/sy-so" },
+      { code: "STUDENT_NAME_REQUESTS", name: "Yêu cầu đổi tên HS", icon: UserPen, href: "/admin/yeu-cau-doi-ten" },
+      { code: "STUDENT_REWARDS", name: "Quản lý khen thưởng", icon: Award, href: "/admin/khen-thuong" },
+      { code: "STUDENT_HONORS", name: "Vinh danh học sinh", icon: Trophy, href: "/admin/vinh-danh-hoc-sinh" },
+    ],
+  },
+  {
+    id: "STAFF",
+    name: "Nhân sự & Tổ chuyên môn",
+    color: "blue",
+    icon: UserCheck,
+    modules: [
+      { code: "TEACHERS", name: "Quản lý Giáo viên", icon: GraduationCap, href: "/admin/teachers" },
+      { code: "DEPARTMENTS", name: "Tổ chuyên môn", icon: Users2, href: "/admin/departments" },
+      {
+        code: "TEACHER_PORTFOLIO",
+        name: "Hồ sơ năng lực Giáo viên",
+        icon: UserCheck,
+        href: "/admin/ho-so-giao-vien",
+      },
+      {
+        code: "TEACHER_ACHIEVEMENTS",
+        name: "Quản lý kết quả, thành tích giáo viên",
+        icon: Trophy,
+        href: "/admin/thanh-tich-giao-vien",
+      },
+      { code: "TEACHER_TRANSFERS", name: "Kết chuyển Nhân sự", icon: RefreshCcw, href: "/admin/teacher-transfers" },
+    ],
+  },
+  {
+    id: "OBSERVATION",
+    name: "Dự giờ & Phát triển chuyên môn",
+    color: "teal",
+    icon: ClipboardCheck,
+    modules: [
+      { code: "DU_GIO_K12", name: "Khối Phổ thông", icon: ClipboardCheck, href: "/admin/du-gio" },
+      { code: "DU_GIO_MAM_NON", name: "Khối Mầm non", icon: Baby, href: "/admin/du-gio-mam-non" },
+      { code: "DU_GIO_GVNN", name: "Tiếng Anh – Chương trình Song ngữ", icon: Globe, href: "/admin/du-gio-gvnn" },
+      {
+        code: "TONG_HOP_DU_GIO",
+        name: "Tổng hợp kết quả",
+        icon: PieChart,
+        href: "/admin/tong-hop-du-gio",
+        subModules: [
+          { code: "TONG_HOP_DU_GIO_K12", name: "Phổ thông K-12", href: "/admin/tong-hop-du-gio?block=k12" },
+          { code: "TONG_HOP_DU_GIO_MN", name: "Mầm non", href: "/admin/tong-hop-du-gio?block=mammon" },
+          { code: "TONG_HOP_DU_GIO_DIEU_HANH", name: "Điều hành", href: "/admin/tong-hop-du-gio?block=dieuhan" },
+        ]
+      },
+      {
+        code: "MA_TRAN_DU_GIO_TTCM",
+        name: "Ma trận dự giờ TTCM",
+        icon: Grid3X3,
+        href: "/admin/tong-hop-du-gio?tab=ma-tran"
+      },
+      { code: "XET_DUYET_DANH_GIA_LAI", name: "Xét duyệt đánh giá lại", icon: RefreshCcw, href: "/admin/du-gio?tab=xet-duyet-danh-gia-lai" }
+    ]
+  },
+  {
+    id: "GRADEBOOK_REMARKS",
+    name: "Sổ điểm - Nhận xét",
+    color: "teal",
+    icon: ClipboardList,
+    modules: [
+      {
+        code: "KTDBCL_GRADE_REMARKS",
+        name: "Sổ điểm Vnedu",
+        icon: ClipboardList,
+        href: "/admin/ktdbcl/diem-nhan-xet"
+      },
+      {
+        code: "KTDBCL_GRADE_CTQT",
+        name: "Sổ điểm CTQT",
+        icon: Globe,
+        href: "/admin/ktdbcl/diem-ctqt"
+      },
+      {
+        code: "KTDBCL_THONG_KE_BAO_CAO",
+        name: "Thống kê báo cáo",
+        icon: BarChart3,
+        href: "/admin/ktdbcl/thong-ke-bao-cao?tab=requests",
+        subModules: [
+          { code: "KTDBCL_TK_DUYET_MO_SO", name: "1. Duyệt yêu cầu mở sổ điểm", href: "/admin/ktdbcl/thong-ke-bao-cao?tab=requests" },
+          { code: "KTDBCL_TK_PHAN_HOI", name: "2. Phản hồi PHHS & Trao đổi", href: "/admin/ktdbcl/thong-ke-bao-cao?tab=feedback" },
+          { code: "KTDBCL_TK_HS_CAM_KET", name: "3. Học sinh cam kết đầu vào", href: "/admin/ktdbcl/thong-ke-bao-cao?tab=entrance-commitment" },
+        ]
+      },
+      {
+        code: "KTDBCL_PHAN_TICH_THKQ",
+        name: "Phân tích Tổng hợp Kết quả (THKQ)",
+        icon: TrendingUp,
+        href: "/admin/ktdbcl/phan-tich-thkq",
+        subModules: [
+          { code: "KTDBCL_THKQ_KT_DINH_KY", name: "1. TK kết quả kiểm tra định kỳ", href: "/admin/ktdbcl/phan-tich-thkq?report=periodic-test-results" },
+          { code: "KTDBCL_THKQ_CHAT_LUONG_GV", name: "2. Chất lượng KT theo giáo viên", href: "/admin/ktdbcl/phan-tich-thkq?report=teacher-test-quality" },
+          { code: "KTDBCL_THKQ_DIEM_TB", name: "3. ĐTB theo môn, khối, cơ sở", href: "/admin/ktdbcl/phan-tich-thkq?report=average-by-scope" },
+          { code: "KTDBCL_THKQ_KHOANG_DIEM", name: "4. Phân phối theo khoảng điểm", href: "/admin/ktdbcl/phan-tich-thkq?report=score-range-distribution" },
+          { code: "KTDBCL_THKQ_TONG_HOP_HE_THONG", name: "5. Thống kê cơ bản", href: "/admin/ktdbcl/phan-tich-thkq?report=basic-statistics" },
+          { code: "KTDBCL_THKQ_HS_CAM_KET", name: "6. Học sinh cam kết đầu vào", href: "/admin/ktdbcl/thong-ke-bao-cao?tab=entrance-commitment" },
+        ]
+      },
+      {
+        code: "KTDBCL_GIAM_SAT_TIEN_DO",
+        name: "Giám sát tiến độ nhập điểm",
+        icon: ClipboardCheck,
+        href: "/admin/ktdbcl/giam-sat-tien-do?tab=missing-students",
+        subModules: [
+          { code: "KTDBCL_GSTD_HS_THIEU_DIEM", name: "1. Thống kê học sinh thiếu điểm", href: "/admin/ktdbcl/giam-sat-tien-do?tab=missing-students" },
+          { code: "KTDBCL_GSTD_TINH_HINH_NHAP", name: "2. Thống kê tình hình nhập điểm", href: "/admin/ktdbcl/giam-sat-tien-do?tab=entry-status" },
+        ]
+      },
+      {
+        code: "KTDBCL_XUAT_BANG_DIEM",
+        name: "Xuất bảng điểm",
+        icon: FileSpreadsheet,
+        href: "/admin/ktdbcl/xuat-bang-diem"
+      }
     ]
   },
   {
@@ -202,67 +348,6 @@ export const APP_CATEGORIES: AppCategoryItem[] = [
         name: "Hỗ trợ học tập",
         icon: FileText,
         href: "/admin/ktdbcl/support"
-      }
-    ]
-  },
-  {
-    id: "GRADEBOOK_REMARKS",
-    name: "Sổ điểm - Nhận xét",
-    color: "teal",
-    icon: ClipboardList,
-    modules: [
-      {
-        code: "KTDBCL_GRADE_REMARKS",
-        name: "Sổ điểm Vnedu",
-        icon: ClipboardList,
-        href: "/admin/ktdbcl/diem-nhan-xet"
-      },
-      {
-        code: "KTDBCL_GRADE_CTQT",
-        name: "Sổ điểm CTQT",
-        icon: Globe,
-        href: "/admin/ktdbcl/diem-ctqt"
-      },
-      {
-        code: "KTDBCL_THONG_KE_BAO_CAO",
-        name: "Thống kê báo cáo",
-        icon: BarChart3,
-        href: "/admin/ktdbcl/thong-ke-bao-cao?tab=requests",
-        subModules: [
-          { code: "KTDBCL_TK_DUYET_MO_SO", name: "1. Duyệt yêu cầu mở sổ điểm", href: "/admin/ktdbcl/thong-ke-bao-cao?tab=requests" },
-          { code: "KTDBCL_TK_PHAN_HOI", name: "2. Phản hồi PHHS & Trao đổi", href: "/admin/ktdbcl/thong-ke-bao-cao?tab=feedback" },
-          { code: "KTDBCL_TK_HS_CAM_KET", name: "3. Học sinh cam kết đầu vào", href: "/admin/ktdbcl/thong-ke-bao-cao?tab=entrance-commitment" },
-        ]
-      },
-      {
-        code: "KTDBCL_PHAN_TICH_THKQ",
-        name: "Phân tích Tổng hợp Kết quả (THKQ)",
-        icon: TrendingUp,
-        href: "/admin/ktdbcl/phan-tich-thkq",
-        subModules: [
-          { code: "KTDBCL_THKQ_KT_DINH_KY", name: "1. TK kết quả kiểm tra định kỳ", href: "/admin/ktdbcl/phan-tich-thkq?report=periodic-test-results" },
-          { code: "KTDBCL_THKQ_CHAT_LUONG_GV", name: "2. Chất lượng KT theo giáo viên", href: "/admin/ktdbcl/phan-tich-thkq?report=teacher-test-quality" },
-          { code: "KTDBCL_THKQ_DIEM_TB", name: "3. ĐTB theo môn, khối, cơ sở", href: "/admin/ktdbcl/phan-tich-thkq?report=average-by-scope" },
-          { code: "KTDBCL_THKQ_KHOANG_DIEM", name: "4. Phân phối theo khoảng điểm", href: "/admin/ktdbcl/phan-tich-thkq?report=score-range-distribution" },
-          { code: "KTDBCL_THKQ_TONG_HOP_HE_THONG", name: "5. Thống kê cơ bản", href: "/admin/ktdbcl/phan-tich-thkq?report=basic-statistics" },
-          { code: "KTDBCL_THKQ_HS_CAM_KET", name: "6. Học sinh cam kết đầu vào", href: "/admin/ktdbcl/thong-ke-bao-cao?tab=entrance-commitment" },
-        ]
-      },
-      {
-        code: "KTDBCL_GIAM_SAT_TIEN_DO",
-        name: "Giám sát tiến độ nhập điểm",
-        icon: ClipboardCheck,
-        href: "/admin/ktdbcl/giam-sat-tien-do?tab=missing-students",
-        subModules: [
-          { code: "KTDBCL_GSTD_HS_THIEU_DIEM", name: "1. Thống kê học sinh thiếu điểm", href: "/admin/ktdbcl/giam-sat-tien-do?tab=missing-students" },
-          { code: "KTDBCL_GSTD_TINH_HINH_NHAP", name: "2. Thống kê tình hình nhập điểm", href: "/admin/ktdbcl/giam-sat-tien-do?tab=entry-status" },
-        ]
-      },
-      {
-        code: "KTDBCL_XUAT_BANG_DIEM",
-        name: "Xuất bảng điểm",
-        icon: FileSpreadsheet,
-        href: "/admin/ktdbcl/xuat-bang-diem"
       }
     ]
   },
@@ -344,90 +429,6 @@ export const APP_CATEGORIES: AppCategoryItem[] = [
     ]
   },
   {
-    id: "TRAINING",
-    name: "Quản lý Đào tạo",
-    color: "blue",
-    icon: GraduationCap,
-    modules: [
-      { code: "TEACHERS", name: "Quản lý Giáo viên", icon: GraduationCap, href: "/admin/teachers" },
-      {
-        code: "TEACHER_PORTFOLIO",
-        name: "Hồ sơ năng lực Giáo viên",
-        icon: UserCheck,
-        href: "/admin/ho-so-giao-vien",
-      },
-      {
-        code: "TEACHER_ACHIEVEMENTS",
-        name: "Quản lý kết quả, thành tích giáo viên",
-        icon: Trophy,
-        href: "/admin/thanh-tich-giao-vien",
-      },
-      {
-        code: "CO_VAN_HOC_TAP",
-        name: "QL Cố vấn học tập",
-        icon: Compass,
-        href: "/admin/co-van-hoc-tap",
-        subModules: [
-          { code: "CO_VAN_PRESETS", name: "QL Phiếu mẫu Mục tiêu", href: "/admin/co-van-hoc-tap?tab=presets" },
-          { code: "CO_VAN_DASHBOARD", name: "Dashboard Theo dõi", href: "/admin/co-van-hoc-tap?tab=dashboard" },
-          { code: "CO_VAN_CONSULTATIONS", name: "Báo cáo tổng hợp", href: "/admin/co-van-hoc-tap?tab=consultations" },
-        ]
-      },
-      { code: "DEPARTMENTS", name: "Tổ chuyên môn", icon: Users2, href: "/admin/departments" },
-      { code: "SUBJECTS", name: "Quản lý môn học", icon: BookOpen, href: "/admin/subjects" },
-      { code: "ACADEMIC_YEARS", name: "Năm học & Học kỳ", icon: Calendar, href: "/admin/academic-years" },
-      { code: "MANAGE_CLASSES", name: "Quản lý Lớp học", icon: Layers, href: "/admin/classes" },
-      { code: "STUDENT_NAME_REQUESTS", name: "Yêu cầu đổi tên HS", icon: UserPen, href: "/admin/yeu-cau-doi-ten" },
-      { code: "ASSIGNMENTS", name: "Phân công giảng dạy", icon: Layout, href: "/admin/teaching-assignments" },
-      {
-        code: "TIMETABLE",
-        name: "Thời khóa biểu",
-        icon: Calendar,
-        href: "/admin/thoi-khoa-bieu",
-        subModules: [
-          { code: "TIMETABLE_OVERVIEW", name: "Tổng quan", href: "/admin/thoi-khoa-bieu" },
-          { code: "TIMETABLE_CONFIG", name: "Bước 1. Khung giờ & Quy tắc", href: "/admin/thoi-khoa-bieu/cau-hinh" },
-          { code: "TIMETABLE_QUOTA", name: "Bước 2. Định mức 40t & Phân công", href: "/admin/thoi-khoa-bieu/phan-cong" },
-          { code: "TIMETABLE_SCHEDULE", name: "Bước 3. Xếp TKB (Kéo thả & Tự động)", href: "/admin/thoi-khoa-bieu/xep-lich" },
-          { code: "TIMETABLE_PUBLISH", name: "Bước 4. Duyệt & Ban hành", href: "/admin/thoi-khoa-bieu/ban-hanh" },
-          { code: "TIMETABLE_LOOKUP", name: "Tra cứu thời khóa biểu", href: "/admin/thoi-khoa-bieu/tra-cuu" },
-          { code: "TIMETABLE_ADJUST", name: "Điều chỉnh & Dạy thay", href: "/admin/thoi-khoa-bieu/dieu-chinh" },
-        ],
-      },
-      { code: "TEACHING_PLAN", name: "Kế hoạch dạy học", icon: BookOpen, href: "/admin/ke-hoach-day-hoc" },
-      { code: "STUDENT_TRANSFERS", name: "Quản lý HS lưu chuyển", icon: ArrowRightLeft, href: "/admin/student-transfers" },
-      { code: "MONTHLY_ENROLLMENT", name: "Theo dõi Sỹ số Tháng", icon: TrendingUp, href: "/admin/sy-so" },
-      { code: "DESTINATION_SCHOOLS", name: "Danh mục Trường học", icon: Building2, href: "/admin/truong-lien-ket" },
-      { code: "TEACHER_TRANSFERS", name: "Kết chuyển Nhân sự", icon: RefreshCcw, href: "/admin/teacher-transfers" },
-    ]
-  },
-  {
-    id: "STUDENTS",
-    name: "Học sinh",
-    color: "teal",
-    icon: GraduationCap,
-    modules: [
-      { code: "ADMIN_STUDENT_PROFILES", name: "Hồ sơ học sinh (CV năng lực)", icon: Users, href: "/admin/ho-so-hoc-sinh?v=2.1" },
-      { code: "STUDENT_REWARDS", name: "Quản lý khen thưởng", icon: Award, href: "/admin/khen-thuong" },
-      { code: "STUDENT_HONORS", name: "Vinh danh học sinh", icon: Trophy, href: "/admin/vinh-danh-hoc-sinh" },
-    ]
-  },
-  {
-    id: "ALUMNI_MANAGEMENT",
-    name: "Quản lý Cựu học sinh (Alumni)",
-    color: "amber",
-    icon: GraduationCap,
-    modules: [
-      { code: "ALUMNI_DASHBOARD", name: "1. Tổng quan Alumni", icon: LayoutDashboard, href: "/admin/alumni" },
-      { code: "ALUMNI_LIST", name: "2. Danh sách cựu học sinh", icon: Users, href: "/admin/alumni/danh-sach" },
-      { code: "ALUMNI_QR", name: "3. Quản lý mã QR", icon: QrCode, href: "/admin/alumni/ma-qr" },
-      { code: "ALUMNI_SUBMISSIONS", name: "4. Tiếp nhận cập nhật", icon: ClipboardCheck, href: "/admin/alumni/tiep-nhan" },
-      { code: "ALUMNI_JOURNEY", name: "5. Hành trình học tập & nghề nghiệp", icon: Compass, href: "/admin/alumni/hanh-trinh" },
-      { code: "ALUMNI_REPORTS", name: "6. Báo cáo và phân tích", icon: BarChart3, href: "/admin/alumni/bao-cao" },
-      { code: "ALUMNI_CONFIG", name: "7. Cấu hình và phân quyền", icon: Settings, href: "/admin/alumni/cau-hinh", requiresAdmin: true },
-    ]
-  },
-  {
     id: "ASSESSMENT",
     name: "Khảo sát định hướng",
     color: "emerald",
@@ -504,32 +505,18 @@ export const APP_CATEGORIES: AppCategoryItem[] = [
     ]
   },
   {
-    id: "OBSERVATION",
-    name: "Dự giờ & Phát triển chuyên môn",
-    color: "teal",
-    icon: ClipboardCheck,
+    id: "ALUMNI_MANAGEMENT",
+    name: "Quản lý Cựu học sinh (Alumni)",
+    color: "amber",
+    icon: GraduationCap,
     modules: [
-      { code: "DU_GIO_K12", name: "Khối Phổ thông", icon: ClipboardCheck, href: "/admin/du-gio" },
-      { code: "DU_GIO_MAM_NON", name: "Khối Mầm non", icon: Baby, href: "/admin/du-gio-mam-non" },
-      { code: "DU_GIO_GVNN", name: "Tiếng Anh – Chương trình Song ngữ", icon: Globe, href: "/admin/du-gio-gvnn" },
-      {
-        code: "TONG_HOP_DU_GIO",
-        name: "Tổng hợp kết quả",
-        icon: PieChart,
-        href: "/admin/tong-hop-du-gio",
-        subModules: [
-          { code: "TONG_HOP_DU_GIO_K12", name: "Phổ thông K-12", href: "/admin/tong-hop-du-gio?block=k12" },
-          { code: "TONG_HOP_DU_GIO_MN", name: "Mầm non", href: "/admin/tong-hop-du-gio?block=mammon" },
-          { code: "TONG_HOP_DU_GIO_DIEU_HANH", name: "Điều hành", href: "/admin/tong-hop-du-gio?block=dieuhan" },
-        ]
-      },
-      {
-        code: "MA_TRAN_DU_GIO_TTCM",
-        name: "Ma trận dự giờ TTCM",
-        icon: Grid3X3,
-        href: "/admin/tong-hop-du-gio?tab=ma-tran"
-      },
-      { code: "XET_DUYET_DANH_GIA_LAI", name: "Xét duyệt đánh giá lại", icon: RefreshCcw, href: "/admin/du-gio?tab=xet-duyet-danh-gia-lai" }
+      { code: "ALUMNI_DASHBOARD", name: "1. Tổng quan Alumni", icon: LayoutDashboard, href: "/admin/alumni" },
+      { code: "ALUMNI_LIST", name: "2. Danh sách cựu học sinh", icon: Users, href: "/admin/alumni/danh-sach" },
+      { code: "ALUMNI_QR", name: "3. Quản lý mã QR", icon: QrCode, href: "/admin/alumni/ma-qr" },
+      { code: "ALUMNI_SUBMISSIONS", name: "4. Tiếp nhận cập nhật", icon: ClipboardCheck, href: "/admin/alumni/tiep-nhan" },
+      { code: "ALUMNI_JOURNEY", name: "5. Hành trình học tập & nghề nghiệp", icon: Compass, href: "/admin/alumni/hanh-trinh" },
+      { code: "ALUMNI_REPORTS", name: "6. Báo cáo và phân tích", icon: BarChart3, href: "/admin/alumni/bao-cao" },
+      { code: "ALUMNI_CONFIG", name: "7. Cấu hình và phân quyền", icon: Settings, href: "/admin/alumni/cau-hinh", requiresAdmin: true },
     ]
   },
   {
@@ -542,6 +529,34 @@ export const APP_CATEGORIES: AppCategoryItem[] = [
       { code: "TASKS", name: "Điều hành & giao việc", icon: ClipboardList, href: "/admin/tasks" },
       { code: "WEEKLY_REPORTS", name: "Báo cáo tuần & tháng", icon: FileSpreadsheet, href: "/admin/weekly-reports" },
       { code: "WORKHUB_KPIS", name: "Chỉ tiêu & đánh giá KPI", icon: BarChart3, href: "/admin/workhub/kpis" },
+    ]
+  },
+  {
+    id: "CATALOGS",
+    name: "Danh mục nền",
+    color: "teal",
+    icon: Database,
+    modules: [
+      { code: "ACADEMIC_YEARS", name: "Năm học & Học kỳ", icon: Calendar, href: "/admin/academic-years" },
+      { code: "SUBJECTS", name: "Quản lý môn học", icon: BookOpen, href: "/admin/subjects" },
+      { code: "DESTINATION_SCHOOLS", name: "Danh mục Trường học", icon: Building2, href: "/admin/truong-lien-ket" },
+    ],
+  },
+  {
+    id: "SYSTEM",
+    name: "Hệ thống",
+    color: "teal",
+    icon: Settings,
+    modules: [
+      { code: "AUDIT_LOGS", name: "Nhật ký Hệ thống", icon: ClipboardList, href: "/admin/logs" },
+      { code: "MAINTENANCE", name: "Sao lưu & Bảo trì", icon: Database, href: "/admin/maintenance", requiresAdmin: true },
+      { code: "ROLES", name: "Quản lý Nhóm quyền", icon: Shield, href: "/admin/roles", requiresAdmin: true },
+      { code: "USERS", name: "Tài khoản Nhân sự", icon: Users, href: "/admin/users", requiresAdmin: true },
+      { code: "CAMPUSES", name: "Quản lý Cơ sở", icon: Building2, href: "/admin/campuses", requiresAdmin: true },
+      { code: "PARENTS", name: "Tài khoản PHHS", icon: UserPlus, href: "/admin/parents" },
+      { code: "STUDENT_PORTAL_CONFIG", name: "Cổng ảnh học sinh", icon: Globe, href: "/admin/student-portal", requiresAdmin: true },
+      { code: "API_INTEGRATIONS", name: "Kết nối API", icon: KeyRound, href: "/admin/api-integrations", requiresAdmin: true },
+      { code: "DIGITAL_SIGNATURES", name: "Cấu hình Chữ ký số", icon: PenTool, href: "/admin/chu-ky-so", requiresAdmin: true },
     ]
   }
 ];

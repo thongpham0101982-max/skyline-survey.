@@ -461,6 +461,25 @@ function parseGroupPrefs(raw: string | null): Record<string, boolean> {
 const normalize = (s: string) =>
   (s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase()
 
+/** Lựa chọn mở/đóng nhóm hiện tại (dùng chung giữa TeacherNav và nút "Mở tất cả nhóm" của Sidebar). */
+export function useTeacherNavGroupPrefs(): Record<string, boolean> {
+  const raw = useSyncExternalStore(subscribeGroupPrefs, readGroupPrefs, () => null)
+  return useMemo(() => parseGroupPrefs(raw), [raw])
+}
+
+/** Có nhóm nào đang mở theo lựa chọn của giáo viên (hoặc mặc định nếu chưa chọn). */
+export function isAnyTeacherNavGroupOpen(prefs: Record<string, boolean>): boolean {
+  return TEACHER_NAV.some((g) => prefs[g.id] ?? g.defaultOpen)
+}
+
+/** Mở hoặc đóng toàn bộ nhóm menu giáo viên. */
+export function setAllTeacherNavGroups(open: boolean) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(TEACHER_NAV.map((g) => [g.id, open]))))
+    window.dispatchEvent(new Event(STORAGE_EVENT))
+  } catch {}
+}
+
 const BADGE_CLASS: Record<Badge["tone"], string> = {
   count: "bg-[#00A19A] text-white",
   urgent: "bg-rose-500 text-white",
@@ -482,8 +501,7 @@ export function TeacherNav({
   query?: string
   onNavigate: () => void
 }) {
-  const prefsRaw = useSyncExternalStore(subscribeGroupPrefs, readGroupPrefs, () => null)
-  const prefs = useMemo(() => parseGroupPrefs(prefsRaw), [prefsRaw])
+  const prefs = useTeacherNavGroupPrefs()
 
   const groups = useMemo(() => {
     const q = normalize(query.trim())
