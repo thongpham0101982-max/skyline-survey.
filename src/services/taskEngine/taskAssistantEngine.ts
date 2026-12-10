@@ -125,13 +125,12 @@ export function detectTaskAssistantQuestionType(query: string): TaskAssistantQue
     return "MY_ASSIGNMENTS_AND_PERMISSIONS"
   }
 
-  // 10. Sổ theo dõi hướng nghiệp & Môn đặc thù / KT&ĐBCL Connect?
+  // 10. Sổ theo dõi hướng nghiệp & Môn đặc thù
   if (
     q.includes("sổ theo dõi hướng nghiệp") ||
     q.includes("hồ sơ hướng nghiệp") ||
     q.includes("môn đặc thù") ||
     q.includes("giáo dục hướng nghiệp") ||
-    q.includes("kt&đbcl connect") ||
     q.includes("ktdbcl")
   ) {
     return "CAREER_AND_SPECIAL_SUBJECTS"
@@ -411,7 +410,7 @@ export async function answerTeacherTaskAssistantQuery(
       })
     }
 
-    md += `\n👉 Điều hướng: [Trao đổi Ý kiến PHHS Lớp chủ nhiệm](/teacher/diem-lop-chu-nhiem) • [KT&ĐBCL Connect](/teacher/ktdbcl-connect)`
+    md += `\n👉 Điều hướng: [Trao đổi Ý kiến PHHS Lớp chủ nhiệm](/teacher/diem-lop-chu-nhiem)`
 
     return {
       matched: true,
@@ -420,7 +419,6 @@ export async function answerTeacherTaskAssistantQuery(
       updatedAt: now.toISOString(),
       deepLinks: [
         { label: "Sổ điểm & Ý kiến PHHS Lớp CN", href: "/teacher/diem-lop-chu-nhiem" },
-        { label: "KT&ĐBCL Connect", href: "/teacher/ktdbcl-connect" },
       ],
       metrics: { unresolvedCount, total: supportEff.parentFeedbacksTotal },
     }
@@ -585,23 +583,22 @@ export async function answerTeacherTaskAssistantQuery(
   }
 
   // ============================================================================
-  // CÂU HỎI 10: SỔ THEO DÕI HƯỚNG NGHIỆP & MÔN ĐẶC THÙ / KT&ĐBCL CONNECT
+  // CÂU HỎI 10: SỔ THEO DÕI HƯỚNG NGHIỆP & MÔN ĐẶC THÙ
   // ============================================================================
   if (qType === "CAREER_AND_SPECIAL_SUBJECTS") {
     const specialAndCareerTasks = tasks.filter(
       (t) =>
         t.sourceModule === "MON_DAC_THU" ||
-        t.taskType === "CAREER_PROFILE_UPDATE" ||
-        t.taskType === "KTDBCL_CONNECT_REPLY"
+        t.taskType === "CAREER_PROFILE_UPDATE"
     )
 
-    let md = `### 🧭 Tiến Độ Môn Đặc Thù, Sổ Hướng Nghiệp & KT&ĐBCL Connect\n`
+    let md = `### 🧭 Tiến Độ Môn Đặc Thù & Sổ Hướng Nghiệp\n`
     md += `*🕒 Dữ liệu thực tế cập nhật lúc: **${timestampStr}***\n\n`
     md += `- **Môn đặc thù được phân công**: **${profile.specialAssignments.length}** lớp/khối\n`
     md += `- **Công việc cần hoàn thiện**: **${specialAndCareerTasks.filter((t) => t.status !== "COMPLETED").length}** hạng mục\n\n`
 
     if (specialAndCareerTasks.length === 0) {
-      md += `✅ **Hoàn tất**: Hiện không có nhiệm vụ tồn đọng ở phân hệ Môn đặc thù, Sổ theo dõi hướng nghiệp hoặc KT&ĐBCL Connect.\n`
+      md += `✅ **Hoàn tất**: Hiện không có nhiệm vụ tồn đọng ở phân hệ Môn đặc thù hoặc Sổ theo dõi hướng nghiệp.\n`
     } else {
       md += `| # | Phân hệ | Nội dung công việc | Tiến độ / Trạng thái | Điều hướng |\n`
       md += `| :---: | :--- | :--- | :---: | :---: |\n`
@@ -624,7 +621,6 @@ export async function answerTeacherTaskAssistantQuery(
       deepLinks: [
         { label: "Đánh giá Môn đặc thù", href: "/teacher/special-subjects/eval" },
         { label: "Sổ theo dõi Hướng nghiệp", href: "/teacher/special-subjects/career-profile" },
-        { label: "KT&ĐBCL Connect", href: "/teacher/ktdbcl-connect" },
       ],
     }
   }

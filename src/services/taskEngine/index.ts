@@ -2266,40 +2266,6 @@ export async function aggregateTeacherTasks(
       })
     }
 
-    // Kiểm tra yêu cầu kết nối 2 chiều KT&ĐBCL Connect (KtdbclRequest đã có phản hồi chờ xác nhận)
-    const ktdbclAnsweredReqs = await (prisma as any).ktdbclRequest
-      ?.findMany({
-        where: {
-          senderId: userId,
-          status: "ANSWERED",
-        },
-        orderBy: { updatedAt: "desc" },
-        take: 10,
-      })
-      .catch(() => []) || []
-
-    for (const kReq of ktdbclAnsweredReqs) {
-      addTask({
-        taskId: `ktdbcl-req-${kReq.id}`,
-        taskType: "KTDBCL_CONNECT_REPLY",
-        sourceModule: "CONG_TAC",
-        sourceId: kReq.id,
-        title: `Phản hồi mới từ Ban KT&ĐBCL: "${kReq.title}"`,
-        description: `Yêu cầu mã ${kReq.requestCode || ""} của Thầy/Cô đã được Ban KT&ĐBCL phản hồi. Vui lòng xem nội dung và xác nhận hoàn tất.`,
-        priority: "HIGH",
-        status: "IN_PROGRESS",
-        deadline: "Trong tuần",
-        deadlineDate: weekEnd.toISOString(),
-        assignedUserId: userId,
-        deepLink: `/teacher/ktdbcl-connect`,
-        createdAt: kReq.updatedAt ? new Date(kReq.updatedAt).toISOString() : now.toISOString(),
-        metadata: {
-          moduleLabel: "KT&ĐBCL Connect",
-          badgeColor: "teal",
-        },
-      })
-    }
-
     // Nhiệm vụ sau họp Phụ huynh số (ParentMeetingTask)
     const pmTasks =
       (await (prisma as any).parentMeetingTask

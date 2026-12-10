@@ -266,10 +266,10 @@ export async function inspectConnectedSourceModules(params: {
       code: "KHAO_SAT_PHAN_HOI",
       name: "Khảo sát, phản hồi",
       status: "CONNECTED",
-      statusLabel: "Đã kết nối (SurveyPeriod & KT&ĐBCL Connect)",
+      statusLabel: "Đã kết nối (SurveyPeriod)",
       recordCount: surveyPeriods.length,
       moduleUrl: "/admin/surveys",
-      description: "Liên thông các kỳ khảo sát PHHS/HS, phân tích NPS và kênh tiếp nhận KT&ĐBCL Connect.",
+      description: "Liên thông các kỳ khảo sát PHHS/HS, và phân tích NPS.",
       candidateItems: khaoSatCandidates,
     }),
     buildModule({

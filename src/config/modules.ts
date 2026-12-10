@@ -22,7 +22,6 @@ import {
   RefreshCcw,
   UserCheck,
   CheckCircle2,
-  MessageSquare,
   Award,
   Globe,
   FileText,
@@ -286,18 +285,6 @@ export const APP_CATEGORIES: AppCategoryItem[] = [
     color: "sky",
     icon: Shield,
     modules: [
-      {
-        code: "KTDBCL_CONNECT",
-        name: "KT&ĐBCL Connect",
-        icon: MessageSquare,
-        href: "/admin/ktdbcl/connect",
-        subModules: [
-          { code: "KTDBCL_CONNECT_DASHBOARD", name: "1. Kênh tiếp nhận & Xử lý", href: "/admin/ktdbcl/connect?tab=tickets" },
-          { code: "KTDBCL_CONNECT_ANNOUNCEMENTS", name: "2. Thông báo nghiệp vụ", href: "/admin/ktdbcl/connect?tab=announcements" },
-          { code: "KTDBCL_CONNECT_KNOWLEDGE", name: "3. Kho tri thức & Hướng dẫn", href: "/admin/ktdbcl/connect?tab=knowledge" },
-          { code: "KTDBCL_CONNECT_METRICS", name: "4. Dashboard & Thống kê", href: "/admin/ktdbcl/connect?tab=dashboard" }
-        ]
-      },
       {
         code: "KTDBCL_CHAT_LUONG_PHOI_HOP",
         name: "Chất lượng Phối hợp Giáo dục",

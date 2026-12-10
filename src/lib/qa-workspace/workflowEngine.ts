@@ -118,7 +118,6 @@ export const DEFAULT_WORKSPACE_CARDS: QaWorkspaceCardConfig[] = [
     defaultCategory: "Đảm bảo chất lượng",
     quickLinks: [
       { label: "Chất lượng Phối hợp & Cải tiến", href: "/admin/ktdbcl/chat-luong-phoi-hop?tab=improvements" },
-      { label: "KT&ĐBCL Connect", href: "/admin/ktdbcl/connect" },
       { label: "Tổng hợp Dự giờ & PTCM", href: "/admin/tong-hop-du-gio" },
       { label: "Quản lý Khảo sát & NPS", href: "/admin/surveys" },
     ],

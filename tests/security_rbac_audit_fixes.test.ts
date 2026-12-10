@@ -47,7 +47,6 @@ import { GET as cronWeeklyGet } from "@/app/api/cron/ktdbcl-weekly-report/route"
 import { GET as cronObsGet } from "@/app/api/cron/remind-observation-slots/route";
 import { GET as cronWorkhubGet } from "@/app/api/cron/workhub-reminders/route";
 import { POST as psychReferralPost } from "@/app/api/admin/orientation/psychology-referral/route";
-import { POST as ktdbclUploadPost } from "@/app/api/ktdbcl/connect/upload/route";
 import { POST as transcriptUploadPost } from "@/app/api/student-transcripts/upload/route";
 import { GET as studentProfilesGet } from "@/app/api/admin/student-profiles/route";
 import { POST as hocsinhLoginPost } from "@/app/api/hocsinh/login/route";
@@ -162,13 +161,6 @@ describe("SSM Security & RBAC Audit Regression Suite (P0/P1 Fixes)", () => {
   it("P0-05: Upload endpoints reject PARENT (403) and reject HTML/SVG XSS payloads (400)", async () => {
     // PARENT blocked
     mockAuth.mockResolvedValue({ user: { id: "u-parent", role: "PARENT" } });
-    const fdParent = new FormData();
-    fdParent.append("file", new File(["hello"], "test.pdf", { type: "application/pdf" }));
-    const resParent1 = await ktdbclUploadPost(
-      new Request("http://localhost/api/ktdbcl/connect/upload", { method: "POST", body: fdParent })
-    );
-    expect(resParent1.status).toBe(403);
-
     const fdParent2 = new FormData();
     fdParent2.append("file", new File(["hello"], "test.pdf", { type: "application/pdf" }));
     const resParent2 = await transcriptUploadPost(
@@ -178,13 +170,6 @@ describe("SSM Security & RBAC Audit Regression Suite (P0/P1 Fixes)", () => {
 
     // Staff uploading .html / .svg blocked with 400
     mockAuth.mockResolvedValue({ user: { id: "u-staff", role: "ADMIN" } });
-    const fdHtml = new FormData();
-    fdHtml.append("file", new File(["<script>alert(1)</script>"], "evil.html", { type: "text/html" }));
-    const resHtml = await ktdbclUploadPost(
-      new Request("http://localhost/api/ktdbcl/connect/upload", { method: "POST", body: fdHtml })
-    );
-    expect(resHtml.status).toBe(400);
-
     const fdSvg = new FormData();
     fdSvg.append("file", new File(["<svg onload=alert(1)/>"], "evil.svg", { type: "image/svg+xml" }));
     const resSvg = await transcriptUploadPost(

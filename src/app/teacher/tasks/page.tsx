@@ -342,8 +342,6 @@ function getTaskPrimaryActionLabel(task: SSMTask): string {
       return "Cập nhật hồ sơ"
     case "CAREER_PROFILE_UPDATE":
       return "Mở sổ hướng nghiệp"
-    case "KTDBCL_CONNECT_REPLY":
-      return "Mở KT&ĐBCL Connect"
     case "GRADEBOOK_COMPLETION":
     case "SUBJECT_GRADEBOOK_ENTRY":
     case "CTQT_GRADEBOOK_ACTION":

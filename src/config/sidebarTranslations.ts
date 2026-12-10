@@ -87,16 +87,11 @@ export const SIDEBAR_TRANSLATIONS: SidebarTranslations = {
     STUDENT_PORTAL_CONFIG: { vi: "Cổng ảnh học sinh", en: "Student Photo Portal" },
 
     // KTDBCL
-    KTDBCL_CONNECT: { vi: "KT&ĐBCL Connect", en: "QA & Testing Connect" },
     KTDBCL_HOP_PHU_HUYNH: { vi: "Họp Phụ huynh số", en: "Digital Parent Meeting" },
     KTDBCL_HPH_OVERVIEW: { vi: "1. Dashboard Chất lượng (11 KPI)", en: "1. Quality Dashboard (11 KPIs)" },
     KTDBCL_HPH_MEETINGS: { vi: "2. Quản lý Lịch họp & Phê duyệt", en: "2. Meeting Schedule & Approval" },
     KTDBCL_HPH_FEEDBACK: { vi: "3. Giám sát Ý kiến & SLA", en: "3. Feedback & SLA Monitoring" },
     KTDBCL_HPH_MINUTES: { vi: "4. Duyệt Biên bản & Nhiệm vụ", en: "4. Minutes & Post-Meeting Tasks" },
-    KTDBCL_CONNECT_DASHBOARD: { vi: "1. Kênh tiếp nhận & Xử lý", en: "1. Request Inbox & Handling" },
-    KTDBCL_CONNECT_ANNOUNCEMENTS: { vi: "2. Thông báo nghiệp vụ", en: "2. Official Announcements" },
-    KTDBCL_CONNECT_KNOWLEDGE: { vi: "3. Kho tri thức & Hướng dẫn", en: "3. Knowledge Base & FAQ" },
-    KTDBCL_CONNECT_METRICS: { vi: "4. Dashboard & Thống kê", en: "4. Dashboard & Analytics" },
     KTDBCL_EXAMS: { vi: "QL Thành tích", en: "Achievements & Competitions" },
     KTDBCL_EXAM_RESULTS: { vi: "Nhập kết quả & Thành tích", en: "Enter Results & Awards" },
     KTDBCL_EXAM_LIST: { vi: "Danh sách kỳ thi", en: "Competitions List" },
@@ -236,7 +231,6 @@ export const SIDEBAR_TRANSLATIONS: SidebarTranslations = {
   teacherNav: {
     overview: { vi: "Tổng quan", en: "Overview" },
     my_tasks: { vi: "Nhiệm vụ của tôi", en: "My Tasks" },
-    ktdbcl_connect: { vi: "KT&ĐBCL Connect", en: "QA Connect & Support" },
     homeroom_section: { vi: "Chủ nhiệm & Học sinh", en: "Homeroom & Students" },
     homeroom_class: { vi: "Lớp chủ nhiệm", en: "Homeroom Class" },
     homeroom_surveys: { vi: "NPS & Phản hồi PHHS", en: "NPS & Parent Feedback" },

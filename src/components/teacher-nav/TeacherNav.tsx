@@ -419,13 +419,6 @@ export const TEACHER_NAV: NavGroup[] = [
         icon: Trophy,
         active: (c) => on(c, "/teacher/thanh-tich-giao-vien"),
       },
-      {
-        id: "qa-connect",
-        href: "/teacher/ktdbcl-connect",
-        label: { vi: "KT&ĐBCL Connect", en: "QA Connect & Support" },
-        icon: MessageSquare,
-        active: (c) => on(c, "/teacher/ktdbcl-connect"),
-      },
     ],
   },
 ]
