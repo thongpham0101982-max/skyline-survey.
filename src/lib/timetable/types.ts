@@ -98,6 +98,8 @@ export interface TimetableConfigParsed {
   limitsAndPriorities: LimitsAndPriorities
   effectiveFrom: string | null
   effectiveTo: string | null
+  /** Khung giờ thực tế theo từng cơ sở (campusId -> tiết). Thiếu thì dùng periodTimes. */
+  periodTimesByCampus?: Record<string, PeriodTimeDef[]>
 }
 
 export interface TimetableFilterParams {
@@ -229,6 +231,8 @@ export interface ValidationIssue {
   periodNumber?: number
   conflictingCampusId?: string
   conflictingClassName?: string
+  /** Vi phạm va chạm vật lý (trùng GV/lớp/phòng): không được duyệt ngoại lệ. */
+  blocking?: boolean
 }
 
 export interface ValidationRuleResult {
@@ -244,6 +248,8 @@ export interface ValidationRuleResult {
 export interface ValidationReport {
   canPublish: boolean
   hasHardViolations: boolean
+  /** Có trùng GV/lớp/phòng: chặn ban hành kể cả khi bật duyệt ngoại lệ. */
+  hasBlockingViolations?: boolean
   hasInsufficientData: boolean
   checkedAt: string
   rules: ValidationRuleResult[]
@@ -286,6 +292,8 @@ export interface AutoScheduleResult {
   placedCount: number
   requiredCount: number
   lockedPreservedCount: number
+  /** Số xung đột trùng GV giữa các tiết đã khóa (hoặc với lịch cơ sở khác) có sẵn trước khi xếp. */
+  lockedConflictCount?: number
   unscheduledActivities: UnscheduledActivity[]
   validationReport: ValidationReport
 }

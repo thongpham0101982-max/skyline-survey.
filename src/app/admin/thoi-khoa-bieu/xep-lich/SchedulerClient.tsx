@@ -1404,6 +1404,12 @@ export function SchedulerClient({ initialData }: { initialData: SchedulerPageDat
     toast.success(
       `${r.outcomeLabel}: xếp ${r.placedCount}/${r.requiredCount} tiết mới (${r.elapsedMs} ms, giữ ${r.lockedPreservedCount} tiết khóa).`
     )
+    if (r.lockedConflictCount && r.lockedConflictCount > 0) {
+      toast.error(
+        `Có ${r.lockedConflictCount} cặp tiết khóa đang trùng giáo viên (giữa các tiết khóa hoặc với lịch đã ban hành của cơ sở khác). Thuật toán không tự gỡ tiết khóa — hãy mở khóa hoặc đổi tiết, xem chi tiết ở mục Kiểm tra (R01).`,
+        { duration: 9000 }
+      )
+    }
     await reloadWithPatch({ versionId: data.selectedVersion.id })
   }
 

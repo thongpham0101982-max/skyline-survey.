@@ -600,6 +600,32 @@ export async function loadScopedWorkspaceContext(
     scopeGroup: manageableScope,
   })
 
+  // Khung giờ thực tế theo từng cơ sở: dùng để quy đổi tiết của cơ sở khác ra giờ đúng
+  // khi kiểm tra trùng GV và thời gian di chuyển liên cơ sở.
+  type ConfigRow = Awaited<ReturnType<typeof prisma.timetableConfig.findMany>>[number]
+  const allYearConfigRows: ConfigRow[] = selectedYearId
+    ? await prisma.timetableConfig
+        .findMany({ where: { academicYearId: selectedYearId, semester }, orderBy: { updatedAt: "desc" } })
+        .catch((): ConfigRow[] => [])
+    : []
+  const resolveCampusPeriodTimes = (campusId: string, scope: ManageableScopeGroup): PeriodTimeDef[] => {
+    const own = allYearConfigRows.find(
+      (r) => r.campusId === campusId && r.scopeGroup === scope && safeJsonParse<PeriodTimeDef[]>(r.periodTimesJson, []).length > 0
+    )
+    if (own) return safeJsonParse<PeriodTimeDef[]>(own.periodTimesJson, [])
+    if (scope === manageableScope) return config.periodTimes
+    const anyOfScope = allYearConfigRows.find((r) => r.scopeGroup === scope)
+    return parseTimetableConfigRow(anyOfScope || null, {
+      academicYearId: selectedYearId,
+      semester,
+      campusId,
+      scopeGroup: scope,
+    }).periodTimes
+  }
+  config.periodTimesByCampus = Object.fromEntries(
+    allCampuses.map((c) => [c.id, resolveCampusPeriodTimes(c.id, manageableScope)])
+  )
+
   const teacherCodeById = new Map(teachers.map((t) => [t.id, t.teacherCode]))
   const subjectCodeById = new Map(allSubjects.map((s) => [s.id, s.subjectCode || ""]))
 
@@ -636,11 +662,13 @@ export async function loadScopedWorkspaceContext(
 
   let externalActiveSlots: ExternalActiveSlot[] = []
   if (options?.loadExternalActiveSlots && selectedYearId) {
-    const otherActiveVersions = await prisma.timetableVersion.findMany({
+    const otherVersionsRaw = await prisma.timetableVersion.findMany({
+      orderBy: { updatedAt: "desc" },
       where: {
         academicYearId: selectedYearId,
         semester,
-        status: { in: ["PUBLISHED", "APPROVED"] },
+        // Bản nháp / chờ duyệt của phạm vi khác cũng giữ chỗ GV liên cơ sở.
+        status: { in: ["PUBLISHED", "APPROVED", "PENDING_APPROVAL", "DRAFT"] },
         ...(selectedVersion ? { id: { not: selectedVersion.id } } : {}),
         NOT:
           selectedCampusId && selectedScopeGroup !== "LIEN_CAP"
@@ -649,11 +677,18 @@ export async function loadScopedWorkspaceContext(
       },
     })
 
+    // Mỗi phạm vi (cơ sở + nhóm cấp) chỉ lấy bản nháp mới nhất, tránh giữ chỗ trùng lặp từ nháp cũ.
+    const seenDraftScope = new Set<string>()
+    const otherActiveVersions = otherVersionsRaw.filter((v) => {
+      if (v.status === "PUBLISHED" || v.status === "APPROVED") return true
+      const key = `${v.campusId}::${v.scopeGroup}`
+      if (seenDraftScope.has(key)) return false
+      seenDraftScope.add(key)
+      return true
+    })
+
     if (otherActiveVersions.length > 0) {
-      const [otherConfigs, otherSlots] = await Promise.all([
-        prisma.timetableConfig.findMany({
-          where: { academicYearId: selectedYearId, semester },
-        }),
+      const [otherSlots] = await Promise.all([
         prisma.timetableSlot.findMany({
           where: {
             versionId: { in: otherActiveVersions.map((v) => v.id) },
@@ -662,7 +697,6 @@ export async function loadScopedWorkspaceContext(
         }),
       ])
 
-      const cfgMap = new Map(otherConfigs.map((c) => [`${c.campusId}::${c.scopeGroup}`, c]))
       const verMap = new Map(otherActiveVersions.map((v) => [v.id, v]))
       const campusMap = new Map(allCampuses.map((c) => [c.id, c]))
 
@@ -670,21 +704,18 @@ export async function loadScopedWorkspaceContext(
         const ver = os.versionId ? verMap.get(os.versionId) : undefined
         const cId = ver?.campusId || os.campusId || ""
         const sg = (ver?.scopeGroup || "TRUNG_HOC") as ManageableScopeGroup
-        const cfgRow = cfgMap.get(`${cId}::${sg}`)
-        const parsedCfg = parseTimetableConfigRow(cfgRow || null, {
-          academicYearId: selectedYearId,
-          semester,
-          campusId: cId,
-          scopeGroup: sg,
-        })
-        const win = resolvePeriodWindow(parsedCfg.periodTimes, os.session, os.periodNumber)
+        // Tiết của lớp thuộc cơ sở khác trong cùng phiên bản: quy đổi theo giờ của cơ sở chứa lớp.
+        const slotCampusId = os.campusId || cId
+        const win = resolvePeriodWindow(resolveCampusPeriodTimes(slotCampusId, sg), os.session, os.periodNumber)
         return {
           slot: mapDbSlotToRecord(os, teacherCodeById, subjectCodeById),
-          campusId: cId,
-          campusName: formatCampusDisplayName(campusMap.get(cId)),
+          campusId: slotCampusId,
+          campusName: formatCampusDisplayName(campusMap.get(slotCampusId)),
           scopeGroup: sg,
           startMinutes: win.startMinutes,
           endMinutes: win.endMinutes,
+          isDraft: ver ? ver.status === "DRAFT" || ver.status === "PENDING_APPROVAL" : false,
+          versionCode: ver?.code,
         }
       })
     }

@@ -5,6 +5,7 @@ import Link from "next/link"
 import { TimetableShell, VERSION_STATUS_BADGE } from "@/components/timetable/TimetableShell"
 import { TimetableFilterBar } from "@/components/timetable/TimetableFilterBar"
 import { ValidationSummaryPanel } from "@/components/timetable/ValidationSummaryPanel"
+import { SystemConflictsPanel } from "@/components/timetable/SystemConflictsPanel"
 import { useTimetableFilterNavigation } from "@/components/timetable/useTimetableFilterNavigation"
 import { getTimetableOverviewAction } from "./actions"
 
@@ -296,6 +297,11 @@ export function OverviewClient({ initialData }: { initialData: OverviewData }) {
 
       {/* Shared Validation Summary */}
       <ValidationSummaryPanel report={validationReport} />
+
+      <SystemConflictsPanel
+        academicYearId={filterContext.selectedYearId}
+        semester={filterContext.semester}
+      />
 
       {/* Drill-down Table Section */}
       {activeDrilldown === "VERSIONS" && (

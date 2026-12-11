@@ -70,6 +70,10 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
     return `/admin/thoi-khoa-bieu/xep-lich?${qs.toString()}`
   }
 
+  // Trùng GV / lớp / phòng là va chạm vật lý: không cho duyệt ngoại lệ.
+  const hasBlocking = Boolean(validationReport?.hasBlockingViolations)
+  const overrideUsable = allowOverride && !hasBlocking
+
   const handleTransition = async (
     transition: "SUBMIT_APPROVAL" | "RETURN_DRAFT" | "APPROVE" | "PUBLISH" | "EXPIRE"
   ) => {
@@ -81,6 +85,17 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
         type: "err",
         text: "Vui lòng nhập ý kiến phản hồi cụ thể trước khi trả lại bản nháp.",
       })
+      return
+    }
+
+    if (
+      (transition === "APPROVE" || transition === "PUBLISH") &&
+      validationReport &&
+      !validationReport.canPublish &&
+      overrideUsable &&
+      !comment.trim()
+    ) {
+      setFeedback({ type: "err", text: "Duyệt ngoại lệ cần ghi rõ lý do trong ô ý kiến." })
       return
     }
 
@@ -354,6 +369,15 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
                   </Link>
                 </div>
 
+                {hasBlocking ? (
+                  <div className="pt-2 border-t border-amber-200/80 text-slate-700 leading-relaxed">
+                    <strong className="text-[#E11D48]">Không thể duyệt ngoại lệ:</strong> phiên bản còn{" "}
+                    <strong>
+                      {validationReport.allIssues.filter((i) => i.severity === "ERROR" && i.blocking).length} va chạm
+                    </strong>{" "}
+                    (trùng giáo viên, trùng tiết của lớp hoặc trùng phòng). Một giáo viên không thể dạy hai nơi cùng lúc — cần sửa trước khi duyệt.
+                  </div>
+                ) : (
                 <label className="flex items-start gap-2 pt-2 border-t border-amber-200/80 cursor-pointer select-none">
                   <input
                     type="checkbox"
@@ -362,9 +386,10 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
                     className="mt-0.5 accent-[#003B3A]"
                   />
                   <span className="text-slate-700 leading-relaxed">
-                    <strong>Duyệt & ban hành theo thực tế (Xác nhận ngoại lệ):</strong> Tôi đã kiểm tra và đồng ý cho phép <strong>Phê duyệt lịch / Ban hành chính thức</strong> phiên bản này theo tiến độ từng đợt (hệ thống sẽ ghi nhận quyết định duyệt ngoại lệ vào Nhật ký kiểm toán).
+                    <strong>Duyệt & ban hành theo thực tế (Xác nhận ngoại lệ):</strong> Tôi đã kiểm tra và đồng ý cho phép <strong>Phê duyệt lịch / Ban hành chính thức</strong> phiên bản này theo tiến độ từng đợt (hệ thống sẽ ghi nhận quyết định duyệt ngoại lệ vào Nhật ký kiểm toán). Bắt buộc ghi lý do ở ô ý kiến.
                   </span>
                 </label>
+                )}
               </div>
             )}
 
@@ -398,10 +423,12 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
                 selectedVersion.status === "DRAFT") && (
                 <button
                   type="button"
-                  disabled={submitting || (!validationReport.canPublish && !allowOverride)}
+                  disabled={submitting || (!validationReport.canPublish && !overrideUsable)}
                   title={
-                    !validationReport.canPublish && !allowOverride
-                      ? "Cần xử lý hết tiết thiếu / vi phạm bắt buộc hoặc tích chọn Duyệt ngoại lệ phía trên"
+                    !validationReport.canPublish && !overrideUsable
+                      ? hasBlocking
+                        ? "Còn trùng GV / lớp / phòng: phải sửa trước, không duyệt ngoại lệ được"
+                        : "Cần xử lý hết tiết thiếu / vi phạm bắt buộc hoặc tích chọn Duyệt ngoại lệ (kèm lý do) phía trên"
                       : undefined
                   }
                   onClick={() => handleTransition("APPROVE")}
@@ -413,13 +440,15 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
 
               {(selectedVersion.status === "APPROVED" ||
                 selectedVersion.status === "PENDING_APPROVAL" ||
-                (selectedVersion.status === "DRAFT" && allowOverride)) && (
+                (selectedVersion.status === "DRAFT" && overrideUsable)) && (
                 <button
                   type="button"
-                  disabled={submitting || (!validationReport.canPublish && !allowOverride)}
+                  disabled={submitting || (!validationReport.canPublish && !overrideUsable)}
                   title={
-                    !validationReport.canPublish && !allowOverride
-                      ? "Cần xử lý hết tiết thiếu / vi phạm bắt buộc hoặc tích chọn Duyệt ngoại lệ phía trên"
+                    !validationReport.canPublish && !overrideUsable
+                      ? hasBlocking
+                        ? "Còn trùng GV / lớp / phòng: phải sửa trước, không duyệt ngoại lệ được"
+                        : "Cần xử lý hết tiết thiếu / vi phạm bắt buộc hoặc tích chọn Duyệt ngoại lệ (kèm lý do) phía trên"
                       : undefined
                   }
                   onClick={() => handleTransition("PUBLISH")}

@@ -9,6 +9,7 @@ import { areFixedSlotSubjectsEquivalent } from "./quotaReconciler"
 import type { QuotaReconcileItem } from "./types"
 import {
   doWeekTypesOverlap,
+  periodTimesForCampus,
   resolvePeriodWindow,
   validateTimetable,
   type BusySlotInput,
@@ -159,6 +160,17 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
   const resolveClassCampusId = (classId: string, fallback?: string | null): string =>
     classById.get(classId)?.campusId || fallback || input.campusId
 
+  const periodTimesCache = new Map<string, typeof periodTimes>()
+  const campusPeriodTimes = (campusId: string | null | undefined) => {
+    const key = campusId || ""
+    let cached = periodTimesCache.get(key)
+    if (!cached) {
+      cached = input.config.periodTimesByCampus?.[key]?.length ? periodTimesForCampus(input.config, key) : periodTimes
+      periodTimesCache.set(key, cached)
+    }
+    return cached
+  }
+
   // 1. Preserve locked slots + materialize configured fixed slots with exact assignment fidelity
   const placedSlots: SlotRecord[] = []
   let lockedPreservedCount = 0
@@ -243,6 +255,49 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
         isLocked: true,
         colorCode: "#F0FDFA",
       })
+    }
+  }
+
+  // 1b. Phát hiện tiết khóa đang trùng GV (giữa các tiết khóa, hoặc với lịch đã ban hành của phạm vi khác).
+  // Thuật toán không tự gỡ tiết khóa; số này được báo để người xếp lịch xử lý trước.
+  let lockedConflictCount = 0
+  {
+    const occ = new Map<string, Array<{ start: number; end: number; weekType: string; external: boolean }>>()
+    const push = (tid: string | null | undefined, day: string, weekType: string, start: number, end: number, external: boolean) => {
+      if (!tid) return
+      const key = `${tid}::${day}`
+      const list = occ.get(key) || []
+      list.push({ start, end, weekType, external })
+      occ.set(key, list)
+    }
+    for (const s of placedSlots) {
+      const win = resolvePeriodWindow(campusPeriodTimes(resolveClassCampusId(s.classId, s.campusId)), s.session, s.periodNumber)
+      const wt = String(s.weekType || "ALL").toUpperCase()
+      for (const tid of new Set([s.teacherId, s.coTeacherId, s.assistantTeacherId])) {
+        push(tid, s.dayOfWeek, wt, win.startMinutes, win.endMinutes, false)
+      }
+      if (s.altTeacherId) {
+        push(s.altTeacherId, s.dayOfWeek, wt === "ODD" ? "EVEN" : wt === "EVEN" ? "ODD" : "ALL", win.startMinutes, win.endMinutes, false)
+      }
+    }
+    for (const ext of input.externalActiveSlots || []) {
+      if (ext.isDraft) continue
+      const s = ext.slot
+      const wt = String(s.weekType || "ALL").toUpperCase()
+      for (const tid of new Set([s.teacherId, s.coTeacherId, s.assistantTeacherId])) {
+        push(tid, s.dayOfWeek, wt, ext.startMinutes, ext.endMinutes, true)
+      }
+    }
+    for (const [, list] of occ) {
+      for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length; j++) {
+          const a = list[i]
+          const b = list[j]
+          if (a.external && b.external) continue
+          if (!doWeekTypesOverlap(a.weekType, b.weekType)) continue
+          if (a.start < b.end && b.start < a.end) lockedConflictCount++
+        }
+      }
     }
   }
 
@@ -697,8 +752,9 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
     }
 
     // 4. Teacher conflict & inter-campus travel check (BOTH intra-version currentSlots AND externalActiveSlots)
-    const candidateWin = resolvePeriodWindow(periodTimes, session, periodNumber)
     const unitCampusId = unit.campusId || input.campusId
+    // Giờ thực của tiết theo khung giờ của cơ sở chứa lớp (không dùng chung khung giờ cơ sở đang xếp).
+    const candidateWin = resolvePeriodWindow(campusPeriodTimes(unitCampusId), session, periodNumber)
 
     for (const tid of unitTeacherIds) {
       // 4a. Intra-version slots (covers multi-campus drafts & ALL-campus runs!)
@@ -712,7 +768,8 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
         const altOverlap = s.altTeacherId === tid && doWeekTypesOverlap(sAltWt, unit.weekType)
         if (!mainOverlap && !altOverlap) continue
 
-        const sWin = resolvePeriodWindow(periodTimes, s.session, s.periodNumber)
+        const sCampusId = resolveClassCampusId(s.classId, s.campusId)
+        const sWin = resolvePeriodWindow(campusPeriodTimes(sCampusId), s.session, s.periodNumber)
         if (
           candidateWin.startMinutes < sWin.endMinutes &&
           sWin.startMinutes < candidateWin.endMinutes
@@ -720,7 +777,6 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
           return { ok: false, reason: "TEACHER_BUSY_OR_CONFLICT" }
         }
 
-        const sCampusId = resolveClassCampusId(s.classId, s.campusId)
         if (
           violatesCampusTravel(
             unitCampusId,
@@ -854,6 +910,63 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
   }
 
   const preferMorning = input.config.limitsAndPriorities?.preferMorningForCoreSubjects !== false
+  const maxTeacherPerDay = input.config.limitsAndPriorities?.maxPeriodsPerDayPerTeacher || 7
+  const maxTeacherConsecutive = input.config.limitsAndPriorities?.maxConsecutivePeriodsPerTeacher || 4
+
+  /** Tiết của GV trong ngày (toàn hệ thống: cùng phiên bản + phạm vi khác), chia theo buổi. */
+  function teacherDayLoad(
+    teacherId: string,
+    dayOfWeek: DayOfWeekCode,
+    weekType: WeekTypeCode,
+    currentSlots: SlotRecord[]
+  ): { count: number; periods: Record<SessionCode, Set<number>> } {
+    const periods: Record<SessionCode, Set<number>> = { MORNING: new Set(), AFTERNOON: new Set() }
+    let count = 0
+    const consider = (s: SlotRecord) => {
+      if (s.dayOfWeek !== dayOfWeek) return
+      const sWt = String(s.weekType || "ALL").toUpperCase()
+      const sAltWt: WeekTypeCode = sWt === "ODD" ? "EVEN" : sWt === "EVEN" ? "ODD" : "ALL"
+      const main =
+        (s.teacherId === teacherId || s.coTeacherId === teacherId || s.assistantTeacherId === teacherId) &&
+        doWeekTypesOverlap(s.weekType, weekType)
+      const alt = s.altTeacherId === teacherId && doWeekTypesOverlap(sAltWt, weekType)
+      if (!main && !alt) return
+      count++
+      const sess = (s.session === "AFTERNOON" ? "AFTERNOON" : "MORNING") as SessionCode
+      periods[sess].add(Number(s.periodNumber))
+    }
+    for (const s of currentSlots) consider(s)
+    for (const ext of input.externalActiveSlots || []) consider(ext.slot)
+    return { count, periods }
+  }
+
+  /** Giới hạn tiết/ngày và tiết liên tiếp của GV (R09). Ưu tiên tuân thủ; chỉ nới khi không còn ô nào khác. */
+  function withinTeacherLimits(
+    unit: PlacementUnit,
+    cell: CandidateCell,
+    currentSlots: SlotRecord[],
+    cache: Map<string, ReturnType<typeof teacherDayLoad>>
+  ): boolean {
+    const teacherIds = [unit.teacherId, unit.coTeacherId].filter(Boolean) as string[]
+    for (const tid of teacherIds) {
+      const key = `${tid}::${cell.dayOfWeek}`
+      let load = cache.get(key)
+      if (!load) {
+        load = teacherDayLoad(tid, cell.dayOfWeek, unit.weekType, currentSlots)
+        cache.set(key, load)
+      }
+      if (load.count + unit.blockSize > maxTeacherPerDay) return false
+      const sessionPeriods = new Set(load.periods[cell.session])
+      for (let k = 0; k < unit.blockSize; k++) sessionPeriods.add(cell.periodNumber + k)
+      const sorted = Array.from(sessionPeriods).sort((a, b) => a - b)
+      let streak = 1
+      for (let k = 1; k < sorted.length; k++) {
+        streak = sorted[k] === sorted[k - 1] + 1 ? streak + 1 : 1
+        if (streak > maxTeacherConsecutive) return false
+      }
+    }
+    return true
+  }
 
   function listCandidatesForUnit(
     unit: PlacementUnit,
@@ -907,6 +1020,14 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
           reasonTally.set(res.reason, (reasonTally.get(res.reason) || 0) + 1)
         }
       }
+    }
+
+    // Ưu tiên các ô không làm GV vượt giới hạn tiết/ngày, tiết liên tiếp; nếu không còn thì mới nới.
+    const loadCache = new Map<string, ReturnType<typeof teacherDayLoad>>()
+    const limitOk = candidates.filter((c) => withinTeacherLimits(unit, c, currentSlots, loadCache))
+    if (limitOk.length > 0 && limitOk.length < candidates.length) {
+      candidates.length = 0
+      candidates.push(...limitOk)
     }
 
     const scoreByKey = new Map<CandidateCell, number>()
@@ -1863,6 +1984,7 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
     placedCount: placedUnitPeriods,
     requiredCount: requiredUnitCount,
     lockedPreservedCount,
+    lockedConflictCount,
     unscheduledActivities,
     validationReport,
   }

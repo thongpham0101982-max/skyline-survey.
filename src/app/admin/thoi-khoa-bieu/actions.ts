@@ -46,8 +46,9 @@ import {
   serializeTeacherSplitJson,
   type TeacherGroupCode,
 } from "@/lib/timetable/teacherGroupHelper"
-import { resolvePeriodWindow, validateTimetable, type ExternalActiveSlot } from "@/lib/timetable/validator"
+import { periodTimesForCampus, resolvePeriodWindow, validateTimetable, type ExternalActiveSlot } from "@/lib/timetable/validator"
 import { runAutoScheduler } from "@/lib/timetable/autoScheduler"
+import { analyzeSystemTeacherConflicts } from "@/lib/timetable/systemConflicts"
 import {
   buildTimetableImportTemplateBase64,
   exportLookupScheduleToExcelBase64,
@@ -2958,7 +2959,11 @@ export async function runAutoScheduleDraftAction(payload: {
 
     const sameVersionOtherScopeExternalSlots: ExternalActiveSlot[] = outOfScopeSameVersionSlots.map(
       (s) => {
-        const win = resolvePeriodWindow(ws.config.periodTimes, s.session, s.periodNumber)
+        const win = resolvePeriodWindow(
+          periodTimesForCampus(ws.config, s.campusId || version.campusId),
+          s.session,
+          s.periodNumber
+        )
         return {
           slot: s,
           versionCode: `${version.code} (cùng phiên bản)`,
@@ -4221,6 +4226,21 @@ export async function transitionTimetableVersionStatusAction(payload: {
             validationReport: liveReport,
           }
         }
+        if (liveReport.hasBlockingViolations) {
+          return {
+            success: false as const,
+            error:
+              "Không thể duyệt / ban hành: phiên bản còn trùng lịch giáo viên, trùng tiết của lớp hoặc trùng phòng. Các lỗi va chạm này không được duyệt ngoại lệ — hãy sửa trước.",
+            validationReport: liveReport,
+          }
+        }
+        if (!liveReport.canPublish && payload.allowOverride && !String(payload.comment || "").trim()) {
+          return {
+            success: false as const,
+            error: "Duyệt ngoại lệ cần ghi rõ lý do trong ô ý kiến.",
+            validationReport: liveReport,
+          }
+        }
         if (!liveReport.canPublish && !payload.allowOverride) {
           return {
             success: false as const,
@@ -4396,3 +4416,129 @@ export async function getTimetableMatrixData(campusId?: string, level: string = 
 }
 
 export { getEffectiveClassWeekSchedule, getEffectiveTeacherWeekSchedule }
+
+/**
+ * Rà soát xung đột giáo viên trên toàn hệ thống (mọi cơ sở, mọi nhóm cấp) giữa các
+ * phiên bản đang hiệu lực (Đã duyệt / Đã ban hành), theo giờ thực tế của từng cơ sở.
+ */
+export async function getSystemTeacherConflictsAction(payload: {
+  academicYearId: string
+  semester: number
+}) {
+  try {
+    const authCtx = await requireTimetablePermission("canRead", {
+      subModuleCode: "TIMETABLE_OVERVIEW",
+      allowLienCap: true,
+    })
+    await ensureTimetableSchema()
+    if (!payload.academicYearId) {
+      return { success: false as const, error: "Chưa chọn năm học." }
+    }
+    const semester = Number(payload.semester) || 1
+
+    const versions = await prisma.timetableVersion.findMany({
+      where: {
+        academicYearId: payload.academicYearId,
+        semester,
+        status: { in: ["PUBLISHED", "APPROVED"] },
+      },
+    })
+    const versionById = new Map(versions.map((v) => [v.id, v]))
+
+    const [slots, configRows, travelRows, campuses, teachers] = await Promise.all([
+      versions.length > 0
+        ? prisma.timetableSlot.findMany({
+            where: { versionId: { in: versions.map((v) => v.id) }, status: "ACTIVE" },
+          })
+        : Promise.resolve([]),
+      prisma.timetableConfig.findMany({
+        where: { academicYearId: payload.academicYearId, semester },
+        orderBy: { updatedAt: "desc" },
+      }),
+      prisma.timetableTravelRule.findMany({ where: { academicYearId: payload.academicYearId } }),
+      prisma.campus.findMany({ select: { id: true, campusCode: true, campusName: true } }),
+      prisma.teacher.findMany({ select: { id: true, teacherCode: true, teacherName: true } }),
+    ])
+
+    const timesCache = new Map<string, PeriodTimeDef[]>()
+    const periodTimesFor = (campusId: string, scopeGroup: string): PeriodTimeDef[] => {
+      const key = `${campusId}::${scopeGroup}`
+      const cached = timesCache.get(key)
+      if (cached) return cached
+      const ownRow = configRows.find(
+        (r) => r.campusId === campusId && r.scopeGroup === scopeGroup && r.periodTimesJson && r.periodTimesJson !== "[]"
+      )
+      const row = ownRow || configRows.find((r) => r.scopeGroup === scopeGroup) || null
+      const times = parseTimetableConfigRow(row, {
+        academicYearId: payload.academicYearId,
+        semester,
+        campusId,
+        scopeGroup: (scopeGroup as ManageableScopeGroup) || "TRUNG_HOC",
+      }).periodTimes
+      timesCache.set(key, times)
+      return times
+    }
+
+    const summary = analyzeSystemTeacherConflicts({
+      slots: slots
+        .filter((s) => s.versionId && versionById.has(s.versionId))
+        .map((s) => {
+          const v = versionById.get(s.versionId!)!
+          return {
+            id: s.id,
+            versionId: v.id,
+            versionCode: v.code,
+            scopeGroup: v.scopeGroup,
+            campusId: s.campusId || v.campusId,
+            classId: s.classId || "",
+            className: s.className,
+            dayOfWeek: s.dayOfWeek,
+            session: s.session,
+            periodNumber: s.periodNumber,
+            weekType: s.weekType,
+            subjectId: s.subjectId,
+            subjectName: s.subjectName,
+            isLocked: s.isLocked,
+            teacherId: s.teacherId,
+            coTeacherId: s.coTeacherId,
+            assistantTeacherId: s.assistantTeacherId,
+            altTeacherId: s.altTeacherId,
+            altSubjectName: s.altSubjectName,
+          }
+        }),
+      periodTimesFor,
+      travelRules: travelRows.map((tr) => ({
+        fromCampusId: tr.fromCampusId,
+        toCampusId: tr.toCampusId,
+        minTravelMinutes: tr.minTravelMinutes,
+        allowSameSession: tr.allowSameSession,
+        allowSameDay: tr.allowSameDay,
+      })),
+      campusNameById: Object.fromEntries(campuses.map((c) => [c.id, formatCampusDisplayName(c)])),
+      teacherNameById: Object.fromEntries(
+        teachers.map((t) => [t.id, t.teacherCode ? `${t.teacherName} (${t.teacherCode})` : t.teacherName])
+      ),
+    })
+
+    // Tài khoản giới hạn cơ sở chỉ thấy xung đột có liên quan tới cơ sở mình phụ trách.
+    const rows = authCtx.isFullAccess
+      ? summary.rows
+      : summary.rows.filter(
+          (r) => authCtx.allowedCampusIds.includes(r.a.campusId) || authCtx.allowedCampusIds.includes(r.b.campusId)
+        )
+
+    return {
+      success: true as const,
+      ...summary,
+      rows,
+      versionCount: versions.length,
+      travelRuleCount: travelRows.length,
+      configuredCampusCount: new Set(
+        configRows.filter((r) => r.periodTimesJson && r.periodTimesJson !== "[]").map((r) => r.campusId)
+      ).size,
+      campusCount: campuses.length,
+    }
+  } catch (err) {
+    return formatActionError(err)
+  }
+}

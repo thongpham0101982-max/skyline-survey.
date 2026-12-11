@@ -53,6 +53,22 @@ export interface ExternalActiveSlot {
   scopeGroup: string
   startMinutes: number
   endMinutes: number
+  /** Tiết thuộc bản nháp / chờ duyệt của phạm vi khác: giữ chỗ GV, xung đột chỉ cảnh báo. */
+  isDraft?: boolean
+  versionCode?: string
+  effectiveFrom?: string | null
+  effectiveTo?: string | null
+}
+
+/** Khung giờ của đúng cơ sở chứa tiết; thiếu thì dùng khung giờ của cấu hình đang xét. */
+export function periodTimesForCampus(
+  config: Pick<TimetableConfigParsed, "periodTimes" | "periodTimesByCampus" | "scopeGroup" | "morningPeriods" | "afternoonPeriods">,
+  campusId?: string | null
+): PeriodTimeDef[] {
+  const own = campusId ? config.periodTimesByCampus?.[campusId] : undefined
+  if (own && own.length > 0) return own
+  if (config.periodTimes?.length > 0) return config.periodTimes
+  return buildDefaultPeriodTimes(config.scopeGroup, config.morningPeriods || 4, config.afternoonPeriods ?? 4)
 }
 
 export interface ValidateTimetableInput {
@@ -194,15 +210,6 @@ export function extractParticipatingTeachers(
  * 4) Approval & Publish gate
  */
 export function validateTimetable(input: ValidateTimetableInput): ValidationReport {
-  const periodTimes =
-    input.config.periodTimes?.length > 0
-      ? input.config.periodTimes
-      : buildDefaultPeriodTimes(
-          input.config.scopeGroup,
-          input.config.morningPeriods || 4,
-          input.config.afternoonPeriods ?? 4
-        )
-
   const activeSlots = input.slots.filter(
     (s) => s.subjectId || s.subjectName || s.teacherId || s.teacherName
   )
@@ -230,6 +237,9 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
     startMinutes: number
     endMinutes: number
     isExternal: boolean
+    isDraft: boolean
+    versionCode?: string
+    subjectId?: string | null
   }
 
   const occByTeacherDay = new Map<string, TeacherOccurrence[]>()
@@ -261,7 +271,11 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
       }
     }
 
-    const win = resolvePeriodWindow(periodTimes, s.session, s.periodNumber)
+    const win = resolvePeriodWindow(
+      periodTimesForCampus(input.config, s.campusId || input.campusId),
+      s.session,
+      s.periodNumber
+    )
     for (const p of participants) {
       pushOcc({
         teacherId: p.teacherId,
@@ -279,6 +293,8 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
         startMinutes: win.startMinutes,
         endMinutes: win.endMinutes,
         isExternal: false,
+        isDraft: false,
+        subjectId: s.subjectId,
       })
     }
   }
@@ -302,6 +318,9 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
         startMinutes: ext.startMinutes,
         endMinutes: ext.endMinutes,
         isExternal: true,
+        isDraft: Boolean(ext.isDraft),
+        versionCode: ext.versionCode,
+        subjectId: ext.slot.subjectId,
       })
     }
   }
@@ -324,11 +343,26 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
               : other.isExternal
               ? ` [Liên cấp tại ${other.campusName}]`
               : ""
+          // Trùng với bản nháp của phạm vi khác: chưa có hiệu lực nên chỉ cảnh báo (giữ chỗ GV).
+          const draftNote = other.isDraft
+            ? ` [Bản nháp ${other.versionCode || "phạm vi khác"} đang giữ chỗ]`
+            : ""
+          // Cùng môn, cùng cơ sở, cùng ô tiết, khác lớp: có thể là dạy ghép nhóm có chủ đích.
+          // Chưa có mô hình lớp ghép nên vẫn là lỗi, nhưng cho phép duyệt ngoại lệ (kèm lý do).
+          const possibleMerged =
+            a.campusId === b.campusId &&
+            Boolean(a.subjectId) &&
+            a.subjectId === b.subjectId &&
+            a.session === b.session &&
+            a.periodNumber === b.periodNumber &&
+            a.classId !== b.classId
+          const mergedNote = possibleMerged ? " [Cùng môn, cùng tiết: có thể là dạy ghép — cần xác nhận]" : ""
 
           rule1Issues.push({
             ruleCode: "R01_TEACHER_CONFLICT",
-            severity: "ERROR",
-            message: `Trùng lịch GV ${local.teacherName} (${local.teacherCode}, ${local.roleLabel}): Lớp ${local.className} và Lớp ${other.className}${crossScopeNote} vào ${SHORT_DAY_LABELS[local.dayOfWeek] || local.dayOfWeek} (${local.session === "MORNING" ? "Sáng" : "Chiều"} Tiết ${local.periodNumber}).`,
+            severity: other.isDraft ? "WARNING" : "ERROR",
+            blocking: !other.isDraft && !possibleMerged,
+            message: `${draftNote ? "Sẽ trùng lịch" : "Trùng lịch"} GV ${local.teacherName} (${local.teacherCode}, ${local.roleLabel}): Lớp ${local.className} và Lớp ${other.className}${crossScopeNote}${draftNote}${mergedNote} vào ${SHORT_DAY_LABELS[local.dayOfWeek] || local.dayOfWeek} (${local.session === "MORNING" ? "Sáng" : "Chiều"} Tiết ${local.periodNumber}).`,
             classId: local.classId,
             className: local.className,
             teacherId: local.teacherId,
@@ -390,6 +424,8 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
         if (!doWeekTypesOverlap(a.weekType, b.weekType)) continue
 
         crossCampusPairChecked++
+        const draftSide = a.isDraft || b.isDraft
+        const r2Severity: "ERROR" | "WARNING" = draftSide ? "WARNING" : "ERROR"
         const first = a.startMinutes <= b.startMinutes ? a : b
         const second = first === a ? b : a
         const rule =
@@ -405,7 +441,7 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
         if (!rule.allowSameDay) {
           rule2Issues.push({
             ruleCode: "R02_CAMPUS_TRAVEL",
-            severity: "ERROR",
+            severity: r2Severity,
             message: `GV ${first.teacherName} (${first.teacherCode}) dạy 2 cơ sở (${first.campusName} -> ${second.campusName}) trong cùng ${SHORT_DAY_LABELS[first.dayOfWeek] || first.dayOfWeek}, vi phạm quy định không di chuyển trong ngày.`,
             teacherId: first.teacherId,
             teacherCode: first.teacherCode,
@@ -418,7 +454,7 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
         if (!rule.allowSameSession && first.session === second.session) {
           rule2Issues.push({
             ruleCode: "R02_CAMPUS_TRAVEL",
-            severity: "ERROR",
+            severity: r2Severity,
             message: `GV ${first.teacherName} (${first.teacherCode}) dạy liên cơ sở trong cùng buổi ${first.session === "MORNING" ? "Sáng" : "Chiều"} ${SHORT_DAY_LABELS[first.dayOfWeek] || first.dayOfWeek} (Lớp ${first.className} -> Lớp ${second.className}).`,
             teacherId: first.teacherId,
             teacherCode: first.teacherCode,
@@ -433,7 +469,7 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
         if (gapMinutes >= 0 && gapMinutes < rule.minTravelMinutes) {
           rule2Issues.push({
             ruleCode: "R02_CAMPUS_TRAVEL",
-            severity: "ERROR",
+            severity: r2Severity,
             message: `GV ${first.teacherName} (${first.teacherCode}) chỉ có ${gapMinutes} phút di chuyển giữa ${first.campusName} và ${second.campusName} vào ${SHORT_DAY_LABELS[first.dayOfWeek] || first.dayOfWeek} (yêu cầu tối thiểu ${rule.minTravelMinutes} phút).`,
             teacherId: first.teacherId,
             teacherCode: first.teacherCode,
@@ -481,6 +517,7 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
           rule3Issues.push({
             ruleCode: "R03_CLASS_CONFLICT",
             severity: "ERROR",
+            blocking: true,
             message: `Lớp ${arr[i].className} bị xếp chồng ${arr.length} hoạt động tại ${SHORT_DAY_LABELS[arr[i].dayOfWeek] || arr[i].dayOfWeek} (${arr[i].session === "MORNING" ? "Sáng" : "Chiều"} Tiết ${arr[i].periodNumber}).`,
             classId: arr[i].classId,
             className: arr[i].className,
@@ -554,6 +591,7 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
           rule4Issues.push({
             ruleCode: "R04_ROOM_CONFLICT_AND_FIT",
             severity: "ERROR",
+            blocking: true,
             message: `Trùng phòng ${arr[i].roomName || arr[i].roomCode} giữa Lớp ${arr[i].className} và Lớp ${arr[j].className} vào ${SHORT_DAY_LABELS[arr[i].dayOfWeek] || arr[i].dayOfWeek} (${arr[i].session === "MORNING" ? "Sáng" : "Chiều"} Tiết ${arr[i].periodNumber}).`,
             classId: arr[i].classId,
             className: arr[i].className,
@@ -998,10 +1036,12 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
   const allIssues = rules.flatMap((r) => r.issues)
   const hasHardViolations = allIssues.some((i) => i.severity === "ERROR")
   const hasInsufficientData = rules.some((r) => r.status === "INSUFFICIENT_DATA")
+  const hasBlockingViolations = allIssues.some((i) => i.severity === "ERROR" && i.blocking === true)
 
   return {
     canPublish: !hasHardViolations && !hasInsufficientData && activeSlots.length > 0,
     hasHardViolations,
+    hasBlockingViolations,
     hasInsufficientData,
     checkedAt: new Date().toISOString(),
     rules,
