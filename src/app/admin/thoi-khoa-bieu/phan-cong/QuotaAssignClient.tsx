@@ -94,6 +94,7 @@ export function QuotaAssignClient({ initialData }: { initialData: QuotaPageData 
   const [onlyDualFilter, setOnlyDualFilter] = useState<boolean>(false)
   const [selectedDeptId, setSelectedDeptId] = useState<string>("ALL")
   const [searchTerm, setSearchTerm] = useState("")
+  const [collapsedDepts, setCollapsedDepts] = useState<Record<string, boolean>>({})
   const [savingKey, setSavingKey] = useState<string | null>(null)
   const [syncingFromAssignments, setSyncingFromAssignments] = useState(false)
   const [showGradeStats, setShowGradeStats] = useState<boolean>(true)
@@ -148,8 +149,50 @@ export function QuotaAssignClient({ initialData }: { initialData: QuotaPageData 
     [data.teachers]
   )
 
+  // Tổ chuyên môn của từng dòng: suy ra từ GV được phân công (chính → GVVN → GVNN);
+  // nếu chưa có GV thì lấy Tổ phổ biến nhất của các GV có môn chuyên môn trùng môn học.
+  const subjectDeptFallback = useMemo(() => {
+    const tally = new Map<string, Map<string, { id: string; name: string; n: number }>>()
+    for (const t of data.teachers) {
+      if (!t.mainSubjectId) continue
+      const id = t.departmentId || (Array.isArray(t.departmentIds) ? t.departmentIds[0] : "") || ""
+      const name = (t.departmentName || "").trim()
+      if (!id && !name) continue
+      const key = id || name
+      const bySubject = tally.get(t.mainSubjectId) || new Map()
+      const cur = bySubject.get(key) || { id: id || name, name: name || "Tổ chưa đặt tên", n: 0 }
+      cur.n++
+      bySubject.set(key, cur)
+      tally.set(t.mainSubjectId, bySubject)
+    }
+    const out = new Map<string, { id: string; name: string }>()
+    for (const [subId, m] of tally) {
+      const best = Array.from(m.values()).sort((a, b) => b.n - a.n)[0]
+      if (best) out.set(subId, { id: best.id, name: best.name })
+    }
+    return out
+  }, [data.teachers])
+
+  const rowDepartment = useMemo(() => {
+    const deptNameById = new Map((data.departments || []).map((d) => [d.id, d.name]))
+    return (row: QuotaReconcileItem): { id: string; name: string } => {
+      for (const tid of [row.primaryTeacherId, row.gvvnTeacherId, row.gvnnTeacherId]) {
+        const t = tid ? teacherById.get(tid) : undefined
+        if (!t) continue
+        const id =
+          t.departmentId || (Array.isArray(t.departmentIds) ? t.departmentIds[0] : "") || ""
+        const name = (t.departmentName || (id ? deptNameById.get(id) : "") || "").trim()
+        if (id || name) return { id: id || name, name: name || "Tổ chưa đặt tên" }
+      }
+      const fb = subjectDeptFallback.get(row.subjectId)
+      if (fb) return fb
+      return { id: UNASSIGNED_DEPT_VALUE, name: "Chưa phân Tổ chuyên môn" }
+    }
+  }, [data.departments, teacherById, subjectDeptFallback])
+
   const filteredItems = useMemo(() => {
     return data.items.filter((item) => {
+      if (selectedDeptId !== "ALL" && rowDepartment(item).id !== selectedDeptId) return false
       const rowKey = `${item.classId}_${item.subjectId}`
       const isDual = Boolean(item.isDualGvvnGvnn || manualDualKeys[rowKey])
       if (onlyDualFilter && !isDual) return false
@@ -181,7 +224,48 @@ export function QuotaAssignClient({ initialData }: { initialData: QuotaPageData 
       }
       return true
     })
-  }, [data.items, onlyDualFilter, manualDualKeys, statusFilter, searchTerm])
+  }, [data.items, onlyDualFilter, manualDualKeys, statusFilter, searchTerm, selectedDeptId, rowDepartment])
+
+  const groupedRows = useMemo(() => {
+    const groups = new Map<
+      string,
+      {
+        key: string
+        name: string
+        rows: QuotaReconcileItem[]
+        missingTeacher: number
+        under: number
+        over: number
+        ok: number
+      }
+    >()
+    for (const row of filteredItems) {
+      const d = rowDepartment(row)
+      const g = groups.get(d.id) || {
+        key: d.id,
+        name: d.name,
+        rows: [],
+        missingTeacher: 0,
+        under: 0,
+        over: 0,
+        ok: 0,
+      }
+      g.rows.push(row)
+      if (row.status === "MISSING_TEACHER") g.missingTeacher++
+      else if (row.status === "UNDER_SCHEDULED") g.under++
+      if (row.status === "OVER_SCHEDULED" || row.overScheduledWeeklyPeriods > 0) g.over++
+      if (row.status === "OK") g.ok++
+      groups.set(d.id, g)
+    }
+    return Array.from(groups.values()).sort((a, b) => {
+      if (a.key === UNASSIGNED_DEPT_VALUE) return 1
+      if (b.key === UNASSIGNED_DEPT_VALUE) return -1
+      return a.name.localeCompare(b.name, "vi")
+    })
+  }, [filteredItems, rowDepartment])
+
+  const allDeptsCollapsed =
+    groupedRows.length > 0 && groupedRows.every((g) => collapsedDepts[g.key])
 
   const counts = useMemo(() => {
     return {
@@ -656,7 +740,7 @@ export function QuotaAssignClient({ initialData }: { initialData: QuotaPageData 
           <select
             value={selectedDeptId}
             onChange={(e) => setSelectedDeptId(e.target.value)}
-            title="Lọc danh sách giáo viên trong ô chọn phân công theo Tổ chuyên môn"
+            title="Lọc bảng phân công và danh sách giáo viên trong ô chọn theo Tổ chuyên môn"
             className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold text-[#003B3A] focus:border-[#00A19A] focus:outline-none"
           >
             <option value="ALL">Tất cả Tổ chuyên môn ({data.teachers.length})</option>
@@ -671,6 +755,22 @@ export function QuotaAssignClient({ initialData }: { initialData: QuotaPageData 
               </option>
             )}
           </select>
+
+          {groupedRows.length > 1 && (
+            <button
+              type="button"
+              onClick={() =>
+                setCollapsedDepts(
+                  allDeptsCollapsed
+                    ? {}
+                    : Object.fromEntries(groupedRows.map((g) => [g.key, true]))
+                )
+              }
+              className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#003B3A] hover:border-[#00A19A] cursor-pointer"
+            >
+              {allDeptsCollapsed ? "Mở tất cả Tổ" : "Thu gọn tất cả Tổ"}
+            </button>
+          )}
 
           <input
             type="text"
@@ -776,7 +876,48 @@ export function QuotaAssignClient({ initialData }: { initialData: QuotaPageData 
                 </td>
               </tr>
             ) : (
-              filteredItems.map((row) => {
+              groupedRows.map((g) => (
+                <React.Fragment key={`dept_${g.key}`}>
+                  <tr className="bg-[#F0FDFA] border-y border-[#99F6E4]">
+                    <td colSpan={9} className="py-2 px-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCollapsedDepts((prev) => ({ ...prev, [g.key]: !prev[g.key] }))
+                        }
+                        aria-expanded={!collapsedDepts[g.key]}
+                        className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-left cursor-pointer"
+                      >
+                        <span className="text-[11px] text-[#00736E] w-3">
+                          {collapsedDepts[g.key] ? "▸" : "▾"}
+                        </span>
+                        <span className="text-xs font-bold text-[#003B3A]">
+                          {g.key === UNASSIGNED_DEPT_VALUE ? g.name : `Tổ ${g.name.replace(/^Tổ\s+/i, "")}`}
+                        </span>
+                        <span className="text-[11px] text-slate-500">{g.rows.length} dòng</span>
+                        {g.missingTeacher > 0 && (
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-[#E11D48]">
+                            Thiếu GV: {g.missingTeacher}
+                          </span>
+                        )}
+                        {g.under > 0 && (
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-[#D97706]">
+                            Thiếu tiết: {g.under}
+                          </span>
+                        )}
+                        {g.over > 0 && (
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-[#D97706]">
+                            Vượt định mức: {g.over}
+                          </span>
+                        )}
+                        <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-[#059669]">
+                          Khớp: {g.ok}/{g.rows.length}
+                        </span>
+                      </button>
+                    </td>
+                  </tr>
+                  {!collapsedDepts[g.key] &&
+              g.rows.map((row) => {
                 const rowKey = `${row.classId}_${row.subjectId}`
                 const isDualMode = Boolean(row.isDualGvvnGvnn || manualDualKeys[rowKey])
                 const st = STATUS_BADGES[row.status] || STATUS_BADGES.OK
@@ -1197,7 +1338,9 @@ export function QuotaAssignClient({ initialData }: { initialData: QuotaPageData 
                     </td>
                   </tr>
                 )
-              })
+              })}
+                </React.Fragment>
+              ))
             )}
           </tbody>
         </table>
