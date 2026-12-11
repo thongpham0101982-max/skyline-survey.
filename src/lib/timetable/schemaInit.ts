@@ -229,6 +229,27 @@ const CREATE_TABLES_AND_INDEXES = [
   )`,
   `CREATE INDEX IF NOT EXISTS "idx_timetable_audit_version" ON "timetable_audit_logs"("versionId", "createdAt")`,
   `CREATE INDEX IF NOT EXISTS "idx_timetable_audit_campus" ON "timetable_audit_logs"("campusId", "createdAt")`,
+
+  // Lớp ghép / nhóm học: một GV dạy một môn cho nhiều lớp trong cùng một tiết.
+  // Tiết vẫn lưu mỗi lớp một dòng TimetableSlot; nhóm chỉ khai báo các lớp được phép học chung.
+  `CREATE TABLE IF NOT EXISTS "timetable_combined_groups" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "academicYearId" TEXT NOT NULL,
+    "semester" INTEGER NOT NULL DEFAULT 1,
+    "campusId" TEXT NOT NULL,
+    "scopeGroup" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "subjectId" TEXT NOT NULL,
+    "teacherId" TEXT NOT NULL,
+    "classIdsJson" TEXT NOT NULL DEFAULT '[]',
+    "weeklyPeriods" REAL NOT NULL DEFAULT 0,
+    "status" TEXT NOT NULL DEFAULT 'ACTIVE',
+    "notes" TEXT,
+    "createdById" TEXT,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`,
+  `CREATE INDEX IF NOT EXISTS "idx_timetable_combined_scope" ON "timetable_combined_groups"("academicYearId", "semester", "campusId", "scopeGroup", "status")`,
 ]
 
 /**

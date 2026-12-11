@@ -30,6 +30,8 @@ import {
   saveTimetableTravelRuleAction,
 } from "../actions"
 import { DateInput } from "@/components/ui/date-input"
+import { TravelMatrixEditor } from "@/components/timetable/TravelMatrixEditor"
+import { CombinedGroupsEditor } from "@/components/timetable/CombinedGroupsEditor"
 
 type ConfigPageData = Extract<
   Awaited<ReturnType<typeof getTimetableConfigPageAction>>,
@@ -40,7 +42,7 @@ export function ConfigClient({ initialData }: { initialData: ConfigPageData }) {
   const { data, loading, errorMessage, reloadWithPatch } =
     useTimetableFilterNavigation<ConfigPageData>(initialData, getTimetableConfigPageAction)
 
-  const [section, setSection] = useState<"FRAME" | "RULES" | "ROOMS" | "BUSY_TRAVEL">("FRAME")
+  const [section, setSection] = useState<"FRAME" | "RULES" | "ROOMS" | "BUSY_TRAVEL" | "COMBINED">("FRAME")
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
 
@@ -229,6 +231,62 @@ export function ConfigClient({ initialData }: { initialData: ConfigPageData }) {
         </div>
       )}
 
+      {/* Độ sẵn sàng dữ liệu xếp lịch liên cơ sở */}
+      {(() => {
+        const r = data.readiness
+        const timesReady = r.campuses.filter((c) => c.hasOwnPeriodTimes).length
+        const allReady = timesReady === r.campuses.length && r.travelPairsConfigured === r.travelPairsTotal
+        return (
+          <div
+            className={`rounded-2xl border p-3.5 text-xs tabular-nums ${
+              allReady ? "bg-white border-[#E2E8F0]" : "bg-amber-50/60 border-amber-200"
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xs font-bold text-[#003B3A]">Độ sẵn sàng dữ liệu xếp lịch liên cơ sở</h2>
+              <span className={`text-[11px] font-semibold ${allReady ? "text-[#059669]" : "text-[#D97706]"}`}>
+                {allReady ? "Đủ dữ liệu" : "Còn thiếu dữ liệu"}
+              </span>
+            </div>
+            <div className="mt-2 grid grid-cols-1 md:grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => setSection("FRAME")}
+                className="text-left rounded-xl border border-[#E2E8F0] bg-white p-2.5 hover:bg-[#F8FAFC] cursor-pointer"
+              >
+                <div className="text-[11px] text-slate-500">Khung giờ riêng từng cơ sở ({data.config.scopeGroup})</div>
+                <div className={`text-sm font-bold ${timesReady === r.campuses.length ? "text-[#059669]" : "text-[#D97706]"}`}>
+                  {timesReady}/{r.campuses.length} cơ sở
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">
+                  {r.campuses.filter((c) => !c.hasOwnPeriodTimes).map((c) => c.displayName).join(", ") || "Đã khai báo đủ"}
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSection("BUSY_TRAVEL")}
+                className="text-left rounded-xl border border-[#E2E8F0] bg-white p-2.5 hover:bg-[#F8FAFC] cursor-pointer"
+              >
+                <div className="text-[11px] text-slate-500">Thời gian di chuyển giữa các cơ sở</div>
+                <div className={`text-sm font-bold ${r.travelPairsConfigured === r.travelPairsTotal ? "text-[#059669]" : "text-[#D97706]"}`}>
+                  {r.travelPairsConfigured}/{r.travelPairsTotal} cặp
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">Cặp chưa khai báo tạm tính 40 phút</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSection("COMBINED")}
+                className="text-left rounded-xl border border-[#E2E8F0] bg-white p-2.5 hover:bg-[#F8FAFC] cursor-pointer"
+              >
+                <div className="text-[11px] text-slate-500">Lớp ghép đã khai báo</div>
+                <div className="text-sm font-bold text-[#003B3A]">{data.combinedGroups.length} nhóm</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">Tiết dạy ghép không bị tính là trùng lịch GV</div>
+              </button>
+            </div>
+          </div>
+        )
+      })()}
+
       {/* Section Segmented Switcher */}
       <div className="bg-white rounded-2xl border border-[#E2E8F0] p-1.5 shadow-xs inline-flex flex-wrap gap-1">
         {[
@@ -239,6 +297,7 @@ export function ConfigClient({ initialData }: { initialData: ConfigPageData }) {
             code: "BUSY_TRAVEL",
             label: `Lịch bận (${data.busySlots.length}) & Di chuyển (${data.travelRules.length})`,
           },
+          { code: "COMBINED", label: `Lớp ghép (${data.combinedGroups.length})` },
         ].map((item) => (
           <button
             key={item.code}
@@ -261,6 +320,13 @@ export function ConfigClient({ initialData }: { initialData: ConfigPageData }) {
             <h2 className="text-sm font-bold text-[#003B3A]">
               Khung ngày học, số tiết sáng/chiều và chu kỳ tuần
             </h2>
+            {!data.readiness.selectedCampusHasOwnTimes && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2 text-[11px] text-slate-700">
+                <strong className="text-[#D97706]">Cơ sở đang chọn chưa có khung giờ riêng</strong> — giờ tiết dưới đây là khung
+                giờ chung đang được dùng tạm. Hãy chỉnh đúng giờ vào học thực tế của cơ sở này rồi bấm Lưu để hệ thống kiểm tra
+                đúng thời gian di chuyển của giáo viên liên cơ sở.
+              </div>
+            )}
 
             {/* Working Days */}
             <div>
@@ -900,6 +966,35 @@ export function ConfigClient({ initialData }: { initialData: ConfigPageData }) {
             </table>
           </div>
         </div>
+      )}
+
+      {section === "BUSY_TRAVEL" && (
+        <TravelMatrixEditor
+          academicYearId={data.filterContext.selectedYearId}
+          campuses={data.readiness.campuses}
+          travelRules={data.travelRules}
+          onSaved={() => reloadWithPatch({})}
+        />
+      )}
+
+      {section === "COMBINED" && (
+        <CombinedGroupsEditor
+          academicYearId={data.filterContext.selectedYearId}
+          semester={data.filterContext.semester}
+          campusId={data.filterContext.isAllCampusesSelected ? "" : data.filterContext.selectedCampusId}
+          campusName={
+            data.filterContext.isAllCampusesSelected
+              ? ""
+              : data.filterContext.permittedCampuses.find((c) => c.id === data.filterContext.selectedCampusId)
+                  ?.displayName || ""
+          }
+          scopeGroup={data.config.scopeGroup}
+          groups={data.combinedGroups}
+          classes={data.classes}
+          subjects={data.subjects}
+          teachers={data.teachers}
+          onSaved={() => reloadWithPatch({})}
+        />
       )}
 
       {section === "BUSY_TRAVEL" && (

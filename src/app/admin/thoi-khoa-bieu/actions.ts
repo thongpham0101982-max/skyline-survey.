@@ -50,6 +50,12 @@ import { periodTimesForCampus, resolvePeriodWindow, validateTimetable, type Exte
 import { runAutoScheduler } from "@/lib/timetable/autoScheduler"
 import { analyzeSystemTeacherConflicts } from "@/lib/timetable/systemConflicts"
 import {
+  archiveCombinedGroup,
+  getCombinedGroup,
+  listCombinedGroups,
+  upsertCombinedGroup,
+} from "@/lib/timetable/combinedGroupsRepo"
+import {
   buildTimetableImportTemplateBase64,
   exportLookupScheduleToExcelBase64,
   parseAndReconcileTimetableExcel,
@@ -453,10 +459,64 @@ export async function getTimetableConfigPageAction(filters: TimetableFilterParam
       includeLienCapLookup: false,
     })
 
+    // Độ sẵn sàng dữ liệu xếp lịch liên cơ sở: khung giờ riêng từng cơ sở + ma trận di chuyển.
+    const scopeConfigRows = ws.selectedYearId
+      ? await prisma.timetableConfig.findMany({
+          where: { academicYearId: ws.selectedYearId, semester: ws.semester, scopeGroup: ws.manageableScope },
+          select: { campusId: true, periodTimesJson: true, updatedAt: true },
+        })
+      : []
+    const campusesWithOwnTimes = new Set(
+      scopeConfigRows.filter((r) => r.periodTimesJson && r.periodTimesJson !== "[]").map((r) => r.campusId)
+    )
+    const readinessCampuses = ws.catalog.permittedCampuses.map((c) => ({
+      id: c.id,
+      displayName: formatCampusDisplayName(c),
+      hasOwnPeriodTimes: campusesWithOwnTimes.has(c.id),
+    }))
+    const pairKey = (a: string, b: string) => [a, b].sort().join("::")
+    const configuredPairs = new Set(ws.rawTravelRules.map((tr) => pairKey(tr.fromCampusId, tr.toCampusId)))
+    let travelPairsTotal = 0
+    let travelPairsConfigured = 0
+    for (let i = 0; i < readinessCampuses.length; i++) {
+      for (let j = i + 1; j < readinessCampuses.length; j++) {
+        travelPairsTotal++
+        if (configuredPairs.has(pairKey(readinessCampuses[i].id, readinessCampuses[j].id))) travelPairsConfigured++
+      }
+    }
+    const combinedGroups = await listCombinedGroups({
+      academicYearId: ws.selectedYearId,
+      semester: ws.semester,
+      scopeGroup: ws.manageableScope,
+      campusIds: ws.selectedCampusIds.length > 0 ? ws.selectedCampusIds : undefined,
+    }).catch(() => [])
+
     return {
       success: true as const,
       filterContext: serializeFilterContext(ws),
       config: ws.config,
+      readiness: {
+        campuses: readinessCampuses,
+        selectedCampusHasOwnTimes: campusesWithOwnTimes.has(ws.selectedCampusId),
+        travelPairsTotal,
+        travelPairsConfigured,
+      },
+      classes: ws.campusAllScopeClasses.map((c) => ({
+        id: c.id,
+        className: c.className,
+        grade: c.grade,
+        campusId: c.campusId || "",
+      })),
+      combinedGroups: combinedGroups.map((g) => ({
+        id: g.id,
+        name: g.name,
+        campusId: g.campusId,
+        subjectId: g.subjectId,
+        teacherId: g.teacherId,
+        classIds: g.classIds,
+        weeklyPeriods: g.weeklyPeriods,
+        notes: g.notes,
+      })),
       subjects: ws.subjects.map((s) => ({
         id: s.id,
         subjectCode: s.subjectCode || "",
@@ -853,6 +913,148 @@ export async function deleteTimetableTravelRuleAction(ruleId: string) {
     assertCampusAllowed(authCtx, row.fromCampusId)
 
     await prisma.timetableTravelRule.delete({ where: { id: ruleId } })
+    revalidateTimetablePaths()
+    return { success: true as const }
+  } catch (err) {
+    return formatActionError(err)
+  }
+}
+
+/**
+ * Lưu ma trận thời gian di chuyển giữa các cơ sở. Mỗi cặp được lưu cả hai chiều
+ * để tránh hai chiều lệch nhau.
+ */
+export async function saveTimetableTravelMatrixAction(payload: {
+  academicYearId: string
+  entries: Array<{ campusA: string; campusB: string; minTravelMinutes: number; allowSameSession: boolean }>
+}) {
+  try {
+    const authCtx = await requireTimetablePermission("canUpdate", {
+      subModuleCode: "TIMETABLE_CONFIG",
+    })
+    await ensureTimetableSchema()
+    if (!payload.academicYearId) return { success: false as const, error: "Chưa chọn năm học." }
+
+    let saved = 0
+    for (const e of payload.entries || []) {
+      if (!e.campusA || !e.campusB || e.campusA === e.campusB) continue
+      const minutes = Math.round(Number(e.minTravelMinutes))
+      if (!Number.isFinite(minutes) || minutes < 0 || minutes > 240) {
+        return { success: false as const, error: "Thời gian di chuyển phải từ 0 đến 240 phút." }
+      }
+      assertCampusAllowed(authCtx, e.campusA)
+      assertCampusAllowed(authCtx, e.campusB)
+      for (const [from, to] of [
+        [e.campusA, e.campusB],
+        [e.campusB, e.campusA],
+      ]) {
+        const data = {
+          minTravelMinutes: minutes,
+          allowSameSession: Boolean(e.allowSameSession),
+          allowSameDay: true,
+          updatedById: authCtx.actorId,
+        }
+        await prisma.timetableTravelRule.upsert({
+          where: {
+            academicYearId_fromCampusId_toCampusId: {
+              academicYearId: payload.academicYearId,
+              fromCampusId: from,
+              toCampusId: to,
+            },
+          },
+          update: data,
+          create: { academicYearId: payload.academicYearId, fromCampusId: from, toCampusId: to, ...data },
+        })
+      }
+      saved++
+    }
+
+    revalidateTimetablePaths()
+    return { success: true as const, saved }
+  } catch (err) {
+    return formatActionError(err)
+  }
+}
+
+/** Thêm / sửa lớp ghép (một GV dạy một môn cho nhiều lớp cùng cơ sở trong cùng tiết). */
+export async function saveTimetableCombinedGroupAction(payload: {
+  id?: string | null
+  academicYearId: string
+  semester: number
+  campusId: string
+  scopeGroup: ManageableScopeGroup
+  name: string
+  subjectId: string
+  teacherId: string
+  classIds: string[]
+  weeklyPeriods: number
+  notes?: string | null
+}) {
+  try {
+    const authCtx = await requireTimetablePermission("canUpdate", {
+      subModuleCode: "TIMETABLE_CONFIG",
+      campusIds: [payload.campusId],
+      scopeGroup: payload.scopeGroup,
+    })
+    await ensureTimetableSchema()
+
+    const name = String(payload.name || "").trim()
+    const classIds = Array.from(new Set((payload.classIds || []).filter(Boolean)))
+    const weeklyPeriods = Number(payload.weeklyPeriods)
+    if (!name) return { success: false as const, error: "Vui lòng nhập tên lớp ghép." }
+    if (!payload.subjectId) return { success: false as const, error: "Vui lòng chọn môn học." }
+    if (!payload.teacherId) return { success: false as const, error: "Vui lòng chọn giáo viên dạy ghép." }
+    if (classIds.length < 2) return { success: false as const, error: "Lớp ghép cần ít nhất 2 lớp." }
+    if (!Number.isFinite(weeklyPeriods) || weeklyPeriods < 0 || weeklyPeriods > 20) {
+      return { success: false as const, error: "Số tiết ghép/tuần phải từ 0 đến 20 (0 = ghép toàn bộ số tiết của GV)." }
+    }
+
+    if (payload.id) {
+      const existing = await getCombinedGroup(payload.id)
+      if (!existing) return { success: false as const, error: "Không tìm thấy lớp ghép." }
+      assertCampusAllowed(authCtx, existing.campusId)
+    }
+
+    // Mọi lớp phải thuộc đúng cơ sở + nhóm cấp: học ghép là học chung một phòng, một nơi.
+    await verifyClassesBelongToScope({
+      classIds,
+      academicYearId: payload.academicYearId,
+      campusId: payload.campusId,
+      scopeGroup: payload.scopeGroup,
+      authCtx,
+    })
+
+    const id = await upsertCombinedGroup({
+      id: payload.id,
+      academicYearId: payload.academicYearId,
+      semester: Number(payload.semester) || 1,
+      campusId: payload.campusId,
+      scopeGroup: payload.scopeGroup,
+      name,
+      subjectId: payload.subjectId,
+      teacherId: payload.teacherId,
+      classIds,
+      weeklyPeriods,
+      notes: payload.notes,
+      actorId: authCtx.actorId,
+    })
+
+    revalidateTimetablePaths()
+    return { success: true as const, id }
+  } catch (err) {
+    return formatActionError(err)
+  }
+}
+
+export async function deleteTimetableCombinedGroupAction(id: string) {
+  try {
+    const authCtx = await requireTimetablePermission("canDelete", {
+      subModuleCode: "TIMETABLE_CONFIG",
+    })
+    const existing = await getCombinedGroup(id)
+    if (!existing) return { success: false as const, error: "Không tìm thấy lớp ghép." }
+    assertCampusAllowed(authCtx, existing.campusId)
+    await archiveCombinedGroup(id)
     revalidateTimetablePaths()
     return { success: true as const }
   } catch (err) {
@@ -4445,6 +4647,11 @@ export async function getSystemTeacherConflictsAction(payload: {
     })
     const versionById = new Map(versions.map((v) => [v.id, v]))
 
+    const combinedGroupRows = await listCombinedGroups({
+      academicYearId: payload.academicYearId,
+      semester,
+    }).catch(() => [])
+
     const [slots, configRows, travelRows, campuses, teachers] = await Promise.all([
       versions.length > 0
         ? prisma.timetableSlot.findMany({
@@ -4518,6 +4725,7 @@ export async function getSystemTeacherConflictsAction(payload: {
       teacherNameById: Object.fromEntries(
         teachers.map((t) => [t.id, t.teacherCode ? `${t.teacherName} (${t.teacherCode})` : t.teacherName])
       ),
+      combinedGroups: combinedGroupRows,
     })
 
     // Tài khoản giới hạn cơ sở chỉ thấy xung đột có liên quan tới cơ sở mình phụ trách.

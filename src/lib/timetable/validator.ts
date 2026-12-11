@@ -4,6 +4,7 @@ import {
   timeStringToMinutes,
 } from "./scopeResolver"
 import { areFixedSlotSubjectsEquivalent } from "./quotaReconciler"
+import { buildCombinedGroupIndex, isCombinedLessonPair } from "./combinedGroups"
 import type {
   QuotaReconcileItem,
   PeriodTimeDef,
@@ -210,6 +211,8 @@ export function extractParticipatingTeachers(
  * 4) Approval & Publish gate
  */
 export function validateTimetable(input: ValidateTimetableInput): ValidationReport {
+  const combinedIndex = buildCombinedGroupIndex(input.config.combinedGroups)
+
   const activeSlots = input.slots.filter(
     (s) => s.subjectId || s.subjectName || s.teacherId || s.teacherName
   )
@@ -294,7 +297,7 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
         endMinutes: win.endMinutes,
         isExternal: false,
         isDraft: false,
-        subjectId: s.subjectId,
+        subjectId: p.roleLabel === "GV luân phiên" ? s.altSubjectId : s.subjectId,
       })
     }
   }
@@ -320,7 +323,7 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
         isExternal: true,
         isDraft: Boolean(ext.isDraft),
         versionCode: ext.versionCode,
-        subjectId: ext.slot.subjectId,
+        subjectId: p.roleLabel === "GV luân phiên" ? ext.slot.altSubjectId : ext.slot.subjectId,
       })
     }
   }
@@ -332,6 +335,8 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
         const b = list[j]
         if (a.isExternal && b.isExternal) continue
         if (!doWeekTypesOverlap(a.weekType, b.weekType)) continue
+        // Buổi dạy ghép đã khai báo: một GV dạy nhiều lớp cùng lúc là hợp lệ.
+        if (isCombinedLessonPair(combinedIndex, a.teacherId, a, b)) continue
 
         const timeOverlaps = a.startMinutes < b.endMinutes && b.startMinutes < a.endMinutes
         if (timeOverlaps) {
@@ -587,7 +592,15 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
     if (arr.length <= 1) continue
     for (let i = 0; i < arr.length; i++) {
       for (let j = i + 1; j < arr.length; j++) {
-        if (arr[i].classId !== arr[j].classId && doWeekTypesOverlap(arr[i].weekType, arr[j].weekType)) {
+        const sameCombinedLesson =
+          Boolean(arr[i].teacherId) &&
+          arr[i].teacherId === arr[j].teacherId &&
+          isCombinedLessonPair(combinedIndex, arr[i].teacherId!, arr[i], arr[j])
+        if (
+          !sameCombinedLesson &&
+          arr[i].classId !== arr[j].classId &&
+          doWeekTypesOverlap(arr[i].weekType, arr[j].weekType)
+        ) {
           rule4Issues.push({
             ruleCode: "R04_ROOM_CONFLICT_AND_FIT",
             severity: "ERROR",
@@ -929,12 +942,14 @@ export function validateTimetable(input: ValidateTimetableInput): ValidationRepo
   for (const [, list] of occByTeacherDay) {
     const localInvolved = list.some((o) => !o.isExternal)
     if (!localInvolved) continue
-    if (list.length > maxTeacherPerDay) {
+    // Đếm theo ô tiết thực (buổi dạy ghép nhiều lớp chỉ tính 1 tiết).
+    const distinctTeachingWindows = new Set(list.map((o) => `${o.startMinutes}-${o.endMinutes}-${o.weekType}`)).size
+    if (distinctTeachingWindows > maxTeacherPerDay) {
       const sample = list[0]
       rule9Issues.push({
         ruleCode: "R09_DAILY_AND_CONSECUTIVE_LIMITS",
         severity: "WARNING",
-        message: `GV ${sample.teacherName} (${sample.teacherCode}) có ${list.length} tiết trong ${SHORT_DAY_LABELS[sample.dayOfWeek] || sample.dayOfWeek} (vượt giới hạn ${maxTeacherPerDay} tiết/ngày).`,
+        message: `GV ${sample.teacherName} (${sample.teacherCode}) có ${distinctTeachingWindows} tiết trong ${SHORT_DAY_LABELS[sample.dayOfWeek] || sample.dayOfWeek} (vượt giới hạn ${maxTeacherPerDay} tiết/ngày).`,
         teacherId: sample.teacherId,
         teacherCode: sample.teacherCode,
         teacherName: sample.teacherName,

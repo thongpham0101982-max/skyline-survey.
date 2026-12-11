@@ -100,6 +100,19 @@ export interface TimetableConfigParsed {
   effectiveTo: string | null
   /** Khung giờ thực tế theo từng cơ sở (campusId -> tiết). Thiếu thì dùng periodTimes. */
   periodTimesByCampus?: Record<string, PeriodTimeDef[]>
+  /** Lớp ghép / nhóm học đã khai báo (một GV dạy một môn cho nhiều lớp trong cùng tiết). */
+  combinedGroups?: CombinedGroupDef[]
+}
+
+export interface CombinedGroupDef {
+  id: string
+  name: string
+  campusId: string
+  scopeGroup: string
+  subjectId: string
+  teacherId: string
+  classIds: string[]
+  weeklyPeriods: number
 }
 
 export interface TimetableFilterParams {

@@ -6,6 +6,7 @@ import {
   type CampusMetaForMemory,
 } from "./learnedScheduleMemory"
 import { areFixedSlotSubjectsEquivalent } from "./quotaReconciler"
+import { buildCombinedGroupIndex, isCombinedLessonPair } from "./combinedGroups"
 import type { QuotaReconcileItem } from "./types"
 import {
   doWeekTypesOverlap,
@@ -84,6 +85,10 @@ interface PlacementUnit {
   weekType: WeekTypeCode
   blockSize: 1 | 2
   isHardBlockRule?: boolean
+  /** Buổi dạy ghép: các lớp học chung tiết này (gồm cả lớp chính). */
+  combinedGroupId?: string
+  combinedGroupName?: string
+  memberClasses?: Array<{ classId: string; className: string; grade: string; level: string; campusId: string }>
 }
 
 interface CandidateCell {
@@ -258,26 +263,31 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
     }
   }
 
+  const combinedIndex = buildCombinedGroupIndex(input.config.combinedGroups)
+  /** Tiết do bộ xếp lịch tạo cho buổi dạy ghép: không được tách lẻ khi đổi chỗ / tối ưu. */
+  const combinedSlotSet = new WeakSet<SlotRecord>()
+
   // 1b. Phát hiện tiết khóa đang trùng GV (giữa các tiết khóa, hoặc với lịch đã ban hành của phạm vi khác).
   // Thuật toán không tự gỡ tiết khóa; số này được báo để người xếp lịch xử lý trước.
   let lockedConflictCount = 0
   {
-    const occ = new Map<string, Array<{ start: number; end: number; weekType: string; external: boolean }>>()
-    const push = (tid: string | null | undefined, day: string, weekType: string, start: number, end: number, external: boolean) => {
+    type LockedOcc = { start: number; end: number; weekType: string; external: boolean; slot: SlotRecord; teacherId: string }
+    const occ = new Map<string, LockedOcc[]>()
+    const push = (tid: string | null | undefined, day: string, weekType: string, start: number, end: number, external: boolean, slot: SlotRecord) => {
       if (!tid) return
       const key = `${tid}::${day}`
       const list = occ.get(key) || []
-      list.push({ start, end, weekType, external })
+      list.push({ start, end, weekType, external, slot, teacherId: tid })
       occ.set(key, list)
     }
     for (const s of placedSlots) {
       const win = resolvePeriodWindow(campusPeriodTimes(resolveClassCampusId(s.classId, s.campusId)), s.session, s.periodNumber)
       const wt = String(s.weekType || "ALL").toUpperCase()
       for (const tid of new Set([s.teacherId, s.coTeacherId, s.assistantTeacherId])) {
-        push(tid, s.dayOfWeek, wt, win.startMinutes, win.endMinutes, false)
+        push(tid, s.dayOfWeek, wt, win.startMinutes, win.endMinutes, false, s)
       }
       if (s.altTeacherId) {
-        push(s.altTeacherId, s.dayOfWeek, wt === "ODD" ? "EVEN" : wt === "EVEN" ? "ODD" : "ALL", win.startMinutes, win.endMinutes, false)
+        push(s.altTeacherId, s.dayOfWeek, wt === "ODD" ? "EVEN" : wt === "EVEN" ? "ODD" : "ALL", win.startMinutes, win.endMinutes, false, s)
       }
     }
     for (const ext of input.externalActiveSlots || []) {
@@ -285,7 +295,7 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
       const s = ext.slot
       const wt = String(s.weekType || "ALL").toUpperCase()
       for (const tid of new Set([s.teacherId, s.coTeacherId, s.assistantTeacherId])) {
-        push(tid, s.dayOfWeek, wt, ext.startMinutes, ext.endMinutes, true)
+        push(tid, s.dayOfWeek, wt, ext.startMinutes, ext.endMinutes, true, s)
       }
     }
     for (const [, list] of occ) {
@@ -295,6 +305,7 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
           const b = list[j]
           if (a.external && b.external) continue
           if (!doWeekTypesOverlap(a.weekType, b.weekType)) continue
+          if (isCombinedLessonPair(combinedIndex, a.teacherId, a.slot, b.slot)) continue
           if (a.start < b.end && b.start < a.end) lockedConflictCount++
         }
       }
@@ -381,6 +392,15 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
     unitSuffix: string
   ) => {
     let rem = Math.round(periodsToPlace * 100) / 100
+    if (rem <= 0) return
+    // Phần tiết đã dành cho buổi dạy ghép của GV này với lớp này thì không xếp lẻ nữa.
+    const reserveKey = `${q.classId}::${q.subjectId}::${teacherId}`
+    const reserved = combinedReserved.get(reserveKey) || 0
+    if (reserved > 0) {
+      const take = Math.min(reserved, rem)
+      rem = Math.round((rem - take) * 100) / 100
+      combinedReserved.set(reserveKey, Math.round((reserved - take) * 100) / 100)
+    }
     if (rem <= 0) return
     const blockRule = blockRuleBySubId.get(q.subjectId)
     const normCode = String(q.subjectCode || "").trim().toUpperCase()
@@ -492,6 +512,75 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
     }
   }
 
+  // 2b. Buổi dạy ghép: dành trước số tiết chung cho các lớp trong nhóm, mỗi buổi là một hoạt động
+  // đặt đồng thời cho mọi lớp (cùng GV, cùng môn, cùng ô tiết).
+  const combinedReserved = new Map<string, number>()
+  const combinedUnits: PlacementUnit[] = []
+  for (const g of combinedIndex.groups) {
+    const eligible: Array<{ id: string; className: string; grade: string; level: string; campusId?: string | null }> = []
+    let minRemaining = Number.POSITIVE_INFINITY
+    for (const classId of g.classIds) {
+      const cls = classById.get(classId)
+      if (!cls) continue
+      const q = quotaByClassSub.get(`${classId}::${g.subjectId}`)
+      if (!q || q.weeklyQuota <= 0) continue
+      const allocs = (q.teacherAllocations || []).filter((a) => a.assignedPeriods > 0)
+      const teacherShare =
+        allocs.find((a) => a.teacherId === g.teacherId)?.assignedPeriods ??
+        (q.primaryTeacherId === g.teacherId ? q.weeklyQuota : 0)
+      if (teacherShare <= 0) continue
+      const alreadyByTeacher = placedByTeacher.get(`${classId}::${g.subjectId}::${g.teacherId}`) || 0
+      const remaining = Math.floor(Math.round((teacherShare - alreadyByTeacher) * 100) / 100)
+      if (remaining <= 0) continue
+      eligible.push(cls)
+      minRemaining = Math.min(minRemaining, remaining)
+    }
+    if (eligible.length < 2 || !Number.isFinite(minRemaining)) continue
+    const sessions = Math.min(g.weeklyPeriods > 0 ? Math.floor(g.weeklyPeriods) : minRemaining, minRemaining)
+    if (sessions <= 0) continue
+
+    const teacher = teachersById.get(g.teacherId)
+    const first = eligible[0]
+    const q0 = quotaByClassSub.get(`${first.id}::${g.subjectId}`)!
+    const memberClasses = eligible.map((c) => ({
+      classId: c.id,
+      className: c.className,
+      grade: c.grade,
+      level: c.level,
+      campusId: c.campusId || input.campusId,
+    }))
+    for (const c of eligible) {
+      const key = `${c.id}::${g.subjectId}::${g.teacherId}`
+      combinedReserved.set(key, (combinedReserved.get(key) || 0) + sessions)
+    }
+    for (let i = 0; i < sessions; i++) {
+      combinedUnits.push({
+        unitId: `COMBINED_${g.id}_${i}`,
+        campusId: first.campusId || input.campusId,
+        classId: first.id,
+        className: first.className,
+        grade: first.grade,
+        level: first.level,
+        subjectId: g.subjectId,
+        subjectCode: q0.subjectCode,
+        subjectName: q0.subjectName,
+        weeklyQuota: q0.weeklyQuota,
+        teacherId: g.teacherId,
+        teacherCode: teacher?.teacherCode || g.teacherId,
+        teacherName: teacher?.teacherName || g.teacherId,
+        coTeacherId: null,
+        coTeacherCode: null,
+        coTeacherName: null,
+        weekType: "ALL",
+        blockSize: 1,
+        combinedGroupId: g.id,
+        combinedGroupName: g.name,
+        memberClasses,
+      })
+      requiredUnitCount += memberClasses.length
+    }
+  }
+
   for (const q of input.quotaItems) {
     if (q.weeklyQuota <= 0) continue
     const cls = classById.get(q.classId)
@@ -593,6 +682,8 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
       "MAIN"
     )
   }
+
+  unitsToPlace.push(...combinedUnits)
 
   const allCells: Array<{ dayOfWeek: DayOfWeekCode; session: SessionCode; periodNumber: number }> =
     []
@@ -847,6 +938,32 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
     return { ok: true, room: null }
   }
 
+  /** Buổi dạy ghép: ô tiết phải trống và hợp lệ với MỌI lớp trong nhóm. */
+  function checkCombinedAt(
+    unit: PlacementUnit,
+    dayOfWeek: DayOfWeekCode,
+    session: SessionCode,
+    periodNumber: number,
+    currentSlots: SlotRecord[]
+  ): { ok: boolean; room?: RoomInput | null; reason?: UnscheduledActivity["reasonCode"] } {
+    let room: RoomInput | null = null
+    for (const m of unit.memberClasses || []) {
+      const memberUnit: PlacementUnit = {
+        ...unit,
+        classId: m.classId,
+        className: m.className,
+        grade: m.grade,
+        level: m.level,
+        campusId: m.campusId,
+        memberClasses: undefined,
+      }
+      const r = checkSingleCellFeasibility(memberUnit, dayOfWeek, session, periodNumber, currentSlots, 1, false)
+      if (!r.ok) return r
+      if (!room && r.room) room = r.room
+    }
+    return { ok: true, room }
+  }
+
   function checkBlockFeasibilityAt(
     unit: PlacementUnit,
     dayOfWeek: DayOfWeekCode,
@@ -931,12 +1048,13 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
         doWeekTypesOverlap(s.weekType, weekType)
       const alt = s.altTeacherId === teacherId && doWeekTypesOverlap(sAltWt, weekType)
       if (!main && !alt) return
-      count++
       const sess = (s.session === "AFTERNOON" ? "AFTERNOON" : "MORNING") as SessionCode
       periods[sess].add(Number(s.periodNumber))
     }
     for (const s of currentSlots) consider(s)
     for (const ext of input.externalActiveSlots || []) consider(ext.slot)
+    // Đếm theo ô tiết (buổi dạy ghép nhiều lớp chỉ tính 1 tiết của GV).
+    count = periods.MORNING.size + periods.AFTERNOON.size
     return { count, periods }
   }
 
@@ -998,15 +1116,17 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
       }
     } else {
       for (const cell of allCells) {
-        const res = checkSingleCellFeasibility(
-          unit,
-          cell.dayOfWeek,
-          cell.session,
-          cell.periodNumber,
-          currentSlots,
-          1,
-          false
-        )
+        const res = unit.memberClasses
+          ? checkCombinedAt(unit, cell.dayOfWeek, cell.session, cell.periodNumber, currentSlots)
+          : checkSingleCellFeasibility(
+              unit,
+              cell.dayOfWeek,
+              cell.session,
+              cell.periodNumber,
+              currentSlots,
+              1,
+              false
+            )
         if (res.ok) {
           candidates.push({
             dayOfWeek: cell.dayOfWeek,
@@ -1076,6 +1196,37 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
   }
 
   function instantiateUnitSlots(unit: PlacementUnit, chosen: CandidateCell): SlotRecord[] {
+    if (unit.memberClasses && unit.memberClasses.length > 0) {
+      const combined: SlotRecord[] = unit.memberClasses.map((m) => ({
+        versionId: input.versionId || null,
+        academicYearId: input.academicYearId,
+        semester: input.semester,
+        campusId: m.campusId,
+        level: m.level,
+        grade: m.grade,
+        classId: m.classId,
+        className: m.className,
+        dayOfWeek: chosen.dayOfWeek,
+        session: chosen.session,
+        periodNumber: chosen.periodNumber,
+        subjectId: unit.subjectId,
+        subjectCode: unit.subjectCode,
+        subjectName: unit.subjectName,
+        teacherId: unit.teacherId,
+        teacherCode: unit.teacherCode,
+        teacherName: unit.teacherName,
+        roomId: chosen.roomId,
+        roomCode: chosen.roomCode,
+        roomName: chosen.roomName,
+        weekType: "ALL",
+        isLocked: false,
+        blockGroupId: null,
+        notes: `Lớp ghép: ${unit.combinedGroupName || unit.memberClasses!.map((x) => x.className).join(", ")}`,
+        colorCode: pickPaletteColor(unit.subjectCode || unit.subjectName),
+      }))
+      for (const s of combined) combinedSlotSet.add(s)
+      return combined
+    }
     const blockGroupId =
       unit.blockSize === 2
         ? `BLK_${unit.classId}_${unit.subjectId}_${chosen.dayOfWeek}_${chosen.session}_${chosen.periodNumber}`
@@ -1119,7 +1270,13 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
     seedSlot: SlotRecord,
     board: SlotRecord[]
   ): { groupSlots: SlotRecord[]; unit: PlacementUnit } | null {
-    if (seedSlot.isLocked || seedSlot.altSubjectId || !seedSlot.subjectId || !seedSlot.teacherId) {
+    if (
+      seedSlot.isLocked ||
+      seedSlot.altSubjectId ||
+      !seedSlot.subjectId ||
+      !seedSlot.teacherId ||
+      combinedSlotSet.has(seedSlot)
+    ) {
       return null
     }
     let groupSlots = [seedSlot]
@@ -1815,7 +1972,7 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
     if (bestEval.candidates.length > 0) {
       const chosen = bestEval.candidates[0]
       placedSlots.push(...instantiateUnitSlots(unit, chosen))
-      placedUnitPeriods += unit.blockSize
+      placedUnitPeriods += unit.blockSize * (unit.memberClasses?.length || 1)
       teacherRemainingLoad.set(
         unit.teacherId,
         Math.max(0, (teacherRemainingLoad.get(unit.teacherId) || 0) - unit.blockSize)
@@ -1824,7 +1981,7 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
     }
 
     // Stage 2: Kempe-Chain & Ejection-Chain Repair (supports BOTH blockSize=2 and blockSize=1!)
-    if (tryKempeEjectionRepair(unit, placedSlots)) {
+    if (!unit.memberClasses && tryKempeEjectionRepair(unit, placedSlots)) {
       placedUnitPeriods += unit.blockSize
       teacherRemainingLoad.set(
         unit.teacherId,
@@ -1856,7 +2013,7 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
 
     unscheduledActivities.push({
       classId: unit.classId,
-      className: unit.className,
+      className: unit.memberClasses ? unit.memberClasses.map((m) => m.className).join(", ") : unit.className,
       subjectId: unit.subjectId,
       subjectName: unit.subjectName,
       teacherId: unit.teacherId,
@@ -1865,7 +2022,9 @@ export function runAutoScheduler(input: AutoScheduleInput): AutoScheduleResult {
       weekType: unit.weekType,
       missingPeriods: unit.weekType === "ALL" ? unit.blockSize : 0.5,
       reasonCode: bestEval.dominantFailureReason,
-      reasonDetail: reasonMessages[bestEval.dominantFailureReason],
+      reasonDetail: unit.memberClasses
+        ? `Buổi dạy ghép "${unit.combinedGroupName || ""}": không còn ô tiết trống đồng thời cho mọi lớp trong nhóm và GV ${unit.teacherName}. ${reasonMessages[bestEval.dominantFailureReason]}`
+        : reasonMessages[bestEval.dominantFailureReason],
     })
   }
 

@@ -15,6 +15,7 @@ import {
 } from "./scopeResolver"
 import { resolvePeriodWindow, type ExternalActiveSlot, type RoomInput, type TravelRuleInput, type BusySlotInput } from "./validator"
 import { resolveTeacherGroup } from "./teacherGroupHelper"
+import { listCombinedGroups } from "./combinedGroupsRepo"
 import type { TimetableAuthContext } from "./rbac"
 import type {
   BlockRule,
@@ -625,6 +626,24 @@ export async function loadScopedWorkspaceContext(
   config.periodTimesByCampus = Object.fromEntries(
     allCampuses.map((c) => [c.id, resolveCampusPeriodTimes(c.id, manageableScope)])
   )
+
+  // Lớp ghép đã khai báo (mọi cơ sở của nhóm cấp): dùng chung cho xếp lịch và kiểm tra.
+  config.combinedGroups = selectedYearId
+    ? await listCombinedGroups({ academicYearId: selectedYearId, semester, scopeGroup: manageableScope })
+        .then((rows) =>
+          rows.map(({ id, name, campusId, scopeGroup, subjectId, teacherId, classIds, weeklyPeriods }) => ({
+            id,
+            name,
+            campusId,
+            scopeGroup,
+            subjectId,
+            teacherId,
+            classIds,
+            weeklyPeriods,
+          }))
+        )
+        .catch(() => [])
+    : []
 
   const teacherCodeById = new Map(teachers.map((t) => [t.id, t.teacherCode]))
   const subjectCodeById = new Map(allSubjects.map((s) => [s.id, s.subjectCode || ""]))

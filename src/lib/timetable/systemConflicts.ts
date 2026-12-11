@@ -1,5 +1,6 @@
 import { doWeekTypesOverlap, resolvePeriodWindow, type TravelRuleInput } from "./validator"
-import type { PeriodTimeDef } from "./types"
+import type { CombinedGroupDef, PeriodTimeDef } from "./types"
+import { buildCombinedGroupIndex, isCombinedLessonPair } from "./combinedGroups"
 
 /**
  * Rà soát xung đột giáo viên trên TOÀN HỆ THỐNG (mọi cơ sở, mọi nhóm cấp) theo giờ thực tế:
@@ -67,6 +68,8 @@ export interface SystemConflictSummary {
   lockedInvolvedCount: number
   teacherCount: number
   slotCount: number
+  /** Số cặp tiết là buổi dạy ghép đã khai báo (không tính là xung đột). */
+  declaredCombinedPairCount: number
 }
 
 const DEFAULT_TRAVEL_MINUTES = 40
@@ -91,7 +94,10 @@ export function analyzeSystemTeacherConflicts(input: {
   travelRules?: TravelRuleInput[]
   campusNameById?: Record<string, string>
   teacherNameById?: Record<string, string>
+  combinedGroups?: CombinedGroupDef[]
 }): SystemConflictSummary {
+  const combinedIndex = buildCombinedGroupIndex(input.combinedGroups)
+  let declaredCombinedPairCount = 0
   const travelMap = new Map<string, number>()
   for (const tr of input.travelRules || []) {
     travelMap.set(`${tr.fromCampusId}::${tr.toCampusId}`, tr.minTravelMinutes)
@@ -154,6 +160,18 @@ export function analyzeSystemTeacherConflicts(input: {
         const crossCampus = a.slot.campusId !== b.slot.campusId
 
         if (a.start < b.end && b.start < a.end) {
+          if (
+            !crossCampus &&
+            isCombinedLessonPair(
+              combinedIndex,
+              teacherId,
+              { ...a.slot, subjectId: a.slot.subjectId },
+              { ...b.slot, subjectId: b.slot.subjectId }
+            )
+          ) {
+            declaredCombinedPairCount++
+            continue
+          }
           rows.push({
             kind: "OVERLAP",
             teacherId,
@@ -215,5 +233,6 @@ export function analyzeSystemTeacherConflicts(input: {
     lockedInvolvedCount: rows.filter((r) => r.a.isLocked || r.b.isLocked).length,
     teacherCount: new Set(rows.map((r) => r.teacherId)).size,
     slotCount: input.slots.length,
+    declaredCombinedPairCount,
   }
 }
