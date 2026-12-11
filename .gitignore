@@ -62,3 +62,19 @@ storage/
 
 .next-chunk-cache/
 .next-chunk-cache
+
+# ---------------------------------------------------------------------------
+# Dữ liệu cá nhân học sinh & CSDL: KHÔNG đưa lên GitHub (repo đang công khai).
+# File vẫn nằm trên máy chủ; chỉ ngừng theo dõi bằng git.
+# ---------------------------------------------------------------------------
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+/public/uploads/
+/data-backups/
+/backups/
+/Bao_Cao_*.xlsx
+/docs/BAO_CAO_*.xlsx
+/public/BAO_CAO_*.xlsx
+*.bak
