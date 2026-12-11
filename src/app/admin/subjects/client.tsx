@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 import React, { useState, useMemo } from "react"
 import Link from "next/link"
 import {
@@ -800,7 +801,7 @@ export function SubjectsClient({ initialSubjects, years, defaultYearId }: any) {
 
   const handleSave = async () => {
     if (!formData.code.trim() || !formData.name.trim()) {
-      alert("Vui lòng nhập đầy đủ Mã và Tên hiển thị.")
+      notify("Vui lòng nhập đầy đủ Mã và Tên hiển thị.")
       return
     }
     setLoading(true)
@@ -883,7 +884,7 @@ export function SubjectsClient({ initialSubjects, years, defaultYearId }: any) {
     if (res.success) {
       window.location.reload()
     } else {
-      alert("Không thể lưu thông tin: " + res.error)
+      notify("Không thể lưu thông tin: " + res.error)
     }
     setLoading(false)
   }
@@ -896,7 +897,7 @@ export function SubjectsClient({ initialSubjects, years, defaultYearId }: any) {
       setSubjects(prev => prev.filter((s: any) => s.id !== id))
       setSelectedSubjectIds(prev => prev.filter(item => item !== id))
     } else {
-      alert("Không thể xóa: " + res.error)
+      notify("Không thể xóa: " + res.error)
     }
   }
 
@@ -913,7 +914,7 @@ export function SubjectsClient({ initialSubjects, years, defaultYearId }: any) {
         )
       )
     } else if (!res.success) {
-      alert("Không thể gỡ tag KSĐV: " + res.error)
+      notify("Không thể gỡ tag KSĐV: " + res.error)
     }
     setLoading(false)
   }
@@ -944,7 +945,7 @@ export function SubjectsClient({ initialSubjects, years, defaultYearId }: any) {
       setSubjects(prev => prev.filter((s: any) => !selectedSubjectIds.includes(s.id)))
       setSelectedSubjectIds([])
     } else {
-      alert("Không thể xóa hàng loạt: " + res.error)
+      notify("Không thể xóa hàng loạt: " + res.error)
     }
     setLoading(false)
   }
@@ -968,7 +969,7 @@ export function SubjectsClient({ initialSubjects, years, defaultYearId }: any) {
           item.id === s.id ? { ...item, isTimetableSchedulable: prevVal } : item
         )
       )
-      alert("Không thể cập nhật trạng thái chia Thời khóa biểu: " + res.error)
+      notify("Không thể cập nhật trạng thái chia Thời khóa biểu: " + res.error)
     }
     setTogglingTimetableIds(prev => {
       const next = { ...prev }
@@ -1013,7 +1014,7 @@ export function SubjectsClient({ initialSubjects, years, defaultYearId }: any) {
         )
       )
     } else {
-      alert("Không thể cập nhật hàng loạt: " + res.error)
+      notify("Không thể cập nhật hàng loạt: " + res.error)
     }
     setLoading(false)
   }
@@ -1028,7 +1029,7 @@ export function SubjectsClient({ initialSubjects, years, defaultYearId }: any) {
         prev.map((s: any) => (updatedMap[s.id] ? { ...s, category: updatedMap[s.id] } : s))
       )
     } else if (!res.success) {
-      alert("Không thể cập nhật tag KSĐV: " + res.error)
+      notify("Không thể cập nhật tag KSĐV: " + res.error)
     }
     setLoading(false)
   }
@@ -2067,7 +2068,7 @@ export function SubjectsClient({ initialSubjects, years, defaultYearId }: any) {
                   academicYearId: selectedYearId,
                 })
                 if (!res.success) {
-                  alert(res.error)
+                  notify(res.error)
                   return
                 }
                 window.location.reload()

@@ -1085,7 +1085,7 @@ export function SkylineBirdCharacter({
         className={`relative flex items-center justify-center rounded-full bg-white border-4 ${
           character.borderCls
         } shadow-lg overflow-hidden ${SIZE_MAP[size]} ${
-          !reducedMotion ? "transition-transform duration-500 hover:scale-105" : ""
+          !reducedMotion ? "transition-transform duration-500" : ""
         }`}
       >
         <SkylineCartoonAvatar
@@ -1155,7 +1155,7 @@ export function Skyline3DShieldBadge({
     <div className="inline-flex flex-col items-center group">
       <div
         className={`relative ${dims} flex flex-col items-center justify-center select-none ${
-          animated ? "transition-transform duration-500 hover:scale-110" : ""
+          animated ? "transition-transform duration-500" : ""
         }`}
         style={{
           filter: "drop-shadow(0 8px 14px rgba(245, 158, 11, 0.45))"
@@ -1512,7 +1512,7 @@ export function StageGameIllustrationBanner({
               className="w-full h-full"
             />
           </div>
-          <div className="w-12 h-12 rounded-2xl bg-white border-2 border-amber-300 shadow-md flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
+          <div className="w-12 h-12 rounded-2xl bg-white border-2 border-amber-300 shadow-md flex items-center justify-center text-2xl transition-transform">
             {meta.mainIcon}
           </div>
           <span className="w-7 h-7 rounded-xl bg-white/85 backdrop-blur-xs border border-white shadow-xs flex items-center justify-center text-sm">

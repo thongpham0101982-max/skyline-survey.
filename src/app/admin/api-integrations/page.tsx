@@ -1,4 +1,12 @@
 "use client"
+import { notify } from "@/lib/notify";
+
+/** Mã 6 chữ số dùng nguồn ngẫu nhiên mật mã (Web Crypto), thay cho hàm ngẫu nhiên thường. */
+function secureSixDigits(): string {
+  const buf = new Uint32Array(1)
+  crypto.getRandomValues(buf)
+  return (100000 + (buf[0] % 900000)).toString()
+}
 
 import { useState, useEffect, useMemo } from "react"
 import {
@@ -178,17 +186,17 @@ export default function ApiIntegrationsPage() {
       })
       const data = await res.json()
       if (res.ok && data.success) {
-        alert(data.message || `Đồng bộ bảng ${type === "teachers" ? "Giáo viên" : "Học sinh"} hoàn tất!`)
+        notify(data.message || `Đồng bộ bảng ${type === "teachers" ? "Giáo viên" : "Học sinh"} hoàn tất!`)
         await fetchSnapshotStats()
       } else {
         const errorMsg =
           typeof data.error === "object"
             ? data.error?.message || data.error?.code || JSON.stringify(data.error)
             : data.error || data.message || "Không thể đồng bộ dữ liệu"
-        alert(errorMsg)
+        notify(errorMsg)
       }
     } catch (err: any) {
-      alert("Lỗi kết nối khi đồng bộ dữ liệu: " + (err?.message || "Lỗi không xác định"))
+      notify("Lỗi kết nối khi đồng bộ dữ liệu: " + (err?.message || "Lỗi không xác định"))
     } finally {
       setSyncingType(null)
     }
@@ -340,16 +348,16 @@ export default function ApiIntegrationsPage() {
       if (result.success) {
         setIsAppModalOpen(false)
         if (result.emailSent) {
-          alert(`Đã lưu ứng dụng và gửi email bàn giao thành công đến: ${formData.recipientEmail}`)
+          notify(`Đã lưu ứng dụng và gửi email bàn giao thành công đến: ${formData.recipientEmail}`)
         } else if (formData.recipientEmail && formData.sendNotificationEmail) {
-          alert(`Đã lưu ứng dụng thành công! Thông báo gửi mail: ${result.emailError || "Chưa gửi được mail. Bạn có thể bấm 'Gửi email bàn giao' tại danh sách để gửi lại."}`)
+          notify(`Đã lưu ứng dụng thành công! Thông báo gửi mail: ${result.emailError || "Chưa gửi được mail. Bạn có thể bấm 'Gửi email bàn giao' tại danh sách để gửi lại."}`)
         }
         fetchData()
       } else {
-        alert(result.error || "Không thể lưu ứng dụng")
+        notify(result.error || "Không thể lưu ứng dụng")
       }
     } catch {
-      alert("Lỗi khi gửi dữ liệu ứng dụng")
+      notify("Lỗi khi gửi dữ liệu ứng dụng")
     }
   }
 
@@ -362,12 +370,12 @@ export default function ApiIntegrationsPage() {
       })
       const data = await res.json()
       if (data.success) {
-        alert(`Đã gửi email bàn giao API "${name}" thành công đến: ${data.recipientEmail}`)
+        notify(`Đã gửi email bàn giao API "${name}" thành công đến: ${data.recipientEmail}`)
       } else {
-        alert(data.error || "Không thể gửi email bàn giao")
+        notify(data.error || "Không thể gửi email bàn giao")
       }
     } catch {
-      alert("Lỗi kết nối khi gửi yêu cầu gửi email")
+      notify("Lỗi kết nối khi gửi yêu cầu gửi email")
     }
   }
 
@@ -383,10 +391,10 @@ export default function ApiIntegrationsPage() {
       if (result.success) {
         fetchData()
       } else {
-        alert(result.error || "Không thể thu hồi ứng dụng")
+        notify(result.error || "Không thể thu hồi ứng dụng")
       }
     } catch {
-      alert("Lỗi kết nối máy chủ")
+      notify("Lỗi kết nối máy chủ")
     }
   }
 
@@ -406,10 +414,10 @@ export default function ApiIntegrationsPage() {
       if (result.success) {
         fetchData()
       } else {
-        alert(result.error || "Không thể kích hoạt lại ứng dụng")
+        notify(result.error || "Không thể kích hoạt lại ứng dụng")
       }
     } catch {
-      alert("Lỗi kết nối máy chủ khi kích hoạt lại")
+      notify("Lỗi kết nối máy chủ khi kích hoạt lại")
     }
   }
 
@@ -419,7 +427,7 @@ export default function ApiIntegrationsPage() {
     setNewKeyLabel(`Khóa ${app.name} (${new Date().toLocaleDateString("vi-VN")})`)
     setSendKeyEmail(true)
     setRequirePasscode(true)
-    const digits = Math.floor(100000 + Math.random() * 900000).toString()
+    const digits = secureSixDigits()
     setDeliveryPasscode(`SL-${digits}`)
 
     let targetEmail = ""
@@ -469,10 +477,10 @@ export default function ApiIntegrationsPage() {
         })
         fetchData()
       } else {
-        alert(result.error || "Không thể tạo khóa")
+        notify(result.error || "Không thể tạo khóa")
       }
     } catch {
-      alert("Lỗi kết nối khi tạo khóa")
+      notify("Lỗi kết nối khi tạo khóa")
     }
   }
 
@@ -492,10 +500,10 @@ export default function ApiIntegrationsPage() {
       if (result.success) {
         fetchData()
       } else {
-        alert(result.error || "Không thể thu hồi khóa")
+        notify(result.error || "Không thể thu hồi khóa")
       }
     } catch {
-      alert("Lỗi khi thu hồi khóa")
+      notify("Lỗi khi thu hồi khóa")
     }
   }
 
@@ -1079,7 +1087,7 @@ export default function ApiIntegrationsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                      1. Tổ chuyên môn / Phòng ban
+                      Tổ chuyên môn / Phòng ban
                     </label>
                     <select
                       value={formData.departmentId}
@@ -1108,7 +1116,7 @@ export default function ApiIntegrationsPage() {
 
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                      2. Giáo viên / Cán bộ phụ trách
+                      Giáo viên / Cán bộ phụ trách
                     </label>
                     <select
                       value={formData.teacherId}
@@ -1498,7 +1506,7 @@ export default function ApiIntegrationsPage() {
                   <button
                     type="button"
                     onClick={() => {
-                      const digits = Math.floor(100000 + Math.random() * 900000).toString()
+                      const digits = secureSixDigits()
                       setDeliveryPasscode(`SL-${digits}`)
                     }}
                     className="text-[11px] text-[#003B3A] font-semibold hover:underline cursor-pointer"

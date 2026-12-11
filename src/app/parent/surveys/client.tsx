@@ -347,7 +347,7 @@ export function ParentSurveysClient({
                 return (
                   <div
                     key={idx}
-                    className={"bg-white rounded-3xl border p-6 shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all flex flex-col justify-between relative overflow-hidden font-sans " + (
+                    className={"bg-white rounded-3xl border p-6 shadow-sm hover:shadow-xl transition-all flex flex-col justify-between relative overflow-hidden font-sans " + (
                       isCompleted 
                         ? "border-slate-200 bg-slate-50/40" 
                         : "border-amber-300 ring-2 ring-amber-100/60 shadow-amber-50"
@@ -480,7 +480,7 @@ export function ParentSurveysClient({
                 return (
                   <div
                     key={idx}
-                    className={"bg-white rounded-3xl border p-6 shadow-sm hover:shadow-xl hover:-translate-y-0.5 transition-all flex flex-col justify-between relative overflow-hidden font-sans " + (
+                    className={"bg-white rounded-3xl border p-6 shadow-sm hover:shadow-xl transition-all flex flex-col justify-between relative overflow-hidden font-sans " + (
                       isCompleted 
                         ? "border-teal-200/80 bg-teal-50/20" 
                         : "border-sky-200/80 bg-white"

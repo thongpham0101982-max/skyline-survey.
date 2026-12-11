@@ -1394,7 +1394,7 @@ export function ReceivedEvaluationsTab({
                           <button 
                             type="button"
                             onClick={() => openEvalModal({ ...(evalItem.registration || {}), evaluation: evalItem.evaluation }, evalItem.slot)}
-                            className="px-3 py-1.5 text-xs font-black rounded-xl transition-all shadow-xs bg-[#00A19A] hover:bg-[#008B85] text-white cursor-pointer hover:scale-105 active:scale-95"
+                            className="px-3 py-1.5 text-xs font-black rounded-xl transition-all shadow-xs bg-[#00A19A] hover:bg-[#008B85] text-white cursor-pointer active:scale-95"
                           >
                             Xem phiếu
                           </button>

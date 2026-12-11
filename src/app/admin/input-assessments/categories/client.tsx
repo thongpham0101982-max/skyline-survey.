@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import { useState, useEffect } from "react"
 import { Plus, Pencil, Trash2, BookOpen } from "lucide-react"
@@ -45,8 +46,8 @@ export function CategoriesClient() {
         body: JSON.stringify(payload)
       });
       if (res.ok) { setIsFormOpen(false); fetchItems(); }
-      else { const err = await res.json(); alert(err.error); }
-    } catch (e: any) { alert("Error: " + e.message); }
+      else { const err = await res.json(); notify(err.error); }
+    } catch (e: any) { notify("Error: " + e.message); }
   };
 
   const deleteItem = async (id: string) => {

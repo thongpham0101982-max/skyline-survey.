@@ -1,4 +1,5 @@
 "use client";
+import { notify } from "@/lib/notify";
 
 import { useState, useEffect } from "react";
 import { AlumniNavTabs } from "@/components/alumni/AlumniNavTabs";
@@ -74,10 +75,10 @@ export default function AlumniConfigPage() {
         setNewParentCode("");
         fetchCatalogs();
       } else {
-        alert(json.error || "Lỗi lưu danh mục");
+        notify(json.error || "Lỗi lưu danh mục");
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ");
+      notify("Lỗi kết nối máy chủ");
     } finally {
       setSaving(false);
     }

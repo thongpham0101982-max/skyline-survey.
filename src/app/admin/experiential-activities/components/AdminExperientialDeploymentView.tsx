@@ -1,4 +1,5 @@
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 // @ts-nocheck
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
@@ -537,7 +538,7 @@ export default function ExperientialActivitiesList() {
                       onClick={() => {
                         setShowExportMenu(false);
                         const curYear = academicYears.find(y => y.id === selectedYearId);
-                        const yr = curYear?.title || curYear?.name || "2026-2027";
+                        const yr = curYear?.title || curYear?.name || currentSchoolYearLabel();
                         window.open(`/api/admin/experiential-activities/export-gvcn-pdf?academicYear=${encodeURIComponent(yr)}`, "_blank");
                       }}
                       className="w-full text-left p-2.5 rounded-xl hover:bg-emerald-50 transition-colors flex items-start gap-2.5 cursor-pointer text-slate-800 hover:text-emerald-900"
@@ -561,7 +562,7 @@ export default function ExperientialActivitiesList() {
                       onClick={() => {
                         setShowExportMenu(false);
                         const curYear = academicYears.find(y => y.id === selectedYearId);
-                        const yr = curYear?.title || curYear?.name || "2026-2027";
+                        const yr = curYear?.title || curYear?.name || currentSchoolYearLabel();
                         window.open(`/api/admin/experiential-activities/export-monthly-pdf?academicYear=${encodeURIComponent(yr)}`, "_blank");
                       }}
                       className="w-full text-left p-2.5 rounded-xl hover:bg-teal-50 transition-colors flex items-start gap-2.5 cursor-pointer text-slate-800 hover:text-teal-800"

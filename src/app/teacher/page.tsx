@@ -163,7 +163,7 @@ const ACCENT_STYLES: Record<
   pine: {
     rail: "border-l-[#003B3A]",
     iconBg: "bg-[#003B3A] text-[#5EEAD4] shadow-xs",
-    iconHover: "group-hover:bg-[#005854] group-hover:scale-105",
+    iconHover: "group-hover:bg-[#005854]",
     badge: "bg-[#003B3A]/10 text-[#003B3A] border-[#003B3A]/20",
     cardHover: "hover:border-[#003B3A]/50 hover:shadow-md",
     ctaText: "text-[#003B3A] group-hover:text-[#00736E]",
@@ -173,7 +173,7 @@ const ACCENT_STYLES: Record<
   teal: {
     rail: "border-l-[#00A19A]",
     iconBg: "bg-gradient-to-br from-[#00A19A] to-[#00736E] text-white shadow-xs",
-    iconHover: "group-hover:from-[#008B85] group-hover:to-[#005854] group-hover:scale-105",
+    iconHover: "group-hover:from-[#008B85] group-hover:to-[#005854]",
     badge: "bg-[#F0FDFA] text-[#00736E] border-[#99F6E4]",
     cardHover: "hover:border-[#00A19A]/60 hover:shadow-md",
     ctaText: "text-[#00736E] group-hover:text-[#003B3A]",
@@ -183,7 +183,7 @@ const ACCENT_STYLES: Record<
   emerald: {
     rail: "border-l-[#059669]",
     iconBg: "bg-gradient-to-br from-[#059669] to-[#047857] text-white shadow-xs",
-    iconHover: "group-hover:from-[#047857] group-hover:to-[#065F46] group-hover:scale-105",
+    iconHover: "group-hover:from-[#047857] group-hover:to-[#065F46]",
     badge: "bg-emerald-50 text-emerald-800 border-emerald-200",
     cardHover: "hover:border-emerald-400/70 hover:shadow-md",
     ctaText: "text-emerald-700 group-hover:text-emerald-900",
@@ -193,7 +193,7 @@ const ACCENT_STYLES: Record<
   amber: {
     rail: "border-l-[#D97706]",
     iconBg: "bg-gradient-to-br from-[#D97706] to-[#B45309] text-white shadow-xs",
-    iconHover: "group-hover:from-[#B45309] group-hover:to-[#92400E] group-hover:scale-105",
+    iconHover: "group-hover:from-[#B45309] group-hover:to-[#92400E]",
     badge: "bg-amber-50 text-amber-900 border-amber-200",
     cardHover: "hover:border-amber-400/70 hover:shadow-md",
     ctaText: "text-amber-700 group-hover:text-amber-900",
@@ -203,7 +203,7 @@ const ACCENT_STYLES: Record<
   rose: {
     rail: "border-l-[#E11D48]",
     iconBg: "bg-gradient-to-br from-[#E11D48] to-[#BE123C] text-white shadow-xs",
-    iconHover: "group-hover:from-[#BE123C] group-hover:to-[#9F1239] group-hover:scale-105",
+    iconHover: "group-hover:from-[#BE123C] group-hover:to-[#9F1239]",
     badge: "bg-rose-50 text-rose-800 border-rose-200",
     cardHover: "hover:border-rose-400/70 hover:shadow-md",
     ctaText: "text-rose-700 group-hover:text-rose-900",
@@ -1027,7 +1027,7 @@ export default function TeacherDashboard() {
                     </div>
                     <div className="text-[11px] text-teal-100/90 mt-1 flex items-center justify-between">
                       <span>NH {finalMetrics.academicYearName}</span>
-                      <ArrowUpRight className="w-3.5 h-3.5 text-[#5EEAD4] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                      <ArrowUpRight className="w-3.5 h-3.5 text-[#5EEAD4] group-hover:translate-x-0.5 transition-transform" />
                     </div>
                   </div>
                 </Link>
@@ -1460,7 +1460,7 @@ export default function TeacherDashboard() {
                               className={`inline-flex items-center gap-1 font-bold ${theme.ctaText} transition-colors`}
                             >
                               <span>{item.ctaLabel || "Mở phân hệ"}</span>
-                              <ArrowUpRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                              <ArrowUpRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                             </span>
                           </div>
                         </Link>

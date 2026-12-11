@@ -1293,7 +1293,7 @@ export default function HomeroomCoordinationClient({ user }: Props) {
 
             <form onSubmit={handleCreateGvbmCoordination} className="mt-4 space-y-3 text-xs">
               <div>
-                <label className="font-semibold text-slate-700">1. Chọn học sinh cần hỗ trợ *</label>
+                <label className="font-semibold text-slate-700">Chọn học sinh cần hỗ trợ *</label>
                 <select
                   required
                   value={coordForm.studentId}
@@ -1311,7 +1311,7 @@ export default function HomeroomCoordinationClient({ user }: Props) {
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="font-semibold text-slate-700">2. Môn học & GVBM phụ trách</label>
+                  <label className="font-semibold text-slate-700">Môn học & GVBM phụ trách</label>
                   <select
                     value={`${coordForm.teacherId}__${coordForm.subjectId}`}
                     onChange={(e) => {
@@ -1330,7 +1330,7 @@ export default function HomeroomCoordinationClient({ user }: Props) {
                 </div>
 
                 <div>
-                  <label className="font-semibold text-slate-700">3. Vai trò & Mức ưu tiên</label>
+                  <label className="font-semibold text-slate-700">Vai trò & Mức ưu tiên</label>
                   <div className="mt-1 flex gap-2">
                     <select
                       value={coordForm.assignedRole}
@@ -1359,7 +1359,7 @@ export default function HomeroomCoordinationClient({ user }: Props) {
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700">4. Tiêu đề yêu cầu phối hợp *</label>
+                <label className="font-semibold text-slate-700">Tiêu đề yêu cầu phối hợp *</label>
                 <input
                   type="text"
                   required
@@ -1371,7 +1371,7 @@ export default function HomeroomCoordinationClient({ user }: Props) {
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700">5. Nội dung cần phối hợp *</label>
+                <label className="font-semibold text-slate-700">Nội dung cần phối hợp *</label>
                 <textarea
                   rows={3}
                   required
@@ -1384,7 +1384,7 @@ export default function HomeroomCoordinationClient({ user }: Props) {
 
               <div>
                 <label className="font-semibold text-slate-700">
-                  6. Đề xuất biện pháp / Kế hoạch hỗ trợ học sinh
+                  Đề xuất biện pháp / Kế hoạch hỗ trợ học sinh
                 </label>
                 <input
                   type="text"

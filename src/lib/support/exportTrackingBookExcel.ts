@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import * as XLSX from "xlsx"
 import { ACADEMIC_MONTHS, MONTH_WEEKS_CONFIG } from "@/app/teacher/ho-tro-hoc-tap/academic-calendar"
 
@@ -46,7 +47,7 @@ export function exportTrackingBookExcel(
   }
 
   const teacherName = options.teacherName || "Giáo viên phụ trách"
-  const academicYear = options.academicYearName || "2026-2027"
+  const academicYear = options.academicYearName || currentSchoolYearLabel()
   const activeMonth = options.selectedMonth && options.selectedMonth !== "ALL" ? options.selectedMonth : "Tháng 9"
   const scope = options.exportScope || "FULL"
 
@@ -568,7 +569,7 @@ export function exportTeacherProgressReportExcel(
     throw new Error("Không có dữ liệu học sinh để xuất báo cáo tiến độ.")
   }
 
-  const academicYear = options.academicYearName || "2026-2027"
+  const academicYear = options.academicYearName || currentSchoolYearLabel()
   const activeMonth = options.selectedMonth && options.selectedMonth !== "ALL" ? options.selectedMonth : "Tháng 10"
   const targetTeacherId = options.teacherId || "ALL"
   const targetCampusId = options.campusId || "ALL"

@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import StudentSnapshotPopover from "@/components/advisory/StudentSnapshotPopover";
 import { AcademicComparisonWidget } from "@/components/advisory/AcademicComparisonWidget";
@@ -381,7 +382,7 @@ export default function TeacherAdvisoryPage() {
 
   function exportClassConsultationsExcel() {
     if (!students || students.length === 0) {
-      alert("Chưa có danh sách học sinh để xuất báo cáo!")
+      notify("Chưa có danh sách học sinh để xuất báo cáo!")
       return
     }
 
@@ -427,7 +428,7 @@ export default function TeacherAdvisoryPage() {
       const className = activeClass?.name || activeClass?.className || "Lop"
       XLSX.writeFile(wb, `So_TheoDoi_TuVan_${className}_${new Date().toISOString().slice(0, 10)}.xlsx`)
     } catch (e: any) {
-      alert("Lỗi xuất file Excel: " + e.message)
+      notify("Lỗi xuất file Excel: " + e.message)
     }
   }
 
@@ -483,10 +484,10 @@ export default function TeacherAdvisoryPage() {
         loadClassSubmissionStatus()
         setTimeout(() => setToastMessage(""), 4000)
       } else {
-        alert(data.error || "Lỗi xử lý yêu cầu")
+        notify(data.error || "Lỗi xử lý yêu cầu")
       }
     } catch (e: any) {
-      alert("Lỗi kết nối: " + (e.message || "Vui lòng thử lại"))
+      notify("Lỗi kết nối: " + (e.message || "Vui lòng thử lại"))
     } finally {
       setSavingReview(false)
     }
@@ -510,10 +511,10 @@ export default function TeacherAdvisoryPage() {
         loadClassAdjustmentRequests()
         setTimeout(() => setToastMessage(""), 4000)
       } else {
-        alert(data.error || "Lỗi khi mở khóa phiếu")
+        notify(data.error || "Lỗi khi mở khóa phiếu")
       }
     } catch (e: any) {
-      alert("Lỗi kết nối: " + e.message)
+      notify("Lỗi kết nối: " + e.message)
     }
   }
 
@@ -535,10 +536,10 @@ export default function TeacherAdvisoryPage() {
         loadClassSubmissionStatus()
         setTimeout(() => setToastMessage(""), 4000)
       } else {
-        alert(data.error || "Lỗi khi khóa phiếu")
+        notify(data.error || "Lỗi khi khóa phiếu")
       }
     } catch (e: any) {
-      alert("Lỗi kết nối: " + e.message)
+      notify("Lỗi kết nối: " + e.message)
     }
   }
 
@@ -578,11 +579,11 @@ export default function TeacherAdvisoryPage() {
         loadClassUnlocks()
         setTimeout(() => setToastMessage(""), 4000)
       } else {
-        alert(data.error || "Lỗi khi lưu ghi chú.")
+        notify(data.error || "Lỗi khi lưu ghi chú.")
       }
     } catch (e: any) {
       console.error(e)
-      alert("Lỗi kết nối: " + (e.message || "Vui lòng thử lại"))
+      notify("Lỗi kết nối: " + (e.message || "Vui lòng thử lại"))
     } finally {
       setSavingUnlockNote(false)
     }
@@ -997,7 +998,7 @@ export default function TeacherAdvisoryPage() {
   // Save Consultation Log
   async function handleSaveConsultation(overrideStatus?: "DRAFT" | "COMPLETED") {
     if (!consultationForm.studentId || !consultationForm.content) {
-      alert("Vui lòng chọn Học sinh và nhập Nội dung trao đổi!")
+      notify("Vui lòng chọn Học sinh và nhập Nội dung trao đổi!")
       return
     }
 
@@ -2076,7 +2077,7 @@ export default function TeacherAdvisoryPage() {
                 onClick={() => {
                   const targetId = selectedStudentId || activeStudent?.id
                   if (!targetId) {
-                    alert("Vui lòng chọn một học sinh trong danh sách để AI gợi ý mục tiêu SMART.")
+                    notify("Vui lòng chọn một học sinh trong danh sách để AI gợi ý mục tiêu SMART.")
                     return
                   }
                   setAiModalStudentId(targetId)
@@ -2570,7 +2571,7 @@ export default function TeacherAdvisoryPage() {
             <button
               onClick={handleSaveStudentTracking}
               disabled={saving}
-              className="px-6 py-3 rounded-2xl bg-[#003B3A] text-white text-xs font-black flex items-center gap-2 hover:bg-[#004D4A] shadow-lg transition-all transform hover:-translate-y-0.5"
+              className="px-6 py-3 rounded-2xl bg-[#003B3A] text-white text-xs font-black flex items-center gap-2 hover:bg-[#004D4A] shadow-lg transition-all transform"
             >
               <Save className="w-4 h-4" />
               <span>{saving ? "Đang lưu..." : ("Lưu Tiến Độ Mục Tiêu Em " + (activeStudent?.studentName || ""))}</span>
@@ -3060,7 +3061,7 @@ export default function TeacherAdvisoryPage() {
                     onClick={() => {
                       const targetId = selectedStudentId || activeStudent?.id
                       if (!targetId) {
-                        alert("Vui lòng chọn học sinh để AI nhận xét tiến bộ.")
+                        notify("Vui lòng chọn học sinh để AI nhận xét tiến bộ.")
                         return
                       }
                       setAiModalStudentId(targetId)
@@ -3604,7 +3605,7 @@ export default function TeacherAdvisoryPage() {
                 <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
                 <span>CHƯA ĐƯỢC TƯ VẤN</span>
               </span>
-              <p className="text-2xl font-black text-rose-600 group-hover:scale-105 transition-transform">
+              <p className="text-2xl font-black text-rose-600 transition-transform">
                 {classConsultationStats.unconsultedCount} HS
               </p>
               <p className="text-[11px] text-rose-700 font-bold underline decoration-rose-300">
@@ -4260,15 +4261,15 @@ export default function TeacherAdvisoryPage() {
                                     if (Array.isArray(d)) setHelpRequests(d)
                                   }
                                 } else {
-                                  alert("Lỗi khi lưu phản hồi SOS.")
+                                  notify("Lỗi khi lưu phản hồi SOS.")
                                 }
                               } catch (e: any) {
-                                alert("Lỗi kết nối: " + e.message)
+                                notify("Lỗi kết nối: " + e.message)
                               } finally {
                                 setSavingSosId(null)
                               }
                             }}
-                            className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition-all cursor-pointer hover:scale-105 active:scale-95"
+                            className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-95"
                           >
                             <Save className="w-3.5 h-3.5" />
                             <span>{savingSosId === req.id ? "Đang lưu..." : "Lưu Phản Hồi"}</span>
@@ -4277,7 +4278,7 @@ export default function TeacherAdvisoryPage() {
                           <button
                             type="button"
                             onClick={() => handleForceUnlock(req.studentId)}
-                            className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-black border border-amber-300 flex items-center gap-1 transition-all cursor-pointer shadow-2xs hover:scale-105 active:scale-95"
+                            className="px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-black border border-amber-300 flex items-center gap-1 transition-all cursor-pointer shadow-2xs active:scale-95"
                             title="Mở khóa phiếu mục tiêu năm học cho học sinh này"
                           >
                             <Key className="w-3.5 h-3.5 text-amber-700" />
@@ -4927,7 +4928,7 @@ export default function TeacherAdvisoryPage() {
                                     setTeacherResponseNote("Thầy/Cô đồng ý mở lại phiếu mục tiêu. Em hãy cập nhật và nộp lại nhé.")
                                     setShowReviewModal(true)
                                   }}
-                                  className="w-full px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer hover:scale-105 active:scale-95"
+                                  className="w-full px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-95"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                   <span>Phê Duyệt Mở Phiếu</span>
@@ -4953,7 +4954,7 @@ export default function TeacherAdvisoryPage() {
                               <button
                                 type="button"
                                 onClick={() => handleLockGoal(req.studentId)}
-                                className="w-full px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer hover:scale-105 active:scale-95"
+                                className="w-full px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-800 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-95"
                               >
                                 <Lock className="w-3.5 h-3.5" />
                                 <span>Khóa Lại Phiếu</span>
@@ -5136,7 +5137,7 @@ export default function TeacherAdvisoryPage() {
                       type="button"
                       onClick={() => {
                         if (!consultationForm.studentId) {
-                          alert("Vui lòng chọn học sinh trước khi gọi gợi ý AI.")
+                          notify("Vui lòng chọn học sinh trước khi gọi gợi ý AI.")
                           return
                         }
                         setAiModalStudentId(consultationForm.studentId)

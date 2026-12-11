@@ -1,4 +1,5 @@
 "use client";
+import { notify } from "@/lib/notify";
 
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -178,7 +179,7 @@ function PortalContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!dataConsentAccepted) {
-      alert("Bạn cần đồng ý với điều khoản xử lý dữ liệu trước khi gửi.");
+      notify("Bạn cần đồng ý với điều khoản xử lý dữ liệu trước khi gửi.");
       return;
     }
 
@@ -213,10 +214,10 @@ function PortalContent() {
       if (json.success) {
         setSubmitSuccess(true);
       } else {
-        alert(json.error || "Lỗi nộp thông tin");
+        notify(json.error || "Lỗi nộp thông tin");
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ");
+      notify("Lỗi kết nối máy chủ");
     } finally {
       setSubmitting(false);
     }

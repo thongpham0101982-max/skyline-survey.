@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 // @ts-nocheck
 
 import React, { useState, useEffect } from "react"
@@ -447,9 +448,9 @@ export default function PsychologyAssessmentForm({ student, user, onSave, isLock
             ]
 
             await onSave(student, finalScores, finalComments)
-            alert("Lưu kết quả đánh giá Tâm lý thành công!")
+            notify("Lưu kết quả đánh giá Tâm lý thành công!")
         } catch (e: any) {
-            alert(e?.message || "Lỗi khi lưu kết quả.")
+            notify(e?.message || "Lỗi khi lưu kết quả.")
         } finally {
             setIsSaving(false)
         }
@@ -516,11 +517,11 @@ export default function PsychologyAssessmentForm({ student, user, onSave, isLock
 
     const handleSendEmailToGdcs = async () => {
         if (!hasPsychologySigns) {
-            alert("Chỉ gửi email báo cáo GĐCS khi kết quả TỔNG HỢP học sinh có dấu hiệu Tâm lý (> 15 điểm hoặc được xác nhận có dấu hiệu tâm lý).")
+            notify("Chỉ gửi email báo cáo GĐCS khi kết quả TỔNG HỢP học sinh có dấu hiệu Tâm lý (> 15 điểm hoặc được xác nhận có dấu hiệu tâm lý).")
             return
         }
         if (!selectedGdcsEmail) {
-            alert("Vui lòng chọn Giám Đốc Cơ Sở để gửi email báo cáo.")
+            notify("Vui lòng chọn Giám Đốc Cơ Sở để gửi email báo cáo.")
             return
         }
         setSendingReport(true)
@@ -580,14 +581,14 @@ export default function PsychologyAssessmentForm({ student, user, onSave, isLock
                 setReportSentInfo(newSentInfo)
                 setDirectiveResponseType(proposedAction)
                 setIsReportModalOpen(false)
-                alert(
+                notify(
                     `Đã gửi Email báo cáo học sinh có dấu hiệu Tâm lý đến GĐCS ${selectedGdcsName} (${selectedGdcsEmail}), CC Giáo vụ cơ sở (${newSentInfo.giaovuEmail}) và Tư vấn cơ sở (${newSentInfo.tuyensinhEmail}) thành công!`
                 )
             } else {
-                alert("Lỗi khi gửi báo cáo: " + (data.error || "Không xác định"))
+                notify("Lỗi khi gửi báo cáo: " + (data.error || "Không xác định"))
             }
         } catch (e: any) {
-            alert("Lỗi khi gửi email: " + e.message)
+            notify("Lỗi khi gửi email: " + e.message)
         } finally {
             setSendingReport(false)
         }
@@ -700,12 +701,12 @@ export default function PsychologyAssessmentForm({ student, user, onSave, isLock
             const data = await res.json()
             if (data.success) {
                 setGdcsResponse(data.data)
-                alert(data.message || "GĐCS đã xác nhận nội dung làm việc liên quan và gửi thông báo thành công!")
+                notify(data.message || "GĐCS đã xác nhận nội dung làm việc liên quan và gửi thông báo thành công!")
             } else {
-                alert("Lỗi khi xác nhận nội dung làm việc: " + (data.error || "Không xác định"))
+                notify("Lỗi khi xác nhận nội dung làm việc: " + (data.error || "Không xác định"))
             }
         } catch (e: any) {
-            alert("Lỗi kết nối: " + e.message)
+            notify("Lỗi kết nối: " + e.message)
         } finally {
             setConfirmingDirective(false)
         }
@@ -917,7 +918,7 @@ export default function PsychologyAssessmentForm({ student, user, onSave, isLock
                 {/* Thang điểm chung */}
                 {isScoredForm && (
                     <div className="bg-white rounded-2xl p-4 shadow-xs border border-[#E2E8F0]">
-                        <h3 className="font-bold text-[#003B3A] text-xs sm:text-sm mb-2.5">5. Thang điểm chung cho mỗi câu hỏi:</h3>
+                        <h3 className="font-bold text-[#003B3A] text-xs sm:text-sm mb-2.5">Thang điểm chung cho mỗi câu hỏi:</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1.5 mb-3 text-xs">
                             <div className="flex gap-2"><span className="font-bold text-[#00736E] w-4 tabular-nums">0</span> <span className="text-slate-700">Không bao giờ / Không có biểu hiện</span></div>
                             <div className="flex gap-2"><span className="font-bold text-[#00736E] w-4 tabular-nums">1</span> <span className="text-slate-700">Hiếm khi / Biểu hiện rất nhẹ</span></div>
@@ -1484,7 +1485,7 @@ export default function PsychologyAssessmentForm({ student, user, onSave, isLock
                                     {/* 1. CHỌN GĐCS */}
                                     <div className="space-y-1.5">
                                         <label className="text-xs font-bold text-[#003B3A] block">
-                                            1. Người nhận chính (To) — Giám đốc Cơ sở (GĐCS) <span className="text-rose-500">*</span>:
+                                            Người nhận chính (To) — Giám đốc Cơ sở (GĐCS) <span className="text-rose-500">*</span>:
                                         </label>
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                             {gdcsList.map((g: any) => {
@@ -1526,7 +1527,7 @@ export default function PsychologyAssessmentForm({ student, user, onSave, isLock
                                     {/* 2. ĐỒNG GỬI (CC): TỔ GIÁO VỤ CƠ SỞ & TỔ TƯ VẤN CƠ SỞ */}
                                     <div className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5">
                                         <label className="text-xs font-bold text-[#003B3A] block">
-                                            2. Đồng gửi bắt buộc (CC) — Tổ Giáo vụ cơ sở &amp; Tổ Tư vấn cơ sở ({selectedCampusCode}):
+                                            Đồng gửi bắt buộc (CC) — Tổ Giáo vụ cơ sở &amp; Tổ Tư vấn cơ sở ({selectedCampusCode}):
                                         </label>
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                                             <div>
@@ -1614,7 +1615,7 @@ export default function PsychologyAssessmentForm({ student, user, onSave, isLock
                                     <div className="space-y-2">
                                         <div className="flex items-center justify-between gap-2">
                                             <label className="text-xs font-bold text-[#003B3A] block">
-                                                4. Chọn phương án đề xuất trình GĐCS chỉ đạo:
+                                                Chọn phương án đề xuất trình GĐCS chỉ đạo:
                                             </label>
                                             <span className="text-[10.5px] text-[#00736E] font-semibold">
                                                 Chạm để chọn &amp; tự động điền nội dung đề xuất

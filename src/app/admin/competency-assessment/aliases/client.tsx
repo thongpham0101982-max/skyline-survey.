@@ -1,4 +1,5 @@
 "use client";
+import { notify } from "@/lib/notify";
 // @ts-nocheck
 
 import React, { useState, useEffect, useMemo } from "react";
@@ -70,13 +71,13 @@ export function AliasesClient({ currentUser }: AliasesClientProps) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Lỗi lưu");
 
-      alert("Lưu thành công!");
+      notify("Lưu thành công!");
       setModalOpen(false);
       setAliasPattern("");
       setNewCompName("");
       fetchData();
     } catch (err: any) {
-      alert("Lỗi: " + err.message);
+      notify("Lỗi: " + err.message);
     } finally {
       setModalLoading(false);
     }

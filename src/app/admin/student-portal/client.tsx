@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 import { useState, useRef } from "react"
 import { 
   Globe, Save, Copy, Check, ExternalLink, 
@@ -160,11 +161,11 @@ export function StudentPortalClient({ initialConfig, academicYears, stats }: any
         }))
       } else {
         setFileList(prev => prev.map(item => ({ ...item, status: "pending" })))
-        alert("Không thể kết nối đến máy chủ để xác thực danh sách.")
+        notify("Không thể kết nối đến máy chủ để xác thực danh sách.")
       }
     } catch (err) {
       setFileList(prev => prev.map(item => ({ ...item, status: "pending" })))
-      alert("Đã xảy ra lỗi khi xác thực.")
+      notify("Đã xảy ra lỗi khi xác thực.")
     } finally {
       setValidating(false)
     }
@@ -224,7 +225,7 @@ export function StudentPortalClient({ initialConfig, academicYears, stats }: any
     await Promise.all(workers)
 
     setUploadingAll(false)
-    alert(`Hoàn thành tải lên! Đã upload thành công ${successCount}/${totalToUpload} tệp ảnh học sinh.`)
+    notify(`Hoàn thành tải lên! Đã upload thành công ${successCount}/${totalToUpload} tệp ảnh học sinh.`)
   }
 
   const completionRate = stats.totalStudents > 0 

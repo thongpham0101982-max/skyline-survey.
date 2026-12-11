@@ -26,7 +26,7 @@ export interface HandoverRecord {
  * Sinh mật khẩu bảo vệ bàn giao ngẫu nhiên (6 chữ số hoặc định dạng SL-XXXXXX)
  */
 export function generateDeliveryPasscode(): string {
-  const digits = Math.floor(100000 + Math.random() * 900000).toString()
+  const digits = crypto.randomInt(100000, 1000000).toString()
   return `SL-${digits}`
 }
 

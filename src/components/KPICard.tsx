@@ -234,14 +234,14 @@ export function KPICard({
     >
       {/* Hiệu ứng ánh sáng dịu góc phải trên (Ambient Glow) */}
       <div
-        className={`w-28 h-28 rounded-full absolute -top-10 -right-10 blur-2xl pointer-events-none transition-transform duration-500 group-hover:scale-125 ${themeColors.glow}`}
+        className={`w-28 h-28 rounded-full absolute -top-10 -right-10 blur-2xl pointer-events-none transition-transform duration-500 ${themeColors.glow}`}
       />
 
       <div className="relative z-10">
         {/* Top bar: Icon Squircle & Subtle Pill Badge */}
         <div className="flex items-center justify-between gap-2 mb-3.5">
           {Icon ? (
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105 ${themeColors.iconBox}`}>
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-300 ${themeColors.iconBox}`}>
               <Icon className="w-4.5 h-4.5" />
             </div>
           ) : (

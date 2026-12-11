@@ -313,7 +313,7 @@ export default function CareerGuidanceAssignmentPanel({
               {/* Teacher selector */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-700">
-                  1. Chọn Giáo viên phụ trách (chỉ GV thuộc Tổ Tâm lý)
+                  Chọn Giáo viên phụ trách (chỉ GV thuộc Tổ Tâm lý)
                 </label>
                 <div className="relative">
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -344,7 +344,7 @@ export default function CareerGuidanceAssignmentPanel({
               {/* Scope & Class selector */}
               <div className="space-y-1.5">
                 <label className="block text-xs font-semibold text-slate-700">
-                  2. Phạm vi gán Học sinh
+                  Phạm vi gán Học sinh
                 </label>
                 <div className="inline-flex rounded-xl bg-white border border-[#CBD5E1] p-0.5">
                   <button

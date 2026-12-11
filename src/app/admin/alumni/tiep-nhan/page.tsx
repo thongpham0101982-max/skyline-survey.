@@ -1,4 +1,5 @@
 "use client";
+import { notify } from "@/lib/notify";
 
 import { useState, useEffect } from "react";
 import { AlumniNavTabs } from "@/components/alumni/AlumniNavTabs";
@@ -66,10 +67,10 @@ export default function AlumniSubmissionsPage() {
         setReviewNotes("");
         fetchSubmissions();
       } else {
-        alert(json.error || "Lỗi xử lý yêu cầu");
+        notify(json.error || "Lỗi xử lý yêu cầu");
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ");
+      notify("Lỗi kết nối máy chủ");
     } finally {
       setProcessing(false);
     }

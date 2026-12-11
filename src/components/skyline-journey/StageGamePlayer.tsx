@@ -2015,7 +2015,7 @@ export function StageGamePlayer({
                       <button
                         type="button"
                         onClick={handleStartStageTransition}
-                        className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-black text-sm shadow-xl flex items-center gap-2 transition transform hover:scale-105 cursor-pointer"
+                        className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 hover:from-amber-300 hover:to-yellow-200 text-slate-950 font-black text-sm shadow-xl flex items-center gap-2 transition transform cursor-pointer"
                       >
                         <span>🚀 Hoạt động Chuyển chặng: Bay tới Chặng {nextStageInJourney.periodIndex}</span>
                         <span>→</span>
@@ -2360,7 +2360,7 @@ export function StageGamePlayer({
                             playSkylineSfx("WELCOME", muted);
                             onNavigateToStage(nextStageInJourney);
                           }}
-                          className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-500 to-amber-500 hover:from-amber-400 hover:to-amber-600 text-slate-950 font-black text-sm sm:text-base shadow-xl flex items-center gap-2 transition transform hover:scale-105 cursor-pointer"
+                          className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-500 to-amber-500 hover:from-amber-400 hover:to-amber-600 text-slate-950 font-black text-sm sm:text-base shadow-xl flex items-center gap-2 transition transform cursor-pointer"
                         >
                           <span>🎮 Vào ngay Chặng {nextStageInJourney.periodIndex}</span>
                           <span>→</span>

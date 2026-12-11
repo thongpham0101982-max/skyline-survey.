@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { prisma } from "@/lib/db"
 import { getRoleReadableModules } from "@/lib/permissions"
 import { UnifiedTeacherAssignmentProfile } from "./types"
@@ -129,7 +130,7 @@ export async function resolveTeacherAssignmentProfile(
   }
 
   const academicYearId = academicYear?.id || "default-year"
-  const academicYearName = academicYear?.name || academicYear?.yearName || "2026-2027"
+  const academicYearName = academicYear?.name || academicYear?.yearName || currentSchoolYearLabel()
 
   // 3. Tập hợp Cơ sở (Campuses) không trùng lặp
   const campusMap = new Map<

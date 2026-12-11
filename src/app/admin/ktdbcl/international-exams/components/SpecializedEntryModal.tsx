@@ -1812,7 +1812,7 @@ export default function SpecializedEntryModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 tabular-nums">
                 <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                   <label className="block text-xs font-bold text-[#003B3A] mb-1.5">
-                    1. Tệp / Link Phiếu điểm (Statement of Results / TRF)
+                    Tệp / Link Phiếu điểm (Statement of Results / TRF)
                   </label>
                   <div className="relative">
                     <FileText className="w-3.5 h-3.5 text-[#008B85] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1827,7 +1827,7 @@ export default function SpecializedEntryModal({
                 </div>
                 <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
                   <label className="block text-xs font-bold text-[#003B3A] mb-1.5">
-                    2. Tệp / Link Chứng chỉ (Certificate scan)
+                    Tệp / Link Chứng chỉ (Certificate scan)
                   </label>
                   <div className="relative">
                     <Link2 className="w-3.5 h-3.5 text-[#059669] absolute left-3 top-1/2 -translate-y-1/2" />

@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect } from "react"
 import {
@@ -94,7 +95,7 @@ export default function ParentExchangeWidget({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!message.trim()) {
-      alert("Quý Phụ huynh vui lòng nhập nội dung trao đổi hoặc phản hồi.")
+      notify("Quý Phụ huynh vui lòng nhập nội dung trao đổi hoặc phản hồi.")
       return
     }
     try {
@@ -120,7 +121,7 @@ export default function ParentExchangeWidget({
         setTimeout(() => setToastMsg(""), 4000)
         loadParentSharedData()
       } else {
-        alert(data.error || "Không thể gửi yêu cầu lúc này, vui lòng thử lại.")
+        notify(data.error || "Không thể gửi yêu cầu lúc này, vui lòng thử lại.")
       }
     } catch (err) {
       console.error("Submit parent exchange error:", err)

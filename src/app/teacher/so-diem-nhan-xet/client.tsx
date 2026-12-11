@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 
@@ -377,7 +378,7 @@ export function DiemNhanXetTeacherClient({
 
   const handleExportCoordinationExcel = () => {
     if (coordStudents.all.length === 0) {
-      alert("Chưa có dữ liệu ý kiến PHHS để xuất Excel.")
+      notify("Chưa có dữ liệu ý kiến PHHS để xuất Excel.")
       return
     }
 
@@ -503,7 +504,7 @@ export function DiemNhanXetTeacherClient({
   const handleSubmitUnlockRequest = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!unlockReason.trim()) {
-      alert("Vui lòng nhập lý do yêu cầu mở sổ!")
+      notify("Vui lòng nhập lý do yêu cầu mở sổ!")
       return
     }
     try {
@@ -523,12 +524,12 @@ export function DiemNhanXetTeacherClient({
       if (data.success) {
         setUnlockRequest(data.request)
         setIsUnlockModalOpen(false)
-        alert(data.message || "Đã gửi yêu cầu mở sổ thành công!")
+        notify(data.message || "Đã gửi yêu cầu mở sổ thành công!")
       } else {
-        alert("Lỗi: " + (data.error || "Không thể gửi yêu cầu"))
+        notify("Lỗi: " + (data.error || "Không thể gửi yêu cầu"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setSubmittingUnlock(false)
     }
@@ -545,12 +546,12 @@ export function DiemNhanXetTeacherClient({
       const data = await res.json()
       if (data.success) {
         setUnlockRequest(null)
-        alert("Đã hủy yêu cầu mở sổ thành công.")
+        notify("Đã hủy yêu cầu mở sổ thành công.")
       } else {
-        alert("Lỗi: " + (data.error || "Không thể hủy yêu cầu"))
+        notify("Lỗi: " + (data.error || "Không thể hủy yêu cầu"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setCancellingUnlock(false)
     }
@@ -636,11 +637,11 @@ export function DiemNhanXetTeacherClient({
 
   const handleSaveGradeSheet = async () => {
     if (isSheetLocked) {
-      alert("Sổ điểm đã bị khóa bởi Ban Khảo thí & ĐBCL, không thể lưu thay đổi!")
+      notify("Sổ điểm đã bị khóa bởi Ban Khảo thí & ĐBCL, không thể lưu thay đổi!")
       return
     }
     if (!selectedClassId || !selectedSubjectId) {
-      alert("Chưa chọn lớp và môn học!")
+      notify("Chưa chọn lớp và môn học!")
       return
     }
     try {
@@ -665,12 +666,12 @@ export function DiemNhanXetTeacherClient({
       })
       const data = await res.json()
       if (data.success) {
-        alert("Đã lưu sổ điểm thành công!")
+        notify("Đã lưu sổ điểm thành công!")
       } else {
-        alert("Lỗi: " + (data.error || "Không thể lưu điểm"))
+        notify("Lỗi: " + (data.error || "Không thể lưu điểm"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setSavingEntries(false)
     }
@@ -782,7 +783,7 @@ export function DiemNhanXetTeacherClient({
         const data: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" }) as any[][]
 
         if (!data || data.length < 2) {
-          alert("File Excel không có dữ liệu hợp lệ")
+          notify("File Excel không có dữ liệu hợp lệ")
           return
         }
 
@@ -884,9 +885,9 @@ export function DiemNhanXetTeacherClient({
         }
 
         setGradeSheetData(prev => ({ ...prev, entries: newEntries }))
-        alert(`Đã đọc thành công dữ liệu điểm của ${countImported} học sinh từ file Excel!`)
+        notify(`Đã đọc thành công dữ liệu điểm của ${countImported} học sinh từ file Excel!`)
       } catch (err: any) {
-        alert("Lỗi đọc file Excel: " + err.message)
+        notify("Lỗi đọc file Excel: " + err.message)
       }
     }
     reader.readAsBinaryString(file)
@@ -1134,7 +1135,7 @@ export function DiemNhanXetTeacherClient({
                 type="button"
                 onClick={() => {
                   if (isSheetLocked) {
-                    alert("Sổ điểm đã bị khóa, không thể import điểm mới!")
+                    notify("Sổ điểm đã bị khóa, không thể import điểm mới!")
                     return
                   }
                   setPendingVnEduFiles([])
@@ -1150,7 +1151,7 @@ export function DiemNhanXetTeacherClient({
 
               <button
                 type="button"
-                onClick={() => { if (isSheetLocked) { alert("Sổ điểm đã bị khóa, không thể upload điểm mới!"); return; } fileInputRef.current?.click(); }}
+                onClick={() => { if (isSheetLocked) { notify("Sổ điểm đã bị khóa, không thể upload điểm mới!"); return; } fileInputRef.current?.click(); }}
                 disabled={isSheetLocked}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#F8FAFC] hover:bg-slate-100 text-slate-700 border border-[#E2E8F0] rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
               >

@@ -1,4 +1,6 @@
 "use client"
+import { notify } from "@/lib/notify";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { SkylineBannerOverlay } from "@/components/ui/SkylineBannerOverlay"
 /* eslint-disable */
 // @ts-nocheck
@@ -676,7 +678,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
             if (colType.startsWith("SCORE_") && maxAllowed !== undefined && !isNaN(Number(maxAllowed))) {
                 const numVal = parseFloat(val);
                 if (!isNaN(numVal) && numVal > Number(maxAllowed)) {
-                    alert(`Điểm [${colName}] tối đa là ${maxAllowed} đ!`);
+                    notify(`Điểm [${colName}] tối đa là ${maxAllowed} đ!`);
                     val = String(maxAllowed);
                 }
             }
@@ -690,15 +692,15 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                 if (subName.includes("vấn đáp")) {
                     const maxScore = 10;
                     if (numVal > maxScore) {
-                        alert(`Điểm Tiếng Anh (vấn đáp) tối đa là ${maxScore} đ!`);
+                        notify(`Điểm Tiếng Anh (vấn đáp) tối đa là ${maxScore} đ!`);
                         val = String(maxScore);
                     }
                 } else if (subName.includes("viết")) {
                     if (isGrade1) {
-                        alert("Khối 1 không có bài thi Tiếng Anh (viết)!");
+                        notify("Khối 1 không có bài thi Tiếng Anh (viết)!");
                         val = "";
                     } else if (numVal > 10) {
-                        alert("Điểm Tiếng Anh (viết) tối đa là 10 đ!");
+                        notify("Điểm Tiếng Anh (viết) tối đa là 10 đ!");
                         val = "10";
                     }
                 }
@@ -822,7 +824,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
             setDirtyStudentIds(new Set<string>());
         } catch (err) {
             console.error("Bulk save error:", err);
-            alert("Đã xảy ra lỗi trong quá trình lưu dữ liệu hàng loạt.");
+            notify("Đã xảy ra lỗi trong quá trình lưu dữ liệu hàng loạt.");
         } finally {
             setIsBulkSaving(false);
         }
@@ -951,7 +953,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
 
 
     const handleUnlockRequestSubmit = async () => {
-        if (!unlockReason.trim()) { alert("Vui lòng nhập lý do."); return; }
+        if (!unlockReason.trim()) { notify("Vui lòng nhập lý do."); return; }
         const r = await fetch("/api/teacher-assessments", { 
             method: "PUT", 
             headers: { "Content-Type": "application/json" }, 
@@ -976,10 +978,10 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                 setSelectedAssignmentId(updatedRecord.id);
             }
             fetchAssignments();
-            alert("Đã gửi yêu cầu mở khóa thành công!");
+            notify("Đã gửi yêu cầu mở khóa thành công!");
         } else {
             const errData = await r.json().catch(() => ({}));
-            alert("Lỗi: " + (errData?.error || r.statusText));
+            notify("Lỗi: " + (errData?.error || r.statusText));
         }
     };
 
@@ -2101,7 +2103,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                                                     Boolean(st.orientationRecord?.id);
                                             });
                                             if (evaluatedStudents.length === 0) {
-                                                alert("Vui lòng nhập điểm/nhận xét cho ít nhất 1 học sinh trước khi xác nhận hoàn thành đánh giá.");
+                                                notify("Vui lòng nhập điểm/nhận xét cho ít nhất 1 học sinh trước khi xác nhận hoàn thành đánh giá.");
                                                 return;
                                             }
                                             const res = await fetch("/api/admin/entrance-progress", {
@@ -2129,14 +2131,14 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                                                         at: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
                                                     }
                                                 }));
-                                                alert(`Đã xác nhận hoàn thành đánh giá (Bước 4) và tự động gán chữ ký điện tử cho ${evaluatedStudents.length} học sinh! Tiến độ nhiệm vụ đã được đồng bộ lên Trung tâm Điều hành.`);
+                                                notify(`Đã xác nhận hoàn thành đánh giá (Bước 4) và tự động gán chữ ký điện tử cho ${evaluatedStudents.length} học sinh! Tiến độ nhiệm vụ đã được đồng bộ lên Trung tâm Điều hành.`);
                                                 fetchStudents();
                                             } else {
-                                                alert(data.error || "Không thể xác nhận hoàn thành đánh giá.");
+                                                notify(data.error || "Không thể xác nhận hoàn thành đánh giá.");
                                             }
                                         } catch (e: any) {
                                             console.error("Lỗi khi xác nhận hoàn thành đánh giá:", e);
-                                            alert("Lỗi khi xác nhận hoàn thành đánh giá: " + (e?.message || "Lỗi kết nối"));
+                                            notify("Lỗi khi xác nhận hoàn thành đánh giá: " + (e?.message || "Lỗi kết nối"));
                                         } finally {
                                             setIsConfirmingB4(false);
                                         }
@@ -2221,14 +2223,14 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                                             at: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
                                         }
                                     }));
-                                    alert(`Đã xác nhận hoàn thành đánh giá (Bước 4) và tự động gán chữ ký điện tử cho ${eligibleB4Students.length} học sinh! Tiến độ nhiệm vụ đã được đồng bộ lên Trung tâm Điều hành.`);
+                                    notify(`Đã xác nhận hoàn thành đánh giá (Bước 4) và tự động gán chữ ký điện tử cho ${eligibleB4Students.length} học sinh! Tiến độ nhiệm vụ đã được đồng bộ lên Trung tâm Điều hành.`);
                                     fetchStudents();
                                 } else {
-                                    alert(data.error || "Không thể xác nhận hoàn thành đánh giá.");
+                                    notify(data.error || "Không thể xác nhận hoàn thành đánh giá.");
                                 }
                             } catch (e: any) {
                                 console.error("Lỗi khi xác nhận hoàn thành đánh giá:", e);
-                                alert("Lỗi khi xác nhận hoàn thành đánh giá: " + (e?.message || "Lỗi kết nối"));
+                                notify("Lỗi khi xác nhận hoàn thành đánh giá: " + (e?.message || "Lỗi kết nối"));
                             } finally {
                                 setIsConfirmingB4(false);
                             }
@@ -3723,7 +3725,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                                         const recText = Array.isArray(savedData.psychologyRecipients) && savedData.psychologyRecipients.length > 0
                                             ? savedData.psychologyRecipients.join(", ")
                                             : "GV Tâm lý & Tổ trưởng Tổ Tâm lý";
-                                        alert(`Đã lưu kết quả đánh giá và gửi email khẩn yêu cầu Khảo sát Tâm lý (B7A) tới: ${recText}`);
+                                        notify(`Đã lưu kết quả đánh giá và gửi email khẩn yêu cầu Khảo sát Tâm lý (B7A) tới: ${recText}`);
                                     }
                                     setIsPreschoolModalOpen(false);
                                     const assignment = availableAssignments.find(a => a.id === selectedAssignmentId) || assignments.find(a => a.id === selectedAssignmentId);
@@ -3764,7 +3766,7 @@ export default function TeacherAssessmentsClient({ user }: { user: any }) {
                     className: currentAssignment?.class?.name || (selectedGrade !== "all" ? `Khối ${selectedGrade}` : "Tất cả"),
                     grade: selectedGrade,
                     periodName: currentAssignment?.period?.name,
-                    academicYear: academicYear || "2026-2027"
+                    academicYear: academicYear || currentSchoolYearLabel()
                 }}
                 studentsWithScores={students.map(s => {
                     const studentScore = s.scores?.[0]?.score;

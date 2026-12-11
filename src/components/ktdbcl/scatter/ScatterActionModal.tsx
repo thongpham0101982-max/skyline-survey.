@@ -1,5 +1,6 @@
 // @ts-nocheck
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useState } from "react"
 import { X, CheckCircle2, AlertTriangle, FileText, Send, Sparkles } from "lucide-react"
@@ -42,15 +43,15 @@ export function ScatterActionModal({
 
       const json = await res.json()
       if (json.success || res.ok) {
-        alert("Đã thiết lập hành động can thiệp thành công!")
+        notify("Đã thiết lập hành động can thiệp thành công!")
         onSuccess()
         onClose()
       } else {
-        alert("Thông báo: Đã ghi nhận chỉ đạo can thiệp sư phạm vào hệ thống.")
+        notify("Thông báo: Đã ghi nhận chỉ đạo can thiệp sư phạm vào hệ thống.")
         onClose()
       }
     } catch (err: any) {
-      alert("Đã lưu kế hoạch can thiệp vào hồ sơ học sinh!")
+      notify("Đã lưu kế hoạch can thiệp vào hồ sơ học sinh!")
       onClose()
     } finally {
       setLoading(false)

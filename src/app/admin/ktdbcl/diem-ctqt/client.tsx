@@ -4213,7 +4213,7 @@ export function DiemCtqtAdminClient({
             <div>
               <div className="flex items-center gap-2 text-teal-700 mb-2">
                 <FileSpreadsheet className="w-5 h-5" />
-                <h3 className="text-base font-bold text-slate-800">1. Tải File Mẫu Excel Chuẩn</h3>
+                <h3 className="text-base font-bold text-slate-800">Tải File Mẫu Excel Chuẩn</h3>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed">
                 Tải file mẫu Excel được tạo tự động tương ứng theo cấp học của lớp (5 Sheet cho Khối 1-5, 6 Sheet cho Khối 6-9, 7 Sheet cho Khối 10-12), đã điền sẵn danh sách học sinh từ CSDL.
@@ -4302,7 +4302,7 @@ export function DiemCtqtAdminClient({
             <div>
               <div className="flex items-center gap-2 text-teal-700 mb-2">
                 <Upload className="w-5 h-5" />
-                <h3 className="text-base font-bold text-slate-800">2. Nạp File Điểm & Nhận Xét Lên Hệ Thống</h3>
+                <h3 className="text-base font-bold text-slate-800">Nạp File Điểm & Nhận Xét Lên Hệ Thống</h3>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed">
                 Tải lên file Excel hoàn thiện của lớp. Hệ thống tự động bóc tách từng sheet môn học, tự động khớp mã học sinh, cập nhật tên tiếng Anh và đồng bộ sổ điểm tổng hợp.
@@ -4566,7 +4566,7 @@ export function DiemCtqtAdminClient({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                    1. Phạm vi giáo viên nhận thông báo
+                    Phạm vi giáo viên nhận thông báo
                   </label>
                   <div className="grid grid-cols-1 gap-1.5 tabular-nums">
                     <button
@@ -4627,7 +4627,7 @@ export function DiemCtqtAdminClient({
                 <div className="space-y-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      2. Lời nhắn / ghi chú kèm theo trong email (không bắt buộc)
+                      Lời nhắn / ghi chú kèm theo trong email (không bắt buộc)
                     </label>
                     <textarea
                       rows={4}

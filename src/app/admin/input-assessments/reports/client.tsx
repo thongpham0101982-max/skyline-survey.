@@ -1,4 +1,6 @@
 "use client"
+import { notify as notifyToast } from "@/lib/notify";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { getDefaultAcademicYearClient } from "@/lib/academicYear"
 import { useState, useEffect, useMemo, useRef } from "react"
 import { 
@@ -354,7 +356,7 @@ const renderTemplate = (content: string, student: any, academicYearName?: string
     .replace(/\s*\(Cơ sở\s*\)/gi, "")
     .replace(/\{\{schoolName\}\}/g, schoolNameFull)
     .replace(/\{\{truong\}\}/g, truongName)
-    .replace(/\{\{academicYear\}\}/g, student?.academicYear || academicYearName || "2026-2027")
+    .replace(/\{\{academicYear\}\}/g, student?.academicYear || academicYearName || currentSchoolYearLabel())
     .replace(/\{\{surveyFormType\}\}/g, student?.surveyFormType || "")
     .replace(/\{\{hocKy\}\}/g, student?.hocKy || "1")
     .replace(/\{\{committedSubjects\}\}/g, comSubs || "Tiếng Anh")
@@ -447,7 +449,7 @@ export function ReportsClient({
   const selectedYearObj = useMemo(() => {
     return (academicYears || []).find((ay: any) => ay.id === yearId);
   }, [academicYears, yearId]);
-  const selectedYearName = selectedYearObj?.name || getDefaultAcademicYearClient(academicYears)?.name || "2026-2027";
+  const selectedYearName = selectedYearObj?.name || getDefaultAcademicYearClient(academicYears)?.name || currentSchoolYearLabel();
   const [tab, setTab] = useState("letters");
   const [selectedLevel, setSelectedLevel] = useState<"preschool" | "high">(
     !canAccessK12 && canAccessPreschool ? "preschool" : "high"
@@ -581,7 +583,7 @@ export function ReportsClient({
   const resolveGdcsSignatureInfoForCampus = (targetCampus: any, preferredApproverName?: string) => {
     if (!targetCampus) {
       return {
-        directorName: preferredApproverName || "Trần Thị Thanh",
+        directorName: preferredApproverName || "",
         digitalSignatureUrl: "",
         configuredSignatureUrl: "",
         effectiveSignatureUrl: "",
@@ -1532,7 +1534,7 @@ export function ReportsClient({
       "";
     const { actualCampusName, schoolNameFull, truongName } = getCampusAndSchoolName(rawCampusHint);
 
-    const academicYearNameForEmail = activePeriod?.academicYear?.name || selectedYearName || "2026-2027";
+    const academicYearNameForEmail = activePeriod?.academicYear?.name || selectedYearName || currentSchoolYearLabel();
     const renderedContent = (config.content || "")
       .replace(/{{fullName}}/g, student?.fullName || "")
       .replace(/{{academicYear}}/g, student?.academicYear || academicYearNameForEmail)
@@ -1584,7 +1586,7 @@ export function ReportsClient({
     
     const pronounLabel = selectedLevel === "preschool" ? "Thân gửi con " : "Thân gửi em ";
     const greetingHtml = '<strong style="font-weight: 700; font-style: normal; color: #0f172a;">' + pronounLabel + student.fullName + ',</strong>';
-    const directorName = config.directorName || "Trần Thị Thanh";
+    const directorName = config.directorName || "";
     const getImgTag = (src: string, className: string, style: string = "", alt: string = "") => {
       if (!src) return "";
       const resolvedSrc = (src.startsWith("/") && typeof window !== "undefined") ? `${window.location.origin}${src}` : src;
@@ -1937,7 +1939,7 @@ export function ReportsClient({
         batchName: s?.batch?.name || activeBatches.find(b => b.id === s?.batchId)?.name || "",
         committedSubjectsList: extractCommittedSubjects(s),
       }));
-    if (targetStudents.length === 0) return alert("Vui lòng chọn ít nhất 1 học sinh để xem trước!");
+    if (targetStudents.length === 0) return notifyToast("Vui lòng chọn ít nhất 1 học sinh để xem trước!");
     setQuickEmailPreviewLoading(true);
     setShowQuickEmailPreview(true);
     try {
@@ -1966,11 +1968,11 @@ export function ReportsClient({
         setQuickEmailPreviewHtml(data.preview.html);
       } else {
         setQuickEmailPreviewHtml("");
-        alert("Không thể tạo bản xem trước email: " + (data.error || "Lỗi không xác định"));
+        notifyToast("Không thể tạo bản xem trước email: " + (data.error || "Lỗi không xác định"));
       }
     } catch (err: any) {
       setQuickEmailPreviewHtml("");
-      alert("Lỗi kết nối khi xem trước email: " + err.message);
+      notifyToast("Lỗi kết nối khi xem trước email: " + err.message);
     } finally {
       setQuickEmailPreviewLoading(false);
     }
@@ -2048,8 +2050,8 @@ export function ReportsClient({
         batchName: s?.batch?.name || activeBatches.find(b => b.id === s?.batchId)?.name || "",
         committedSubjectsList: extractCommittedSubjects(s),
       }));
-    if (targetStudents.length === 0) return alert("Vui lòng chọn ít nhất 1 học sinh để gửi báo cáo!");
-    if (!recipientEmail) return alert("Vui lòng nhập Email người nhận");
+    if (targetStudents.length === 0) return notifyToast("Vui lòng chọn ít nhất 1 học sinh để gửi báo cáo!");
+    if (!recipientEmail) return notifyToast("Vui lòng nhập Email người nhận");
     setEmailSending(true);
     setEmailSendingStatus("Đang truyền tải & gửi Email...");
 
@@ -2096,14 +2098,14 @@ export function ReportsClient({
             : st
         ));
         notify(`Đã gửi email trả kết quả và cập nhật nhật ký Bàn giao Tư vấn (Bước 7) cho ${syncedCnt} học sinh!`);
-        alert(`Đã gửi email trả kết quả thành công và cập nhật nhật ký Bàn giao Tư vấn (Bước 7) cho ${syncedCnt} học sinh!`);
+        notifyToast(`Đã gửi email trả kết quả thành công và cập nhật nhật ký Bàn giao Tư vấn (Bước 7) cho ${syncedCnt} học sinh!`);
         setIsEmailModalOpen(false);
         setShowQuickEmailPreview(false);
       } else {
-        alert("Gửi email thất bại: " + (data.error || "Lỗi không xác định"));
+        notifyToast("Gửi email thất bại: " + (data.error || "Lỗi không xác định"));
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message);
+      notifyToast("Lỗi kết nối: " + err.message);
     } finally {
       setEmailSending(false);
       setEmailSendingStatus("");
@@ -2368,7 +2370,7 @@ export function ReportsClient({
             ✓ Đã ký số GĐCS
           </span>
           <span style={{ fontSize: "8.5pt", fontWeight: 700, fontStyle: "italic", color: "#003B3A" }}>
-            {studentCampusConfig?.directorName || "Trần Thị Thanh"}
+            {studentCampusConfig?.directorName || ""}
           </span>
         </div>
       );
@@ -2503,7 +2505,7 @@ export function ReportsClient({
                   <div style={{ height: "48px", display: "flex", alignItems: "center", justifyContent: "center", margin: "2px 0" }}>
                     {renderDirectorSignatureVisual()}
                   </div>
-                  <p style={{ fontSize: "11pt", fontWeight: "700", margin: 0, textAlign: "center", textIndent: 0, color: "#0f172a" }}>{studentCampusConfig?.directorName || "Trần Thị Thanh"}</p>
+                  <p style={{ fontSize: "11pt", fontWeight: "700", margin: 0, textAlign: "center", textIndent: 0, color: "#0f172a" }}>{studentCampusConfig?.directorName || ""}</p>
                 </div>
               </div>
             </div>
@@ -2579,7 +2581,7 @@ export function ReportsClient({
                   <div style={{ height: "46px", display: "flex", alignItems: "center", justifyContent: "center", margin: "2px 0" }}>
                     {renderDirectorSignatureVisual()}
                   </div>
-                  <p style={{ fontSize: "10.5pt", fontWeight: "700", margin: 0, textAlign: "center", textIndent: 0, color: "#0f172a" }}>{studentCampusConfig?.directorName || "Trần Thị Thanh"}</p>
+                  <p style={{ fontSize: "10.5pt", fontWeight: "700", margin: 0, textAlign: "center", textIndent: 0, color: "#0f172a" }}>{studentCampusConfig?.directorName || ""}</p>
                 </div>
               </div>
             ) : (
@@ -2590,7 +2592,7 @@ export function ReportsClient({
                 <div style={{ height: "48px", display: "flex", alignItems: "center", justifyContent: "center", margin: "2px 0" }}>
                   {renderDirectorSignatureVisual()}
                 </div>
-                <p style={{ fontSize: "11pt", fontWeight: "700", margin: 0, textAlign: "center", textIndent: 0, color: "#0f172a" }}>{studentCampusConfig?.directorName || "Trần Thị Thanh"}</p>
+                <p style={{ fontSize: "11pt", fontWeight: "700", margin: 0, textAlign: "center", textIndent: 0, color: "#0f172a" }}>{studentCampusConfig?.directorName || ""}</p>
               </div>
             )}
           </div>

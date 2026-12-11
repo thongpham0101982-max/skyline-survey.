@@ -1,4 +1,6 @@
 "use client"
+import { notify } from "@/lib/notify";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 // @ts-nocheck
 
 import { useSearchParams } from "next/navigation";
@@ -483,7 +485,7 @@ export default function AdminStudentProfilesPrintPage() {
 
     } catch (err: any) {
       console.error("Lỗi khi xuất tệp ZIP theo lớp:", err);
-      alert("Đã xảy ra lỗi khi tạo tệp ZIP theo lớp: " + (err?.message || err));
+      notify("Đã xảy ra lỗi khi tạo tệp ZIP theo lớp: " + (err?.message || err));
       setZipProgress(null);
     } finally {
       setIsExportingZip(false);
@@ -907,7 +909,7 @@ export default function AdminStudentProfilesPrintPage() {
             vneduCode: student.vneduCode || student.markFileCode || null,
             className: student.className || student.class?.className || "",
             campusName: student.campusName || student.campus?.campusName || "",
-            yearName: student.academicYear?.name || student.yearName || "2026-2027",
+            yearName: student.academicYear?.name || student.yearName || currentSchoolYearLabel(),
             yearTheme: student.yearTheme || student.academicYear?.theme || null,
             qrDataUrl: student.qrDataUrl || null,
           };
@@ -940,7 +942,7 @@ export default function AdminStudentProfilesPrintPage() {
                   </div>
                 </div>
                 <div className="text-right text-xs text-slate-500 font-semibold space-y-0.5 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-                  <div>Năm học: <span className="text-[#00A19A] font-black">{student.yearName || "2025-2026"}</span></div>
+                  <div>Năm học: <span className="text-[#00A19A] font-black">{student.yearName || currentSchoolYearLabel()}</span></div>
                   <div>Cơ sở: <span className="text-slate-800 font-bold">{student.campusName || "Sky-Line"}</span></div>
                   {student.yearTheme && (
                     <div className="text-[10px] text-teal-800 font-bold max-w-[280px] truncate" title={student.yearTheme}>
@@ -1513,7 +1515,7 @@ export default function AdminStudentProfilesPrintPage() {
                   <div className="bg-emerald-50/30 border border-emerald-100 p-3 rounded-xl space-y-1 text-xs font-medium text-slate-700">
                     <div className="flex items-center justify-between text-[10px] font-bold text-emerald-900 border-b border-emerald-100 pb-1">
                       <span>Ghi nhận từ GVCN ({student.homeroomTeacherName || "Giáo viên chủ nhiệm"}):</span>
-                      <span className="font-mono text-emerald-700 text-[9px]">Năm học {student.yearName || "2025-2026"}</span>
+                      <span className="font-mono text-emerald-700 text-[9px]">Năm học {student.yearName || currentSchoolYearLabel()}</span>
                     </div>
                     <p className="italic leading-relaxed text-slate-700 pt-0.5">
                       "{student.highlightComments?.[0]?.comment || student.latestGvcnComment || 'Học sinh có ý thức kỷ luật tốt, hăng hái phát biểu xây dựng bài, có tinh thần giúp đỡ bạn bè và tham gia tích cực các hoạt động trải nghiệm của trường.'}"

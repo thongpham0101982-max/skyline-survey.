@@ -1,4 +1,5 @@
 "use client";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -377,7 +378,7 @@ export default function FinEduGamificationReportPage() {
     );
     XLSX.utils.book_append_sheet(wb, ws4, "Chi_Tiet_Bai_Game_HS");
 
-    const ayName = (data.academicYear?.name || "2026-2027").replace(/\s+/g, "_");
+    const ayName = (data.academicYear?.name || currentSchoolYearLabel()).replace(/\s+/g, "_");
     const today = new Date().toISOString().slice(0, 10);
     XLSX.writeFile(wb, `Bao_Cao_Game_GD_Tai_Chinh_${ayName}_${today}.xlsx`);
   };

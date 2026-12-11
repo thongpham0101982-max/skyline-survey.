@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import { useState, useEffect } from "react"
 import { getSurveyFormAgeGroup, getProbationAgeGroup } from "@/lib/preschool"
@@ -285,7 +286,7 @@ export default function PreschoolEvaluationForm({
       }
     } catch (e) {
       console.error(e)
-      alert("Lỗi khi lưu kết quả đánh giá")
+      notify("Lỗi khi lưu kết quả đánh giá")
     } finally {
       setSavingEval(false)
     }
@@ -809,7 +810,7 @@ export default function PreschoolEvaluationForm({
                                 probBghStatus === opt.status 
                                   ? opt.activeColor 
                                   : `bg-white ${opt.color} border-slate-300`
-                              } ${(!canApproveBGH || isAssessmentLocked) ? 'opacity-50 cursor-not-allowed' : 'hover:scale-[1.02] active:scale-[0.98]'}`}
+                              } ${(!canApproveBGH || isAssessmentLocked) ? 'opacity-50 cursor-not-allowed' : ' active:scale-[0.98]'}`}
                             >
                               {opt.label}
                             </button>

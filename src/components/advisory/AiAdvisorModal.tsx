@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect } from "react"
 import {
@@ -263,10 +264,10 @@ export default function AiAdvisorModal({
         setAppliedItem("rubric-saved")
         setTimeout(() => setAppliedItem(null), 2000)
       } else {
-        alert(json.error || "Không thể lưu nhận xét định kỳ. Vui lòng thử lại.")
+        notify(json.error || "Không thể lưu nhận xét định kỳ. Vui lòng thử lại.")
       }
     } catch {
-      alert("Lỗi kết nối khi lưu nhận xét định kỳ.")
+      notify("Lỗi kết nối khi lưu nhận xét định kỳ.")
     } finally {
       setSavingRubric(false)
     }
@@ -310,7 +311,7 @@ export default function AiAdvisorModal({
       d => d.assignedToTeacherId && d.consultationPrompt.trim()
     )
     if (validDrafts.length === 0) {
-      alert("Vui lòng chọn Giáo viên bộ môn và nhập nội dung tư vấn.")
+      notify("Vui lòng chọn Giáo viên bộ môn và nhập nội dung tư vấn.")
       return
     }
 
@@ -345,7 +346,7 @@ export default function AiAdvisorModal({
         onGvbmTaskCreated?.()
         setActiveSubDrawer("NONE")
       } else {
-        alert(json.error || "Không thể lưu phân công GVBM.")
+        notify(json.error || "Không thể lưu phân công GVBM.")
       }
     } catch (err) {
       console.error("Assign GVBM error:", err)
@@ -364,7 +365,7 @@ export default function AiAdvisorModal({
     ).trim()
 
     if (!finalAdvice) {
-      alert("Vui lòng nhập hoặc kiểm tra Nội dung tư vấn dành cho PHHS trước khi công bố.")
+      notify("Vui lòng nhập hoặc kiểm tra Nội dung tư vấn dành cho PHHS trước khi công bố.")
       return
     }
 
@@ -387,7 +388,7 @@ export default function AiAdvisorModal({
         setReviewingTaskId(null)
         await loadGvbmTasks()
       } else {
-        alert(json.error || "Không thể phê duyệt công bố.")
+        notify(json.error || "Không thể phê duyệt công bố.")
       }
     } catch (err) {
       console.error(err)
@@ -581,7 +582,7 @@ export default function AiAdvisorModal({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="space-y-1">
                         <label className="block text-[11px] font-semibold text-slate-700">
-                          1. Giáo viên Bộ môn phụ trách (Tự động truy xuất theo phân công) *
+                          Giáo viên Bộ môn phụ trách (Tự động truy xuất theo phân công) *
                         </label>
                         <select
                           value={draft.assignedToTeacherId}
@@ -619,7 +620,7 @@ export default function AiAdvisorModal({
 
                       <div className="space-y-1">
                         <label className="block text-[11px] font-semibold text-slate-700">
-                          2. Thời hạn phản hồi của GVBM *
+                          Thời hạn phản hồi của GVBM *
                         </label>
                         <DateInput
                           value={draft.dueDate}
@@ -637,7 +638,7 @@ export default function AiAdvisorModal({
 
                     <div className="space-y-1">
                       <label className="block text-[11px] font-semibold text-slate-700">
-                        3. Mục tiêu hỗ trợ bộ môn (AI gợi ý — CVHT có thể chỉnh sửa) *
+                        Mục tiêu hỗ trợ bộ môn (AI gợi ý — CVHT có thể chỉnh sửa) *
                       </label>
                       <input
                         type="text"
@@ -655,7 +656,7 @@ export default function AiAdvisorModal({
 
                     <div className="space-y-1">
                       <label className="block text-[11px] font-semibold text-slate-700">
-                        4. Nội dung CVHT đề nghị GVBM tư vấn & hỗ trợ *
+                        Nội dung CVHT đề nghị GVBM tư vấn & hỗ trợ *
                       </label>
                       <textarea
                         rows={2}

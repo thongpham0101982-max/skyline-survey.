@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 // @ts-nocheck
 
 import React, { useState, useEffect } from "react";
@@ -58,10 +59,10 @@ export function HistoryClient({ currentUser }: HistoryClientProps) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Lỗi rollback");
 
-      alert("Đã Rollback thành công toàn bộ dữ liệu của đợt import " + batchCode + "!");
+      notify("Đã Rollback thành công toàn bộ dữ liệu của đợt import " + batchCode + "!");
       fetchHistory();
     } catch (err: any) {
-      alert("Lỗi: " + err.message);
+      notify("Lỗi: " + err.message);
     } finally {
       setRollingBackId(null);
     }
@@ -79,10 +80,10 @@ export function HistoryClient({ currentUser }: HistoryClientProps) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Lỗi xóa đợt import");
 
-      alert("Đã xóa hoàn toàn đợt import " + batchCode + "!");
+      notify("Đã xóa hoàn toàn đợt import " + batchCode + "!");
       fetchHistory();
     } catch (err: any) {
-      alert("Lỗi: " + err.message);
+      notify("Lỗi: " + err.message);
     } finally {
       setDeletingId(null);
     }

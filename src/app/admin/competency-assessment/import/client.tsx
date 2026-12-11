@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 // @ts-nocheck
 
 import React, { useState, useEffect, useRef } from "react";
@@ -164,7 +165,7 @@ export function ImportWizardClient({ currentUser }: ImportWizardClientProps) {
       const fullRows = XLSX.utils.sheet_to_json(ws, { defval: "" }) as any[];
       setRawRows(fullRows);
     } catch (err: any) {
-      alert("Lỗi: " + err.message);
+      notify("Lỗi: " + err.message);
       setFile(null);
     } finally {
       setIsValidating(false);
@@ -174,12 +175,12 @@ export function ImportWizardClient({ currentUser }: ImportWizardClientProps) {
   // Run Staging & Validation (Chunked for files >= 100,000 rows)
   const handleRunValidation = async () => {
     if (!batchId || rawRows.length === 0) {
-      alert("Vui lòng tải lên file Excel trước");
+      notify("Vui lòng tải lên file Excel trước");
       return;
     }
 
     if (!mapping.studentCode || (!mapping.subjectCode && !mapping.subjectName)) {
-      alert("Vui lòng chỉ định cột Mã học sinh và Mã môn ĐGNL (DG_*) hoặc Tên môn học");
+      notify("Vui lòng chỉ định cột Mã học sinh và Mã môn ĐGNL (DG_*) hoặc Tên môn học");
       return;
     }
 
@@ -253,7 +254,7 @@ export function ImportWizardClient({ currentUser }: ImportWizardClientProps) {
         setCurrentStep(2);
       }
     } catch (err: any) {
-      alert("Lỗi: " + err.message);
+      notify("Lỗi: " + err.message);
     } finally {
       setIsValidating(false);
     }
@@ -279,7 +280,7 @@ export function ImportWizardClient({ currentUser }: ImportWizardClientProps) {
       setCommitResult(data);
       setCurrentStep(3);
     } catch (err: any) {
-      alert("Lỗi: " + err.message);
+      notify("Lỗi: " + err.message);
     } finally {
       setIsCommitting(false);
     }
@@ -288,15 +289,15 @@ export function ImportWizardClient({ currentUser }: ImportWizardClientProps) {
   // Quick Add Alias Handler
   const handleSaveAlias = async () => {
     if (aliasType === "SUBJECT_ALIAS" && (!aliasTargetId || !aliasPattern)) {
-      alert("Vui lòng chọn môn học và nhập tên alias");
+      notify("Vui lòng chọn môn học và nhập tên alias");
       return;
     }
     if (aliasType === "COMPETENCY_ALIAS" && (!aliasTargetId || !aliasPattern)) {
-      alert("Vui lòng chọn năng lực và nhập tên alias");
+      notify("Vui lòng chọn năng lực và nhập tên alias");
       return;
     }
     if (aliasType === "NEW_COMPETENCY" && (!newCompSubjectId || !newCompName)) {
-      alert("Vui lòng chọn môn học và nhập tên năng lực mới");
+      notify("Vui lòng chọn môn học và nhập tên năng lực mới");
       return;
     }
 
@@ -322,7 +323,7 @@ export function ImportWizardClient({ currentUser }: ImportWizardClientProps) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Lỗi lưu alias");
 
-      alert("Đã lưu thành công! Đang tự động kiểm tra lại dữ liệu...");
+      notify("Đã lưu thành công! Đang tự động kiểm tra lại dữ liệu...");
       setAliasModalOpen(false);
       setAliasPattern("");
       setNewCompName("");
@@ -335,7 +336,7 @@ export function ImportWizardClient({ currentUser }: ImportWizardClientProps) {
 
       handleRunValidation();
     } catch (err: any) {
-      alert("Lỗi: " + err.message);
+      notify("Lỗi: " + err.message);
     } finally {
       setAliasLoading(false);
     }

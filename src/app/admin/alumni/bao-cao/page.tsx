@@ -125,7 +125,7 @@ export default function AlumniReportsPage() {
           {/* Report 1 & 2: Tỷ lệ cập nhật theo khóa & cơ sở */}
           <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
             <h3 className="font-bold text-sm text-gray-900 mb-1">
-              1. Tỷ lệ Đã cập nhật theo Cơ sở
+              Tỷ lệ Đã cập nhật theo Cơ sở
             </h3>
             <p className="text-xs text-gray-500 mb-4">So sánh số lượng hồ sơ đã tự khai thông tin trên tổng số hồ sơ</p>
 
@@ -153,7 +153,7 @@ export default function AlumniReportsPage() {
           {/* Report 3: Phân bố theo Niên khóa */}
           <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
             <h3 className="font-bold text-sm text-gray-900 mb-1">
-              2. Phân bố Hồ sơ theo Năm tốt nghiệp
+              Phân bố Hồ sơ theo Năm tốt nghiệp
             </h3>
             <p className="text-xs text-gray-500 mb-4">Số lượng cựu học sinh và số lượng đã xác minh theo từng năm</p>
 
@@ -181,7 +181,7 @@ export default function AlumniReportsPage() {
           {/* Report 4: Trạng thái Học tập / Làm việc */}
           <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
             <h3 className="font-bold text-sm text-gray-900 mb-1">
-              3. Cơ cấu Học tập & Nghề nghiệp Hiện tại
+              Cơ cấu Học tập & Nghề nghiệp Hiện tại
             </h3>
             <p className="text-xs text-gray-500 mb-4">Tỷ lệ cựu học sinh đang học ĐH, đi làm hoặc tự doanh</p>
 
@@ -216,7 +216,7 @@ export default function AlumniReportsPage() {
           {/* Report 5: Phân bố Quốc gia */}
           <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-xs">
             <h3 className="font-bold text-sm text-gray-900 mb-1">
-              4. Phân bố Quốc gia Học tập & Sinh sống
+              Phân bố Quốc gia Học tập & Sinh sống
             </h3>
             <p className="text-xs text-gray-500 mb-4">Thống kê du học quốc tế và sinh sống trong nước</p>
 

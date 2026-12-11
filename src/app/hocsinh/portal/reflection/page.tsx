@@ -527,7 +527,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                 <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                   <div>
                     <label className="mb-1.5 block text-xs font-extrabold text-emerald-900">
-                      1. Những việc em đã làm tốt và cảm thấy tự hào nhất:
+                      Những việc em đã làm tốt và cảm thấy tự hào nhất:
                     </label>
                     <textarea
                       rows={4}
@@ -540,7 +540,7 @@ export default function StudentGrowthJourneyReflectionPage() {
 
                   <div>
                     <label className="mb-1.5 block text-xs font-extrabold text-amber-900">
-                      2. Những điều em nhận thấy bản thân cần cải thiện thêm:
+                      Những điều em nhận thấy bản thân cần cải thiện thêm:
                     </label>
                     <textarea
                       rows={4}
@@ -754,7 +754,7 @@ export default function StudentGrowthJourneyReflectionPage() {
 
                 <div>
                   <label className="mb-1.5 block text-xs font-extrabold text-slate-800">
-                    1. Minh chứng cụ thể cho các phẩm chất bạn đã rèn luyện (hoạt động, sản phẩm học tập, giải thưởng, việc tốt...):
+                    Minh chứng cụ thể cho các phẩm chất bạn đã rèn luyện (hoạt động, sản phẩm học tập, giải thưởng, việc tốt...):
                   </label>
                   <textarea
                     rows={4}
@@ -767,7 +767,7 @@ export default function StudentGrowthJourneyReflectionPage() {
 
                 <div>
                   <label className="mb-1.5 block text-xs font-extrabold text-slate-800">
-                    2. Lời tự nhận xét chung hoặc tâm tư muốn gửi tới Thầy/Cô GVCN:
+                    Lời tự nhận xét chung hoặc tâm tư muốn gửi tới Thầy/Cô GVCN:
                   </label>
                   <textarea
                     rows={3}
@@ -970,7 +970,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                   <div className="space-y-6 rounded-2xl border border-teal-200 bg-white p-6 shadow-sm">
                     <div>
                       <label className="block text-sm font-extrabold text-slate-900">
-                        1. Trên thang điểm từ 0 đến 10, bạn sẵn sàng giới thiệu trường Sky-Line với bạn bè và người thân ở mức độ nào? *
+                        Trên thang điểm từ 0 đến 10, bạn sẵn sàng giới thiệu trường Sky-Line với bạn bè và người thân ở mức độ nào? *
                       </label>
                       <p className="mt-0.5 text-xs text-slate-500">
                         (0 = Hoàn toàn chưa sẵn sàng • 7–8 = Hài lòng • 9–10 = Rất tự hào & Sẵn sàng lan tỏa)
@@ -1008,7 +1008,7 @@ export default function StudentGrowthJourneyReflectionPage() {
 
                     <div>
                       <label className="mb-2 block text-xs font-extrabold text-slate-800">
-                        2. Điều gì làm bạn tự hào hoặc yêu thích nhất khi là học sinh Sky-Line?
+                        Điều gì làm bạn tự hào hoặc yêu thích nhất khi là học sinh Sky-Line?
                       </label>
                       <div className="flex flex-wrap gap-2">
                         {payload.catalog?.prideNpsDrivers?.map((d: any) => {
@@ -1041,7 +1041,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                       <div>
                         <label className="mb-1 block text-xs font-extrabold text-slate-800">
-                          3. Khoảnh khắc khiến bạn tự hào nhất tại Sky-Line (Ẩn danh):
+                          Khoảnh khắc khiến bạn tự hào nhất tại Sky-Line (Ẩn danh):
                         </label>
                         <textarea
                           rows={3}
@@ -1053,7 +1053,7 @@ export default function StudentGrowthJourneyReflectionPage() {
                       </div>
                       <div>
                         <label className="mb-1 block text-xs font-extrabold text-slate-800">
-                          4. Điều bạn mong muốn nhà trường lắng nghe và cải thiện thêm (Ẩn danh):
+                          Điều bạn mong muốn nhà trường lắng nghe và cải thiện thêm (Ẩn danh):
                         </label>
                         <textarea
                           rows={3}

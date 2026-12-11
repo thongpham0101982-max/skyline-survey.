@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 // @ts-nocheck
 
 import { useState, useEffect } from "react"
@@ -236,7 +237,7 @@ export default function StudentGoalPortalPage() {
 
   async function handleSendAdjustmentRequest() {
     if (!requestReason.trim()) {
-      alert("Vui lòng nhập lý do xin mở phiếu để điều chỉnh.")
+      notify("Vui lòng nhập lý do xin mở phiếu để điều chỉnh.")
       return
     }
     try {
@@ -258,10 +259,10 @@ export default function StudentGoalPortalPage() {
         setTimeout(() => setToastMessage(""), 5000)
         fetchAdjustmentRequest(studentId)
       } else {
-        alert(data.error || "Lỗi khi gửi yêu cầu. Vui lòng thử lại.")
+        notify(data.error || "Lỗi khi gửi yêu cầu. Vui lòng thử lại.")
       }
     } catch (e: any) {
-      alert("Lỗi kết nối: " + (e.message || "Vui lòng thử lại."))
+      notify("Lỗi kết nối: " + (e.message || "Vui lòng thử lại."))
     } finally {
       setSubmittingRequest(false)
     }
@@ -286,10 +287,10 @@ export default function StudentGoalPortalPage() {
         setTimeout(() => setToastMessage(""), 5000)
         fetchAdjustmentRequest(studentId)
       } else {
-        alert(data.error || "Lỗi khi hủy yêu cầu.")
+        notify(data.error || "Lỗi khi hủy yêu cầu.")
       }
     } catch (e: any) {
-      alert("Lỗi kết nối: " + (e.message || "Vui lòng thử lại."))
+      notify("Lỗi kết nối: " + (e.message || "Vui lòng thử lại."))
     } finally {
       setSubmittingRequest(false)
     }
@@ -311,11 +312,11 @@ export default function StudentGoalPortalPage() {
 
   async function handleSaveK1Goals(data: { goals: K1GoalData[]; studentCommitment: string; fingerprintStamped: boolean }) {
     if (submittedAt && !isUnlockedForEdit) {
-      alert("Phiếu mục tiêu đã được gửi cho GVCN nên không thể chỉnh sửa.")
+      notify("Phiếu mục tiêu đã được gửi cho GVCN nên không thể chỉnh sửa.")
       return
     }
     if (!studentId) {
-      alert("Chưa xác định được thông tin học sinh. Vui lòng đăng nhập lại.")
+      notify("Chưa xác định được thông tin học sinh. Vui lòng đăng nhập lại.")
       return
     }
     try {
@@ -347,11 +348,11 @@ export default function StudentGoalPortalPage() {
         fetchGoalsForStudent(studentId, gradeLevel)
         fetchAdjustmentRequest(studentId)
       } else {
-        alert(resData.error || "Lỗi khi lưu phiếu mục tiêu. Vui lòng thử lại.")
+        notify(resData.error || "Lỗi khi lưu phiếu mục tiêu. Vui lòng thử lại.")
       }
     } catch (e: any) {
       console.error(e)
-      alert("Lỗi kết nối khi lưu phiếu: " + (e.message || "Vui lòng thử lại."))
+      notify("Lỗi kết nối khi lưu phiếu: " + (e.message || "Vui lòng thử lại."))
     } finally {
       setSaving(false)
     }
@@ -359,12 +360,12 @@ export default function StudentGoalPortalPage() {
 
   async function handleSaveGoals() {
     if (submittedAt && !isUnlockedForEdit) {
-      alert("Phiếu mục tiêu đã được gửi cho GVCN nên không thể chỉnh sửa.")
+      notify("Phiếu mục tiêu đã được gửi cho GVCN nên không thể chỉnh sửa.")
       return
     }
 
     if (!studentId) {
-      alert("Chưa xác định được thông tin học sinh. Vui lòng đăng nhập lại.")
+      notify("Chưa xác định được thông tin học sinh. Vui lòng đăng nhập lại.")
       return
     }
 
@@ -402,7 +403,7 @@ export default function StudentGoalPortalPage() {
       }
 
       if (goalListPayload.length === 0) {
-        alert("Vui lòng chọn hoặc gõ ít nhất 1 mục tiêu cụ thể trước khi lưu phiếu.")
+        notify("Vui lòng chọn hoặc gõ ít nhất 1 mục tiêu cụ thể trước khi lưu phiếu.")
         setSaving(false)
         return
       }
@@ -430,11 +431,11 @@ export default function StudentGoalPortalPage() {
         fetchUnlockData(studentId)
         fetchAdjustmentRequest(studentId)
       } else {
-        alert(resData.error || "Lỗi khi lưu phiếu mục tiêu. Vui lòng thử lại.")
+        notify(resData.error || "Lỗi khi lưu phiếu mục tiêu. Vui lòng thử lại.")
       }
     } catch (e: any) {
       console.error(e)
-      alert("Lỗi kết nối khi lưu phiếu: " + (e.message || "Vui lòng thử lại."))
+      notify("Lỗi kết nối khi lưu phiếu: " + (e.message || "Vui lòng thử lại."))
     } finally {
       setSaving(false)
     }
@@ -717,7 +718,7 @@ export default function StudentGoalPortalPage() {
                   <button
                     type="button"
                     onClick={() => setShowRequestModal(true)}
-                    className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-500 hover:from-amber-600 hover:to-amber-600 text-white rounded-2xl font-black text-xs shrink-0 shadow-md hover:scale-105 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
+                    className="px-4 py-2.5 bg-gradient-to-r from-amber-500 to-amber-500 hover:from-amber-600 hover:to-amber-600 text-white rounded-2xl font-black text-xs shrink-0 shadow-md active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer"
                   >
                     <Edit3 className="w-4 h-4" />
                     <span>Yêu Cầu Mở Phiếu Để Hiệu Chỉnh</span>
@@ -812,7 +813,7 @@ export default function StudentGoalPortalPage() {
                                 className="text-left text-[11px] font-bold py-1 px-2.5 rounded-xl bg-teal-50/80 hover:bg-teal-100 text-teal-900 border border-teal-200 transition-all flex items-center gap-1 shadow-2xs cursor-pointer group"
                                 title={"Chọn nhanh: " + p.goalText}
                               >
-                                <span className="text-teal-600 font-extrabold group-hover:scale-125 transition-transform">+</span>
+                                <span className="text-teal-600 font-extrabold transition-transform">+</span>
                                 <span className="line-clamp-1">{p.goalText}</span>
                               </button>
                             ))}
@@ -1097,7 +1098,7 @@ export default function StudentGoalPortalPage() {
                         <button
                           type="button"
                           onClick={() => setShowRequestModal(true)}
-                          className="w-full sm:w-auto px-6 py-3.5 rounded-2xl font-black text-xs bg-gradient-to-r from-amber-500 to-amber-500 hover:from-amber-600 hover:to-amber-600 text-white shadow-md hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                          className="w-full sm:w-auto px-6 py-3.5 rounded-2xl font-black text-xs bg-gradient-to-r from-amber-500 to-amber-500 hover:from-amber-600 hover:to-amber-600 text-white shadow-md active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
                         >
                           <Edit3 className="w-4 h-4" />
                           <span>YÊU CẦU MỞ PHIẾU ĐỂ HIỆU CHỈNH</span>
@@ -1134,7 +1135,7 @@ export default function StudentGoalPortalPage() {
                       type="button"
                       onClick={handleSaveGoals}
                       disabled={saving}
-                      className="w-full sm:w-auto px-8 py-3.5 rounded-2xl font-black text-xs bg-[#003B3A] hover:bg-[#002D2C] text-white shadow-teal-950/20 hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full sm:w-auto px-8 py-3.5 rounded-2xl font-black text-xs bg-[#003B3A] hover:bg-[#002D2C] text-white shadow-teal-950/20 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <Send className="w-4 h-4 text-teal-300" />
                       <span>{saving ? "Đang gửi..." : "LƯU & GỬI PHIẾU MỤC TIÊU CHO GVCN"}</span>
@@ -1369,7 +1370,7 @@ export default function StudentGoalPortalPage() {
                 type="button"
                 onClick={handleSendAdjustmentRequest}
                 disabled={submittingRequest}
-                className="px-6 py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 hover:from-amber-600 hover:to-amber-600 text-white shadow-md hover:scale-105 active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
+                className="px-6 py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-amber-500 via-amber-600 to-amber-500 hover:from-amber-600 hover:to-amber-600 text-white shadow-md active:scale-95 transition-all flex items-center gap-2 cursor-pointer"
               >
                 <Send className="w-4 h-4" />
                 <span>{submittingRequest ? "Đang gửi yêu cầu..." : "Gửi Yêu Cầu Tới GVCN"}</span>

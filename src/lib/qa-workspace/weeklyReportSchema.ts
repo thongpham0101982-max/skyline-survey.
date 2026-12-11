@@ -802,12 +802,20 @@ export async function getWeeklyItemMetaMap(
   if (typeof pAny.$queryRawUnsafe !== "function") return map
 
   try {
-    const placeholders = itemIds.map(() => "?").join(",")
-    const rows: any[] = await pAny.$queryRawUnsafe(
-      `SELECT * FROM "qa_weekly_report_item_meta" WHERE "itemId" IN (${placeholders})`,
-      ...itemIds
-    )
-    for (const r of rows || []) {
+    // Chia lô: danh sách IN quá dài vượt giới hạn tham số của SQLite/libsql và làm truy vấn thất bại.
+    const uniqueIds = Array.from(new Set(itemIds.filter(Boolean)))
+    const CHUNK_SIZE = 200
+    const rows: any[] = []
+    for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+      const chunk = uniqueIds.slice(i, i + CHUNK_SIZE)
+      const placeholders = chunk.map(() => "?").join(",")
+      const part: any[] = await pAny.$queryRawUnsafe(
+        `SELECT * FROM "qa_weekly_report_item_meta" WHERE "itemId" IN (${placeholders})`,
+        ...chunk
+      )
+      if (Array.isArray(part)) rows.push(...part)
+    }
+    for (const r of rows) {
       map.set(String(r.itemId), {
         itemId: String(r.itemId),
         reportId: String(r.reportId || ""),

@@ -1,4 +1,5 @@
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react"
 import { 
@@ -250,7 +251,7 @@ export default function ParentGradesClient({
   const schoolTitle = getSchoolTitle()
   const periodLabel = EVAL_PERIODS.find(p => p.code === selectedPeriod)?.label || selectedPeriod
   const reportMainTitle = `BẢNG ĐIỂM MÔN HỌC - ${periodLabel.toUpperCase()}`
-  const reportYearTitle = `NĂM HỌC: ${data?.classInfo?.academicYearName || defaultYear?.name || "2024 - 2025"}`
+  const reportYearTitle = `NĂM HỌC: ${data?.classInfo?.academicYearName || defaultYear?.name || currentSchoolYearLabel(" - ")}`
 
   const handleSaveFeedback = async () => {
     if (!feedbackInput.trim()) {

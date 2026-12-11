@@ -236,11 +236,11 @@ export function ResultsDashboard({ periodId, periodName, periodCode, questions, 
              { label: 'Tổng số phiếu', val: filteredForms.length, sub: 'Đã hoàn thành', icon: <ClipboardList className="w-5 h-5" />, bg: 'bg-white', text: 'text-slate-900', trend: (stats.completionRate + '% tỷ lệ') },
              { label: 'Phản hồi chi tiết', val: questionAnalytics.reduce((a, b) => a + b.opinions.length, 0), sub: 'Ý kiến đóng góp', icon: <MessageSquare className="w-5 h-5" />, bg: 'bg-white', text: 'text-slate-900', trend: 'Cần phản hồi' }
            ].map((k, i) => (
-             <div key={i} className="group relative bg-white p-7 rounded-[2rem] border-2 border-rose-100/60 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 overflow-hidden">
-                <div className="absolute top-0 right-0 w-32 h-32 -mr-10 -mt-10 group-hover:scale-110 transition-transform duration-500 text-xs font-semibold" />
+             <div key={i} className="group relative bg-white p-7 rounded-[2rem] border-2 border-rose-100/60 shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden">
+                <div className="absolute top-0 right-0 w-32 h-32 -mr-10 -mt-10 transition-transform duration-500 text-xs font-semibold" />
                 <div className="relative z-10">
                    <div className="flex justify-between items-center mb-6">
-                      <div className={"p-3 rounded-2xl " + (i === 0 ? 'bg-red-50 text-red-600' : 'bg-slate-100 text-slate-600') + " group-hover:scale-110 transition-transform"}>{k.icon}</div>
+                      <div className={"p-3 rounded-2xl " + (i === 0 ? 'bg-red-50 text-red-600' : 'bg-slate-100 text-slate-600') + " transition-transform"}>{k.icon}</div>
                       <span className="text-[10px] font-black text-slate-300">{k.trend}</span>
                    </div>
                    <div className="space-y-1">

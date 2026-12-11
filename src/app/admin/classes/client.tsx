@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 import { getDefaultAcademicYearClient } from "@/lib/academicYear"
 import { useState, useRef, useEffect, useMemo } from "react"
 import { Upload, Users, BookOpen, Download, Calendar, Building2, GraduationCap, Layers, Trash2, Edit, X, Save, CheckSquare, Plus, ArrowRightLeft, Copy, ClipboardCheck, Loader2, AlertCircle, CheckCircle2, ChevronDown, RefreshCw, UserCheck, Settings2 } from "lucide-react"
@@ -332,7 +333,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!selectedYearId) { alert("Vui lòng chọn Năm học!"); return }
+    if (!selectedYearId) { notify("Vui lòng chọn Năm học!"); return }
     setUploading(true)
     const reader = new FileReader()
     reader.onload = async (evt) => {
@@ -362,10 +363,10 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
         })
         const res = await importClassesAction(payload)
         if (res.success) {
-          alert("Đã import " + res.count + " lớp học!");
+          notify("Đã import " + res.count + " lớp học!");
           router.refresh();
         }
-      } catch(e) { console.error(e); alert("Lỗi đọc file Excel!") }
+      } catch(e) { console.error(e); notify("Lỗi đọc file Excel!") }
       setUploading(false)
       if (fileInputRef.current) fileInputRef.current.value = ""
     }
@@ -384,14 +385,14 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
     if (!confirm("Bạn có chắc chắn muốn xóa " + selectedIds.length + " lớp?")) return
     setDeleting(true)
     const res = await deleteClasses(selectedIds)
-    if (res.success) { alert("Xóa thành công!"); router.refresh(); }
-    else alert("Có lỗi khi xóa!")
+    if (res.success) { notify("Xóa thành công!"); router.refresh(); }
+    else notify("Có lỗi khi xóa!")
     setDeleting(false)
   }
   const handleDeleteSingle = async (id: string) => {
     if (!confirm("Xóa lớp này?")) return
     const res = await deleteClasses([id])
-    if (res.success) { alert("Xóa thành công!"); router.refresh(); } else alert("Không thể xóa!")
+    if (res.success) { notify("Xóa thành công!"); router.refresh(); } else notify("Không thể xóa!")
   }
   const handleOpenCreateModal = () => {
     setCreateModal({
@@ -409,10 +410,10 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
 
   const handleSaveCreate = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!createModal.className.trim()) { alert("Vui lòng nhập Tên lớp!"); return; }
-    if (!createModal.campusId) { alert("Vui lòng chọn Cơ sở!"); return; }
-    if (!createModal.level) { alert("Vui lòng chọn Bậc học!"); return; }
-    if (!createModal.grade) { alert("Vui lòng chọn Khối lớp!"); return; }
+    if (!createModal.className.trim()) { notify("Vui lòng nhập Tên lớp!"); return; }
+    if (!createModal.campusId) { notify("Vui lòng chọn Cơ sở!"); return; }
+    if (!createModal.level) { notify("Vui lòng chọn Bậc học!"); return; }
+    if (!createModal.grade) { notify("Vui lòng chọn Khối lớp!"); return; }
 
     let finalTeacherId = createModal.homeroomTeacherId || null;
     if (createModal.level === "Mầm non") {
@@ -434,7 +435,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
       setCreateModal(null);
       router.refresh();
     } else {
-      alert(res.error || "Lỗi khi thêm mới lớp học!")
+      notify(res.error || "Lỗi khi thêm mới lớp học!")
     }
   }
 
@@ -468,7 +469,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
       educationSystem: editModal.educationSystem || "",
       homeroomTeacherId: finalTeacherId
     })
-    if (res.success) { setEditModal(null); router.refresh(); } else alert("Lỗi khi cập nhật!")
+    if (res.success) { setEditModal(null); router.refresh(); } else notify("Lỗi khi cập nhật!")
   }
 
   // ─── Kết chuyển lớp học handlers ───

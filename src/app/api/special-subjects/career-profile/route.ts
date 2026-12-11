@@ -1,3 +1,4 @@
+import { getDefaultAcademicYear } from "@/lib/academicYear";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAdminSession } from "@/lib/session";
@@ -236,7 +237,7 @@ export async function POST(req: NextRequest) {
     let yearId = academicYearId;
     if (!yearId) {
       const activeYear = await prisma.academicYear.findFirst({ where: { status: "ACTIVE" } });
-      yearId = activeYear?.id || "cmnseevbh0000wjbmoigji2zd";
+      yearId = activeYear?.id || (await getDefaultAcademicYear(prisma))?.id || "";
     }
 
     const existing = await (prisma as any).studentCareerOrientation.findFirst({

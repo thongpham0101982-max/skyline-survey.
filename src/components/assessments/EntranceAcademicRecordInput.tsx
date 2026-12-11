@@ -1,4 +1,5 @@
 "use client";
+import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect, useRef } from "react";
 import {
@@ -376,7 +377,7 @@ export function EntranceAcademicRecordInput({
     if (!file) return;
 
     if (file.size > 15 * 1024 * 1024) {
-      alert("File vượt quá dung lượng tối đa 15MB");
+      notify("File vượt quá dung lượng tối đa 15MB");
       return;
     }
 
@@ -400,7 +401,7 @@ export function EntranceAcademicRecordInput({
         attachments: [...(prev.attachments || []), data.file]
       }));
     } catch (err: any) {
-      alert(err.message || "Lỗi khi tải file lên");
+      notify(err.message || "Lỗi khi tải file lên");
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

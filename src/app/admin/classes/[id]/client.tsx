@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 import Link from "next/link"
 import { useState, useRef, useMemo } from "react"
 import { 
@@ -80,10 +81,10 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
     setSyncingSurveys(true)
     const res = await syncClassStudentsWithSurveysAction(classId)
     if (res.success) {
-      alert(res.message)
+      notify(res.message)
       window.location.reload()
     } else {
-      alert("Lỗi đồng bộ: " + res.error)
+      notify("Lỗi đồng bộ: " + res.error)
     }
     setSyncingSurveys(false)
   }
@@ -103,7 +104,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
   // Xuất file Excel ánh xạ VNEdu cho danh sách học sinh của lớp hiện tại
   const handleExportVnEduTemplate = () => {
     if (!displayStudents || displayStudents.length === 0) {
-      alert("Lớp học chưa có học sinh nào để xuất file ánh xạ.");
+      notify("Lớp học chưa có học sinh nào để xuất file ánh xạ.");
       return;
     }
 
@@ -190,7 +191,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
         }
 
         if (!ws || headerRowIndex === -1) {
-          alert("Không tìm thấy dòng tiêu đề cột chứa 'Mã HS' và 'Mã VNEdu' trong file Excel. Vui lòng kiểm tra lại file mẫu.");
+          notify("Không tìm thấy dòng tiêu đề cột chứa 'Mã HS' và 'Mã VNEdu' trong file Excel. Vui lòng kiểm tra lại file mẫu.");
           setUploadingMapping(false);
           return;
         }
@@ -216,7 +217,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
         }
 
         if (mappings.length === 0) {
-          alert("Không tìm thấy dữ liệu ánh xạ hợp lệ (cần có cả cột Mã HS và Mã VNEdu có dữ liệu trên cùng dòng).");
+          notify("Không tìm thấy dữ liệu ánh xạ hợp lệ (cần có cả cột Mã HS và Mã VNEdu có dữ liệu trên cùng dòng).");
           setUploadingMapping(false);
           return;
         }
@@ -230,14 +231,14 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
               msg += `\n... và ${res.warnings.length - 10} cảnh báo khác.`;
             }
           }
-          alert(msg);
+          notify(msg);
           window.location.reload();
         } else {
-          alert("Lỗi: " + res.error);
+          notify("Lỗi: " + res.error);
         }
       } catch (err: any) {
         console.error(err);
-        alert("Lỗi khi xử lý file Excel ánh xạ: " + err.message);
+        notify("Lỗi khi xử lý file Excel ánh xạ: " + err.message);
       } finally {
         setUploadingMapping(false);
         if (fileInputMappingRef.current) fileInputMappingRef.current.value = "";
@@ -258,7 +259,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
       );
       setEditingVnEduId(null);
     } else {
-      alert("Lỗi lưu Mã VNEdu: " + ((res as any).error || "Không rõ nguyên nhân"));
+      notify("Lỗi lưu Mã VNEdu: " + ((res as any).error || "Không rõ nguyên nhân"));
     }
     setSavingVnEdu(false);
   };
@@ -296,7 +297,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
         }
 
         if (!ws || headerRowIndex === -1) {
-          alert("Không tìm thấy dữ liệu học sinh. Vui lòng kiểm tra lại file Excel (Cột 'Mã HS', 'Họ tên'...).");
+          notify("Không tìm thấy dữ liệu học sinh. Vui lòng kiểm tra lại file Excel (Cột 'Mã HS', 'Họ tên'...).");
           setUploading(false);
           return;
         }
@@ -361,14 +362,14 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
           if (res.warnings && res.warnings.length > 0) {
             msg += "\n\nCảnh báo trùng lặp:\n" + res.warnings.join("\n");
           }
-          alert(msg);
+          notify(msg);
           window.location.reload();
         } else {
-          alert("Lỗi server: " + res.error);
+          notify("Lỗi server: " + res.error);
         }
       } catch(e) {
         console.error(e);
-        alert("Lỗi khi đọc file Excel.");
+        notify("Lỗi khi đọc file Excel.");
       }
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -393,7 +394,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
     if (res.success) {
        setStudents(students.filter((s: any) => !selectedIds.includes(s.id)))
        setSelectedIds([])
-    } else { alert("Lỗi: " + res.error) }
+    } else { notify("Lỗi: " + res.error) }
     setSubmitting(false)
   }
 
@@ -404,7 +405,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
     if (res.success) {
        setStudents(students.filter((s: any) => s.id !== id))
        setSelectedIds(selectedIds.filter(x => x !== id))
-    } else { alert("Lỗi: " + res.error) }
+    } else { notify("Lỗi: " + res.error) }
     setSubmitting(false)
   }
 
@@ -413,11 +414,11 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
     setSubmitting(true)
     const res = await assignSurveyToStudentAction(assigningStudent.id, selectedSurveyId)
     if (res.success) {
-      alert("Đã gán khảo sát thành công!")
+      notify("Đã gán khảo sát thành công!")
       setShowAssignModal(false)
       window.location.reload()
     } else {
-      alert("Lỗi: " + res.error)
+      notify("Lỗi: " + res.error)
     }
     setSubmitting(false)
   }
@@ -437,7 +438,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
     if (res.success) {
       window.location.reload()
     } else {
-      alert("Lỗi: " + res.error)
+      notify("Lỗi: " + res.error)
       setSubmitting(false)
     }
   }
@@ -449,16 +450,16 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
       const res = await normalizeClassStudentNamesAction(classId);
       if (res.success) {
         if (res.updatedCount && res.updatedCount > 0) {
-          alert(`✅ ${res.message}`);
+          notify(`✅ ${res.message}`);
           window.location.reload();
         } else {
-          alert(`ℹ️ ${res.message}`);
+          notify(`ℹ️ ${res.message}`);
         }
       } else {
-        alert("Lỗi khi chuẩn hóa Họ và Tên: " + res.error);
+        notify("Lỗi khi chuẩn hóa Họ và Tên: " + res.error);
       }
     } catch (e: any) {
-      alert("Lỗi hệ thống: " + e.message);
+      notify("Lỗi hệ thống: " + e.message);
     } finally {
       setNormalizingNames(false);
     }
@@ -475,7 +476,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
   const handleConvertStudentType = async () => {
     if (!convertingStudent) return;
     if (!convertReason.trim()) {
-      alert("Vui lòng nhập lý do hoặc căn cứ quyết định chuyển đổi diện học sinh!");
+      notify("Vui lòng nhập lý do hoặc căn cứ quyết định chuyển đổi diện học sinh!");
       return;
     }
     setConvertingLoading(true);
@@ -488,11 +489,11 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
     });
     setConvertingLoading(false);
     if (res.success) {
-      alert(res.message);
+      notify(res.message);
       setShowConvertModal(false);
       window.location.reload();
     } else {
-      alert("Lỗi chuyển đổi: " + res.error);
+      notify("Lỗi chuyển đổi: " + res.error);
     }
   };
 

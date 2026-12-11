@@ -1,5 +1,7 @@
 // @ts-nocheck
 "use client"
+import { notify } from "@/lib/notify";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import { useRouter } from "next/navigation"
 
@@ -344,7 +346,7 @@ export function GradeAnalyticsTab({
   // Xuất Excel Ma trận Đối sánh KSĐV
   const handleExportKsdvMatrixExcel = () => {
     if (!displayedKsdvStudents || displayedKsdvStudents.length === 0) {
-      alert("Không có dữ liệu đối sánh KSĐV để xuất Excel!")
+      notify("Không có dữ liệu đối sánh KSĐV để xuất Excel!")
       return
     }
 
@@ -408,10 +410,10 @@ export function GradeAnalyticsTab({
       if (json.success) {
         setRowDetailData(json)
       } else {
-        alert("Lỗi tải chi tiết: " + (json.error || "Không rõ"))
+        notify("Lỗi tải chi tiết: " + (json.error || "Không rõ"))
       }
     } catch (err: any) {
-      alert("Lỗi: " + err.message)
+      notify("Lỗi: " + err.message)
     } finally {
       setLoadingRowDetail(false)
     }
@@ -445,14 +447,14 @@ export function GradeAnalyticsTab({
       })
       const json = await res.json()
       if (json.success) {
-        alert("Đã lưu cấu hình Chuẩn môn học thành công!")
+        notify("Đã lưu cấu hình Chuẩn môn học thành công!")
         setBenchmarkModalOpen(false)
         await fetchAnalytics()
       } else {
-        alert("Lỗi: " + (json.error || "Không rõ"))
+        notify("Lỗi: " + (json.error || "Không rõ"))
       }
     } catch (err: any) {
-      alert("Lỗi: " + err.message)
+      notify("Lỗi: " + err.message)
     } finally {
       setSavingBenchmarks(false)
     }
@@ -461,7 +463,7 @@ export function GradeAnalyticsTab({
   // Export Excel: Teacher Matrix
   const handleExportTeacherExcel = () => {
     if (displayedTeacherDistributions.length === 0) {
-      alert("Không có dữ liệu để xuất!")
+      notify("Không có dữ liệu để xuất!")
       return
     }
 
@@ -502,7 +504,7 @@ export function GradeAnalyticsTab({
   // Export Excel: HS Dưới Chuẩn (bỏ cam kết)
   const handleExportBelowBenchmarkExcel = () => {
     if (displayedBelowBenchmarkStudents.length === 0) {
-      alert("Không có học sinh dưới chuẩn để xuất Excel!")
+      notify("Không có học sinh dưới chuẩn để xuất Excel!")
       return
     }
 
@@ -531,7 +533,7 @@ export function GradeAnalyticsTab({
   // Export Excel: HS Dưới ĐTB (< 5đ)
   const handleExportBelowAverageExcel = () => {
     if (displayedBelowAverageStudents.length === 0) {
-      alert("Không có học sinh dưới trung bình để xuất Excel!")
+      notify("Không có học sinh dưới trung bình để xuất Excel!")
       return
     }
 
@@ -555,7 +557,7 @@ export function GradeAnalyticsTab({
     XLSX.writeFile(wb, `Danh_Sach_HS_Duoi_DTB_${currentPeriod}_${new Date().toISOString().slice(0, 10)}.xlsx`)
   }
 
-  const currentYearName = academicYears.find(y => y.id === selectedYearId)?.name || "2026-2027"
+  const currentYearName = academicYears.find(y => y.id === selectedYearId)?.name || currentSchoolYearLabel()
 
   return (
     <div className="space-y-4">
@@ -2114,7 +2116,7 @@ function BenchmarkConfigModal({
           {/* 1. Chuẩn mặc định theo 3 Cấp học */}
           <div>
             <label className="block font-bold text-slate-800 mb-2">
-              1. Chuẩn chung theo từng Cấp học (Áp dụng cho tất cả các môn của cấp):
+              Chuẩn chung theo từng Cấp học (Áp dụng cho tất cả các môn của cấp):
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="p-3 bg-teal-50 border border-teal-200 rounded-xl space-y-1">
@@ -2174,7 +2176,7 @@ function BenchmarkConfigModal({
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="font-bold text-slate-800">
-                2. Chuẩn tùy biến cho Môn học / Khối riêng biệt (Nếu có):
+                Chuẩn tùy biến cho Môn học / Khối riêng biệt (Nếu có):
               </label>
               <button
                 type="button"

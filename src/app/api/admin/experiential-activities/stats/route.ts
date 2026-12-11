@@ -230,7 +230,7 @@ export async function GET(req: NextRequest) {
       totalClassesAssigned += assigned.length;
 
       assigned.forEach((cls: any) => {
-        const totalSt = cls.totalStudents || 30;
+        const totalSt = Number(cls.totalStudents) || 0;
         const evalSt = cls.evaluatedStudents || 0;
         const progressPct = cls.progressPercent !== undefined ? cls.progressPercent : (totalSt > 0 ? Math.round((evalSt / totalSt) * 100) : 0);
 

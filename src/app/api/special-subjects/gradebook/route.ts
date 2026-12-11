@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAdminSession } from "@/lib/session";
@@ -142,7 +143,7 @@ export async function GET(req: NextRequest) {
         assignment: {
           id: assignment.id,
           academicYearId: assignment.academicYearId,
-          academicYearName: assignment.class.academicYear?.name || "2026-2027",
+          academicYearName: assignment.class.academicYear?.name || currentSchoolYearLabel(),
           subject: assignment.subject,
           teacher: assignment.teacher,
           class: {
@@ -346,7 +347,7 @@ export async function GET(req: NextRequest) {
       assignment: {
         id: assignment.id,
         academicYearId: assignment.academicYearId,
-        academicYearName: assignment.class.academicYear?.name || "2026-2027",
+        academicYearName: assignment.class.academicYear?.name || currentSchoolYearLabel(),
         versionCode,
         programCode,
         subject: assignment.subject,

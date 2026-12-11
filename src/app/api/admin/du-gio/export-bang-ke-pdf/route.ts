@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 /* eslint-disable */
 ﻿import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
@@ -328,7 +329,7 @@ export async function GET(req: Request) {
     const isTaughtMet = reqTaught > 0 ? totalTaughtValid >= reqTaught : true
     const isObservedMet = reqObserved > 0 ? totalObservedValid >= reqObserved : true
 
-    const periodText = month === "all" ? `Năm học ${activeYear?.name || "2024 - 2025"}` : `Tháng ${month.split("-")[1]}/${month.split("-")[0]}`
+    const periodText = month === "all" ? `Năm học ${activeYear?.name || currentSchoolYearLabel(" - ")}` : `Tháng ${month.split("-")[1]}/${month.split("-")[0]}`
 
     const html = `<!DOCTYPE html>
 <html lang="vi">

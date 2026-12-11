@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 import { useState, useEffect, useMemo } from "react"
 import { 
   getSurveyPeriodTrackingAction, 
@@ -48,12 +49,12 @@ export function TrackingClient({ periods, campuses: initialCampuses = [], defaul
   }, [selectedPeriod])
 
   const handleExportExcel = async () => {
-    if (!selectedPeriod) return alert("Vui lòng chọn đợt khảo sát!")
+    if (!selectedPeriod) return notify("Vui lòng chọn đợt khảo sát!")
     setExporting(true)
     const res = await exportReportExcelAction(selectedPeriod, filterCampus !== "ALL" ? filterCampus : undefined, filterLevel !== "ALL" ? filterLevel : undefined)
     setExporting(false)
-    if (!res.success) return alert("Lỗi xuất Excel: " + res.error)
-    if (!res.data || res.data.length === 0) return alert("Không có dữ liệu để xuất!")
+    if (!res.success) return notify("Lỗi xuất Excel: " + res.error)
+    if (!res.data || res.data.length === 0) return notify("Không có dữ liệu để xuất!")
     
     const ws = xlsx.utils.json_to_sheet(res.data)
     const wb = xlsx.utils.book_new()

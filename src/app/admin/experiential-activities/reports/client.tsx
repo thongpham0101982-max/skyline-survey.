@@ -1,4 +1,5 @@
 "use client";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { 
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, 
@@ -494,7 +495,7 @@ export function ExperientialReportsClient(props?: { academicYears?: any[]; activ
   // Printable Formal A4 3-Tier Summary Report (Hệ thống · Cơ sở · Kế hoạch · Lớp)
   const handlePrint3TierSummaryReport = () => {
     const curYear = academicYears.find((y: any) => y.id === selectedYearId);
-    const yrName = curYear?.name || props?.activeYearName || '2026-2027';
+    const yrName = curYear?.name || props?.activeYearName || currentSchoolYearLabel();
     const todayStr = new Date().toLocaleDateString('vi-VN');
     const esc = (v: any) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -668,7 +669,7 @@ export function ExperientialReportsClient(props?: { academicYears?: any[]; activ
 
   const handleExportGvcnPdf = () => {
     const curYear = academicYears.find((y: any) => y.id === selectedYearId);
-    const yr = curYear?.title || curYear?.name || "2026-2027";
+    const yr = curYear?.title || curYear?.name || currentSchoolYearLabel();
     let url = `/api/admin/experiential-activities/export-gvcn-pdf?academicYear=${encodeURIComponent(yr)}`;
     if (selectedCampusId && selectedCampusId !== 'ALL') url += `&campusId=${encodeURIComponent(selectedCampusId)}`;
     if (selectedGrade && selectedGrade !== 'ALL') url += `&grade=${encodeURIComponent(selectedGrade)}`;
@@ -678,7 +679,7 @@ export function ExperientialReportsClient(props?: { academicYears?: any[]; activ
 
   const handleExportMonthlyPdf = (overrideMonth?: string) => {
     const curYear = academicYears.find((y: any) => y.id === selectedYearId);
-    const yr = curYear?.title || curYear?.name || "2026-2027";
+    const yr = curYear?.title || curYear?.name || currentSchoolYearLabel();
     const targetMonth = overrideMonth !== undefined ? overrideMonth : selectedMonth;
     let url = `/api/admin/experiential-activities/export-monthly-pdf?academicYear=${encodeURIComponent(yr)}`;
     if (targetMonth && targetMonth !== 'ALL') url += `&month=${encodeURIComponent(targetMonth)}`;

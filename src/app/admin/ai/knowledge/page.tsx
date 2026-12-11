@@ -1,4 +1,6 @@
 "use client";
+import { notify } from "@/lib/notify";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import { useState, useEffect } from "react";
 import {
@@ -65,7 +67,7 @@ export default function KnowledgeAdminPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingDoc?.title || !editingDoc?.source || !editingDoc?.content) {
-      alert("Vui lòng điền đầy đủ Tiêu đề, Số hiệu văn bản và Nội dung quy định.");
+      notify("Vui lòng điền đầy đủ Tiêu đề, Số hiệu văn bản và Nội dung quy định.");
       return;
     }
 
@@ -82,10 +84,10 @@ export default function KnowledgeAdminPage() {
         setEditingDoc(null);
         fetchDocs();
       } else {
-        alert(data.error || "Lỗi lưu văn bản.");
+        notify(data.error || "Lỗi lưu văn bản.");
       }
     } catch (err: any) {
-      alert(err.message || "Lỗi lưu văn bản.");
+      notify(err.message || "Lỗi lưu văn bản.");
     } finally {
       setSaving(false);
     }
@@ -99,10 +101,10 @@ export default function KnowledgeAdminPage() {
       if (data.success) {
         fetchDocs();
       } else {
-        alert(data.error);
+        notify(data.error);
       }
     } catch (e) {
-      alert("Lỗi khi xóa tài liệu.");
+      notify("Lỗi khi xóa tài liệu.");
     }
   };
 
@@ -149,7 +151,7 @@ export default function KnowledgeAdminPage() {
               });
               setShowModal(true);
             }}
-            className="px-5 py-3 bg-teal-500 hover:bg-teal-400 text-slate-900 font-semibold rounded-xl shadow-lg flex items-center gap-2 transition-all hover:scale-105 active:scale-95 whitespace-nowrap"
+            className="px-5 py-3 bg-teal-500 hover:bg-teal-400 text-slate-900 font-semibold rounded-xl shadow-lg flex items-center gap-2 transition-all active:scale-95 whitespace-nowrap"
           >
             <Plus className="w-5 h-5" /> Thêm Văn Bản Mới
           </button>
@@ -339,7 +341,7 @@ export default function KnowledgeAdminPage() {
                   </label>
                   <input
                     type="text"
-                    value={editingDoc.schoolYear || "2026-2027"}
+                    value={editingDoc.schoolYear || currentSchoolYearLabel()}
                     onChange={e => setEditingDoc({ ...editingDoc, schoolYear: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm"
                   />

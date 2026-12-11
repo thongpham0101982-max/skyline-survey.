@@ -72,7 +72,7 @@ export function UserMenu({ session, permissionModules }: UserMenuProps) {
             className="flex items-center gap-2 cursor-pointer group"
             title={aiTierBadge ? `${session?.user?.name || ""} • ${aiTierBadge.title}` : undefined}
           >
-            <div className="relative group-hover:scale-105 transition-transform">
+            <div className="relative transition-transform">
               <div
                 className={
                   aiTierBadge

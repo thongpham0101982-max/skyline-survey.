@@ -1,4 +1,5 @@
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import Link from "next/link"
 import { useEffect, useState, useCallback, useMemo } from "react"
@@ -546,7 +547,7 @@ export default function AdminDashboard() {
       <UserWelcomeCard
         compact={true}
         userName={userName}
-        academicYear={finalMetrics.academicYearName || "2026-2027"}
+        academicYear={finalMetrics.academicYearName || currentSchoolYearLabel()}
         showAcademicYear={true}
         roleBadgeText="TRUNG TÂM ĐIỀU HÀNH QUẢN TRỊ"
         campusName={selectedCampusLabel}
@@ -777,7 +778,7 @@ export default function AdminDashboard() {
         <DashboardChartCard
           className="lg:col-span-7"
           title="Xu hướng Biến động Sĩ số & Lưu chuyển theo Tháng"
-          subtitle={`Diễn biến sĩ số Phổ thông, Mầm non và tổng quy mô toàn trường năm học ${finalMetrics.academicYearName || "2026-2027"}`}
+          subtitle={`Diễn biến sĩ số Phổ thông, Mầm non và tổng quy mô toàn trường năm học ${finalMetrics.academicYearName || currentSchoolYearLabel()}`}
           icon={TrendingUp}
           unit="Học sinh (HS)"
           lastUpdated={lastUpdated}

@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
@@ -120,7 +121,7 @@ export default function DelegationFeedbackPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!agreementContent.trim()) {
-      alert("Vui lòng nhập nội dung trao đổi & thỏa thuận cam kết với PHHS.")
+      notify("Vui lòng nhập nội dung trao đổi & thỏa thuận cam kết với PHHS.")
       return
     }
 
@@ -152,10 +153,10 @@ export default function DelegationFeedbackPage() {
           updatedBy: "Bạn (vừa cập nhật)"
         })
       } else {
-        alert(data.error || "Không thể lưu kết quả trao đổi.")
+        notify(data.error || "Không thể lưu kết quả trao đổi.")
       }
     } catch (err: any) {
-      alert(err.message || "Lỗi khi lưu kết quả.")
+      notify(err.message || "Lỗi khi lưu kết quả.")
     } finally {
       setSaving(false)
     }

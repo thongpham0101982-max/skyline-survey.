@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { staffAuth as auth } from "@/lib/security-guard";
@@ -398,7 +399,7 @@ export async function POST(req: Request) {
         const stGrades = grades.filter(g => g.studentId === st.id);
         const stComp = compMap.get(st.id);
         const html = generateReportCardHtml(
-          academicYear?.name || "2025 - 2026",
+          academicYear?.name || currentSchoolYearLabel(" - "),
           parseInt(semester || "1", 10),
           st,
           targetClass,

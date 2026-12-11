@@ -352,7 +352,7 @@ export function ForeignObservationHistoryTab({
           <button
             type="button"
             onClick={handleExportExcel}
-            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-2 shadow-md shadow-emerald-700/20 transition-all cursor-pointer hover:scale-105 active:scale-95"
+            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-2 shadow-md shadow-emerald-700/20 transition-all cursor-pointer active:scale-95"
           >
             <FileSpreadsheet className="w-4 h-4" />
             <span>{t.exportExcelBtn}</span>
@@ -361,7 +361,7 @@ export function ForeignObservationHistoryTab({
             <button
               type="button"
               onClick={onOpenWalkthroughForm}
-              className="px-4 py-2.5 rounded-xl bg-[#003B3A] hover:bg-[#003B3A] text-white font-black text-xs flex items-center gap-2 shadow-md shadow-teal-700/20 transition-all cursor-pointer hover:scale-105 active:scale-95"
+              className="px-4 py-2.5 rounded-xl bg-[#003B3A] hover:bg-[#003B3A] text-white font-black text-xs flex items-center gap-2 shadow-md shadow-teal-700/20 transition-all cursor-pointer active:scale-95"
             >
               <Sparkles className="w-4 h-4" />
               <span>{t.newObservationBtn}</span>

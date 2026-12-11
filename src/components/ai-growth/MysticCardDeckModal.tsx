@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 // @ts-nocheck
 
 import React, { useState, useEffect } from "react"
@@ -90,10 +91,10 @@ export function MysticCardDeckModal({
         if (onAccepted) onAccepted(res.quest)
         onClose()
       } else {
-        alert(res.error || "Có lỗi xảy ra khi nhận thử thách")
+        notify(res.error || "Có lỗi xảy ra khi nhận thử thách")
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ")
+      notify("Lỗi kết nối máy chủ")
     } finally {
       setAccepting(false)
     }
@@ -205,15 +206,15 @@ export function MysticCardDeckModal({
                       isSelected
                         ? "bg-gradient-to-b " + rarityColor + " border-2 shadow-[0_0_30px_rgba(245,158,11,0.25)] scale-105 z-10"
                         : isFlipped
-                        ? "bg-white/5 border-white/10 opacity-70 hover:opacity-100 hover:scale-102"
-                        : "bg-gradient-to-br from-teal-900/50 via-teal-950 to-slate-900 border-teal-500/30 hover:border-amber-400/60 hover:shadow-[0_0_25px_rgba(245,158,11,0.2)] hover:-translate-y-1.5"
+                        ? "bg-white/5 border-white/10 opacity-70 hover:opacity-100"
+                        : "bg-gradient-to-br from-teal-900/50 via-teal-950 to-slate-900 border-teal-500/30 hover:border-amber-400/60 hover:shadow-[0_0_25px_rgba(245,158,11,0.2)]"
                     }`}
                     style={{ minHeight: "330px" }}
                   >
                     {!isFlipped ? (
                       /* Card Back Face (Mặt úp bí ẩn) */
                       <div className="h-full flex flex-col items-center justify-center text-center p-4">
-                        <div className="w-16 h-16 rounded-2xl bg-teal-500/10 border border-teal-400/30 flex items-center justify-center text-amber-300 mb-4 shadow-[0_0_15px_rgba(245,158,11,0.15)] group-hover:scale-110 transition-transform">
+                        <div className="w-16 h-16 rounded-2xl bg-teal-500/10 border border-teal-400/30 flex items-center justify-center text-amber-300 mb-4 shadow-[0_0_15px_rgba(245,158,11,0.15)] transition-transform">
                           <Sparkles className="w-8 h-8" />
                         </div>
                         <span className="text-[11px] font-black text-teal-300/80 mb-1">

@@ -203,7 +203,7 @@ function QuestionCard({ q, idx, total, answer, onChange, onNext, visible }: any)
                 onMouseEnter={() => setHoverStar(v)}
                 onMouseLeave={() => setHoverStar(0)}
                 onClick={() => onChange(v)}
-                className="transition-all duration-300 hover:scale-125 active:scale-95 focus:outline-none drop-shadow-xl"
+                className="transition-all duration-300 active:scale-95 focus:outline-none drop-shadow-xl"
               >
                 <Star className={`w-14 h-14 transition-all duration-300 ${(hoverStar || answer || 0) >= v ? "text-amber-400 fill-amber-400 rotate-[360deg] scale-110" : "text-slate-100 fill-slate-100"}`}
                   strokeWidth={1}

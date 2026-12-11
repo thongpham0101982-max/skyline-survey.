@@ -1009,7 +1009,7 @@ export default function SubjectTeacherSupportClient({ user }: Props) {
             <form onSubmit={handleCreateScopedThread} className="mt-4 space-y-3 text-xs">
               <div>
                 <label className="font-semibold text-slate-700">
-                  1. Chọn Lớp & Môn học được phân công *
+                  Chọn Lớp & Môn học được phân công *
                 </label>
                 <select
                   value={newMsgForm.assignmentIndex}
@@ -1031,7 +1031,7 @@ export default function SubjectTeacherSupportClient({ user }: Props) {
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700">2. Chọn Học sinh trong lớp *</label>
+                <label className="font-semibold text-slate-700">Chọn Học sinh trong lớp *</label>
                 <select
                   required
                   value={newMsgForm.studentId}
@@ -1050,7 +1050,7 @@ export default function SubjectTeacherSupportClient({ user }: Props) {
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700">3. Chủ đề trao đổi (1–7) *</label>
+                <label className="font-semibold text-slate-700">Chủ đề trao đổi (1–7) *</label>
                 <select
                   value={newMsgForm.topic}
                   onChange={(e) => setNewMsgForm({ ...newMsgForm, topic: e.target.value })}
@@ -1065,7 +1065,7 @@ export default function SubjectTeacherSupportClient({ user }: Props) {
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700">4. Nội dung trao đổi *</label>
+                <label className="font-semibold text-slate-700">Nội dung trao đổi *</label>
                 <textarea
                   rows={3}
                   required
@@ -1119,7 +1119,7 @@ export default function SubjectTeacherSupportClient({ user }: Props) {
             </h3>
             <form onSubmit={handleSaveSupportPlan} className="mt-4 space-y-3 text-xs">
               <div>
-                <label className="font-semibold text-slate-700">1. Biện pháp hỗ trợ môn học *</label>
+                <label className="font-semibold text-slate-700">Biện pháp hỗ trợ môn học *</label>
                 <textarea
                   rows={2}
                   required
@@ -1133,7 +1133,7 @@ export default function SubjectTeacherSupportClient({ user }: Props) {
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700">2. Ghi nhận tiến độ & kết quả *</label>
+                <label className="font-semibold text-slate-700">Ghi nhận tiến độ & kết quả *</label>
                 <textarea
                   rows={2}
                   required
@@ -1148,7 +1148,7 @@ export default function SubjectTeacherSupportClient({ user }: Props) {
 
               <div>
                 <label className="font-semibold text-slate-700">
-                  3. Kết luận giáo dục đã xác minh (Đồng bộ Sổ Giáo viên)
+                  Kết luận giáo dục đã xác minh (Đồng bộ Sổ Giáo viên)
                 </label>
                 <input
                   type="text"
@@ -1163,7 +1163,7 @@ export default function SubjectTeacherSupportClient({ user }: Props) {
 
               <div>
                 <label className="font-semibold text-slate-700">
-                  4. Đề xuất tiếp theo
+                  Đề xuất tiếp theo
                 </label>
                 <select
                   value={supportForm.supportOutcomeProposal}

@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import { useState, useEffect, useMemo } from "react"
 import { 
@@ -111,7 +112,7 @@ export function ImportMappingClient({
         setActiveSheet(firstSheet)
         processSheet(wb, firstSheet)
       } catch (err: any) {
-        alert("Lỗi đọc tệp Excel: " + err.message)
+        notify("Lỗi đọc tệp Excel: " + err.message)
         setParsing(false)
       }
     }
@@ -288,7 +289,7 @@ export function ImportMappingClient({
 
     const validRows = parsedRows.filter(r => r.status === "VALID")
     if (validRows.length === 0) {
-      alert("Không có hàng dữ liệu nào hợp lệ để import.")
+      notify("Không có hàng dữ liệu nào hợp lệ để import.")
       return
     }
 
@@ -317,10 +318,10 @@ export function ImportMappingClient({
         // Reload dashboard
         loadExistingMappings()
       } else {
-        alert("Có lỗi xảy ra: " + (data.error || "Không rõ nguyên nhân"))
+        notify("Có lỗi xảy ra: " + (data.error || "Không rõ nguyên nhân"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setImporting(false)
     }

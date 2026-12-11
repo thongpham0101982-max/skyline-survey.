@@ -489,7 +489,7 @@ export function PsychologicalEvaluationLogTab({
                           <button
                             type="button"
                             onClick={() => handleOpenDetail(item)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#003B3A] hover:bg-[#003B3A] text-white text-xs font-bold transition-all shadow-xs hover:shadow-md cursor-pointer hover:scale-105"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#003B3A] hover:bg-[#003B3A] text-white text-xs font-bold transition-all shadow-xs hover:shadow-md cursor-pointer"
                             title="Xem tiến trình đánh giá 10 tháng"
                           >
                             <Compass className="h-3.5 w-3.5 text-teal-700" />
@@ -506,7 +506,7 @@ export function PsychologicalEvaluationLogTab({
                               setPdfTargets([item])
                               setIsPdfModalOpen(true)
                             }}
-                            className="p-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 border border-rose-200/80 transition-all cursor-pointer hover:scale-105"
+                            className="p-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 hover:text-rose-700 border border-rose-200/80 transition-all cursor-pointer"
                             title="Xuất bản in PDF học sinh này (chuẩn A4)"
                           >
                             <FileText className="h-3.5 w-3.5" />

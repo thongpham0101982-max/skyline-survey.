@@ -1072,7 +1072,7 @@ export function TaskAssignmentModal({
           {!editingTask && (
             <div>
               <label className="block text-xs font-bold text-[#003B3A] mb-2">
-                1. Phương thức giao việc (Mỗi nhiệm vụ luôn có một người chịu trách nhiệm chính)
+                Phương thức giao việc (Mỗi nhiệm vụ luôn có một người chịu trách nhiệm chính)
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
                 {[

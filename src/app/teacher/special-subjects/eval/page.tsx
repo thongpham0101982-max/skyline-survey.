@@ -719,7 +719,7 @@ function UniversalSpecialSubjectEvaluationContent() {
             {/* Campus Selector (Only assigned campuses) */}
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">
-                1. Cơ sở Sky-Line
+                Cơ sở Sky-Line
               </label>
               <select
                 value={selectedCampusId}
@@ -745,7 +745,7 @@ function UniversalSpecialSubjectEvaluationContent() {
             {/* Grade Selector (Only assigned grades) */}
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1 tabular-nums">
-                2. Khối lớp ({assignedGradeBadge})
+                Khối lớp ({assignedGradeBadge})
               </label>
               <select
                 value={selectedGrade}
@@ -771,7 +771,7 @@ function UniversalSpecialSubjectEvaluationContent() {
             {/* Class Selector (Only assigned classes) */}
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1 tabular-nums">
-                3. Lớp được phân công
+                Lớp được phân công
               </label>
               <select
                 value={selectedAssignmentId}
@@ -794,7 +794,7 @@ function UniversalSpecialSubjectEvaluationContent() {
             {/* Topic Selector (4 Chủ đề cho Khối 1S) */}
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1 tabular-nums">
-                4. Chủ đề ({availableTopics.length} chủ đề)
+                Chủ đề ({availableTopics.length} chủ đề)
               </label>
               <select
                 value={selectedTopicId}
@@ -824,7 +824,7 @@ function UniversalSpecialSubjectEvaluationContent() {
             {/* Lesson Selector (15 Bài học cho Khối 1S) */}
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1 tabular-nums">
-                5. Bài học ({filteredLessons.length}/{lessons.length} bài)
+                Bài học ({filteredLessons.length}/{lessons.length} bài)
               </label>
               <select
                 value={selectedLessonId}

@@ -1,4 +1,5 @@
 "use client";
+import { notify } from "@/lib/notify";
 // @ts-nocheck
 
 import React, { useState, useEffect, useMemo } from "react";
@@ -164,7 +165,7 @@ export function CompetencySubjectsClient({ currentUser }: CompetencySubjectsClie
 
   const handleSave = async () => {
     if (!formDgnlCode.trim() || !formDgnlName.trim() || !formSubjectId) {
-      alert("Vui lòng nhập đầy đủ Mã môn ĐGNL, Tên môn ĐGNL và chọn Môn học chuẩn trên SSM.");
+      notify("Vui lòng nhập đầy đủ Mã môn ĐGNL, Tên môn ĐGNL và chọn Môn học chuẩn trên SSM.");
       return;
     }
 
@@ -194,7 +195,7 @@ export function CompetencySubjectsClient({ currentUser }: CompetencySubjectsClie
       setModalOpen(false);
       await fetchCatalog(true);
     } catch (err: any) {
-      alert(err.message);
+      notify(err.message);
     } finally {
       setSaving(false);
     }
@@ -217,7 +218,7 @@ export function CompetencySubjectsClient({ currentUser }: CompetencySubjectsClie
     } catch (err: any) {
       // Revert on failure
       setItems((prev) => prev.map((row) => (row.id === item.id ? { ...row, isActive: !nextValue } : row)));
-      alert(err.message);
+      notify(err.message);
     } finally {
       setTogglingIds((prev) => {
         const next = { ...prev };
@@ -252,7 +253,7 @@ export function CompetencySubjectsClient({ currentUser }: CompetencySubjectsClie
       if (!res.ok) throw new Error(data.error || "Lỗi cập nhật hàng loạt");
     } catch (err: any) {
       await fetchCatalog(true);
-      alert(err.message);
+      notify(err.message);
     }
   };
 
@@ -273,7 +274,7 @@ export function CompetencySubjectsClient({ currentUser }: CompetencySubjectsClie
       if (!res.ok) throw new Error(data.error || "Lỗi xóa mã môn ĐGNL");
       await fetchCatalog(true);
     } catch (err: any) {
-      alert(err.message);
+      notify(err.message);
     }
   };
 

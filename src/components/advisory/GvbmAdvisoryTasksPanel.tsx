@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect, useCallback } from "react"
 import {
@@ -105,7 +106,7 @@ export default function GvbmAdvisoryTasksPanel({
     const supportGoal = (goalInput[task.id] ?? task.supportGoal ?? "").trim()
 
     if (!assessment && !solutions && !parentAdvice) {
-      alert("Vui lòng nhập nhận định chuyên môn, đề xuất giải pháp và nội dung tư vấn dành cho PHHS.")
+      notify("Vui lòng nhập nhận định chuyên môn, đề xuất giải pháp và nội dung tư vấn dành cho PHHS.")
       return
     }
 
@@ -129,7 +130,7 @@ export default function GvbmAdvisoryTasksPanel({
         setTimeout(() => setToastMsg(""), 4000)
         loadTasks()
       } else {
-        alert(json.error || "Không thể gửi phản hồi.")
+        notify(json.error || "Không thể gửi phản hồi.")
       }
     } catch (e) {
       console.error(e)
@@ -148,7 +149,7 @@ export default function GvbmAdvisoryTasksPanel({
     ).trim()
 
     if (!publishedParentAdvice) {
-      alert("Vui lòng kiểm tra Nội dung tư vấn dành cho PHHS trước khi phê duyệt công bố.")
+      notify("Vui lòng kiểm tra Nội dung tư vấn dành cho PHHS trước khi phê duyệt công bố.")
       return
     }
 
@@ -169,7 +170,7 @@ export default function GvbmAdvisoryTasksPanel({
         setTimeout(() => setToastMsg(""), 4000)
         loadTasks()
       } else {
-        alert(json.error || "Không thể phê duyệt.")
+        notify(json.error || "Không thể phê duyệt.")
       }
     } catch (e) {
       console.error(e)
@@ -424,7 +425,7 @@ export default function GvbmAdvisoryTasksPanel({
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                           <div className="space-y-1">
                             <label className="block text-[11px] font-semibold text-slate-700">
-                              1. Nhận định chuyên môn (Lưu nội bộ giữa GVBM & CVHT) *
+                              Nhận định chuyên môn (Lưu nội bộ giữa GVBM & CVHT) *
                             </label>
                             <textarea
                               rows={2}
@@ -446,7 +447,7 @@ export default function GvbmAdvisoryTasksPanel({
 
                           <div className="space-y-1">
                             <label className="block text-[11px] font-semibold text-slate-700">
-                              2. Đề xuất giải pháp & Mục tiêu hỗ trợ học tập *
+                              Đề xuất giải pháp & Mục tiêu hỗ trợ học tập *
                             </label>
                             <textarea
                               rows={2}
@@ -469,7 +470,7 @@ export default function GvbmAdvisoryTasksPanel({
 
                         <div className="space-y-1">
                           <label className="block text-[11px] font-bold text-teal-900">
-                            3. Nội dung tư vấn dành riêng cho PHHS (Sẽ gửi PHHS sau khi CVHT phê duyệt) *
+                            Nội dung tư vấn dành riêng cho PHHS (Sẽ gửi PHHS sau khi CVHT phê duyệt) *
                           </label>
                           <textarea
                             rows={2}

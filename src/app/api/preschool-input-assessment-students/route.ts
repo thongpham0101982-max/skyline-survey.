@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 function parseSmartDate(d: any): Date | null {
   if (!d) return null;
   if (d instanceof Date) return isNaN(d.getTime()) ? null : d;
@@ -51,8 +52,8 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
     .replace(/\{\{fullName\}\}/g, student?.fullName || "")
     .replace(/\{\{grade\}\}/g, rawGrade)
     .replace(/\{\{admissionCampus\}\}/g, student?.admissionCampus || "")
-    .replace(/\{\{signatureName\}\}/g, student?.signatureName || config?.directorName || "Trần Thị Thanh")
-    .replace(/\{\{academicYear\}\}/g, student?.academicYear || "2025-2026")
+    .replace(/\{\{signatureName\}\}/g, student?.signatureName || config?.directorName || "")
+    .replace(/\{\{academicYear\}\}/g, student?.academicYear || currentSchoolYearLabel())
     .replace(/\{\{devProfessionalComment\}\}/g, student?.devProfessionalComment || "")
     .replace(/\{\{devPsychologyComment\}\}/g, student?.devPsychologyComment || "")
     .replace(/\{\{devImportantNote\}\}/g, student?.devImportantNote || "")

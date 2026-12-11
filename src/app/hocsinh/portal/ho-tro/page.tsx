@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import { useState, useEffect } from "react"
 import { Heart, Send, CheckCircle2, Clock, AlertCircle, MessageSquare, Sparkles, X, Plus, ShieldCheck, ArrowRight } from "lucide-react"
@@ -74,11 +75,11 @@ export default function StudentHelpPortalPage() {
 
   async function handleSubmitRequest() {
     if (!form.content.trim()) {
-      alert("Vui lòng nhập nội dung em cần thầy cô hỗ trợ nhé!")
+      notify("Vui lòng nhập nội dung em cần thầy cô hỗ trợ nhé!")
       return
     }
     if (!studentId) {
-      alert("Chưa xác định được thông tin học sinh. Vui lòng đăng nhập lại.")
+      notify("Chưa xác định được thông tin học sinh. Vui lòng đăng nhập lại.")
       return
     }
 
@@ -105,7 +106,7 @@ export default function StudentHelpPortalPage() {
         loadRequests()
       } else {
         const err = await res.json()
-        alert(err.error || "Gửi không thành công")
+        notify(err.error || "Gửi không thành công")
       }
     } catch (e) {
       console.error(e)
@@ -134,7 +135,7 @@ export default function StudentHelpPortalPage() {
 
           <button
             onClick={() => setShowModal(true)}
-            className="px-5 py-3 rounded-2xl bg-white text-rose-600 hover:bg-rose-50 font-black text-xs flex items-center justify-center gap-2 shadow-lg transition-all transform hover:-translate-y-0.5 shrink-0"
+            className="px-5 py-3 rounded-2xl bg-white text-rose-600 hover:bg-rose-50 font-black text-xs flex items-center justify-center gap-2 shadow-lg transition-all transform shrink-0"
           >
             <Plus className="w-4 h-4 text-rose-600" />
             <span>Gửi Yêu Cầu Hỗ Trợ Mới</span>
@@ -324,7 +325,7 @@ export default function StudentHelpPortalPage() {
 
             <div className="space-y-4 text-xs">
               <div>
-                <label className="font-extrabold text-slate-700 block mb-1">1. Phân loại nội dung em cần giúp đỡ:</label>
+                <label className="font-extrabold text-slate-700 block mb-1">Phân loại nội dung em cần giúp đỡ:</label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -377,7 +378,7 @@ export default function StudentHelpPortalPage() {
               </div>
 
               <div>
-                <label className="font-extrabold text-slate-700 block mb-1">2. Mức độ khẩn cấp:</label>
+                <label className="font-extrabold text-slate-700 block mb-1">Mức độ khẩn cấp:</label>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
@@ -406,7 +407,7 @@ export default function StudentHelpPortalPage() {
               </div>
 
               <div>
-                <label className="font-extrabold text-slate-700 block mb-1">3. Viết chi tiết điều em muốn thầy cô hỗ trợ *:</label>
+                <label className="font-extrabold text-slate-700 block mb-1">Viết chi tiết điều em muốn thầy cô hỗ trợ *:</label>
                 <textarea
                   rows={4}
                   value={form.content}

@@ -321,7 +321,7 @@ export default function StudentPhotoPortalPage() {
                         alt="Preview Avatar" 
                         className="h-full w-auto object-contain rounded-2xl shadow" 
                       />
-                      <div className="absolute bottom-4 right-4 bg-slate-900/80 hover:bg-slate-900 text-white p-2 rounded-full shadow transition-all scale-90 group-hover:scale-100 opacity-0 group-hover:opacity-100">
+                      <div className="absolute bottom-4 right-4 bg-slate-900/80 hover:bg-slate-900 text-white p-2 rounded-full shadow transition-all scale-90 opacity-0 group-hover:opacity-100">
                         <Camera className="w-4 h-4" />
                       </div>
                     </div>

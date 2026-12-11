@@ -1,4 +1,5 @@
 "use client";
+import { notify } from "@/lib/notify";
 
 import { useState, useEffect } from "react";
 import { AlumniNavTabs } from "@/components/alumni/AlumniNavTabs";
@@ -67,10 +68,10 @@ export default function AlumniQrManagePage() {
         setActionReason("");
         fetchTokens();
       } else {
-        alert(json.error || "Lỗi thao tác mã QR");
+        notify(json.error || "Lỗi thao tác mã QR");
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ");
+      notify("Lỗi kết nối máy chủ");
     } finally {
       setProcessing(false);
     }

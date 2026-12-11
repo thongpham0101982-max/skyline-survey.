@@ -797,7 +797,8 @@ export default function NameplateGeneratorClient() {
             </div>
 
             <div className="flex items-center gap-2">
-              {/* Nút bật/tắt chế độ Kiểm thử đa cấp học & tên dài (Mục 11.5) */}
+              {/* Dữ liệu kiểm thử tên dài: chỉ hiện ở môi trường phát triển, không sinh dữ liệu giả trên bản chính thức */}
+              {process.env.NODE_ENV !== "production" && (
               <button
                 type="button"
                 onClick={() => {
@@ -824,6 +825,7 @@ export default function NameplateGeneratorClient() {
                   {isDemoTestMode ? 'Đang bật dữ liệu Kiểm thử mẫu' : 'Kiểm thử Tên dài & Đa cấp học'}
                 </span>
               </button>
+              )}
 
               <span className="px-2.5 py-1 rounded-full bg-teal-50 text-[#007A75] border border-teal-200 text-[11px] font-bold">
                 Quyền:{' '}

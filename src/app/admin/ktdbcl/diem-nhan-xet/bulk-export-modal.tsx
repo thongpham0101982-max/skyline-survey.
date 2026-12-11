@@ -1,5 +1,6 @@
 // @ts-nocheck
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import React, { useState, useEffect, useMemo } from "react"
 import {
@@ -324,7 +325,7 @@ export function BulkExportModal({
       const campusObj = campuses.find(c => c.id === selectedCampusId)
       const campusName = campusObj?.campusName || (selectedCampusId === "ALL" ? "Toan_Truong" : "CoSo")
       const yearObj = academicYears.find(y => y.id === selectedYearId)
-      const yearName = yearObj?.name || data.academicYear?.name || "2026-2027"
+      const yearName = yearObj?.name || data.academicYear?.name || currentSchoolYearLabel()
       const periodObj = evalPeriods.find(p => p.code === selectedPeriod)
       const periodName = periodObj?.name || selectedPeriod
 

@@ -1,3 +1,4 @@
+import { getDefaultAcademicYear } from "@/lib/academicYear";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAdminSession } from "@/lib/session";
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
     const grade = searchParams.get("grade");
 
     const activeYear = await prisma.academicYear.findFirst({ where: { status: "ACTIVE" } });
-    const academicYearId = activeYear?.id || "cmnseevbh0000wjbmoigji2zd";
+    const academicYearId = activeYear?.id || (await getDefaultAcademicYear(prisma))?.id || "";
 
     // 1. Fetch Subject
     const subject = await (prisma as any).specialSubject.findFirst({
@@ -210,14 +211,14 @@ export async function GET(req: NextRequest) {
         }
       });
 
-      const totalLessonsForGrade = gradeLessonCountMap.get(a.class.grade.toString()) || 12;
+      const totalLessonsForGrade = gradeLessonCountMap.get(a.class.grade.toString()) || 0;
       
       // Calculate teaching progress (PPCT Completion Rate)
       const taughtLogsCount = (a.teachingLogs || []).filter((l: any) => l.status === "COMPLETED").length;
       // Also check distinct lessons evaluated
       const distinctEvaluatedLessons = new Set(entries.map((e: any) => e.lessonId).filter(Boolean)).size;
       const effectiveTaughtLessons = Math.max(taughtLogsCount, distinctEvaluatedLessons);
-      const ppctCompletionRate = Math.min(100, Math.round((effectiveTaughtLessons / totalLessonsForGrade) * 100));
+      const ppctCompletionRate = totalLessonsForGrade > 0 ? Math.min(100, Math.round((effectiveTaughtLessons / totalLessonsForGrade) * 100)) : 0;
 
       // Assessment Coverage (% of students with at least 1 entry)
       const coverageRate = studentCount > 0 ? Math.min(100, Math.round((evaluatedStudentIds.size / studentCount) * 100)) : 0;

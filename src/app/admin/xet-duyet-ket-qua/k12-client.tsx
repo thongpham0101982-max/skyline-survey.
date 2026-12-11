@@ -1,4 +1,5 @@
 "use client"
+import { notify as notifyToast } from "@/lib/notify";
 import { parseCommittedSubjects } from "@/lib/subject-mapping"
 import { getDefaultAcademicYearClient } from "@/lib/academicYear"
 const DEFAULT_WATERMARK_SVG = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='%23007A87'><path d='M10,80 Q50,40 90,20 Q60,50 10,80 Z'/><path d='M30,80 Q60,55 90,35 Q65,60 30,80 Z'/></svg>";
@@ -278,7 +279,7 @@ const renderTemplate = (template, student) => {
   return template
     .replace(/\{\{schoolName\}\}/g, schoolNameFull)
     .replace(/\{\{truong\}\}/g, truongName)
-    .replace(/\{\{fullName\}\}/g, student?.fullName || "Lê Trà My")
+    .replace(/\{\{fullName\}\}/g, student?.fullName || "")
     .replace(/\{\{grade\}\}/g, numericGrade)
     .replace(/\{\{hocKy\}\}/g, student?.hocKy || "1")
     .replace(/\{\{surveyFormType\}\}/g, student?.surveyFormType || "Hội nhập S")
@@ -2608,7 +2609,7 @@ export function XetDuyetK12Client({ academicYears = [], campuses = [], examBoard
     const bodyHtml = paragraphs.map((p: string) => '<p style="text-indent: 1cm; margin: 0 0 10px 0;">' + p + '</p>').join("");
     
     const greetingHtml = 'Thân gửi em <strong style="font-weight: 900; font-style: normal; color: #0f172a;">' + student.fullName + '</strong>,';
-    const directorName = config.directorName || "Đỗ Quang Trung";
+    const directorName = config.directorName || "";
     const getImgTag = (src: string, className: string, style: string = "", alt: string = "") => {
       if (!src) return "";
       const cors = src.startsWith("data:") ? "" : ' crossorigin="anonymous"';
@@ -3079,7 +3080,7 @@ export function XetDuyetK12Client({ academicYears = [], campuses = [], examBoard
     try {
       const activeBatch = reportBatches.find(b => b.id === reportBatchId);
       if (!activeBatch) {
-        alert(`Không tìm thấy đợt khảo sát đã chọn (ID: ${reportBatchId})!`);
+        notifyToast(`Không tìm thấy đợt khảo sát đã chọn (ID: ${reportBatchId})!`);
         return;
       }
 
@@ -3135,15 +3136,15 @@ export function XetDuyetK12Client({ academicYears = [], campuses = [], examBoard
       if (res.ok && data.success) {
         if (data.groupedSent) {
           const sentDetails = Object.entries(data.groupedSent).map(([email, count]) => `${email} (${count} học sinh)`).join("\n");
-          alert(`Đã gửi email thông báo xét duyệt Đợt khảo sát thành công đến các GĐCS:\n${sentDetails}`);
+          notifyToast(`Đã gửi email thông báo xét duyệt Đợt khảo sát thành công đến các GĐCS:\n${sentDetails}`);
         } else {
-          alert(`Đã gửi email thông báo xét duyệt Đợt khảo sát thành công đến GĐCS: ${gdcsEmail}!`);
+          notifyToast(`Đã gửi email thông báo xét duyệt Đợt khảo sát thành công đến GĐCS: ${gdcsEmail}!`);
         }
       } else {
-        alert("Có lỗi xảy ra: " + (data.error || "Không rõ nguyên nhân"));
+        notifyToast("Có lỗi xảy ra: " + (data.error || "Không rõ nguyên nhân"));
       }
     } catch (err) {
-      alert("Lỗi xử lý: " + err.message);
+      notifyToast("Lỗi xử lý: " + err.message);
       console.error(err);
     } finally {
       setSendingBatchEmail(false);
@@ -3152,7 +3153,7 @@ export function XetDuyetK12Client({ academicYears = [], campuses = [], examBoard
 
   const handleSendQuickEmailSubmit = async () => {
     if (!recipientEmail.trim()) {
-      alert("Vui lòng nhập email người nhận!");
+      notifyToast("Vui lòng nhập email người nhận!");
       return;
     }
     setEmailSending(true);
@@ -3224,13 +3225,13 @@ export function XetDuyetK12Client({ academicYears = [], campuses = [], examBoard
       if (res.ok && data.success) {
         setEmailResult({ sent: data.sent, error: data.error, html: data.html });
         if (data.sent) {
-          alert("Đã gửi email báo cáo nhanh thành công!");
+          notifyToast("Đã gửi email báo cáo nhanh thành công!");
         }
       } else {
-        alert("Có lỗi xảy ra: " + (data.error || "Không rõ nguyên nhân"));
+        notifyToast("Có lỗi xảy ra: " + (data.error || "Không rõ nguyên nhân"));
       }
     } catch (err) {
-      alert("Lỗi kết nối: " + err.message);
+      notifyToast("Lỗi kết nối: " + err.message);
     } finally {
       setEmailSending(false);
       setEmailSendingStatus("");
@@ -3240,7 +3241,7 @@ export function XetDuyetK12Client({ academicYears = [], campuses = [], examBoard
   const handleExportDirectPDFs = async () => {
     const eligibleStudents = emailStudents.filter(s => s.admissionResult === "Đạt" || s.admissionResult === "Đạt cam kết");
     if (eligibleStudents.length === 0) {
-      alert("Không có học sinh nào đạt hoặc đạt cam kết để xuất PDF!");
+      notifyToast("Không có học sinh nào đạt hoặc đạt cam kết để xuất PDF!");
       return;
     }
     
@@ -3295,9 +3296,9 @@ export function XetDuyetK12Client({ academicYears = [], campuses = [], examBoard
           }
         }
       }
-      alert("Đã tải xuống toàn bộ tệp PDF thành công!");
+      notifyToast("Đã tải xuống toàn bộ tệp PDF thành công!");
     } catch (err) {
-      alert("Lỗi xuất PDF: " + err.message);
+      notifyToast("Lỗi xuất PDF: " + err.message);
     } finally {
       setEmailSending(false);
       setEmailSendingStatus("");
@@ -4153,11 +4154,11 @@ export function XetDuyetK12Client({ academicYears = [], campuses = [], examBoard
   const handleRegisterRetest = async () => {
     if (!selectedReportStudent) return;
     if (!retestPeriodId) {
-      alert("Vui lòng chọn Kỳ khảo sát mới!");
+      notifyToast("Vui lòng chọn Kỳ khảo sát mới!");
       return;
     }
     if (retestPeriodId === selectedReportStudent.periodId && retestBatchId === selectedReportStudent.batchId) {
-      alert("Đợt khảo sát mới phải khác với Đợt khảo sát hiện tại!");
+      notifyToast("Đợt khảo sát mới phải khác với Đợt khảo sát hiện tại!");
       return;
     }
 
@@ -4178,7 +4179,7 @@ export function XetDuyetK12Client({ academicYears = [], campuses = [], examBoard
 
       const data = await res.json();
       if (res.ok && data.success) {
-        alert("Đã đăng ký khảo sát lại thành công cho học sinh " + selectedReportStudent.fullName + "!");
+        notifyToast("Đã đăng ký khảo sát lại thành công cho học sinh " + selectedReportStudent.fullName + "!");
         // Refresh history
         const r = await fetch(`/api/teacher-assessments?action=getRetestHistory&studentCode=${selectedReportStudent.studentCode}`);
         if (r.ok) {
@@ -4187,10 +4188,10 @@ export function XetDuyetK12Client({ academicYears = [], campuses = [], examBoard
         setRetestPeriodId("");
         setRetestBatchId("");
       } else {
-        alert(data.error || "Đăng ký khảo sát lại thất bại!");
+        notifyToast(data.error || "Đăng ký khảo sát lại thất bại!");
       }
     } catch (err) {
-      alert("Lỗi kết nối: " + err.message);
+      notifyToast("Lỗi kết nối: " + err.message);
     } finally {
       setRetestRegisterLoading(false);
     }
@@ -6794,7 +6795,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
              <button
                onClick={submitAssignment}
                disabled={asSubmitting || cannotCreate}
-               className={"group flex items-center gap-3 px-12 py-5 bg-slate-900 text-white rounded-[2rem] font-black text-base hover:bg-black hover:scale-105 transition-all shadow-2xl shadow-teal-200 disabled:opacity-50 " + (cannotCreate ? "pointer-events-none opacity-40" : "")}
+               className={"group flex items-center gap-3 px-12 py-5 bg-slate-900 text-white rounded-[2rem] font-black text-base hover:bg-black transition-all shadow-2xl shadow-teal-200 disabled:opacity-50 " + (cannotCreate ? "pointer-events-none opacity-40" : "")}
              >
                {asSubmitting ? <Loader2 className="w-6 h-6 animate-spin"/> : <UserPlus className="w-6 h-6 group-hover:rotate-12 transition-all"/>}
                Xác nhận Phân công cho Giáo viên
@@ -7049,8 +7050,8 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                                body: JSON.stringify({ action: "UPDATE_BATCH", id: b.id, data: { status: newStatus } })
                                              });
                                              if (res.ok) { fetchPeriods(); }
-                                             else { const d = await res.json(); alert(d.error || "Lỗi cập nhật"); }
-                                           } catch(e) { alert("Lỗi mạng"); }
+                                             else { const d = await res.json(); notifyToast(d.error || "Lỗi cập nhật"); }
+                                           } catch(e) { notifyToast("Lỗi mạng"); }
                                          }}
                                          className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-teal-600 focus:ring-offset-2 ${
                                            b.status === "ACTIVE" ? "bg-emerald-500" : "bg-slate-300"
@@ -7141,7 +7142,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
         <div className={"space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 " + (isReadOnly ? "select-none" : "")}>
           {latestBatchInfo && (
             <div className="no-print relative overflow-hidden p-4 rounded-2xl shadow-md animate-in fade-in slide-in-from-top-4 duration-500 mb-6 bg-gradient-to-br from-amber-50/90 via-amber-50/50 to-amber-100/60 border border-amber-200/80 ring-1 ring-amber-900/5 group hover:shadow-lg transition-all">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/15 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none transition-transform duration-700 group-hover:scale-110"></div>
+            <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/15 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none transition-transform duration-700"></div>
             <div className="absolute bottom-0 left-0 w-40 h-40 bg-amber-500/15 rounded-full blur-2xl -ml-10 -mb-10 pointer-events-none"></div>
             
             <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -7207,11 +7208,11 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                 Tổng cộng: <span className="text-[#48BFE3] ml-1">{filtStu.length}</span> HS
               </span>
               <button onClick={handleDownloadTemplate} disabled={!sPeriodId || sPeriodId === "all"} className="h-10 text-slate-600 flex items-center justify-center hover:bg-slate-50 hover:text-blue-600 hover:border-blue-200 shadow-sm transition-all disabled:opacity-50 text-sm font-semibold group text-xs font-semibold" title={sPeriodId === "all" ? "Vui lòng chọn một kỳ cụ thể" : ""}>
-                 <Download className="w-4 h-4 sm:mr-2 group-hover:-translate-y-0.5 transition-transform"/>
+                 <Download className="w-4 h-4 sm:mr-2 transition-transform"/>
                  <span className="hidden sm:inline">Tải mẫu</span>
               </button>
               <button onClick={()=>fileRef.current?.click()} disabled={!sPeriodId || sPeriodId === "all" || importing || cannotCreate} className={"h-10 px-4 bg-white text-slate-600 border border-slate-200 rounded-xl flex items-center justify-center hover:bg-slate-50 hover:text-emerald-600 hover:border-emerald-200 shadow-sm transition-all disabled:opacity-50 text-sm font-semibold group " + (cannotCreate ? "pointer-events-none opacity-40" : "")} title={sPeriodId === "all" ? "Vui lòng chọn một kỳ cụ thể" : ""}>
-                 <Upload className="w-4 h-4 sm:mr-2 group-hover:-translate-y-0.5 transition-transform"/>
+                 <Upload className="w-4 h-4 sm:mr-2 transition-transform"/>
                  <span className="hidden sm:inline">Nhập Excel</span>
               </button>
                             <button 
@@ -14299,7 +14300,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                         }, 1000);
                       }, 100);
                     } catch (err: any) {
-                      alert('Lỗi khi gọi lệnh in: ' + (err.message || err));
+                      notifyToast('Lỗi khi gọi lệnh in: ' + (err.message || err));
                       console.error(err);
                     } finally {
                       if(btn) {
@@ -14463,14 +14464,14 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                           ) : (
                             <div className="inline-flex flex-col items-center justify-center border border-[#00A19A]/45 bg-[#F0FDFA]/85 rounded-md px-3 py-1 leading-tight">
                               <span className="text-[8pt] font-bold text-[#00736E] tracking-wide">✓ Đã ký số GĐCS</span>
-                              <span className="text-[9pt] font-bold italic text-[#003B3A]">{studentCampusConfig?.directorName || "Đỗ Quang Trung"}</span>
+                              <span className="text-[9pt] font-bold italic text-[#003B3A]">{studentCampusConfig?.directorName || ""}</span>
                             </div>
                           )
                         ) : null}
                       </div>
                       
                       <p className="font-bold text-slate-700 mt-1 text-sm">
-                        {studentCampusConfig?.directorName || "Đỗ Quang Trung"}
+                        {studentCampusConfig?.directorName || ""}
                       </p>
                     </div>
                   </div>
@@ -14488,14 +14489,14 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                           ) : (
                             <div className="inline-flex flex-col items-center justify-center border border-[#00A19A]/45 bg-[#F0FDFA]/85 rounded-md px-3 py-1 leading-tight">
                               <span className="text-[8pt] font-bold text-[#00736E] tracking-wide">✓ Đã ký số GĐCS</span>
-                              <span className="text-[9pt] font-bold italic text-[#003B3A]">{studentCampusConfig?.directorName || "Đỗ Quang Trung"}</span>
+                              <span className="text-[9pt] font-bold italic text-[#003B3A]">{studentCampusConfig?.directorName || ""}</span>
                             </div>
                           )
                         ) : null}
                       </div>
                       
                       <p className="font-bold text-slate-700 mt-1 text-sm">
-                        {studentCampusConfig?.directorName || "Đỗ Quang Trung"}
+                        {studentCampusConfig?.directorName || ""}
                       </p>
                     </div>
                   </div>
@@ -15190,7 +15191,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                             <button
                               onClick={() => {
                                 navigator.clipboard.writeText(emailResult.html || "");
-                                alert("Đã sao chép nội dung HTML! Bạn có thể dán trực tiếp vào Outlook/Gmail để gửi.");
+                                notifyToast("Đã sao chép nội dung HTML! Bạn có thể dán trực tiếp vào Outlook/Gmail để gửi.");
                               }}
                               className="hover:bg-slate-50 text-slate-700 font-bold text-xs transition-all cursor-pointer text-xs font-semibold"
                             >

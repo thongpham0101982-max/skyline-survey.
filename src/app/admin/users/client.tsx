@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 import { useState, useEffect } from "react"
 import { Plus, Edit2, Trash2, CheckCircle2, X, Filter, Search, RefreshCw, Lock, Unlock, ShieldAlert, BookOpen } from "lucide-react"
 
@@ -53,11 +54,11 @@ export function UsersClient({ initialUsers, roles, campuses = [], subjects = [],
       if (res.success) {
         setUsers(users.map((u: any) => u.id === id ? { ...u, status: targetStatus } : u));
       } else {
-        alert("Lỗi: " + (res.error || "Không thể cập nhật trạng thái"));
+        notify("Lỗi: " + (res.error || "Không thể cập nhật trạng thái"));
       }
     } catch (err: any) {
       console.error(err);
-      alert("Lỗi kết nối hoặc xử lý: " + (err?.message || "Vui lòng thử lại"));
+      notify("Lỗi kết nối hoặc xử lý: " + (err?.message || "Vui lòng thử lại"));
     } finally {
       setTogglingId(null);
     }
@@ -71,13 +72,13 @@ export function UsersClient({ initialUsers, roles, campuses = [], subjects = [],
       const res = await bulkUpdateUserStatus(selectedIds, targetStatus);
       if (res.success) {
         setUsers(users.map((u: any) => selectedIds.includes(u.id) ? { ...u, status: targetStatus } : u));
-        alert(`Đã ${actionLabel.toLowerCase()} thành công ${selectedIds.length} tài khoản!`);
+        notify(`Đã ${actionLabel.toLowerCase()} thành công ${selectedIds.length} tài khoản!`);
       } else {
-        alert("Lỗi: " + (res.error || "Không thể cập nhật trạng thái hàng loạt"));
+        notify("Lỗi: " + (res.error || "Không thể cập nhật trạng thái hàng loạt"));
       }
     } catch (err: any) {
       console.error(err);
-      alert("Lỗi kết nối hoặc xử lý: " + (err?.message || "Vui lòng thử lại"));
+      notify("Lỗi kết nối hoặc xử lý: " + (err?.message || "Vui lòng thử lại"));
     } finally {
       setBulkStatusAction(null);
     }
@@ -89,10 +90,10 @@ export function UsersClient({ initialUsers, roles, campuses = [], subjects = [],
     setMoving(true);
     const res = await changeUserRoles(selectedIds, newRoleCode);
     if (res.success) {
-      alert("Đã chuyển nhóm tài khoản thành công!");
+      notify("Đã chuyển nhóm tài khoản thành công!");
       window.location.reload();
     } else {
-      alert("Lỗi: " + (res.error || "Không thể chuyển"));
+      notify("Lỗi: " + (res.error || "Không thể chuyển"));
     }
     setMoving(false);
   }
@@ -139,8 +140,8 @@ export function UsersClient({ initialUsers, roles, campuses = [], subjects = [],
   }
 
   const handleSave = async () => {
-    if (!formData.employeeCode || !formData.fullName) return alert("Vui lòng điền đủ Mã NV và Họ tên!");
-    if (editingId === "new" && !formData.password) return alert("Vui lòng đặt Mật khẩu cho tài khoản mới!");
+    if (!formData.employeeCode || !formData.fullName) return notify("Vui lòng điền đủ Mã NV và Họ tên!");
+    if (editingId === "new" && !formData.password) return notify("Vui lòng đặt Mật khẩu cho tài khoản mới!");
     
     setLoading(true);
     let res;
@@ -148,7 +149,7 @@ export function UsersClient({ initialUsers, roles, campuses = [], subjects = [],
     else res = await updateUser(editingId, formData);
     
     if (res.success) window.location.reload();
-    else alert("Lỗi: " + res.error);
+    else notify("Lỗi: " + res.error);
     setLoading(false);
   }
 
@@ -159,7 +160,7 @@ export function UsersClient({ initialUsers, roles, campuses = [], subjects = [],
        setUsers(users.filter((u:any) => u.id !== id));
        setSelectedIds(selectedIds.filter(x => x !== id));
     }
-    else alert("Lỗi: " + res.error);
+    else notify("Lỗi: " + res.error);
   }
 
   const handleDeleteMultiple = async () => {
@@ -169,7 +170,7 @@ export function UsersClient({ initialUsers, roles, campuses = [], subjects = [],
     if (res.success) {
       window.location.reload();
     } else {
-      alert("Lỗi: " + (res.error || "Không thể xóa"));
+      notify("Lỗi: " + (res.error || "Không thể xóa"));
     }
     setDeleting(false);
   }

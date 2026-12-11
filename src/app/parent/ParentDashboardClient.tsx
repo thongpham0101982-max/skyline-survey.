@@ -1,4 +1,5 @@
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import React, { useState, useMemo } from "react"
 import Link from "next/link"
@@ -123,13 +124,13 @@ export default function ParentDashboardClient({
       <UserWelcomeCard
         userName={parentDisplayName}
         greetingTitle={`Xin chào, ${parentDisplayName}!`}
-        greetingSubtitle={`Đồng hành cùng con em phát triển toàn diện tại ${campusTheme.name} trong năm học ${defaultYear?.name || "2026-2027"}.`}
+        greetingSubtitle={`Đồng hành cùng con em phát triển toàn diện tại ${campusTheme.name} trong năm học ${defaultYear?.name || currentSchoolYearLabel()}.`}
         campusName={campusTheme.name}
         campusCode={campusTheme.code}
         roleBadgeText="CỔNG PHỤ HUYNH"
         teacherCode={activeChild?.studentCode}
         codeLabel="Mã HS"
-        academicYear={defaultYear?.name || "2026-2027"}
+        academicYear={defaultYear?.name || currentSchoolYearLabel()}
         showAcademicYear={true}
         customMetaChips={
           activeChild ? (
@@ -180,10 +181,10 @@ export default function ParentDashboardClient({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           
           {/* CARD 1: ĐIỂM KIỂM TRA (ĐỔI TỪ KẾT QUẢ KHẢO SÁT) */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
             <div className="space-y-3.5">
               <div 
-                className="w-14 h-14 rounded-2xl flex items-center justify-center font-bold shadow-inner border group-hover:scale-105 transition-transform"
+                className="w-14 h-14 rounded-2xl flex items-center justify-center font-bold shadow-inner border transition-transform"
                 style={{
                   backgroundColor: campusTheme.lightAccentBg,
                   borderColor: campusTheme.borderSubtle
@@ -217,9 +218,9 @@ export default function ParentDashboardClient({
           </div>
 
           {/* CARD 2: KHẢO SÁT ĐỊNH KỲ */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
             <div className="space-y-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold shadow-inner border border-amber-100 group-hover:scale-105 transition-transform">
+              <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold shadow-inner border border-amber-100 transition-transform">
                 <ClipboardList className="w-7 h-7" />
               </div>
               <div>
@@ -245,10 +246,10 @@ export default function ParentDashboardClient({
           </div>
 
           {/* CARD 3: CỐ VẤN HỌC TẬP & NHẬT KÝ GVCN */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
             <div className="space-y-3.5">
               <div 
-                className="w-14 h-14 rounded-2xl flex items-center justify-center font-bold shadow-inner border group-hover:scale-105 transition-transform"
+                className="w-14 h-14 rounded-2xl flex items-center justify-center font-bold shadow-inner border transition-transform"
                 style={{
                   backgroundColor: campusTheme.lightBg,
                   borderColor: campusTheme.borderSubtle
@@ -283,9 +284,9 @@ export default function ParentDashboardClient({
           </div>
 
           {/* CARD 4: HỒ SƠ HỌC TẬP 360° */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
             <div className="space-y-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold shadow-inner border border-sky-100 group-hover:scale-105 transition-transform">
+              <div className="w-14 h-14 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold shadow-inner border border-sky-100 transition-transform">
                 <GraduationCap className="w-7 h-7" />
               </div>
               <div>
@@ -311,9 +312,9 @@ export default function ParentDashboardClient({
           </div>
 
           {/* CARD 5: TRAO ĐỔI & ĐỒNG HÀNH (PHỐI HỢP GIÁO DỤC) */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
             <div className="space-y-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-teal-50 text-[#003B3A] flex items-center justify-center font-bold shadow-inner border border-teal-100 group-hover:scale-105 transition-transform">
+              <div className="w-14 h-14 rounded-2xl bg-teal-50 text-[#003B3A] flex items-center justify-center font-bold shadow-inner border border-teal-100 transition-transform">
                 <MessageSquareText className="w-7 h-7" />
               </div>
               <div>
@@ -339,9 +340,9 @@ export default function ParentDashboardClient({
           </div>
 
           {/* CARD 6: HỌP PHỤ HUYNH SỐ & ĐIỂM DANH QR */}
-          <div className="bg-white rounded-3xl p-6 border border-teal-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+          <div className="bg-white rounded-3xl p-6 border border-teal-200/90 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
             <div className="space-y-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-teal-50 text-[#00A19A] flex items-center justify-center font-bold shadow-inner border border-teal-100 group-hover:scale-105 transition-transform">
+              <div className="w-14 h-14 rounded-2xl bg-teal-50 text-[#00A19A] flex items-center justify-center font-bold shadow-inner border border-teal-100 transition-transform">
                 <Calendar className="w-7 h-7" />
               </div>
               <div>
@@ -367,9 +368,9 @@ export default function ParentDashboardClient({
           </div>
 
           {/* CARD 7: TRUNG TÂM THÔNG BÁO & LIÊN LẠC */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
             <div className="space-y-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-teal-50 text-[#00736E] flex items-center justify-center font-bold shadow-inner border border-teal-100 group-hover:scale-105 transition-transform">
+              <div className="w-14 h-14 rounded-2xl bg-teal-50 text-[#00736E] flex items-center justify-center font-bold shadow-inner border border-teal-100 transition-transform">
                 <Bell className="w-7 h-7" />
               </div>
               <div>

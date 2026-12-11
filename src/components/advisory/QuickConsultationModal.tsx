@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect } from "react"
 import {
@@ -238,7 +239,7 @@ export default function QuickConsultationModal({
   // Lưu biên bản cố vấn 1-1
   const handleSaveConsultation = async () => {
     if (!content.trim()) {
-      alert("Vui lòng nhập nội dung trao đổi chính của buổi cố vấn.")
+      notify("Vui lòng nhập nội dung trao đổi chính của buổi cố vấn.")
       return
     }
 
@@ -288,7 +289,7 @@ export default function QuickConsultationModal({
           if (onSaveSuccess) onSaveSuccess()
         }, 1200)
       } else {
-        alert("Có lỗi khi lưu biên bản. Vui lòng thử lại.")
+        notify("Có lỗi khi lưu biên bản. Vui lòng thử lại.")
       }
     } catch (e) {
       console.error(e)
@@ -300,7 +301,7 @@ export default function QuickConsultationModal({
   // Chuyển ca sang hỗ trợ học tập / tâm lý
   const handleReferSupport = async () => {
     if (!referReason.trim()) {
-      alert("Vui lòng nhập lý do chuyển ca hỗ trợ.")
+      notify("Vui lòng nhập lý do chuyển ca hỗ trợ.")
       return
     }
     try {
@@ -317,7 +318,7 @@ export default function QuickConsultationModal({
         })
       })
       if (res.ok) {
-        alert(`Đã chuyển ca sang bộ phận ${referType === "PSYCHOLOGICAL" ? "Tâm lý học đường" : "Hỗ trợ học thuật"} thành công!`)
+        notify(`Đã chuyển ca sang bộ phận ${referType === "PSYCHOLOGICAL" ? "Tâm lý học đường" : "Hỗ trợ học thuật"} thành công!`)
         setShowReferModal(false)
         setReferReason("")
       }
@@ -642,7 +643,7 @@ export default function QuickConsultationModal({
                           type="button"
                           onClick={() => {
                             onApplyOrientationSummary(aiAdmissionSummary)
-                            alert("Đã cập nhật dự thảo AI vào Phiếu Định Hướng thành công!")
+                            notify("Đã cập nhật dự thảo AI vào Phiếu Định Hướng thành công!")
                           }}
                           className="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-800 hover:to-emerald-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all"
                         >

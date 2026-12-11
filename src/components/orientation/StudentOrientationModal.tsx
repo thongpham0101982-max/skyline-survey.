@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect, useRef } from "react"
 import {
@@ -907,11 +908,11 @@ export function StudentOrientationModal({
       } else {
         const errData = await res.json().catch(() => ({}))
         setSavingSubjectMap(prev => ({ ...prev, [ev.subjectId]: "error" }))
-        alert(errData?.error || "Không thể lưu điểm môn học.")
+        notify(errData?.error || "Không thể lưu điểm môn học.")
       }
     } catch (e: any) {
       setSavingSubjectMap(prev => ({ ...prev, [ev.subjectId]: "error" }))
-      alert("Lỗi kết nối khi lưu điểm môn: " + e.message)
+      notify("Lỗi kết nối khi lưu điểm môn: " + e.message)
     }
   }
 
@@ -1134,7 +1135,7 @@ export function StudentOrientationModal({
   // GĐCS gửi Email Ủy quyền cho Giáo viên
   const handleSendDelegationEmail = async () => {
     if (!gdcsDelegatedTeacherEmail && !gdcsDelegatedTeacherId) {
-      alert("Vui lòng chọn hoặc nhập Giáo viên được ủy quyền kèm Email liên hệ.")
+      notify("Vui lòng chọn hoặc nhập Giáo viên được ủy quyền kèm Email liên hệ.")
       return
     }
     try {
@@ -1161,10 +1162,10 @@ export function StudentOrientationModal({
         setDelegationEmailToast(data.message || "Đã gửi Email ủy quyền thành công cho Giáo viên!")
         setTimeout(() => setDelegationEmailToast(""), 6000)
       } else {
-        alert(data.error || "Không thể gửi email ủy quyền.")
+        notify(data.error || "Không thể gửi email ủy quyền.")
       }
     } catch (e: any) {
-      alert(e.message || "Lỗi khi gửi email ủy quyền.")
+      notify(e.message || "Lỗi khi gửi email ủy quyền.")
     } finally {
       setSendingDelegationEmail(false)
     }
@@ -1173,7 +1174,7 @@ export function StudentOrientationModal({
   // GĐCS gửi Email Thông báo Lịch làm việc / Hội chẩn cho Ban Tư vấn & Giáo vụ
   const handleSendMeetingEmail = async () => {
     if (!gdcsMeetingTime) {
-      alert("Vui lòng nhập Ngày & Giờ làm việc trước khi gửi email thông báo.")
+      notify("Vui lòng nhập Ngày & Giờ làm việc trước khi gửi email thông báo.")
       return
     }
     try {
@@ -1197,10 +1198,10 @@ export function StudentOrientationModal({
         setMeetingEmailToast(data.message || "Đã gửi Email thông báo lịch làm việc cho Ban Tư vấn & Giáo vụ!")
         setTimeout(() => setMeetingEmailToast(""), 6000)
       } else {
-        alert(data.error || "Không thể gửi email thông báo lịch làm việc.")
+        notify(data.error || "Không thể gửi email thông báo lịch làm việc.")
       }
     } catch (e: any) {
-      alert(e.message || "Lỗi khi gửi email lịch làm việc.")
+      notify(e.message || "Lỗi khi gửi email lịch làm việc.")
     } finally {
       setSendingMeetingEmail(false)
     }
@@ -1210,7 +1211,7 @@ export function StudentOrientationModal({
   const handleSaveDelegationFeedbackModal = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!fbFormAgreementContent.trim()) {
-      alert("Vui lòng nhập nội dung cam kết thỏa thuận với PHHS.")
+      notify("Vui lòng nhập nội dung cam kết thỏa thuận với PHHS.")
       return
     }
     try {
@@ -1240,10 +1241,10 @@ export function StudentOrientationModal({
         setIsDelegationFeedbackModalOpen(false)
         markDirty()
       } else {
-        alert(data.error || "Không thể lưu kết quả trao đổi.")
+        notify(data.error || "Không thể lưu kết quả trao đổi.")
       }
     } catch (e: any) {
-      alert(e.message || "Lỗi khi lưu kết quả.")
+      notify(e.message || "Lỗi khi lưu kết quả.")
     } finally {
       setSavingDelegationFeedback(false)
     }
@@ -1273,7 +1274,7 @@ export function StudentOrientationModal({
         if (missingCriteria.length > 0) {
           setValidationErrors(errMap)
           setActiveTab("tab1")
-          alert(`BẮT BUỘC NHẬP NHẬN XÉT GIÁO VIÊN:\n\nKhi đánh giá mức "Cần tìm hiểu thêm" hoặc "Chưa đủ thông tin", giáo viên bắt buộc phải nhập nhận xét lý do & biểu hiện cụ thể cho các tiêu chí:\n- ${missingCriteria.join("\n- ")}`)
+          notify(`BẮT BUỘC NHẬP NHẬN XÉT GIÁO VIÊN:\n\nKhi đánh giá mức "Cần tìm hiểu thêm" hoặc "Chưa đủ thông tin", giáo viên bắt buộc phải nhập nhận xét lý do & biểu hiện cụ thể cho các tiêu chí:\n- ${missingCriteria.join("\n- ")}`)
           setSaving(false)
           return
         }
@@ -1395,10 +1396,10 @@ export function StudentOrientationModal({
           if (onSuccess) onSuccess()
         }
       } else {
-        if (!isAutoSave) alert("Lỗi khi lưu phiếu định hướng: " + (data.error || "Không xác định"))
+        if (!isAutoSave) notify("Lỗi khi lưu phiếu định hướng: " + (data.error || "Không xác định"))
       }
     } catch (e: any) {
-      if (!isAutoSave) alert("Lỗi: " + e.message)
+      if (!isAutoSave) notify("Lỗi: " + e.message)
     } finally {
       if (!isAutoSave) setSaving(false)
     }
@@ -1470,7 +1471,7 @@ export function StudentOrientationModal({
         }
         if (onSuccess) onSuccess()
       } else {
-        alert("Lỗi khi gán GV Tâm lý: " + (data.error || "Không xác định"))
+        notify("Lỗi khi gán GV Tâm lý: " + (data.error || "Không xác định"))
       }
     } catch (e: any) {
       console.error("Lỗi khi gán GV Tâm lý:", e)
@@ -1482,7 +1483,7 @@ export function StudentOrientationModal({
   // Gửi đề xuất & phân công Giáo viên Tâm lý (kèm thông báo Email)
   const handleSubmitPsychReferral = async () => {
     if (!psychologyReferralReason.trim()) {
-      alert("Vui lòng nhập hoặc chọn biểu hiện / lý do cần khảo sát tâm lý.")
+      notify("Vui lòng nhập hoặc chọn biểu hiện / lý do cần khảo sát tâm lý.")
       return
     }
     setSubmittingPsych(true)
@@ -1512,10 +1513,10 @@ export function StudentOrientationModal({
         setPsychModalTab("form")
         if (onSuccess) onSuccess()
       } else {
-        alert("Lỗi khi gửi đề xuất: " + (data.error || "Không xác định"))
+        notify("Lỗi khi gửi đề xuất: " + (data.error || "Không xác định"))
       }
     } catch (e: any) {
-      alert("Lỗi khi gửi đề xuất: " + e.message)
+      notify("Lỗi khi gửi đề xuất: " + e.message)
     } finally {
       setSubmittingPsych(false)
     }
@@ -1605,10 +1606,10 @@ export function StudentOrientationModal({
         setTimeout(() => setPsychAssessmentSaved(false), 3500)
         if (onSuccess) onSuccess()
       } else {
-        alert("Lỗi khi lưu đánh giá tâm lý: " + (data.error || "Không xác định"))
+        notify("Lỗi khi lưu đánh giá tâm lý: " + (data.error || "Không xác định"))
       }
     } catch (e: any) {
-      alert("Lỗi khi lưu đánh giá tâm lý: " + e.message)
+      notify("Lỗi khi lưu đánh giá tâm lý: " + e.message)
     } finally {
       setSavingPsychAssessment(false)
     }
@@ -2878,7 +2879,7 @@ export function StudentOrientationModal({
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                 <div className="p-3 bg-white rounded-xl border border-emerald-200 shadow-2xs space-y-1">
                   <label className="font-bold text-emerald-950 block text-xs">
-                    1. Điểm mạnh nổi bật của học sinh:
+                    Điểm mạnh nổi bật của học sinh:
                   </label>
                   <textarea
                     rows={2}
@@ -2891,7 +2892,7 @@ export function StudentOrientationModal({
 
                 <div className="p-3 bg-white rounded-xl border border-blue-200 shadow-2xs space-y-1">
                   <label className="font-bold text-blue-950 block text-xs">
-                    2. Sở thích &amp; Động lực học tập:
+                    Sở thích &amp; Động lực học tập:
                   </label>
                   <textarea
                     rows={2}
@@ -2904,7 +2905,7 @@ export function StudentOrientationModal({
 
                 <div className="p-3 bg-white rounded-xl border border-teal-200 shadow-2xs space-y-1">
                   <label className="font-bold text-teal-950 block text-xs">
-                    3. Khả năng thích nghi &amp; Tự lập:
+                    Khả năng thích nghi &amp; Tự lập:
                   </label>
                   <textarea
                     rows={2}
@@ -2917,7 +2918,7 @@ export function StudentOrientationModal({
 
                 <div className="p-3 bg-white rounded-xl border border-amber-200 shadow-2xs space-y-1">
                   <label className="font-bold text-amber-950 block text-xs">
-                    4. Khó khăn, nhu cầu cần quan tâm:
+                    Khó khăn, nhu cầu cần quan tâm:
                   </label>
                   <textarea
                     rows={2}
@@ -2930,7 +2931,7 @@ export function StudentOrientationModal({
 
                 <div className="p-3 bg-white rounded-xl border border-teal-200 shadow-2xs space-y-1">
                   <label className="font-bold text-[#083d39] block text-xs">
-                    5. Kỳ vọng của học sinh tại Sky-Line:
+                    Kỳ vọng của học sinh tại Sky-Line:
                   </label>
                   <textarea
                     rows={2}
@@ -2943,7 +2944,7 @@ export function StudentOrientationModal({
 
                 <div className="p-3 bg-white rounded-xl border border-cyan-200 shadow-2xs space-y-1">
                   <label className="font-bold text-cyan-950 block text-xs">
-                    6. Kỳ vọng của phụ huynh đối với học sinh:
+                    Kỳ vọng của phụ huynh đối với học sinh:
                   </label>
                   <textarea
                     rows={2}
@@ -2956,7 +2957,7 @@ export function StudentOrientationModal({
 
                 <div className="p-3 bg-white rounded-xl border border-rose-200 shadow-2xs space-y-1">
                   <label className="font-bold text-rose-950 block text-xs">
-                    7. Tương đồng / Khác biệt giữa 2 nguồn:
+                    Tương đồng / Khác biệt giữa 2 nguồn:
                   </label>
                   <textarea
                     rows={2}
@@ -2969,7 +2970,7 @@ export function StudentOrientationModal({
 
                 <div className="p-3 bg-white rounded-xl border border-emerald-300 shadow-2xs space-y-1">
                   <label className="font-bold text-emerald-950 block text-xs">
-                    8. Đề xuất hỗ trợ &amp; Định hướng ban đầu:
+                    Đề xuất hỗ trợ &amp; Định hướng ban đầu:
                   </label>
                   <textarea
                     rows={2}
@@ -2982,7 +2983,7 @@ export function StudentOrientationModal({
 
                 <div className="p-3 bg-white rounded-xl border border-teal-300 shadow-2xs space-y-1">
                   <label className="font-bold text-[#083d39] block text-xs">
-                    9. Nội dung cần xác minh / trao đổi thêm:
+                    Nội dung cần xác minh / trao đổi thêm:
                   </label>
                   <textarea
                     rows={2}
@@ -3521,12 +3522,12 @@ export function StudentOrientationModal({
                                       ...(prev || {}),
                                       gdcsResponse: data.data || prev?.gdcsResponse
                                     }));
-                                    alert(data.message || "GĐCS đã xác nhận phương án làm việc thành công!");
+                                    notify(data.message || "GĐCS đã xác nhận phương án làm việc thành công!");
                                   } else {
-                                    alert(data.error || "Không thể xác nhận phương án làm việc.");
+                                    notify(data.error || "Không thể xác nhận phương án làm việc.");
                                   }
                                 } catch (err: any) {
-                                  alert("Lỗi kết nối: " + err.message);
+                                  notify("Lỗi kết nối: " + err.message);
                                 }
                               }}
                               className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold cursor-pointer transition-all ${
@@ -4174,12 +4175,12 @@ export function StudentOrientationModal({
                           });
                           const data = await res.json();
                           if (data.success) {
-                            alert(data.message || "GĐCS đã xác nhận nội dung làm việc liên quan thành công!");
+                            notify(data.message || "GĐCS đã xác nhận nội dung làm việc liên quan thành công!");
                           } else {
-                            alert(data.error || "Không thể xác nhận nội dung làm việc.");
+                            notify(data.error || "Không thể xác nhận nội dung làm việc.");
                           }
                         } catch (err: any) {
-                          alert("Lỗi kết nối: " + err.message);
+                          notify("Lỗi kết nối: " + err.message);
                         }
                       }}
                       className="px-3.5 py-1.5 bg-[#003B3A] hover:bg-[#005250] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"

@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
@@ -112,7 +113,7 @@ export async function GET(req: Request) {
     }
 
     const className = targetClass.className || targetClass.classCode || (targetClass as any).name || "Lớp"
-    const academicYearName = targetClass.academicYear?.name || "2024-2025"
+    const academicYearName = targetClass.academicYear?.name || currentSchoolYearLabel()
 
     // 1.2 Resolve Campus Name
     let campusName = ""

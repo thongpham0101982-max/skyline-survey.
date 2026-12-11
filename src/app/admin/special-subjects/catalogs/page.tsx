@@ -349,7 +349,7 @@ export default function SpecialSubjectsCatalogsPage() {
                         backgroundColor: `${sub.color || meta.accentColor}18`, 
                         color: sub.color || meta.accentColor 
                       }}
-                      className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold shadow-2xs transition-transform group-hover:scale-105"
+                      className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold shadow-2xs transition-transform"
                     >
                       <Icon className="w-5 h-5" />
                     </div>

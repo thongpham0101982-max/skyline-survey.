@@ -1,4 +1,5 @@
 'use client';
+import { notify } from "@/lib/notify";
 
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -138,11 +139,11 @@ export default function IntlExamNotificationModal({
 
   const handleSend = async () => {
     if (selectedIds.length === 0) {
-      alert('Vui lòng chọn ít nhất 1 học sinh để gửi thông báo.');
+      notify('Vui lòng chọn ít nhất 1 học sinh để gửi thông báo.');
       return;
     }
     if (!sendToGVCN && !sendToParent && !sendToStudentPortal) {
-      alert('Vui lòng chọn ít nhất 1 kênh nhận thông báo (GVCN, Phụ huynh hoặc Học sinh).');
+      notify('Vui lòng chọn ít nhất 1 kênh nhận thông báo (GVCN, Phụ huynh hoặc Học sinh).');
       return;
     }
 
@@ -163,7 +164,7 @@ export default function IntlExamNotificationModal({
       await loadPreview();
       onSent?.();
     } catch (err: any) {
-      alert(err?.message || 'Có lỗi xảy ra khi gửi thông báo.');
+      notify(err?.message || 'Có lỗi xảy ra khi gửi thông báo.');
     } finally {
       setSending(false);
     }

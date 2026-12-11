@@ -404,7 +404,7 @@ export default function StudentSkylineJourneyPage() {
               className="group p-4 bg-white rounded-xl border border-slate-200 hover:border-teal-400 hover:shadow-xs transition flex flex-col justify-between cursor-pointer"
             >
               <div>
-                <div className="w-9 h-9 rounded-lg bg-teal-50 border border-teal-200 text-[#003B3A] flex items-center justify-center mb-2.5 group-hover:scale-105 transition">
+                <div className="w-9 h-9 rounded-lg bg-teal-50 border border-teal-200 text-[#003B3A] flex items-center justify-center mb-2.5 transition">
                   <Compass className="w-5 h-5" />
                 </div>
                 <h4 className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-teal-700">
@@ -425,7 +425,7 @@ export default function StudentSkylineJourneyPage() {
               className="group p-4 bg-white rounded-xl border border-slate-200 hover:border-teal-400 hover:shadow-xs transition flex flex-col justify-between cursor-pointer"
             >
               <div>
-                <div className="w-9 h-9 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 flex items-center justify-center mb-2.5 group-hover:scale-105 transition">
+                <div className="w-9 h-9 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 flex items-center justify-center mb-2.5 transition">
                   <GraduationCap className="w-5 h-5" />
                 </div>
                 <h4 className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-teal-700">
@@ -446,7 +446,7 @@ export default function StudentSkylineJourneyPage() {
               className="group p-4 bg-white rounded-xl border border-slate-200 hover:border-teal-400 hover:shadow-xs transition flex flex-col justify-between cursor-pointer"
             >
               <div>
-                <div className="w-9 h-9 rounded-lg bg-teal-50 border border-teal-200 text-teal-800 flex items-center justify-center mb-2.5 group-hover:scale-105 transition">
+                <div className="w-9 h-9 rounded-lg bg-teal-50 border border-teal-200 text-teal-800 flex items-center justify-center mb-2.5 transition">
                   <Award className="w-5 h-5" />
                 </div>
                 <h4 className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-teal-700">
@@ -467,7 +467,7 @@ export default function StudentSkylineJourneyPage() {
               className="group p-4 bg-white rounded-xl border border-slate-200 hover:border-teal-400 hover:shadow-xs transition flex flex-col justify-between cursor-pointer"
             >
               <div>
-                <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-center mb-2.5 group-hover:scale-105 transition">
+                <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center justify-center mb-2.5 transition">
                   <LayoutDashboard className="w-5 h-5" />
                 </div>
                 <h4 className="font-bold text-xs sm:text-sm text-slate-900 group-hover:text-teal-700">
@@ -556,7 +556,7 @@ export default function StudentSkylineJourneyPage() {
                 playSkylineSfx("CLICK", muted);
                 setActiveTab("LEADERBOARD");
               }}
-              className="bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 px-3.5 py-2 rounded-2xl border-2 border-white text-center shadow-lg hover:scale-105 transition cursor-pointer"
+              className="bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 px-3.5 py-2 rounded-2xl border-2 border-white text-center shadow-lg transition cursor-pointer"
               title="Xem Top danh sách học sinh xếp hạng học tập"
             >
               <div className="text-[10px] font-black uppercase text-slate-900">Xếp hạng Lớp</div>
@@ -708,7 +708,7 @@ export default function StudentSkylineJourneyPage() {
             <div className="relative shrink-0">
               <div
                 className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-4 border-sky-400 shadow-lg bg-white p-0.5 ${
-                  !reducedMotion ? "hover:scale-105 transition-transform" : ""
+                  !reducedMotion ? " transition-transform" : ""
                 }`}
               >
                 <SkylineCartoonAvatar
@@ -1108,7 +1108,7 @@ export default function StudentSkylineJourneyPage() {
                                         setShowWelcomeModal(true);
                                       }}
                                       title="Nhấn để đổi Nhân vật đồng hành hoặc xem Khảo sát đầu game"
-                                      className="absolute -top-5 right-2 z-20 flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[11px] shadow-md border-2 border-white hover:scale-105 transition"
+                                      className="absolute -top-5 right-2 z-20 flex items-center gap-1.5 pl-1 pr-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[11px] shadow-md border-2 border-white transition"
                                     >
                                       <img
                                         src="/images/skyline-bird-mascot.jpg"
@@ -1993,7 +1993,7 @@ export default function StudentSkylineJourneyPage() {
               {/* Step 1: Choose 1 Character to Start Journey */}
               <div>
                 <label className="block font-black text-slate-900 text-sm sm:text-base mb-2.5">
-                  1. Chọn 1 Nhân vật đồng hành của em trong suốt hành trình:
+                  Chọn 1 Nhân vật đồng hành của em trong suốt hành trình:
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
                   {SKYLINE_CHARACTERS.map((char) => {
@@ -2038,7 +2038,7 @@ export default function StudentSkylineJourneyPage() {
               {/* Step 2: Subject Interest Survey */}
               <div>
                 <label className="block font-black text-slate-900 text-sm sm:text-base mb-2">
-                  2. Khảo sát: Bạn có yêu thích hoạt động và môn học này không?
+                  Khảo sát: Bạn có yêu thích hoạt động và môn học này không?
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {INTEREST_OPTIONS.map((opt) => {
@@ -2070,7 +2070,7 @@ export default function StudentSkylineJourneyPage() {
 
               <div>
                 <label className="block font-black text-slate-900 text-xs sm:text-sm mb-2">
-                  3. Bạn hào hứng với hoạt động nào nhất trên đảo? (Có thể chọn nhiều)
+                  Bạn hào hứng với hoạt động nào nhất trên đảo? (Có thể chọn nhiều)
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {FAVORITE_ACTIVITIES.map((act) => {
@@ -2096,7 +2096,7 @@ export default function StudentSkylineJourneyPage() {
 
               <div>
                 <label className="block font-black text-slate-900 text-xs sm:text-sm mb-1.5">
-                  4. Lời nhắn của bạn gửi chú chim Sky-Line (không bắt buộc):
+                  Lời nhắn của bạn gửi chú chim Sky-Line (không bắt buộc):
                 </label>
                 <input
                   type="text"

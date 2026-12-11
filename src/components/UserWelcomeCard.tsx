@@ -589,7 +589,7 @@ export function UserWelcomeCard({
                   onClick={() => setIsAvatarModalOpen(true)}
                   className="bg-white/90 hover:bg-white border border-slate-200/80 hover:border-[#00A19A]/50 rounded-full px-3 py-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#00736E] shadow-2xs transition-all cursor-pointer group active:scale-95"
                 >
-                  <Camera className="w-3.5 h-3.5 text-[#00A19A] group-hover:scale-110 transition-transform" />
+                  <Camera className="w-3.5 h-3.5 text-[#00A19A] transition-transform" />
                   <span>Đổi ảnh đại diện</span>
                 </button>
                 <button

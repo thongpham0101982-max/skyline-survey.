@@ -571,7 +571,7 @@ export function EmailRoutingConfigModal({
               <div className="flex items-center gap-2">
                 <Users className="w-4 h-4 text-[#008B85]" />
                 <h4 className="text-xs font-bold text-[#0F172A]">
-                  1. Tuỳ chọn tự động gửi &amp; Nhóm bộ phận nhận thông báo
+                  Tuỳ chọn tự động gửi &amp; Nhóm bộ phận nhận thông báo
                 </h4>
               </div>
               <div className="flex items-center gap-4 flex-wrap">
@@ -666,7 +666,7 @@ export function EmailRoutingConfigModal({
               <div className="flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-[#008B85]" />
                 <h4 className="text-xs font-bold text-[#0F172A]">
-                  2. Danh bạ địa chỉ email nhận thông báo theo từng Cơ sở &amp; Ban KT&amp;ĐBCL
+                  Danh bạ địa chỉ email nhận thông báo theo từng Cơ sở &amp; Ban KT&amp;ĐBCL
                 </h4>
               </div>
               <span className="text-[11px] text-slate-500">

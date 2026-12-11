@@ -1,4 +1,5 @@
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { getDefaultAcademicYearClient } from "@/lib/academicYear"
 import { useState, useMemo, useRef, useEffect } from "react"
 import Link from "next/link"
@@ -667,7 +668,7 @@ export function TeachingClient({
   // Export Excel (actual data or blank template)
   const handleExportExcel = (templateOnly = false) => {
     setExcelMenuOpen(false)
-    const yearName = selectedYearObj?.name || "2026-2027"
+    const yearName = selectedYearObj?.name || currentSchoolYearLabel()
     const exportRows = tableData.map((row: any) => ({
       teacherName: row.teacher.teacherName,
       loginName: row.loginName,

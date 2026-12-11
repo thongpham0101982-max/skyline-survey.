@@ -1,4 +1,5 @@
 "use client"
+import { notify as notifyToast } from "@/lib/notify";
 import { getDefaultAcademicYearClient } from "@/lib/academicYear"
 import { formatStandardBatchName, extractMeaningfulBatchNote } from "@/lib/batchNaming"
 import { getCurrentMonthYearKey, getBatchMonthYearKey, getStudentSurveyMonthKey, sortMonthYearKeysDesc } from "@/lib/surveyMonth"
@@ -305,10 +306,10 @@ export function PreschoolInputAssessmentsClient({
       if (data.success) {
         setEmailCongratsRecipients(data.recipients || []);
       } else {
-        alert("Không thể tải danh sách người nhận: " + (data.error || "Lỗi không xác định"));
+        notifyToast("Không thể tải danh sách người nhận: " + (data.error || "Lỗi không xác định"));
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message);
+      notifyToast("Lỗi kết nối: " + err.message);
     } finally {
       setEmailCongratsLoading(false);
     }
@@ -320,7 +321,7 @@ export function PreschoolInputAssessmentsClient({
       .map((r: any) => r.email);
 
     if (selectedEmails.length === 0) {
-      alert("Vui lòng chọn ít nhất một người nhận email.");
+      notifyToast("Vui lòng chọn ít nhất một người nhận email.");
       return;
     }
 
@@ -338,13 +339,13 @@ export function PreschoolInputAssessmentsClient({
       });
       const data = await res.json();
       if (data.success) {
-        alert(`Gửi email chúc mừng thành công tới ${data.sentCount} người nhận!`);
+        notifyToast(`Gửi email chúc mừng thành công tới ${data.sentCount} người nhận!`);
         setIsEmailCongratsModalOpen(false);
       } else {
-        alert("Gửi email thất bại: " + (data.error || "Lỗi không xác định"));
+        notifyToast("Gửi email thất bại: " + (data.error || "Lỗi không xác định"));
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message);
+      notifyToast("Lỗi kết nối: " + err.message);
     } finally {
       setEmailCongratsSending(false);
     }
@@ -369,7 +370,7 @@ export function PreschoolInputAssessmentsClient({
     });
 
     if (eligible.length === 0) {
-      alert("Không có học sinh nào đạt yêu cầu nhập học để gửi thư chúc mừng trong danh sách hiện tại.");
+      notifyToast("Không có học sinh nào đạt yêu cầu nhập học để gửi thư chúc mừng trong danh sách hiện tại.");
       return;
     }
 
@@ -391,12 +392,12 @@ export function PreschoolInputAssessmentsClient({
       .map((s: any) => s.id);
 
     if (selectedStudentIds.length === 0) {
-      alert("Vui lòng chọn ít nhất một học sinh để gửi email.");
+      notifyToast("Vui lòng chọn ít nhất một học sinh để gửi email.");
       return;
     }
 
     if (batchEmailCongratsRoles.length === 0) {
-      alert("Vui lòng chọn ít nhất một vai trò nhận thư chúc mừng.");
+      notifyToast("Vui lòng chọn ít nhất một vai trò nhận thư chúc mừng.");
       return;
     }
 
@@ -414,13 +415,13 @@ export function PreschoolInputAssessmentsClient({
       });
       const data = await res.json();
       if (data.success) {
-        alert(`Gửi email chúc mừng hàng loạt thành công! Đã gửi ${data.sentCount} email.`);
+        notifyToast(`Gửi email chúc mừng hàng loạt thành công! Đã gửi ${data.sentCount} email.`);
         setIsBatchEmailCongratsModalOpen(false);
       } else {
-        alert("Gửi email hàng loạt thất bại: " + (data.error || "Lỗi không xác định"));
+        notifyToast("Gửi email hàng loạt thất bại: " + (data.error || "Lỗi không xác định"));
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message);
+      notifyToast("Lỗi kết nối: " + err.message);
     } finally {
       setBatchEmailCongratsSending(false);
     }
@@ -589,7 +590,7 @@ export function PreschoolInputAssessmentsClient({
       .replace(/\{\{fullName\}\}/g, student?.fullName || "")
       .replace(/\{\{grade\}\}/g, rawGrade)
       .replace(/\{\{admissionCampus\}\}/g, student?.admissionCampus || "")
-      .replace(/\{\{signatureName\}\}/g, student?.signatureName || config.directorName || "Trần Thị Thanh");
+      .replace(/\{\{signatureName\}\}/g, student?.signatureName || config.directorName || "");
 
     const paragraphs = renderedContent.split("\n").filter(Boolean);
     const bodyHtml = paragraphs.map((para) => {
@@ -637,7 +638,7 @@ export function PreschoolInputAssessmentsClient({
       : (campusCodeStr.includes("CS5") || campusCodeStr.includes("BEACH")) ? "BEACH"
       : campusCodeStr || "GLOBAL";
 
-    const directorName = config.directorName || "Trần Thị Thanh";
+    const directorName = config.directorName || "";
     const subTitleTextStr = `GIÁM ĐỐC ĐIỀU HÀNH SKY-LINE ${campusTitleSuffixStr}`;
 
     const customFooterHtml = config.footer ? getImgTag(config.footer, "footer-img", "width: 100%; max-height: 100px; object-fit: contain;", "Footer") :
@@ -853,7 +854,7 @@ export function PreschoolInputAssessmentsClient({
 
   const handleSendQuickEmailSubmit = async () => {
     if (!recipientEmail.trim()) {
-      alert("Vui lòng nhập email người nhận!");
+      notifyToast("Vui lòng nhập email người nhận!");
       return;
     }
     setEmailSending(true);
@@ -928,13 +929,13 @@ export function PreschoolInputAssessmentsClient({
       if (res.ok && data.success) {
         setEmailResult({ sent: data.sent, error: data.error, html: data.html });
         if (data.sent) {
-          alert("Đã gửi email báo cáo nhanh thành công!");
+          notifyToast("Đã gửi email báo cáo nhanh thành công!");
         }
       } else {
-        alert("Có lỗi xảy ra: " + (data.error || "Không rõ nguyên nhân"));
+        notifyToast("Có lỗi xảy ra: " + (data.error || "Không rõ nguyên nhân"));
       }
     } catch (err) {
-      alert("Lỗi kết nối: " + err.message);
+      notifyToast("Lỗi kết nối: " + err.message);
     } finally {
       setEmailSending(false);
       setEmailSendingStatus("");
@@ -944,7 +945,7 @@ export function PreschoolInputAssessmentsClient({
   const handleExportDirectPDFs = async () => {
     const eligibleStudents = emailStudents.filter(s => s.admissionResult.includes("Đạt"));
     if (eligibleStudents.length === 0) {
-      alert("Không có bé nào đạt để xuất PDF!");
+      notifyToast("Không có bé nào đạt để xuất PDF!");
       return;
     }
     
@@ -996,9 +997,9 @@ export function PreschoolInputAssessmentsClient({
           }
         }
       }
-      alert("Đã tải xuống toàn bộ tệp PDF thành công!");
+      notifyToast("Đã tải xuống toàn bộ tệp PDF thành công!");
     } catch (err) {
-      alert("Lỗi xuất PDF: " + err.message);
+      notifyToast("Lỗi xuất PDF: " + err.message);
     } finally {
       setEmailSending(false);
       setEmailSendingStatus("");
@@ -2109,10 +2110,10 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
         fetchChildren();
       } else {
         const err = await res.json();
-        alert("Lỗi: " + (err.error || "Không thể cập nhật"));
+        notifyToast("Lỗi: " + (err.error || "Không thể cập nhật"));
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ");
+      notifyToast("Lỗi kết nối máy chủ");
     }
   };
 
@@ -3596,8 +3597,8 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                                body: JSON.stringify({ action: "UPDATE_BATCH", id: b.id, data: { status: newStatus } })
                                              });
                                              if (res.ok) { fetchPeriods(); }
-                                             else { const d = await res.json(); alert(d.error || "Lỗi cập nhật"); }
-                                           } catch(e) { alert("Lỗi mạng"); }
+                                             else { const d = await res.json(); notifyToast(d.error || "Lỗi cập nhật"); }
+                                           } catch(e) { notifyToast("Lỗi mạng"); }
                                          }}
                                          className={`raw-select h-8 py-1 px-2.5 rounded-lg text-[11px] leading-normal font-extrabold border cursor-pointer outline-none transition-all ${
                                            b.status === "ACTIVE"
@@ -3921,7 +3922,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                 <button 
                   onClick={saveAssignments} 
                   disabled={aSaving || !aPeriodId}
-                  className="w-full py-3.5 bg-[#00A19A] text-white font-black rounded-none hover:bg-[#00A19A]-700 disabled:opacity-50 transition-all shadow-none shadow-teal-100/50 flex items-center justify-center gap-2 mt-4 hover:scale-[1.01] active:scale-[0.99] duration-150"
+                  className="w-full py-3.5 bg-[#00A19A] text-white font-black rounded-none hover:bg-[#00A19A]-700 disabled:opacity-50 transition-all shadow-none shadow-teal-100/50 flex items-center justify-center gap-2 mt-4 active:scale-[0.99] duration-150"
                 >
                   {aSaving ? (
                     <div className="w-5 h-5 border-3 border-white border-t-transparent rounded-full animate-spin"></div>
@@ -5241,7 +5242,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                 <td className={`p-4 align-top ${tdClass}`} className="px-4 py-3 border-b border-slate-100">
                                   <div className="flex flex-col gap-2 w-full">
                                     <div className="flex flex-col gap-1.5">
-                                      <div className={`border rounded-none p-2.5 space-y-2.5 transition-all hover:scale-[1.01] hover:shadow-none ${cardClass}`}>
+                                      <div className={`border rounded-none p-2.5 space-y-2.5 transition-all hover:shadow-none ${cardClass}`}>
                                         <div className="flex items-center justify-between text-[11px] font-black pb-1.5 border-b border-white/60">
                                           <span className="flex items-center gap-1">
                                             <span>{headerIcon}</span>
@@ -5311,7 +5312,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                   <div className="flex flex-col gap-2 w-full">
                                     {hVal || wVal ? (
                                       <div className="flex flex-col gap-2">
-                                        <div className="bg-gradient-to-br from-emerald-50/70 to-teal-50/30 border border-emerald-100/70 rounded-none p-2.5 shadow-[0_4px_12px_rgba(16,185,129,0.03)] transition-all hover:scale-[1.01] hover:shadow-none">
+                                        <div className="bg-gradient-to-br from-emerald-50/70 to-teal-50/30 border border-emerald-100/70 rounded-none p-2.5 shadow-[0_4px_12px_rgba(16,185,129,0.03)] transition-all hover:shadow-none">
                                           <div className="flex items-center gap-1 text-[11px] font-black text-emerald-800 pb-1.5 border-b border-white/60 mb-2">
                                             <span>🏃‍♂️</span>
                                             <span>Thể chất</span>
@@ -6304,7 +6305,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                       admissionCampus: "Cơ sở Global",
                       academicYear: "2025-2026",
                       hocKy: "1",
-                      signatureName: rcDirectorName || "Trần Thị Thanh"
+                      signatureName: rcDirectorName || ""
                     }
                   ).split('\n').filter(Boolean).slice(0, 10).map((para, idx) => {
                     const isList = /^\s*[\d•\-*]+/.test(para);
@@ -6687,7 +6688,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               <div className="space-y-3.5">
                 <div className="flex items-center gap-2 pb-1.5 border-b border-[#F1F5F9]">
                   <span className="w-1.5 h-4 rounded-full bg-[#003B3A]" />
-                  <h4 className="text-xs font-bold text-[#003B3A]">1. Thông tin trẻ</h4>
+                  <h4 className="text-xs font-bold text-[#003B3A]">Thông tin trẻ</h4>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Field label="Mã bé" required hint="Tự động sinh">
@@ -6775,7 +6776,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
               <div className="space-y-3.5">
                 <div className="flex items-center gap-2 pb-1.5 border-b border-[#F1F5F9]">
                   <span className="w-1.5 h-4 rounded-full bg-[#00A19A]" />
-                  <h4 className="text-xs font-bold text-[#003B3A]">2. Thông tin khảo sát & Tiếp nhận (B1–B3)</h4>
+                  <h4 className="text-xs font-bold text-[#003B3A]">Thông tin khảo sát & Tiếp nhận (B1–B3)</h4>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Field label="Kỳ khảo sát" required>
@@ -7788,7 +7789,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                         }, 1000);
                       }, 100);
                     } catch (err: any) {
-                      alert('Lỗi khi gọi lệnh in: ' + (err.message || err));
+                      notifyToast('Lỗi khi gọi lệnh in: ' + (err.message || err));
                       console.error(err);
                     } finally {
                       if(btn) {
@@ -7950,7 +7951,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                         </div>
                         
                         <p className="font-bold text-[#1e293b] text-[12pt] mt-0">
-                          {studentCampusConfig?.directorName || "Trần Thị Thanh"}
+                          {studentCampusConfig?.directorName || ""}
                         </p>
                       </div>
                     </div>
@@ -7974,7 +7975,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                         </div>
                         
                         <p className="font-bold text-[#1e293b] text-[13pt] mt-0">
-                          {studentCampusConfig?.directorName || "Trần Thị Thanh"}
+                          {studentCampusConfig?.directorName || ""}
                         </p>
                       </div>
                     </div>
@@ -8358,7 +8359,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
             <button
               onClick={saveEvaluation}
               disabled={savingEval || devLoading}
-              className="flex-1 py-3 bg-[#00A19A] text-white rounded-xl text-xs font-black shadow-xs hover:bg-[#008f89] hover:scale-[1.01] active:scale-99 transition-all disabled:opacity-50"
+              className="flex-1 py-3 bg-[#00A19A] text-white rounded-xl text-xs font-black shadow-xs hover:bg-[#008f89] active:scale-99 transition-all disabled:opacity-50"
             >
               {savingEval ? "Đang lưu..." : "Lưu Đánh Giá"}
             </button>
@@ -8782,7 +8783,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                   (bghApprovalStatus === opt.status || (opt.status === "DAT_MIEN_HOC_THU" && bghApprovalStatus === "DAT"))
                                     ? opt.activeColor 
                                     : `bg-white ${opt.color}`
-                                } ${(!canApproveBGH || isAssessmentLocked) ? 'cursor-not-allowed opacity-60' : 'hover:scale-[1.02] active:scale-[0.98]'}`}
+                                } ${(!canApproveBGH || isAssessmentLocked) ? 'cursor-not-allowed opacity-60' : ' active:scale-[0.98]'}`}
                               >
                                 {opt.label}
                               </button>
@@ -8886,7 +8887,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                                   (gdcsApprovalStatus === opt.status || (opt.status === "DAT_MIEN_HOC_THU" && gdcsApprovalStatus === "DAT"))
                                     ? opt.activeColor 
                                     : `bg-white ${opt.color}`
-                                } ${(!canApproveGDCS || isAssessmentLocked) ? 'cursor-not-allowed opacity-60' : 'hover:scale-[1.02] active:scale-[0.98]'}`}
+                                } ${(!canApproveGDCS || isAssessmentLocked) ? 'cursor-not-allowed opacity-60' : ' active:scale-[0.98]'}`}
                               >
                                 {opt.label}
                               </button>
@@ -9224,7 +9225,7 @@ Trân trọng kính mời Quý phụ huynh và các em học sinh!`;
                     className={`px-4 py-2 rounded-none border text-xs font-black transition-all ${
                       probResult === opt.status 
                         ? opt.activeColor 
-                        : `${opt.color} text-slate-600 bg-white border-slate-300 hover:scale-[1.02]`
+                        : `${opt.color} text-slate-600 bg-white border-slate-300`
                     }`}
                   >
                     {opt.label}

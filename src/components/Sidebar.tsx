@@ -413,7 +413,7 @@ function SidebarContent({ role, permissionModules, actualRole, taskCount = 0, is
           <div className="flex items-center">
             <Link
               href={isSuperAdmin ? "/admin" : "/teacher"}
-              className="inline-block transition-transform hover:scale-105 active:scale-95"
+              className="inline-block transition-transform active:scale-95"
               title={isSuperAdmin ? "Trang chủ - Dashboard" : "Trang chủ - Tổng quan cá nhân"}
             >
               <img src="/logo.png" alt="Sky-Line" className={`h-8 w-auto object-contain brightness-0 invert opacity-95 transition-all ${isCollapsed ? 'scale-75' : ''}`} />

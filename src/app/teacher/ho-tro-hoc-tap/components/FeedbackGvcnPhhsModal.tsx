@@ -176,7 +176,7 @@ export function FeedbackGvcnPhhsModal({
           {/* Form input 3: Kế hoạch phối hợp */}
           <div className="space-y-1">
             <label className="text-xs font-black text-slate-800 uppercase tracking-tight">
-              3. Kế hoạch / Giải pháp phối hợp tiếp theo:
+              Kế hoạch / Giải pháp phối hợp tiếp theo:
             </label>
             <input
               type="text"

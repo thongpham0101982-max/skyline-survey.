@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import { useState, useMemo } from "react"
 import {
@@ -200,7 +201,7 @@ export function GoalUnlockWizard({ goals, stage1Goals, studentId, academicYearId
       setSelectedBarriers(selectedBarriers.filter(k => k !== key))
     } else {
       if (selectedBarriers.length >= 3) {
-        alert("Em chỉ được chọn tối đa 3 trở ngại chính lúc này.")
+        notify("Em chỉ được chọn tối đa 3 trở ngại chính lúc này.")
         return
       }
       setSelectedBarriers([...selectedBarriers, key])
@@ -210,22 +211,22 @@ export function GoalUnlockWizard({ goals, stage1Goals, studentId, academicYearId
   // Handle Submit
   async function handleSubmit() {
     if (!selectedGoalId || !selectedGoal) {
-      alert("Vui lòng chọn 1 mục tiêu ở Bước 1.")
+      notify("Vui lòng chọn 1 mục tiêu ở Bước 1.")
       setCurrentStep(1)
       return
     }
     if (!currentState) {
-      alert("Vui lòng chọn trạng thái hiện tại ở Bước 2.")
+      notify("Vui lòng chọn trạng thái hiện tại ở Bước 2.")
       setCurrentStep(2)
       return
     }
     if (!selectedKey) {
-      alert("Vui lòng chọn 1 chìa khóa ở Bước 4.")
+      notify("Vui lòng chọn 1 chìa khóa ở Bước 4.")
       setCurrentStep(4)
       return
     }
     if (!sevenDayAction.trim()) {
-      alert("Vui lòng nhập hành động cụ thể cho 7 ngày tới ở Bước 5.")
+      notify("Vui lòng nhập hành động cụ thể cho 7 ngày tới ở Bước 5.")
       return
     }
 
@@ -258,11 +259,11 @@ export function GoalUnlockWizard({ goals, stage1Goals, studentId, academicYearId
         const callback = onUnlockSuccess || onFinish
         if (callback) callback(data.activeUnlock || data)
       } else {
-        alert(data.error || "Có lỗi xảy ra khi mở khóa mục tiêu.")
+        notify(data.error || "Có lỗi xảy ra khi mở khóa mục tiêu.")
       }
     } catch (e: any) {
       console.error(e)
-      alert("Lỗi kết nối: " + e.message)
+      notify("Lỗi kết nối: " + e.message)
     } finally {
       setSubmitting(false)
     }
@@ -684,15 +685,15 @@ export function GoalUnlockWizard({ goals, stage1Goals, studentId, academicYearId
                 type="button"
                 onClick={() => {
                   if (currentStep === 1 && !selectedGoalId) {
-                    alert("Vui lòng chọn 1 mục tiêu để tiếp tục.")
+                    notify("Vui lòng chọn 1 mục tiêu để tiếp tục.")
                     return
                   }
                   if (currentStep === 2 && !currentState) {
-                    alert("Vui lòng chọn trạng thái hiện tại của em.")
+                    notify("Vui lòng chọn trạng thái hiện tại của em.")
                     return
                   }
                   if (currentStep === 4 && !selectedKey) {
-                    alert("Vui lòng chọn 1 chìa khóa phù hợp.")
+                    notify("Vui lòng chọn 1 chìa khóa phù hợp.")
                     return
                   }
                   setCurrentStep(currentStep + 1)
@@ -707,7 +708,7 @@ export function GoalUnlockWizard({ goals, stage1Goals, studentId, academicYearId
                 type="button"
                 disabled={submitting}
                 onClick={handleSubmit}
-                className="px-7 py-3 rounded-xl bg-gradient-to-r from-teal-700 to-[#003B3A] hover:from-teal-800 hover:to-[#002D2C] text-white text-xs font-black transition-all flex items-center gap-2 shadow-md hover:scale-105 active:scale-95"
+                className="px-7 py-3 rounded-xl bg-gradient-to-r from-teal-700 to-[#003B3A] hover:from-teal-800 hover:to-[#002D2C] text-white text-xs font-black transition-all flex items-center gap-2 shadow-md active:scale-95"
               >
                 {submitting ? (
                   <>

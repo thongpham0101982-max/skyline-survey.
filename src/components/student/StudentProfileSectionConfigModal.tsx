@@ -231,7 +231,7 @@ export default function StudentProfileSectionConfigModal({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  1. Chọn Khối lớp:
+                  Chọn Khối lớp:
                 </label>
                 <select
                   value={selectedGrade}
@@ -248,7 +248,7 @@ export default function StudentProfileSectionConfigModal({
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                  2. Chọn Hệ học:
+                  Chọn Hệ học:
                 </label>
                 <select
                   value={selectedEdu}

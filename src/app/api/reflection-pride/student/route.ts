@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { getStudentSession } from "@/lib/student-session"
@@ -391,7 +392,7 @@ export async function GET(req: Request) {
         campusId: student.campusId,
         campusName: student.campus?.campusName || "",
         academicYearId,
-        academicYearName: activeYear?.name || "2026-2027"
+        academicYearName: activeYear?.name || currentSchoolYearLabel()
       },
       eligible: eligibleGrade4To12,
       eligibleGrade4To12,

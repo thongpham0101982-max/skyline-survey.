@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 /* eslint-disable */
 // @ts-nocheck
 import { NextResponse } from "next/server";
@@ -68,12 +69,12 @@ export async function GET(req: Request) {
       activeYear = await prisma.academicYear.findFirst({
         where: { status: "ACTIVE" }
       }) || await prisma.academicYear.findFirst({
-        orderBy: { createdAt: "desc" }
+        orderBy: { startDate: "desc" }
       });
     }
 
     const targetYearId = activeYear?.id || "";
-    const academicYearTitle = activeYear?.name || "2026-2027";
+    const academicYearTitle = activeYear?.name || currentSchoolYearLabel();
 
     // 2. Fetch Campuses
     const campuses = await prisma.campus.findMany({
@@ -257,7 +258,7 @@ export async function GET(req: Request) {
           return;
         }
 
-        const totalStudents = clsInfo?.students?.length || ac.totalStudents || 30;
+        const totalStudents = clsInfo?.students?.length || Number(ac.totalStudents) || 0;
 
         // Count evaluated students in this class for this activity
         const classParticipants = ar.participants.filter(p => p.student?.classId === effectiveClassId);

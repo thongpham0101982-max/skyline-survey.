@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect } from "react"
 import {
@@ -182,7 +183,7 @@ export function QaAnalyticsReportModal({
           {/* Bảng phân tích theo Nhóm chuyên môn */}
           <div>
             <h3 className="text-sm font-extrabold text-slate-900 mb-2.5">
-              1. Thống kê theo Nhóm Chuyên môn
+              Thống kê theo Nhóm Chuyên môn
             </h3>
             <div className="overflow-x-auto border border-slate-200 rounded-xl">
               <table className="w-full text-xs text-left">
@@ -555,7 +556,7 @@ export function QaCapaActionModal({
         onSaved()
         onClose()
       } else {
-        alert(res.error)
+        notify(res.error)
       }
     } finally {
       setSaving(false)
@@ -667,7 +668,7 @@ export function QaCapaActionModal({
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block font-bold text-teal-800 mb-1">
-                    1. Chọn Tổ CM
+                    Chọn Tổ CM
                   </label>
                   <select
                     value={capaDeptFilter}
@@ -684,7 +685,7 @@ export function QaCapaActionModal({
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    2. Người chịu trách nhiệm *
+                    Người chịu trách nhiệm *
                   </label>
                   <select
                     required

@@ -1,4 +1,5 @@
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import Link from "next/link"
 import { useState, useEffect, useMemo } from "react"
@@ -202,7 +203,7 @@ export default function ParentStudentProfilePage({
     rawStudent?.academicYear?.name ||
     rawStudent?.class?.academicYear?.name ||
     selectedChild?.academicYear?.name ||
-    "2026-2027"
+    currentSchoolYearLabel()
   const homeroomTeacherName =
     profile?.homeroomTeacherName && profile.homeroomTeacherName !== "Chưa phân công"
       ? profile.homeroomTeacherName
@@ -719,7 +720,7 @@ export default function ParentStudentProfilePage({
                     vneduCode: enrichedStudent.vneduCode || null,
                     className: enrichedStudent.className || "",
                     campusName: enrichedStudent.campusName || "Sky-Line",
-                    yearName: enrichedStudent.yearName || "2026-2027",
+                    yearName: enrichedStudent.yearName || currentSchoolYearLabel(),
                     yearTheme: enrichedStudent.yearTheme || null,
                     qrDataUrl: null
                   }
@@ -1857,7 +1858,7 @@ export default function ParentStudentProfilePage({
                   {/* Bảng 1: Điểm kiểm tra định kỳ */}
                   <div className="space-y-2">
                     <h3 className="text-xs font-black text-slate-800 tracking-wide">
-                      1. Điểm kiểm tra định kỳ chương trình MOET (KSĐN, GK1, CK1, GK2, CK2)
+                      Điểm kiểm tra định kỳ chương trình MOET (KSĐN, GK1, CK1, GK2, CK2)
                     </h3>
                     {gradeData.moetPeriodicRows.length === 0 ? (
                       <p className="text-xs italic text-slate-400 py-4 text-center bg-slate-50 rounded-2xl border border-slate-200">
@@ -1949,7 +1950,7 @@ export default function ParentStudentProfilePage({
                   {/* Bảng 2: Điểm tổng kết học tập */}
                   <div className="space-y-2">
                     <h3 className="text-xs font-black text-slate-800 tracking-wide">
-                      2. Bảng điểm tổng kết môn học chương trình MOET (HK1, HK2, Cả năm)
+                      Bảng điểm tổng kết môn học chương trình MOET (HK1, HK2, Cả năm)
                     </h3>
                     {gradeData.moetTermRows.length === 0 ? (
                       <p className="text-xs italic text-slate-400 py-4 text-center bg-slate-50 rounded-2xl border border-slate-200">

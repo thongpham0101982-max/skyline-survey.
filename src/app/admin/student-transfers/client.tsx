@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 import * as XLSX from "xlsx"
 import { useRef } from "react"
 import { useState, useEffect, useMemo } from "react"
@@ -384,7 +385,7 @@ function RealtimeTransferDashboard({
                 <span className="text-[11px] font-extrabold text-slate-500">
                   {activeTab === "IN" ? "Tổng yêu cầu chuyển đến" : activeTab === "OUT" ? "Tổng học sinh chuyển đi" : "Tổng phiếu chuyển lớp"}
                 </span>
-                <div className="p-2 bg-teal-50 text-[#00A19A] rounded-xl group-hover:scale-110 transition-transform">
+                <div className="p-2 bg-teal-50 text-[#00A19A] rounded-xl transition-transform">
                   <Activity className="w-4 h-4" />
                 </div>
               </div>
@@ -405,7 +406,7 @@ function RealtimeTransferDashboard({
               <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/5 rounded-full blur-xl group-hover:bg-amber-500/10 transition-all"></div>
               <div className="flex justify-between items-start">
                 <span className="text-[11px] font-extrabold text-amber-700">Chờ xếp lớp (Pending)</span>
-                <div className="p-2 bg-amber-50 text-amber-600 rounded-xl group-hover:scale-110 transition-transform">
+                <div className="p-2 bg-amber-50 text-amber-600 rounded-xl transition-transform">
                   <Clock className="w-4 h-4 animate-pulse" />
                 </div>
               </div>
@@ -428,7 +429,7 @@ function RealtimeTransferDashboard({
               <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-full blur-xl group-hover:bg-emerald-500/10 transition-all"></div>
               <div className="flex justify-between items-start">
                 <span className="text-[11px] font-extrabold text-emerald-700">Đã nhập học (Enrolled)</span>
-                <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl group-hover:scale-110 transition-transform">
+                <div className="p-2 bg-emerald-50 text-emerald-600 rounded-xl transition-transform">
                   <CheckCircle2 className="w-4 h-4" />
                 </div>
               </div>
@@ -452,7 +453,7 @@ function RealtimeTransferDashboard({
                 <div className="absolute top-0 right-0 w-24 h-24 bg-teal-500/5 rounded-full blur-xl group-hover:bg-teal-500/10 transition-all"></div>
                 <div className="flex justify-between items-start">
                   <span className="text-[11px] font-extrabold text-teal-800">HS Nhập: Giao lưu</span>
-                  <div className="p-2 bg-teal-50 text-teal-800 rounded-xl group-hover:scale-110 transition-transform">
+                  <div className="p-2 bg-teal-50 text-teal-800 rounded-xl transition-transform">
                     <Sparkles className="w-4 h-4" />
                   </div>
                 </div>
@@ -476,7 +477,7 @@ function RealtimeTransferDashboard({
               <div className="absolute top-0 right-0 w-24 h-24 bg-sky-500/5 rounded-full blur-xl group-hover:bg-sky-500/10 transition-all"></div>
               <div className="flex justify-between items-start">
                 <span className="text-[11px] font-extrabold text-sky-700">Tỷ lệ Hoàn thành</span>
-                <div className="p-2 bg-sky-50 text-sky-600 rounded-xl group-hover:scale-110 transition-transform">
+                <div className="p-2 bg-sky-50 text-sky-600 rounded-xl transition-transform">
                   <TrendingUp className="w-4 h-4" />
                 </div>
               </div>
@@ -982,7 +983,7 @@ export function StudentTransfersClient() {
         const data = XLSX.utils.sheet_to_json(ws);
 
         if (data.length === 0) {
-          alert("File Excel trống hoặc không đúng định dạng!");
+          notify("File Excel trống hoặc không đúng định dạng!");
           setImporting(false);
           return;
         }
@@ -994,13 +995,13 @@ export function StudentTransfersClient() {
           if (res.skipped > 0) {
             msg += `\nBỏ qua ${res.skipped} dòng lỗi. Chi tiết:\n${res.errors.join("\n")}`;
           }
-          alert(msg);
+          notify(msg);
           loadTransfers();
         } else {
-          alert("Lỗi import: " + res.error);
+          notify("Lỗi import: " + res.error);
         }
       } catch (err: any) {
-        alert("Lỗi đọc file: " + err.message);
+        notify("Lỗi đọc file: " + err.message);
       } finally {
         setImporting(false);
         if (fileInputRef.current) fileInputRef.current.value = "";
@@ -1026,13 +1027,13 @@ export function StudentTransfersClient() {
     try {
       const res = await revertTransferAction(transferId)
       if (res.success) {
-        alert("Đã hoàn trả học sinh thành công!")
+        notify("Đã hoàn trả học sinh thành công!")
         await loadTransfers()
       } else {
-        alert("Lỗi: " + res.error)
+        notify("Lỗi: " + res.error)
       }
     } catch (e: any) {
-      alert("Đã xảy ra lỗi: " + e.message)
+      notify("Đã xảy ra lỗi: " + e.message)
     } finally {
       setLoadingList(false)
     }
@@ -1056,15 +1057,15 @@ export function StudentTransfersClient() {
         }
       }
       if (successCount > 0) {
-        alert(`Đã hoàn trả thành công ${successCount} học sinh!`);
+        notify(`Đã hoàn trả thành công ${successCount} học sinh!`);
         setSelectedOutTransferIds([]);
         await loadTransfers();
       }
       if (errorMsgs.length > 0) {
-        alert(`Có lỗi xảy ra khi hoàn trả một số học sinh: \n` + errorMsgs.join('\n'));
+        notify(`Có lỗi xảy ra khi hoàn trả một số học sinh: \n` + errorMsgs.join('\n'));
       }
     } catch (e: any) {
-      alert("Đã xảy ra lỗi: " + e.message)
+      notify("Đã xảy ra lỗi: " + e.message)
     } finally {
       setLoadingList(false)
     }
@@ -2882,10 +2883,10 @@ function TransferOutModal({ activeSubTab, initialData, onClose, onSaved }: { act
         const activeYear = data.years.find((y: any) => !y.isOff) || data.years[0];
         if (activeYear && !initialData) setForm(f => ({ ...f, academicYearId: activeYear.id }))
       } else {
-        alert("Lỗi tải dữ liệu. Xin thử lại.")
+        notify("Lỗi tải dữ liệu. Xin thử lại.")
       }
     } catch (e: any) {
-      alert("Lỗi tải form: " + e.message)
+      notify("Lỗi tải form: " + e.message)
     }
     setLoading(false)
   }
@@ -2914,7 +2915,7 @@ function TransferOutModal({ activeSubTab, initialData, onClose, onSaved }: { act
   async function handleSubmit(e: any) {
     e.preventDefault()
     if (!initialData && selectedStudentIds.length === 0) {
-      alert("Vui lòng chọn ít nhất một học sinh để tạo phiếu chuyển đi!")
+      notify("Vui lòng chọn ít nhất một học sinh để tạo phiếu chuyển đi!")
       return
     }
     setSaving(true)
@@ -2929,11 +2930,11 @@ function TransferOutModal({ activeSubTab, initialData, onClose, onSaved }: { act
     }
     setSaving(false)
     if (res.success) {
-      alert(initialData ? "Đã cập nhật thông tin chuyển đi thành công!" : "Đã tạo phiếu lưu chuyển và cập nhật danh sách lớp!")
+      notify(initialData ? "Đã cập nhật thông tin chuyển đi thành công!" : "Đã tạo phiếu lưu chuyển và cập nhật danh sách lớp!")
       onSaved()
       onClose()
     } else {
-      alert("Lỗi: " + res.error)
+      notify("Lỗi: " + res.error)
     }
   }
 
@@ -3315,11 +3316,11 @@ function ChangeClassModal({
       : await createChangeClassAction(form)
     setSaving(false)
     if (res.success) {
-      alert("Đã chuyển lớp thành công!")
+      notify("Đã chuyển lớp thành công!")
       onSaved()
       onClose()
     } else {
-      alert("Lỗi: " + res.error)
+      notify("Lỗi: " + res.error)
     }
   }
 
@@ -3690,17 +3691,17 @@ function TransferInModal({
           if (res.errors) {
             msg += `\nCác lỗi khi xếp lớp:\n${res.errors.join("\n")}`;
           }
-          alert(msg);
+          notify(msg);
         } else {
-          alert(enrollmentRequest ? "Đã tổ chức nhập học và xếp lớp thành công!" : initialData ? "Đã cập nhật thông tin thành công!" : (notifyGVCN ? "Đã tiếp nhận và thông báo đến GVCN thành công!" : "Đã lưu thông tin học sinh!"));
+          notify(enrollmentRequest ? "Đã tổ chức nhập học và xếp lớp thành công!" : initialData ? "Đã cập nhật thông tin thành công!" : (notifyGVCN ? "Đã tiếp nhận và thông báo đến GVCN thành công!" : "Đã lưu thông tin học sinh!"));
         }
         onSaved()
         onClose()
       } else {
-        alert("Lỗi: " + res.error)
+        notify("Lỗi: " + res.error)
       }
     } catch (err: any) {
-      alert("Lỗi hệ thống: " + err.message)
+      notify("Lỗi hệ thống: " + err.message)
     }
     setSaving(false)
   }
@@ -3907,7 +3908,7 @@ export function BatchEditOutModal({ ids, transfers, onClose, onSaved }: { ids: s
   const handleSave = async (e: any) => {
     e.preventDefault()
     if (!updateFields.date && !updateFields.category && !updateFields.reason) {
-      alert("Vui lòng chọn ít nhất một nhóm thông tin cần cập nhật!")
+      notify("Vui lòng chọn ít nhất một nhóm thông tin cần cập nhật!")
       return
     }
 
@@ -3938,10 +3939,10 @@ export function BatchEditOutModal({ ids, transfers, onClose, onSaved }: { ids: s
     setSaving(false)
 
     if (res.success) {
-      alert(`Đã cập nhật hàng loạt thành công cho ${ids.length} học sinh!`)
+      notify(`Đã cập nhật hàng loạt thành công cho ${ids.length} học sinh!`)
       onSaved()
     } else {
-      alert("Lỗi: " + res.error)
+      notify("Lỗi: " + res.error)
     }
   }
 

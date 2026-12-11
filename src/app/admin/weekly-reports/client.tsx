@@ -1,7 +1,9 @@
 "use client"
 
 import React, { useCallback, useMemo, useState } from "react"
-import Link from "next/link"
+import { useRouter } from "next/navigation"
+import { AdminPageHeader, AdminTabBar, headerSelectClass } from "@/components/admin/AdminPageHeader"
+import { RowActionMenu } from "@/components/ui/RowActionMenu"
 import toast from "react-hot-toast"
 import * as XLSX from "xlsx"
 import {
@@ -122,6 +124,7 @@ export function WeeklyReportClient({
   initialSnapshot,
   initialTab,
 }: WeeklyReportClientProps) {
+  const router = useRouter()
   const [snapshot, setSnapshot] = useState<SnapshotData>(initialSnapshot)
   const [activeTab, setActiveTab] = useState<ActiveTabKey>(() => {
     if (initialTab) return normalizeInitialTab(initialTab)
@@ -472,6 +475,8 @@ export function WeeklyReportClient({
     [snapshot.weekItems]
   )
 
+  const overdueCount = snapshot.weeklyPositionMatrix?.overallCounts.overdue ?? 0
+
   const myPendingExplanationCount = useMemo(
     () =>
       snapshot.monthItems.filter(
@@ -483,39 +488,19 @@ export function WeeklyReportClient({
   )
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] p-4 md:p-6 space-y-5">
-      {/* Masthead Sổ cái Học thuật — Gói gọn chuyên biệt trong Bộ phận chuyên môn: Ban KT&ĐBCL */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-5">
-        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-          <div className="border-l-4 border-[#003B3A] pl-4 space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-lg md:text-xl font-bold text-[#003B3A]">
-                Báo cáo Tuần &amp; Chất lượng Công việc
-              </h1>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-[#F0FDFA] text-[#00736E] border border-teal-200">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Ban KT&amp;ĐBCL
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 tabular-nums">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] font-medium">
-                KH Tuần: T7 08:30
-              </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] font-medium">
-                BC Tuần: T4 14:00
-              </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F0FDFA] border border-teal-200 text-[#00736E] font-medium">
-                GĐB Tuần &amp; Tháng • AI Agent
-              </span>
-            </div>
-          </div>
-
-          {/* Thanh chọn Kỳ báo cáo gọn gàng (Đã loại bỏ hoàn toàn bộ lọc đa bộ phận toàn trường rườm rà) */}
-          <div className="flex flex-wrap items-center gap-2 tabular-nums">
+    <div className="min-h-screen bg-[#F8FAFC] p-4 md:p-6 space-y-4">
+      <AdminPageHeader
+        eyebrow="Ban KT&ĐBCL · Quản trị công việc"
+        title="Báo cáo tuần & chất lượng công việc"
+        icon={<ShieldCheck className="w-4.5 h-4.5" />}
+        description="Lịch: lập kế hoạch tuần T7 08:30 · nộp báo cáo tuần T4 14:00 · AI Agent tổng hợp gửi Giám đốc Ban theo tuần & tháng"
+        controls={
+          <>
             <select
               value={month}
               onChange={(e) => handlePeriodChange(1, Number(e.target.value), year)}
-              className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#003B3A] focus:outline-none focus:border-[#00A19A]"
+              aria-label="Tháng"
+              className={headerSelectClass}
             >
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                 <option key={m} value={m}>
@@ -523,23 +508,23 @@ export function WeeklyReportClient({
                 </option>
               ))}
             </select>
-
             <select
               value={year}
               onChange={(e) => handlePeriodChange(1, month, Number(e.target.value))}
-              className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#003B3A] focus:outline-none focus:border-[#00A19A]"
+              aria-label="Năm"
+              className={headerSelectClass}
             >
               {[year - 1, year, year + 1].map((y) => (
                 <option key={y} value={y}>
-                  Năm {y}
+                  {y}
                 </option>
               ))}
             </select>
-
             <select
               value={weekNumber}
               onChange={(e) => handlePeriodChange(Number(e.target.value), month, year)}
-              className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#003B3A] focus:outline-none focus:border-[#00A19A]"
+              aria-label="Tuần"
+              className={`${headerSelectClass} font-semibold text-[#003B3A]`}
             >
               {(snapshot.period.allWeeks || []).map((w) => (
                 <option key={w.weekNum} value={w.weekNum}>
@@ -547,133 +532,71 @@ export function WeeklyReportClient({
                 </option>
               ))}
             </select>
-
             <button
               type="button"
               disabled={isLoadingSnapshot}
               onClick={() => reloadSnapshot()}
-              className="p-2 rounded-xl border border-[#E2E8F0] bg-white text-slate-600 hover:text-[#003B3A] hover:bg-[#F8FAFC] transition-colors"
+              aria-label="Làm mới dữ liệu"
               title="Làm mới dữ liệu"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-slate-600 hover:text-[#003B3A] hover:bg-[#F8FAFC] transition-colors disabled:opacity-60"
             >
-              <RefreshCw className={`w-4 h-4 ${isLoadingSnapshot ? "animate-spin" : ""}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingSnapshot ? "animate-spin" : ""}`} />
             </button>
-
-            <Link
-              href="/admin/workhub"
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-[#F8FAFC] text-[#003B3A] border border-[#E2E8F0] hover:border-[#00A19A] transition-colors"
-            >
-              Tổng quan &amp; KPI
-              <ArrowUpRight className="w-3.5 h-3.5 text-[#008B85]" />
-            </Link>
-
-            <Link
-              href="/admin/tasks"
-              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold bg-[#F0FDFA] text-[#00736E] border border-teal-200 hover:bg-teal-100 transition-colors"
-            >
-              Điều hành &amp; giao việc
-              <ArrowUpRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </div>
-
-        {/* Segmented Navigation 5 Tab trực quan */}
-        <div className="mt-4 pt-4 border-t border-[#F1F5F9] flex flex-wrap items-center gap-1.5 tabular-nums">
-          <button
-            type="button"
-            onClick={() => setActiveTab("dashboard")}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === "dashboard"
-                ? "bg-[#003B3A] text-white shadow-xs"
-                : "bg-[#F8FAFC] text-slate-700 hover:bg-slate-100 border border-[#E2E8F0]"
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            Dashboard chất lượng & hiệu suất
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("matrix")}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === "matrix"
-                ? "bg-[#003B3A] text-white shadow-xs"
-                : "bg-[#F8FAFC] text-slate-700 hover:bg-slate-100 border border-[#E2E8F0]"
-            }`}
-          >
-            <Grid3X3 className="w-3.5 h-3.5" />
-            Ma trận theo vị trí
-            {snapshot.weeklyPositionMatrix && snapshot.weeklyPositionMatrix.overallCounts.overdue > 0 && (
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#E11D48] text-white">
-                {snapshot.weeklyPositionMatrix.overallCounts.overdue}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("review")}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === "review"
-                ? "bg-[#003B3A] text-white shadow-xs"
-                : "bg-[#F8FAFC] text-slate-700 hover:bg-slate-100 border border-[#E2E8F0]"
-            }`}
-          >
-            <CheckSquare className="w-3.5 h-3.5" />
-            Xác nhận hoàn thành & giải trình
-            {pendingConfirmCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#00A19A] text-white">
-                {pendingConfirmCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("cards")}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === "cards"
-                ? "bg-[#003B3A] text-white shadow-xs"
-                : "bg-[#F8FAFC] text-slate-700 hover:bg-slate-100 border border-[#E2E8F0]"
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5" />
-            Tiến độ Nhóm & Cá nhân ({snapshot.members.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("compose")}
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === "compose"
-                ? "bg-[#003B3A] text-white shadow-xs"
-                : "bg-[#F8FAFC] text-slate-700 hover:bg-slate-100 border border-[#E2E8F0]"
-            }`}
-          >
-            <ClipboardEdit className="w-3.5 h-3.5" />
-            Lập báo cáo tuần & giải trình
-            {myPendingExplanationCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#E11D48] text-white">
-                {myPendingExplanationCount}
-              </span>
-            )}
-          </button>
-
-          {snapshot.authority.isLeadership && (
-            <button
-              type="button"
-              onClick={() => setActiveTab("automation")}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                activeTab === "automation"
-                  ? "bg-[#003B3A] text-white shadow-xs"
-                  : "bg-[#F8FAFC] text-slate-700 hover:bg-slate-100 border border-[#E2E8F0]"
-              }`}
-            >
-              <Settings className="w-3.5 h-3.5" />
-              Tự động hóa & cấu hình Ban
-            </button>
-          )}
-        </div>
-      </div>
+          </>
+        }
+        actions={
+          <RowActionMenu
+            label="Liên kết"
+            ariaLabel="Phân hệ liên quan"
+            items={[
+              { id: "workhub", label: "Tổng quan & KPI (Workhub)", icon: <BarChart3 className="w-3.5 h-3.5" />, onClick: () => router.push("/admin/workhub") },
+              { id: "tasks", label: "Điều hành & giao việc", icon: <ArrowUpRight className="w-3.5 h-3.5" />, onClick: () => router.push("/admin/tasks") },
+            ]}
+          />
+        }
+        tabs={
+          <AdminTabBar<ActiveTabKey>
+            ariaLabel="Chức năng báo cáo tuần"
+            value={activeTab}
+            onChange={setActiveTab}
+            items={[
+              { id: "dashboard", label: "Tổng quan", icon: <BarChart3 className="w-3.5 h-3.5" /> },
+              {
+                id: "matrix",
+                label: "Ma trận vị trí",
+                icon: <Grid3X3 className="w-3.5 h-3.5" />,
+                badge: overdueCount > 0 ? `${overdueCount} trễ` : undefined,
+                badgeTone: "warning",
+              },
+              {
+                id: "review",
+                label: "Xác nhận & giải trình",
+                icon: <CheckSquare className="w-3.5 h-3.5" />,
+                badge: pendingConfirmCount > 0 ? pendingConfirmCount : undefined,
+              },
+              {
+                id: "cards",
+                label: "Nhóm & cá nhân",
+                icon: <LayoutGrid className="w-3.5 h-3.5" />,
+                badge: snapshot.members.length,
+              },
+              {
+                id: "compose",
+                label: "Lập báo cáo",
+                icon: <ClipboardEdit className="w-3.5 h-3.5" />,
+                badge: myPendingExplanationCount > 0 ? `${myPendingExplanationCount} cần giải trình` : undefined,
+                badgeTone: "warning",
+              },
+              {
+                id: "automation",
+                label: "Cấu hình Ban",
+                icon: <Settings className="w-3.5 h-3.5" />,
+                hidden: !snapshot.authority.isLeadership,
+              },
+            ]}
+          />
+        }
+      />
 
       {/* Nội dung Tab đang chọn */}
       {activeTab === "dashboard" && (

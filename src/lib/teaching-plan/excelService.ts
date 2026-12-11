@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import * as XLSX from "xlsx"
 import type {
   ExcelImportPreviewResult,
@@ -83,7 +84,7 @@ export function generateTeachingPlanTemplateBuffer(context?: {
 }): Buffer {
   const wb = XLSX.utils.book_new()
 
-  const yearVal = context?.academicYearName || "2026-2027"
+  const yearVal = context?.academicYearName || currentSchoolYearLabel()
   const gradeVal = context?.grade || "1"
   const subjectVal = context?.subjectName || "Toán học"
   const programVal = context?.programName || "Hệ S"

@@ -207,7 +207,13 @@ export async function PUT(req: NextRequest) {
       });
     }
 
-    const chosenProvider = (providerCode as DigitalSignatureProviderCode) || "MOCK_SANDBOX";
+    if (!providerCode) {
+      return NextResponse.json(
+        { error: "Vui lòng chọn nhà cung cấp chữ ký số." },
+        { status: 400 }
+      );
+    }
+    const chosenProvider = providerCode as DigitalSignatureProviderCode;
     const providerInstance = DigitalSignatureProviderFactory.getProvider(chosenProvider);
 
     // Tra cứu chứng thư từ Provider

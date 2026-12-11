@@ -1,4 +1,5 @@
 "use client";
+import { notify } from "@/lib/notify";
 
 import { useState, useEffect } from "react";
 import { AlumniNavTabs } from "@/components/alumni/AlumniNavTabs";
@@ -129,10 +130,10 @@ export default function AlumniListPage() {
         fetchProfiles();
         loadEligibleGraduates(inheritGrade);
       } else {
-        alert(json.error || "Lỗi kế thừa hồ sơ");
+        notify(json.error || "Lỗi kế thừa hồ sơ");
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ");
+      notify("Lỗi kết nối máy chủ");
     } finally {
       setInheriting(false);
     }
@@ -632,7 +633,7 @@ export default function AlumniListPage() {
               {/* Personal Contact */}
               <div>
                 <h4 className="font-bold text-gray-900 uppercase text-xs tracking-wider text-teal-800 mb-2">
-                  1. Thông tin liên hệ & Cư trú
+                  Thông tin liên hệ & Cư trú
                 </h4>
                 <div className="grid grid-cols-2 gap-3 bg-gray-50 p-3.5 rounded-xl border border-gray-200">
                   <div>
@@ -657,7 +658,7 @@ export default function AlumniListPage() {
               {/* Education Journey */}
               <div>
                 <h4 className="font-bold text-gray-900 uppercase text-xs tracking-wider text-teal-800 mb-2">
-                  2. Hành trình Học tập Đại học / Sau ĐH ({showDetailModal.educations?.length || 0})
+                  Hành trình Học tập Đại học / Sau ĐH ({showDetailModal.educations?.length || 0})
                 </h4>
                 {showDetailModal.educations && showDetailModal.educations.length > 0 ? (
                   <div className="space-y-2">
@@ -681,7 +682,7 @@ export default function AlumniListPage() {
               {/* Career Journey */}
               <div>
                 <h4 className="font-bold text-gray-900 uppercase text-xs tracking-wider text-teal-800 mb-2">
-                  3. Hành trình Nghề nghiệp & Công tác ({showDetailModal.careers?.length || 0})
+                  Hành trình Nghề nghiệp & Công tác ({showDetailModal.careers?.length || 0})
                 </h4>
                 {showDetailModal.careers && showDetailModal.careers.length > 0 ? (
                   <div className="space-y-2">

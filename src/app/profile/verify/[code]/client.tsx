@@ -1,4 +1,5 @@
 'use client';
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import React from 'react';
 import {
@@ -153,7 +154,7 @@ export default function VerifyStudentClient({
                   Năm học
                 </span>
                 <span className="font-extrabold text-[#5B21B6] text-sm">
-                  {student?.yearName || '2025-2026'}
+                  {student?.yearName || currentSchoolYearLabel()}
                 </span>
               </div>
             </div>

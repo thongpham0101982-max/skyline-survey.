@@ -1,4 +1,5 @@
 'use client';
+import { notify } from "@/lib/notify";
 
 import React, { useMemo, useState } from 'react';
 import {
@@ -164,7 +165,7 @@ export default function SsmStudentRosterManager({
     e.preventDefault();
     if (!editingStudent) return;
     if (!editName.trim() || !editCode.trim()) {
-      alert('Vui lòng nhập đầy đủ Họ và tên học sinh và Mã HS.');
+      notify('Vui lòng nhập đầy đủ Họ và tên học sinh và Mã HS.');
       return;
     }
     setSavingStudent(true);
@@ -178,7 +179,7 @@ export default function SsmStudentRosterManager({
       setEditingStudent(null);
       onRefresh();
     } catch (err: any) {
-      alert(err?.message || 'Không thể cập nhật thông tin học sinh.');
+      notify(err?.message || 'Không thể cập nhật thông tin học sinh.');
     } finally {
       setSavingStudent(false);
     }

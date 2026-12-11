@@ -1,4 +1,5 @@
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import { useEffect, useState } from "react"
 import { Printer, X } from "lucide-react"
@@ -211,7 +212,7 @@ export function PreschoolPrintableDocument({ open, onClose, docType, student, ro
                       surveyFormType: formatPreschoolSystemLabel(student.surveySystem || student.surveyFormType),
                       campusName: campus,
                       admissionCampus: campus,
-                      academicYear: student.academicYearName || "2026 - 2027",
+                      academicYear: student.academicYearName || currentSchoolYearLabel(" - "),
                       directorName: customLetter?.directorName || round?.gdcsUserName || student.gdcsApprovalUser || "Giám đốc Điều hành Cơ sở",
                     }
                   )}
@@ -237,7 +238,7 @@ export function PreschoolPrintableDocument({ open, onClose, docType, student, ro
                       surveyFormType: formatPreschoolSystemLabel(student.surveySystem || student.surveyFormType),
                       campusName: campus,
                       admissionCampus: campus,
-                      academicYear: student.academicYearName || "2026 - 2027",
+                      academicYear: student.academicYearName || currentSchoolYearLabel(" - "),
                       directorName: customLetter?.directorName || round?.gdcsUserName || student.gdcsApprovalUser || "Giám đốc Điều hành Cơ sở",
                     }
                   )}

@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect, useRef } from "react"
 import {
@@ -564,7 +565,7 @@ export function TaskDetailPanel({
       )
       if (onTaskUpdated) onTaskUpdated()
     } else {
-      alert(res.error)
+      notify(res.error)
     }
     setSending(false)
   }
@@ -581,7 +582,7 @@ export function TaskDetailPanel({
       )
       if (onTaskUpdated) onTaskUpdated()
     } else {
-      alert(res.error)
+      notify(res.error)
     }
   }
 
@@ -589,7 +590,7 @@ export function TaskDetailPanel({
     if (!confirm("Xóa bình luận này?")) return
     const res = await deleteTaskComment(id)
     if (res.success) setComments(prev => prev.filter(c => c.id !== id))
-    else alert(res.error)
+    else notify(res.error)
   }
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -597,7 +598,7 @@ export function TaskDetailPanel({
     if (!files || files.length === 0) return
     const file = files[0]
     if (file.size > 4 * 1024 * 1024) {
-      alert("Dung lượng tệp tối đa là 4MB!")
+      notify("Dung lượng tệp tối đa là 4MB!")
       return
     }
     setUploading(true)
@@ -614,7 +615,7 @@ export function TaskDetailPanel({
       if (res.success && res.attachment) {
         setAttachments(prev => [res.attachment, ...prev])
       } else {
-        alert(res.error)
+        notify(res.error)
       }
       setUploading(false)
       if (fileInputRef.current) fileInputRef.current.value = ""
@@ -626,7 +627,7 @@ export function TaskDetailPanel({
     if (!confirm("Xóa tệp đính kèm này?")) return
     const res = await deleteTaskAttachment(id)
     if (res.success) setAttachments(prev => prev.filter(a => a.id !== id))
-    else alert(res.error)
+    else notify(res.error)
   }
 
   const currentWfStatus: QaTaskWorkflowStatus =
@@ -1314,7 +1315,7 @@ export function TaskDetailPanel({
               {/* Yêu cầu, Sản phẩm đầu ra, Tiêu chí hoàn thành & Minh chứng cần nộp */}
               <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                  1. Yêu cầu, Sản phẩm & Tiêu chí Hoàn thành
+                  Yêu cầu, Sản phẩm & Tiêu chí Hoàn thành
                 </h4>
                 {task.description && (
                   <p className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100">
@@ -1347,7 +1348,7 @@ export function TaskDetailPanel({
               <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                    2. Lộ trình thực hiện & Tiến độ Checklist ({checklistStats?.completedSteps ?? 0}/{checklistStats?.totalSteps ?? 0} bước — {checklistStats?.percent ?? 0}%)
+                    Lộ trình thực hiện & Tiến độ Checklist ({checklistStats?.completedSteps ?? 0}/{checklistStats?.totalSteps ?? 0} bước — {checklistStats?.percent ?? 0}%)
                   </h4>
                   <span className="text-[11px] font-semibold text-slate-500">
                     Tách biệt khỏi đánh giá chất lượng
@@ -1591,7 +1592,7 @@ export function TaskDetailPanel({
               {/* Phần dành cho Người thực hiện nộp kết quả & minh chứng */}
               <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
                 <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                  1. Báo cáo Kết quả thực hiện & Liên kết Minh chứng
+                  Báo cáo Kết quả thực hiện & Liên kết Minh chứng
                 </h4>
                 <textarea
                   rows={3}
@@ -1693,7 +1694,7 @@ export function TaskDetailPanel({
               <div className="bg-teal-50/50 p-4 rounded-xl border border-teal-200 space-y-3">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
-                    2. Đánh giá Chất lượng & Nghiệm thu (Dành cho Người duyệt)
+                    Đánh giá Chất lượng & Nghiệm thu (Dành cho Người duyệt)
                   </h4>
                   <span className="text-[11px] font-bold text-teal-800">
                     Đã gửi duyệt KHÔNG đồng nghĩa đã hoàn thành
@@ -1747,7 +1748,7 @@ export function TaskDetailPanel({
                       disabled={transitioning}
                       onClick={() => {
                         if (!reviewCommentInput.trim()) {
-                          alert("Vui lòng nhập nội dung cần bổ sung vào ô Nhận xét.")
+                          notify("Vui lòng nhập nội dung cần bổ sung vào ô Nhận xét.")
                           return
                         }
                         handleTransition("NEEDS_REVISION", reviewCommentInput)

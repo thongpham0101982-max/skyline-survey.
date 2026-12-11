@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 import { SkylineBannerOverlay } from "@/components/ui/SkylineBannerOverlay";
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -81,7 +82,7 @@ export default function TeacherSkylineJourneyPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        alert(json.error || "Không thể cập nhật trạng thái mở chặng");
+        notify(json.error || "Không thể cập nhật trạng thái mở chặng");
         return;
       }
       await loadDashboard(data.selectedClass.id);
@@ -116,7 +117,7 @@ export default function TeacherSkylineJourneyPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        alert(json.error || "Không thể lưu nhận xét");
+        notify(json.error || "Không thể lưu nhận xét");
         return;
       }
       setReviewTarget(null);
@@ -518,7 +519,7 @@ export default function TeacherSkylineJourneyPage() {
                               });
                               setFeedbackDraft(cell.teacherFeedback || "");
                             }}
-                            className={`w-11 h-11 rounded-xl border font-bold text-[10px] flex flex-col items-center justify-center mx-auto transition hover:scale-105 ${cellStyle}`}
+                            className={`w-11 h-11 rounded-xl border font-bold text-[10px] flex flex-col items-center justify-center mx-auto transition ${cellStyle}`}
                             title={`Chặng ${cell.periodIndex} (${cell.status}) - Điểm: ${cell.scorePercent ?? "-"}% - Đạt ${cell.achievedCriteriaCount || 0}/${cell.totalCriteriaCount || 0} YCCĐ`}
                           >
                             <span>{icon}</span>

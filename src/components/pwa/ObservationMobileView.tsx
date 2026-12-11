@@ -653,7 +653,7 @@ export function ObservationMobileView({
                 className="flex flex-col items-start justify-between p-3 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 active:scale-[0.98] text-white shadow-md shadow-amber-500/20 border border-amber-300/30 transition-all text-left cursor-pointer group"
               >
                 <div className="flex items-center justify-between w-full mb-1.5">
-                  <div className="w-8 h-8 rounded-lg bg-black/20 flex items-center justify-center text-amber-100 group-hover:scale-110 transition-transform">
+                  <div className="w-8 h-8 rounded-lg bg-black/20 flex items-center justify-center text-amber-100 transition-transform">
                     <Zap className="w-4 h-4 fill-amber-300 text-amber-300" />
                   </div>
                   <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-black/25 text-amber-200">
@@ -673,7 +673,7 @@ export function ObservationMobileView({
                 className="flex flex-col items-start justify-between p-3 rounded-xl bg-[#00736E] hover:bg-[#005854] active:scale-[0.98] text-white shadow-xs border border-teal-400/30 transition-all text-left cursor-pointer group"
               >
                 <div className="flex items-center justify-between w-full mb-1.5">
-                  <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center text-[#CCFBF1] group-hover:scale-105 transition-transform">
+                  <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center text-[#CCFBF1] transition-transform">
                     <UserCheck className="w-4 h-4 text-[#CCFBF1]" />
                   </div>
                   <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/15 text-[#CCFBF1]">

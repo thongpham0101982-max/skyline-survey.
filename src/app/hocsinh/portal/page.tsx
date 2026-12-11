@@ -1,4 +1,5 @@
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import { useState, useEffect } from "react"
 import Link from "next/link"
@@ -125,7 +126,7 @@ export default function StudentPortalHomePage() {
         roleBadgeText="CỔNG HỌC SINH SKY-LINE"
         teacherCode={studentCode}
         codeLabel="Mã HS"
-        academicYear={academicYearName || "2026-2027"}
+        academicYear={academicYearName || currentSchoolYearLabel()}
         showAcademicYear={true}
         showPasswordChange={false}
         customMetaChips={
@@ -372,10 +373,10 @@ export default function StudentPortalHomePage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* CARD SKY-LINE JOURNEY: HÀNH TRÌNH SKY-LINE (CẤP TIỂU HỌC KHỐI 1–5) */}
           {Number(gradeNum) >= 1 && Number(gradeNum) <= 5 && (
-            <div className="bg-white rounded-3xl p-6 border-2 border-teal-400 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+            <div className="bg-white rounded-3xl p-6 border-2 border-teal-400 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="w-14 h-14 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold shadow-inner border border-teal-200 group-hover:scale-105 transition-transform p-1.5">
+                  <div className="w-14 h-14 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold shadow-inner border border-teal-200 transition-transform p-1.5">
                     <img
                       src="/images/skyline-mascot-flag.png"
                       alt="Chú chim Sky-Line"
@@ -411,10 +412,10 @@ export default function StudentPortalHomePage() {
 
           {/* CARD 0: HÀNH TRÌNH TRƯỞNG THÀNH 5 PHẨM CHẤT & PRIDE NPS (KHỐI 4-12) */}
           {(reflectionTaskInfo?.eligible ?? (Number(gradeNum) >= 4 && Number(gradeNum) <= 12)) && (
-            <div className="bg-white rounded-3xl p-6 border-2 border-teal-300 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+            <div className="bg-white rounded-3xl p-6 border-2 border-teal-300 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="w-14 h-14 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold shadow-inner border border-teal-200 group-hover:scale-105 transition-transform p-1.5">
+                  <div className="w-14 h-14 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold shadow-inner border border-teal-200 transition-transform p-1.5">
                     <img
                       src="/images/skyline-mascot-flag.png"
                       alt="Linh vật Sky-Line cầm cờ"
@@ -465,9 +466,9 @@ export default function StudentPortalHomePage() {
           )}
 
           {/* CARD 2: HƯỚNG NGHIỆP • SKL_PSYCH (5 BỘ CÔNG CỤ CHUẨN HÓA) */}
-          <div className="bg-white rounded-3xl p-6 border border-teal-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+          <div className="bg-white rounded-3xl p-6 border border-teal-200/90 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
             <div className="space-y-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-teal-50 text-[#5B2D8B] flex items-center justify-center font-bold shadow-inner border border-teal-100 group-hover:scale-105 transition-transform">
+              <div className="w-14 h-14 rounded-2xl bg-teal-50 text-[#5B2D8B] flex items-center justify-center font-bold shadow-inner border border-teal-100 transition-transform">
                 <Sparkles className="w-7 h-7" />
               </div>
               <div>
@@ -493,10 +494,10 @@ export default function StudentPortalHomePage() {
           </div>
 
           {/* CARD 3: SỔ MỤC TIÊU NĂM HỌC & SPRINT 7 NGÀY */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
             <div className="space-y-3.5">
               <div
-                className="w-14 h-14 rounded-2xl flex items-center justify-center font-bold shadow-inner border group-hover:scale-105 transition-transform"
+                className="w-14 h-14 rounded-2xl flex items-center justify-center font-bold shadow-inner border transition-transform"
                 style={{
                   backgroundColor: campusTheme.lightBg,
                   borderColor: campusTheme.borderSubtle
@@ -531,9 +532,9 @@ export default function StudentPortalHomePage() {
           </div>
 
           {/* CARD 4: CỐ VẤN HỌC TẬP & NHẬT KÝ 1:1 */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
             <div className="space-y-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold shadow-inner border border-sky-100 group-hover:scale-105 transition-transform">
+              <div className="w-14 h-14 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold shadow-inner border border-sky-100 transition-transform">
                 <BookOpen className="w-7 h-7" />
               </div>
               <div>
@@ -559,9 +560,9 @@ export default function StudentPortalHomePage() {
           </div>
 
           {/* CARD 5: KHẢO SÁT ĐỊNH KỲ */}
-          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+          <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
             <div className="space-y-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold shadow-inner border border-amber-100 group-hover:scale-105 transition-transform">
+              <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold shadow-inner border border-amber-100 transition-transform">
                 <ClipboardCheck className="w-7 h-7" />
               </div>
               <div>
@@ -587,9 +588,9 @@ export default function StudentPortalHomePage() {
           </div>
 
           {/* CARD 6: TRUNG TÂM THÔNG BÁO */}
-          <div className="bg-white rounded-3xl p-6 border border-[#E9D8FD] shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+          <div className="bg-white rounded-3xl p-6 border border-[#E9D8FD] shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
             <div className="space-y-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-[#F6F0FB] text-[#6E3D89] flex items-center justify-center font-bold shadow-inner border border-[#E9D8FD] group-hover:scale-105 transition-transform">
+              <div className="w-14 h-14 rounded-2xl bg-[#F6F0FB] text-[#6E3D89] flex items-center justify-center font-bold shadow-inner border border-[#E9D8FD] transition-transform">
                 <Bell className="w-7 h-7" />
               </div>
               <div>
@@ -615,9 +616,9 @@ export default function StudentPortalHomePage() {
           </div>
 
           {/* CARD 7: HỒ SƠ & ẢNH THẺ ĐIỆN TỬ */}
-          <div className="bg-white rounded-3xl p-6 border border-teal-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+          <div className="bg-white rounded-3xl p-6 border border-teal-200/90 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
             <div className="space-y-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-teal-50 text-[#00A19A] flex items-center justify-center font-bold shadow-inner border border-teal-100 group-hover:scale-105 transition-transform">
+              <div className="w-14 h-14 rounded-2xl bg-teal-50 text-[#00A19A] flex items-center justify-center font-bold shadow-inner border border-teal-100 transition-transform">
                 <Camera className="w-7 h-7" />
               </div>
               <div>
@@ -643,9 +644,9 @@ export default function StudentPortalHomePage() {
           </div>
 
           {/* CARD 8: EM CẦN HỖ TRỢ (SOS) */}
-          <div className="bg-white rounded-3xl p-6 border border-rose-200/90 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
+          <div className="bg-white rounded-3xl p-6 border border-rose-200/90 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between space-y-5 relative overflow-hidden group">
             <div className="space-y-3.5">
-              <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold shadow-inner border border-rose-100 group-hover:scale-105 transition-transform">
+              <div className="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center font-bold shadow-inner border border-rose-100 transition-transform">
                 <Heart className="w-7 h-7" />
               </div>
               <div>

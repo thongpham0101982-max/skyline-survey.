@@ -1,4 +1,5 @@
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import { useState, useEffect, useMemo } from "react"
 import { useSearchParams, useRouter, usePathname } from "next/navigation"
@@ -873,7 +874,7 @@ export function SupportClient({
     }
 
     try {
-      const yearName = academicYears.find(y => y.id === selectedYearId)?.name || "2026-2027"
+      const yearName = academicYears.find(y => y.id === selectedYearId)?.name || currentSchoolYearLabel()
       const fileName = exportTrackingBookExcel(listToExport, {
         teacherName: "Admin_KTDBCL",
         academicYearName: yearName,
@@ -3995,7 +3996,7 @@ export function SupportClient({
                         return
                       }
                       try {
-                        const yearName = academicYears.find(y => y.id === selectedYearId)?.name || "2026-2027"
+                        const yearName = academicYears.find(y => y.id === selectedYearId)?.name || currentSchoolYearLabel()
                         const fileName = exportTrackingBookExcel(teacherTargets, {
                           teacherName: selectedTeacherForDetail.teacherName,
                           academicYearName: yearName,
@@ -4454,7 +4455,7 @@ export function SupportClient({
         campuses={campuses}
         selectedTeacherId={pdfTeacherId}
         selectedCampusId="ALL"
-        academicYearName={academicYears.find(y => y.id === selectedYearId)?.name || "2026-2027"}
+        academicYearName={academicYears.find(y => y.id === selectedYearId)?.name || currentSchoolYearLabel()}
         supportType={pdfSupportType}
       />
 

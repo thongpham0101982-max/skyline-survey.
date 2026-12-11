@@ -1,5 +1,7 @@
 // @ts-nocheck
 "use client"
+import { notify } from "@/lib/notify";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import { useState, useEffect, useMemo } from "react"
 import {
@@ -240,7 +242,7 @@ export function MissingStudentsGradesTab({
     })
     const targets = Array.from(map.values())
     if (targets.length === 0) {
-      alert("Không có lớp/môn nào thiếu điểm trong danh sách lọc hiện tại!")
+      notify("Không có lớp/môn nào thiếu điểm trong danh sách lọc hiện tại!")
       return
     }
     setReminderTargets(targets)
@@ -281,10 +283,10 @@ export function MissingStudentsGradesTab({
       if (data.success) {
         setReminderResult(data)
       } else {
-        alert("Lỗi gửi nhắc nhở: " + (data.error || "Không rõ"))
+        notify("Lỗi gửi nhắc nhở: " + (data.error || "Không rõ"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setSendingReminder(false)
     }
@@ -293,7 +295,7 @@ export function MissingStudentsGradesTab({
   const handleExportExcel = () => {
     if (viewMode === "BY_STUDENT_SUBJECT") {
       if (displayedRecords.length === 0) {
-        alert("Không có dữ liệu học sinh thiếu điểm để xuất Excel!")
+        notify("Không có dữ liệu học sinh thiếu điểm để xuất Excel!")
         return
       }
       const rows = displayedRecords.map((r, idx) => ({
@@ -325,7 +327,7 @@ export function MissingStudentsGradesTab({
       )
     } else {
       if (displayedStudentGroups.length === 0) {
-        alert("Không có dữ liệu học sinh thiếu điểm để xuất Excel!")
+        notify("Không có dữ liệu học sinh thiếu điểm để xuất Excel!")
         return
       }
       const rows = displayedStudentGroups.map((g, idx) => ({
@@ -352,7 +354,7 @@ export function MissingStudentsGradesTab({
   }
 
   const currentYearName =
-    academicYears.find((y) => y.id === selectedYearId)?.name || "2026-2027"
+    academicYears.find((y) => y.id === selectedYearId)?.name || currentSchoolYearLabel()
 
   return (
     <div className="space-y-5 pb-12 tabular-nums">

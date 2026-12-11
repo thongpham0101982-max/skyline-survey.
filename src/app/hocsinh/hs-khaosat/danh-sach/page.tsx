@@ -194,7 +194,7 @@ export default async function HsDanhSachPage() {
                   </div>
 
                   <div className="flex flex-col md:flex-row md:items-center gap-4 p-4 md:p-6 relative z-10">
-                    <div className={`w-16 h-16 rounded-[1.5rem] flex items-center justify-center shrink-0 transition-transform group-hover:scale-110 duration-300
+                    <div className={`w-16 h-16 rounded-[1.5rem] flex items-center justify-center shrink-0 transition-transform duration-300
                       ${item.status === 'OPEN' ? 'bg-teal-50 text-[#135E5B]' : 'bg-amber-50 text-amber-600'}`}>
                        <ClipboardList className="w-8 h-8" />
                     </div>
@@ -219,7 +219,7 @@ export default async function HsDanhSachPage() {
                     <div className="pt-2 md:pt-0">
                       {item.status === 'OPEN' ? (
                         <Link href={item.href}
-                          className="flex items-center justify-center gap-2 px-8 py-4 rounded-2xl text-sm font-black text-white shadow-lg shadow-teal-100 transition-all hover:scale-105 active:scale-95 whitespace-nowrap bg-[#135E5B] hover:bg-[#0E4E4B]"
+                          className="flex items-center justify-center gap-2 px-8 py-4 rounded-2xl text-sm font-black text-white shadow-lg shadow-teal-100 transition-all active:scale-95 whitespace-nowrap bg-[#135E5B] hover:bg-[#0E4E4B]"
                         >
                           Bắt đầu ngay <ArrowRight className="w-4 h-4" />
                         </Link>

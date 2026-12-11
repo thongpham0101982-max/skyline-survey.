@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 // @ts-nocheck
 
 import React, { useState, useMemo } from "react"
@@ -132,14 +133,14 @@ export function TeacherQuestDashboard({
         shareDescription
       )
       if (res.success) {
-        alert(res.message)
+        notify(res.message)
         setShareModalOpen(false)
         window.location.reload()
       } else {
-        alert(res.error || "Có lỗi xảy ra")
+        notify(res.error || "Có lỗi xảy ra")
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ")
+      notify("Lỗi kết nối máy chủ")
     } finally {
       setSharing(false)
     }
@@ -150,13 +151,13 @@ export function TeacherQuestDashboard({
     try {
       const res = await adoptSharedChallenge(shareId)
       if (res.success) {
-        alert(res.message)
+        notify(res.message)
         window.location.reload()
       } else {
-        alert(res.error || "Có lỗi xảy ra")
+        notify(res.error || "Có lỗi xảy ra")
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ")
+      notify("Lỗi kết nối máy chủ")
     } finally {
       setAdoptingId(null)
     }

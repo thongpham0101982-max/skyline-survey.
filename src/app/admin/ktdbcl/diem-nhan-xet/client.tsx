@@ -1,4 +1,6 @@
 "use client"
+import { notify } from "@/lib/notify";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import { useState, useEffect, useMemo, useRef, Suspense } from "react"
 import Link from "next/link"
@@ -193,7 +195,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
   const handleCreateAndAddSubject = async () => {
     const trimmedName = newSubjectName.trim()
     if (!trimmedName) {
-      alert("Vui lòng nhập tên môn học mới!")
+      notify("Vui lòng nhập tên môn học mới!")
       return
     }
     try {
@@ -227,10 +229,10 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
         setNewSubjectName("")
         setNewSubjectCode("")
       } else {
-        alert("Lỗi: " + (data.error || "Không thể tạo môn học mới"))
+        notify("Lỗi: " + (data.error || "Không thể tạo môn học mới"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setCreatingNewSubject(false)
     }
@@ -448,7 +450,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
   // Save batch assign
   const handleSaveBatchAssign = async () => {
     if (batchSelectedSubjectIds.length === 0) {
-      alert("Vui lòng chọn ít nhất 1 môn học để gán cho kỳ khảo sát!")
+      notify("Vui lòng chọn ít nhất 1 môn học để gán cho kỳ khảo sát!")
       return
     }
 
@@ -513,14 +515,14 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
 
       const data = await res.json()
       if (data.success) {
-        alert(`Đã gán thành công ${batchSelectedSubjectIds.length} môn cho kỳ ${batchPeriod} - ${batchGrade}!`)
+        notify(`Đã gán thành công ${batchSelectedSubjectIds.length} môn cho kỳ ${batchPeriod} - ${batchGrade}!`)
         setIsBatchAssignOpen(false)
         fetchConfigs()
       } else {
-        alert("Lỗi: " + (data.error || "Không thể lưu cấu hình hàng loạt"))
+        notify("Lỗi: " + (data.error || "Không thể lưu cấu hình hàng loạt"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setBatchSaving(false)
     }
@@ -966,13 +968,13 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
       const data = await res.json()
       if (data.success) {
         setSelectedInternalConfigIds(prev => prev.filter(item => item !== id))
-        alert("Đã xóa cấu hình mẫu!")
+        notify("Đã xóa cấu hình mẫu!")
         fetchConfigs()
       } else {
-        alert("Lỗi: " + (data.error || "Không thể xóa"))
+        notify("Lỗi: " + (data.error || "Không thể xóa"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     }
   }
 
@@ -990,10 +992,10 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
         setSelectedInternalConfigIds([])
         fetchConfigs()
       } else {
-        alert("Lỗi: " + (data.error || "Không thể xóa các cấu hình đã chọn"))
+        notify("Lỗi: " + (data.error || "Không thể xóa các cấu hình đã chọn"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     }
   }
 
@@ -1146,17 +1148,17 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
         const recalcSuffix = totalRecalculated > 0
           ? `\nĐã tự động tính lại điểm tổng hợp cho ${totalRecalculated} lượt điểm học sinh hiện có.`
           : ""
-        alert(
+        notify(
           (targetSubjIds.length > 1
             ? `Đã lưu cấu hình Đánh giá nội bộ Sky-Line cho ${targetSubjIds.length} môn (${configGrade} • ${configPeriod})!`
             : "Đã lưu cấu hình cột điểm và công thức Đánh giá nội bộ Sky-Line thành công!") + recalcSuffix
         )
         fetchConfigs()
       } else {
-        alert("Lỗi: " + (data.error || "Không thể lưu cấu hình"))
+        notify("Lỗi: " + (data.error || "Không thể lưu cấu hình"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setSavingConfig(false)
     }
@@ -1250,12 +1252,12 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
           }).catch(() => {})
         }
       }
-      alert(
+      notify(
         `Đã lưu & áp dụng cấu hình Sổ điểm riêng đồng loạt cho cả 4 kỳ (GK1, CK1, GK2, CK2) — ${configGrade}!`
       )
       fetchConfigs()
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setSavingConfig(false)
     }
@@ -1441,10 +1443,10 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
         }))
         setEditingVnEduStudentId(null)
       } else {
-        alert("Lỗi cập nhật Mã vnEdu: " + ((res as any).error || "Không rõ nguyên nhân"))
+        notify("Lỗi cập nhật Mã vnEdu: " + ((res as any).error || "Không rõ nguyên nhân"))
       }
     } catch (err: any) {
-      alert("Lỗi cập nhật Mã vnEdu: " + (err?.message || "Không rõ nguyên nhân"))
+      notify("Lỗi cập nhật Mã vnEdu: " + (err?.message || "Không rõ nguyên nhân"))
     } finally {
       setSavingVnEduCode(false)
     }
@@ -1665,7 +1667,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
 
   const handleToggleCurrentSheetLock = async () => {
     if (!selectedYearId || !selectedClassId || !selectedSubjectId || !selectedPeriod) {
-      alert("Vui lòng chọn đầy đủ Lớp, Môn học và Kỳ khảo sát trước khi khóa/mở điểm.")
+      notify("Vui lòng chọn đầy đủ Lớp, Môn học và Kỳ khảo sát trước khi khóa/mở điểm.")
       return
     }
     const nextLocked = !isSheetLocked
@@ -1702,10 +1704,10 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
       if (data.success) {
         await fetchGradeSheet()
       } else {
-        alert("Lỗi: " + (data.error || "Không thể cập nhật trạng thái khóa điểm"))
+        notify("Lỗi: " + (data.error || "Không thể cập nhật trạng thái khóa điểm"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + (err?.message || "Không thể cập nhật trạng thái khóa điểm"))
+      notify("Lỗi kết nối: " + (err?.message || "Không thể cập nhật trạng thái khóa điểm"))
     } finally {
       setTogglingLock(false)
     }
@@ -1829,12 +1831,12 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
         if (periodToSave !== selectedPeriod) {
           setSelectedPeriod(periodToSave)
         }
-        alert(`Đã lưu sổ điểm ${periodLabel} thành công!`)
+        notify(`Đã lưu sổ điểm ${periodLabel} thành công!`)
       } else {
-        alert("Lỗi: " + (data.error || "Không thể lưu điểm"))
+        notify("Lỗi: " + (data.error || "Không thể lưu điểm"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setSavingEntries(false)
     }
@@ -2070,7 +2072,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
       : []
 
     if (targetSubjects.length === 0) {
-      alert("Vui lòng chọn môn học trước khi tải file mẫu!")
+      notify("Vui lòng chọn môn học trước khi tải file mẫu!")
       return
     }
 
@@ -2287,10 +2289,10 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
         setIsAssignTeacherModalOpen(false)
         fetchGradeSheet()
       } else {
-        alert("Lỗi: " + (data.error || "Không thể lưu phân công giảng dạy"))
+        notify("Lỗi: " + (data.error || "Không thể lưu phân công giảng dạy"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setSavingAssignment(false)
     }
@@ -2318,7 +2320,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
         const data: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" }) as any[][]
 
         if (!data || data.length < 2) {
-          alert("File Excel không có dữ liệu hợp lệ")
+          notify("File Excel không có dữ liệu hợp lệ")
           return
         }
 
@@ -2423,9 +2425,9 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
         }
 
         setGradeSheetData(prev => ({ ...prev, entries: newEntries }))
-        alert(`Đã đọc thành công dữ liệu điểm của ${countImported} học sinh từ file Excel!`)
+        notify(`Đã đọc thành công dữ liệu điểm của ${countImported} học sinh từ file Excel!`)
       } catch (err: any) {
-        alert("Lỗi đọc file Excel: " + err.message)
+        notify("Lỗi đọc file Excel: " + err.message)
       }
     }
     reader.readAsBinaryString(file)
@@ -4227,7 +4229,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
       {activeTab === "grades" && (() => {
         const currentClass = classes.find(c => c.id === selectedClassId)
         const currentSubject = subjects.find(s => s.id === selectedSubjectId)
-        const currentYearName = academicYears.find(y => y.id === selectedYearId)?.name || "2026-2027"
+        const currentYearName = academicYears.find(y => y.id === selectedYearId)?.name || currentSchoolYearLabel()
         const currentPeriodObj = EVAL_PERIODS.find(p => p.code === selectedPeriod)
         const switchToVnEduBook = () => {
           if (isKsdnSelected) {
@@ -5215,7 +5217,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
               {/* Step 1 & 2: Select Period and Grade */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-slate-50 rounded-xl border border-slate-200">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">1. Kỳ khảo sát / Đánh giá:</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Kỳ khảo sát / Đánh giá:</label>
                   <select
                     value={batchPeriod}
                     onChange={(e) => handleBatchPeriodOrGradeChange(e.target.value, batchGrade)}
@@ -5228,7 +5230,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">2. Áp dụng Khối học:</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Áp dụng Khối học:</label>
                   <select
                     value={batchGrade}
                     onChange={(e) => handleBatchPeriodOrGradeChange(batchPeriod, e.target.value)}

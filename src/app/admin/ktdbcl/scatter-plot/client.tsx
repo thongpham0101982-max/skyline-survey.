@@ -1,5 +1,7 @@
 // @ts-nocheck
 "use client"
+import { notify } from "@/lib/notify";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import React, { useState, useEffect, useMemo } from "react"
 import { useRouter } from "next/navigation"
@@ -185,7 +187,7 @@ export function ScatterPlotClient({
   // Export Excel: 4 Quadrants
   const handleExportExcel = () => {
     if (!scatterData.points || scatterData.points.length === 0) {
-      alert("Không có dữ liệu học sinh để xuất!")
+      notify("Không có dữ liệu học sinh để xuất!")
       return
     }
 
@@ -215,7 +217,7 @@ export function ScatterPlotClient({
     XLSX.writeFile(wb, `Bao_Cao_Scatter_Plot_SkyLine_${mode}_${new Date().toISOString().slice(0, 10)}.xlsx`)
   }
 
-  const currentYearName = academicYears.find(y => y.id === selectedYearId)?.name || "2026-2027"
+  const currentYearName = academicYears.find(y => y.id === selectedYearId)?.name || currentSchoolYearLabel()
 
   return (
     <div className="space-y-6 pb-12 animate-fadeIn">

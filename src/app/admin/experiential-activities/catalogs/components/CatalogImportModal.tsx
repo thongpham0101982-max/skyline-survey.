@@ -151,7 +151,7 @@ export function CatalogImportModal({
                 className="hidden"
                 onChange={e => e.target.files?.[0] && handleFileSelect(e.target.files[0])}
               />
-              <div className="w-16 h-16 rounded-2xl bg-white shadow-md border border-slate-200 flex items-center justify-center mx-auto mb-4 text-[#00A19A] group-hover:scale-110 transition-transform">
+              <div className="w-16 h-16 rounded-2xl bg-white shadow-md border border-slate-200 flex items-center justify-center mx-auto mb-4 text-[#00A19A] transition-transform">
                 {parsing ? <Loader2 className="w-8 h-8 animate-spin" /> : <UploadCloud className="w-8 h-8" />}
               </div>
               <h3 className="text-sm font-extrabold text-slate-700 mb-1">

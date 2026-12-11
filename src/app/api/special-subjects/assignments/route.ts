@@ -1,3 +1,4 @@
+import { getDefaultAcademicYear } from "@/lib/academicYear";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAdminSession } from "@/lib/session";
@@ -31,7 +32,7 @@ export async function GET(req: NextRequest) {
       const activeYear = await prisma.academicYear.findFirst({
         where: { status: "ACTIVE" }
       });
-      academicYearId = activeYear?.id || "cmnseevbh0000wjbmoigji2zd";
+      academicYearId = activeYear?.id || (await getDefaultAcademicYear(prisma))?.id || "";
     }
 
     const where: any = {
@@ -299,7 +300,7 @@ export async function POST(req: NextRequest) {
       const activeYear = await prisma.academicYear.findFirst({
         where: { status: "ACTIVE" }
       });
-      academicYearId = activeYear?.id || "cmnseevbh0000wjbmoigji2zd";
+      academicYearId = activeYear?.id || (await getDefaultAcademicYear(prisma))?.id || "";
     }
 
     // Default subject to Financial Education (FIN_EDU) if not provided

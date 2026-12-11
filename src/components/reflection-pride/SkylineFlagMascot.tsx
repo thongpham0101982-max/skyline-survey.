@@ -99,7 +99,7 @@ export function SkylineFlagMascot({
               width={svgSize}
               height={svgSize}
               style={{ width: svgSize, height: svgSize }}
-              className="object-contain drop-shadow-md transition-transform duration-300 hover:scale-105"
+              className="object-contain drop-shadow-md transition-transform duration-300"
             />
           </div>
         </div>

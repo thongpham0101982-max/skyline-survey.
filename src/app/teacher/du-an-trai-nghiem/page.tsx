@@ -249,7 +249,7 @@ export default function TeacherProjectsPage() {
         <div className="md:col-span-1 space-y-4">
           <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">1. Chọn lớp học</label>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Chọn lớp học</label>
               <select
                 value={selectedClassId}
                 onChange={e => setSelectedClassId(e.target.value)}
@@ -266,7 +266,7 @@ export default function TeacherProjectsPage() {
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">2. Danh sách học sinh</label>
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Danh sách học sinh</label>
               {loadingStudents ? (
                 <div className="flex items-center justify-center py-8">
                   <Loader2 className="w-5 h-5 text-[#48BFE3] animate-spin" />

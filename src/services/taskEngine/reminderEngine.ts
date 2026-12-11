@@ -263,9 +263,11 @@ export async function evaluateAndDispatchTeacherReminders(
     await prisma.auditLog.create({
       data: {
         action: "TASK_REMINDER_DISPATCH",
+        targetTable: "TaskReminder",
         targetId: profile.userId,
         userId: profile.userId,
-        details: JSON.stringify({
+        userEmail: profile.email || "",
+        newValues: JSON.stringify({
           dateKey,
           totalAssigned: tasks.length,
           actionableCount: actionableTasks.length,

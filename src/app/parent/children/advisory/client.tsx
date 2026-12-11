@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import { useState, useEffect } from "react"
 import {
@@ -202,13 +203,13 @@ export default function ParentAdvisoryClient({
       const data = await res.json().catch(() => ({}))
       if (res.ok && data.success) {
         setSigned(true)
-        alert("✓ Đã lưu lời nhắn & ký cam kết đồng hành cùng con thành công!")
+        notify("✓ Đã lưu lời nhắn & ký cam kết đồng hành cùng con thành công!")
       } else {
-        alert(data.error || "Có lỗi khi lưu cam kết. Vui lòng thử lại sau.")
+        notify(data.error || "Có lỗi khi lưu cam kết. Vui lòng thử lại sau.")
       }
     } catch (e) {
       console.error(e)
-      alert("Lỗi kết nối máy chủ.")
+      notify("Lỗi kết nối máy chủ.")
     } finally {
       setSaving(false)
     }

@@ -1,4 +1,6 @@
 "use client"
+import { notify } from "@/lib/notify";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import {
@@ -108,7 +110,7 @@ export function SurveyQuestionBuilderClient({ period, initialQuestions, categori
         const rawRows: any[] = xlsx.utils.sheet_to_json(ws, { header: 1 })
         
         if (rawRows.length <= 1) {
-          return alert("File Excel rỗng hoặc không đúng định dạng!")
+          return notify("File Excel rỗng hoặc không đúng định dạng!")
         }
         
         const newQuestionsFromExcel: any[] = []
@@ -176,14 +178,14 @@ export function SurveyQuestionBuilderClient({ period, initialQuestions, categori
         }
         
         if (newQuestionsFromExcel.length === 0) {
-          return alert("Không đọc được câu hỏi nào hợp lệ từ file Excel!")
+          return notify("Không đọc được câu hỏi nào hợp lệ từ file Excel!")
         }
         
         setQuestions(prev => [...prev, ...newQuestionsFromExcel])
-        alert(`Đã nhập thành công ${newQuestionsFromExcel.length} câu hỏi từ file Excel vào Form!`)
+        notify(`Đã nhập thành công ${newQuestionsFromExcel.length} câu hỏi từ file Excel vào Form!`)
       } catch (e: any) {
         console.error(e)
-        alert("Lỗi phân tích file Excel: " + e.message)
+        notify("Lỗi phân tích file Excel: " + e.message)
       }
     }
     reader.readAsBinaryString(file)
@@ -199,7 +201,7 @@ export function SurveyQuestionBuilderClient({ period, initialQuestions, categori
       setNewSectionName("")
       setShowAddSectionModal(false)
     } else {
-      alert(res?.error || "Không thể tạo mục mới")
+      notify(res?.error || "Không thể tạo mục mới")
     }
   }
 
@@ -353,10 +355,10 @@ export function SurveyQuestionBuilderClient({ period, initialQuestions, categori
       if (publish) {
         router.push(`/admin/surveys/${period.id}/publish`)
       } else {
-        alert("Đã lưu bản nháp Form thành công!")
+        notify("Đã lưu bản nháp Form thành công!")
       }
     } else {
-      alert("Lỗi lưu form: " + (res?.error || "Không xác định"))
+      notify("Lỗi lưu form: " + (res?.error || "Không xác định"))
     }
   }
 
@@ -385,7 +387,7 @@ export function SurveyQuestionBuilderClient({ period, initialQuestions, categori
                 Microsoft Forms
               </span>
             </div>
-            <p className="text-xs text-slate-400 font-medium">Đối tượng: <strong className="text-slate-600">{period.targetAudience || "Tất cả"}</strong> • Khóa: <strong className="text-slate-600">{period.academicYear?.name || "2026-2027"}</strong></p>
+            <p className="text-xs text-slate-400 font-medium">Đối tượng: <strong className="text-slate-600">{period.targetAudience || "Tất cả"}</strong> • Khóa: <strong className="text-slate-600">{period.academicYear?.name || currentSchoolYearLabel()}</strong></p>
           </div>
         </div>
 

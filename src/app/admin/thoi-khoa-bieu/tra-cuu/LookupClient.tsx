@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useMemo, useState } from "react"
 import Link from "next/link"
@@ -202,7 +203,7 @@ export function LookupClient({
       if (res.success) {
         downloadBase64Excel(res.base64, res.fileName)
       } else {
-        window.alert(res.error || "Không thể xuất file Excel.")
+        notify(res.error || "Không thể xuất file Excel.")
       }
     } finally {
       setExporting(false)

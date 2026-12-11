@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect, useCallback, useMemo } from "react"
 import {
@@ -749,14 +750,14 @@ export default function AdvisoryJourneyTab({
       })
       const json = await res.json().catch(() => ({}))
       if (!res.ok) {
-        alert(json.error || "Không thể thực hiện thao tác.")
+        notify(json.error || "Không thể thực hiện thao tác.")
         return
       }
       setToastMsg(json.message || "Đã cập nhật lộ trình cố vấn thành công!")
       setTimeout(() => setToastMsg(""), 4000)
       await loadJourneyData()
     } catch (e: any) {
-      alert(e.message || "Lỗi kết nối máy chủ.")
+      notify(e.message || "Lỗi kết nối máy chủ.")
     } finally {
       setActionSaving(false)
     }
@@ -804,10 +805,10 @@ export default function AdvisoryJourneyTab({
         setTimeout(() => setToastMsg(""), 4000)
         loadJourneyData()
       } else {
-        alert(json.error || "Không thể lưu cấu hình")
+        notify(json.error || "Không thể lưu cấu hình")
       }
     } catch (err: any) {
-      alert(err.message)
+      notify(err.message)
     } finally {
       setActionSaving(false)
     }
@@ -1891,7 +1892,7 @@ export default function AdvisoryJourneyTab({
             <form onSubmit={handleSaveReminderConfig} className="space-y-3 text-xs">
               <div>
                 <label className="font-bold text-slate-700 block mb-1">
-                  1. Ngưỡng cảnh báo "Sắp đến hạn" (Số giờ trước hạn):
+                  Ngưỡng cảnh báo "Sắp đến hạn" (Số giờ trước hạn):
                 </label>
                 <input
                   type="number"
@@ -1907,7 +1908,7 @@ export default function AdvisoryJourneyTab({
 
               <div>
                 <label className="font-bold text-slate-700 block mb-1">
-                  2. Chu kỳ chống gửi nhắc lặp lại (Cooldown giờ):
+                  Chu kỳ chống gửi nhắc lặp lại (Cooldown giờ):
                 </label>
                 <input
                   type="number"
@@ -1923,7 +1924,7 @@ export default function AdvisoryJourneyTab({
 
               <div>
                 <label className="font-bold text-slate-700 block mb-1">
-                  3. Ngưỡng nhắc "Chưa cập nhật tiến độ" (Số ngày):
+                  Ngưỡng nhắc "Chưa cập nhật tiến độ" (Số ngày):
                 </label>
                 <input
                   type="number"

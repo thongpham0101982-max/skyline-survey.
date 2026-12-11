@@ -264,7 +264,7 @@ export default function HsFormClient({
                             key={v} 
                             type="button"
                             onClick={() => ans(q.id, v)}
-                            className="w-12 h-12 rounded-2xl font-black text-base border-2 transition-all hover:scale-105 active:scale-95 flex items-center justify-center shadow-sm"
+                            className="w-12 h-12 rounded-2xl font-black text-base border-2 transition-all active:scale-95 flex items-center justify-center shadow-sm"
                             style={{
                               background: value === v ? '#0284c7' : '#f8fafc',
                               color: value === v ? 'white' : '#475569',
@@ -463,7 +463,7 @@ export default function HsFormClient({
                                           }
                                           ans(q.id, nextGrid)
                                         }}
-                                        className={`w-7 h-7 sm:w-8 sm:h-8 mx-auto flex items-center justify-center border-2 transition-all hover:scale-110 active:scale-90 ${isSelected ? 'border-sky-600 bg-sky-600 shadow-md shadow-sky-200' : 'border-slate-300 bg-white hover:border-sky-400'} ${isCheckGrid ? 'rounded-lg' : 'rounded-full'}`}
+                                        className={`w-7 h-7 sm:w-8 sm:h-8 mx-auto flex items-center justify-center border-2 transition-all active:scale-90 ${isSelected ? 'border-sky-600 bg-sky-600 shadow-md shadow-sky-200' : 'border-slate-300 bg-white hover:border-sky-400'} ${isCheckGrid ? 'rounded-lg' : 'rounded-full'}`}
                                       >
                                         {isSelected && <div className={`bg-white ${isCheckGrid ? 'w-2.5 h-2.5 rounded-[2px]' : 'w-2.5 h-2.5 rounded-full'}`} />}
                                       </button>

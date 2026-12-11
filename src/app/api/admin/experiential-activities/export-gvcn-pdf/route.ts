@@ -61,7 +61,7 @@ export async function GET(req: Request) {
       activeYear = await prisma.academicYear.findFirst({
         where: { status: "ACTIVE" }
       }) || await prisma.academicYear.findFirst({
-        orderBy: { createdAt: "desc" }
+        orderBy: { startDate: "desc" }
       });
     }
 

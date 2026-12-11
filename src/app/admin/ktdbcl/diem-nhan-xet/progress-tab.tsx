@@ -1,5 +1,7 @@
 // @ts-nocheck
 "use client"
+import { notify } from "@/lib/notify";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import { useState, useEffect, useMemo } from "react"
 import {
@@ -219,10 +221,10 @@ export function GradeProgressTab({
       if (data.success) {
         await fetchProgress()
       } else {
-        alert("Lỗi cập nhật trạng thái khóa sổ: " + (data.error || "Không rõ"))
+        notify("Lỗi cập nhật trạng thái khóa sổ: " + (data.error || "Không rõ"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setProcessingLock(false)
     }
@@ -231,7 +233,7 @@ export function GradeProgressTab({
   // Batch Lock / Unlock selected items
   const handleBatchLock = async (lockState: boolean) => {
     if (selectedRowKeys.size === 0) {
-      alert("Vui lòng chọn ít nhất một phân công để thao tác!")
+      notify("Vui lòng chọn ít nhất một phân công để thao tác!")
       return
     }
 
@@ -260,14 +262,14 @@ export function GradeProgressTab({
 
       const data = await res.json()
       if (data.success) {
-        alert(`Đã ${actionText.toLowerCase()} thành công cho ${batchItems.length} phân công!`)
+        notify(`Đã ${actionText.toLowerCase()} thành công cho ${batchItems.length} phân công!`)
         setSelectedRowKeys(new Set())
         await fetchProgress()
       } else {
-        alert("Lỗi: " + (data.error || "Không rõ"))
+        notify("Lỗi: " + (data.error || "Không rõ"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setProcessingLock(false)
     }
@@ -276,7 +278,7 @@ export function GradeProgressTab({
   // Lock / Unlock entire evaluation period
   const handleTogglePeriodLock = async () => {
     if (selectedPeriod === "ALL") {
-      alert("Vui lòng chọn một Kỳ khảo sát cụ thể (ví dụ: KSĐN, GK1, CK1...) để khóa toàn kỳ!")
+      notify("Vui lòng chọn một Kỳ khảo sát cụ thể (ví dụ: KSĐN, GK1, CK1...) để khóa toàn kỳ!")
       return
     }
 
@@ -303,13 +305,13 @@ export function GradeProgressTab({
 
       const data = await res.json()
       if (data.success) {
-        alert(`Đã ${actionText.toLowerCase()} thành công cho Kỳ ${selectedPeriod}!`)
+        notify(`Đã ${actionText.toLowerCase()} thành công cho Kỳ ${selectedPeriod}!`)
         await fetchProgress()
       } else {
-        alert("Lỗi: " + (data.error || "Không rõ"))
+        notify("Lỗi: " + (data.error || "Không rõ"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setProcessingLock(false)
     }
@@ -328,14 +330,14 @@ export function GradeProgressTab({
     let targets: any[] = []
     if (mode === "SELECTED") {
       if (selectedRowKeys.size === 0) {
-        alert("Vui lòng tích chọn các lớp cần nhắc nhở!")
+        notify("Vui lòng tích chọn các lớp cần nhắc nhở!")
         return
       }
       targets = items.filter(it => selectedRowKeys.has(`${it.classId}_${it.subjectId}`))
     } else {
       targets = items.filter(it => it.status !== "COMPLETED" && it.totalStudents > 0)
       if (targets.length === 0) {
-        alert("Tất cả các lớp trong bộ lọc hiện tại đã hoàn thành 100%! Không cần gửi nhắc nhở.")
+        notify("Tất cả các lớp trong bộ lọc hiện tại đã hoàn thành 100%! Không cần gửi nhắc nhở.")
         return
       }
     }
@@ -381,10 +383,10 @@ export function GradeProgressTab({
         setReminderResult(data)
         await fetchProgress()
       } else {
-        alert("Lỗi gửi nhắc nhở: " + (data.error || "Không rõ"))
+        notify("Lỗi gửi nhắc nhở: " + (data.error || "Không rõ"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setSendingReminder(false)
     }
@@ -409,10 +411,10 @@ export function GradeProgressTab({
       if (data.success) {
         setDetailData(data)
       } else {
-        alert("Lỗi tải chi tiết: " + (data.error || "Không rõ"))
+        notify("Lỗi tải chi tiết: " + (data.error || "Không rõ"))
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + err.message)
+      notify("Lỗi kết nối: " + err.message)
     } finally {
       setLoadingDetail(false)
     }
@@ -435,11 +437,11 @@ export function GradeProgressTab({
   // Export Excel report
   const handleExportExcel = () => {
     if (displayedItems.length === 0) {
-      alert("Không có dữ liệu để xuất báo cáo!")
+      notify("Không có dữ liệu để xuất báo cáo!")
       return
     }
 
-    const currentYearName = academicYears.find(y => y.id === selectedYearId)?.name || "2026-2027"
+    const currentYearName = academicYears.find(y => y.id === selectedYearId)?.name || currentSchoolYearLabel()
     const periodName = EVAL_PERIODS.find(p => p.code === selectedPeriod)?.name || selectedPeriod
 
     const excelRows = displayedItems.map((it, idx) => ({
@@ -472,7 +474,7 @@ export function GradeProgressTab({
     XLSX.writeFile(wb, `Bao_Cao_Tien_Do_Nhap_Diem_${selectedPeriod}_${new Date().toISOString().slice(0, 10)}.xlsx`)
   }
 
-  const currentYearName = academicYears.find(y => y.id === selectedYearId)?.name || "2026-2027"
+  const currentYearName = academicYears.find(y => y.id === selectedYearId)?.name || currentSchoolYearLabel()
 
   return (
     <div className="space-y-6 animate-fadeIn pb-12">
@@ -867,7 +869,7 @@ export function GradeProgressTab({
                   <span className="w-2 h-5 rounded-full bg-[#003B3A]" />
                   <div>
                     <h4 className="text-xs font-bold text-[#003B3A]">
-                      1. Sổ điểm theo vnEdu (Môn Bộ GD&amp;ĐT)
+                      Sổ điểm theo vnEdu (Môn Bộ GD&amp;ĐT)
                     </h4>
                     <p className="text-[11px] text-slate-500">
                       Chuẩn Thông tư 27 (Tiểu học) &amp; Thông tư 22 (THCS/THPT)
@@ -963,7 +965,7 @@ export function GradeProgressTab({
                   <span className="w-2 h-5 rounded-full bg-[#008B85]" />
                   <div>
                     <h4 className="text-xs font-bold text-[#003B3A]">
-                      2. Đánh giá nội bộ Sky-Line (Môn Song ngữ &amp; Quốc tế)
+                      Đánh giá nội bộ Sky-Line (Môn Song ngữ &amp; Quốc tế)
                     </h4>
                     <p className="text-[11px] text-slate-500">
                       Môn Song ngữ Quốc tế (ESL, Mathematics, Science) &amp; Khảo sát nội bộ (KSĐN)

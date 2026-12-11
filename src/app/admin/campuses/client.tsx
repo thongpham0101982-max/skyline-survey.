@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 import { useEffect, useState } from "react"
 import { Plus, Edit2, Trash2, X, MapPin, Building2, Search } from "lucide-react"
 import { createCampus, updateCampus, deleteCampus } from "./actions"
@@ -52,7 +53,7 @@ export function CampusManagerClient({ initialCampuses, gdcsUsers = [] }: any) {
     if (res.success) {
       setCampuses(campuses.filter((c: any) => c.id !== id))
     } else {
-      alert(res.error)
+      notify(res.error)
     }
   }
 

@@ -1,3 +1,4 @@
+import { getDefaultAcademicYear } from "@/lib/academicYear";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAdminSession } from "@/lib/session";
@@ -19,7 +20,7 @@ export async function GET(req: NextRequest) {
     });
 
     if (!academicYearId || academicYearId === "ACTIVE" || academicYearId === "CURRENT") {
-      academicYearId = activeYear?.id || "cmnseevbh0000wjbmoigji2zd";
+      academicYearId = activeYear?.id || (await getDefaultAcademicYear(prisma))?.id || "";
     }
 
     const [teachers, departments, classesRaw, subjects, academicYears, campusesRaw] = await Promise.all([

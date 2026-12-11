@@ -685,7 +685,7 @@ export default function ParentCoordinationClient({ user }: Props) {
 
               <div>
                 <label className="font-semibold text-slate-700">
-                  2. Giáo viên phụ trách hợp lệ *
+                  Giáo viên phụ trách hợp lệ *
                 </label>
                 {composer.roleType === 'GVCN' ? (
                   <select
@@ -722,7 +722,7 @@ export default function ParentCoordinationClient({ user }: Props) {
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700">3. Chủ đề trao đổi *</label>
+                <label className="font-semibold text-slate-700">Chủ đề trao đổi *</label>
                 <select
                   value={composer.topic}
                   onChange={(e) => setComposer({ ...composer, topic: e.target.value })}
@@ -737,7 +737,7 @@ export default function ParentCoordinationClient({ user }: Props) {
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700">4. Nội dung trao đổi *</label>
+                <label className="font-semibold text-slate-700">Nội dung trao đổi *</label>
                 <textarea
                   rows={4}
                   required

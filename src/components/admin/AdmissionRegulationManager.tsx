@@ -1,4 +1,5 @@
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import React, { useState, useEffect, useMemo } from "react"
 import {
@@ -555,7 +556,7 @@ export function AdmissionRegulationManager({
                 Quy chế tuyển sinh phổ thông Sky-Line
               </span>
               <span className="text-xs text-[#5EEAD4] font-medium tabular-nums">
-                Năm học {config.effectiveYear || "2026-2027"}
+                Năm học {config.effectiveYear || currentSchoolYearLabel()}
               </span>
             </div>
             <h3 className="text-base sm:text-lg font-bold tracking-tight text-white mt-0.5">
@@ -992,7 +993,7 @@ export function AdmissionRegulationManager({
 
                   <div className="md:col-span-7 bg-white p-4 rounded-xl border border-[#E2E8F0] space-y-2.5">
                     <label className="block text-xs font-bold text-[#003B3A]">
-                      2. Khối lớp áp dụng quy tắc này
+                      Khối lớp áp dụng quy tắc này
                     </label>
                     <div className="flex flex-wrap gap-1.5">
                       {ALL_GRADES.map(g => {
@@ -1299,7 +1300,7 @@ export function AdmissionRegulationManager({
                 <div className="bg-white p-4 rounded-xl border border-[#E2E8F0] space-y-4">
                   <div>
                     <h4 className="text-xs font-bold text-[#003B3A]">
-                      5. Phân luồng đúng môn khảo sát theo vai trò
+                      Phân luồng đúng môn khảo sát theo vai trò
                     </h4>
                     <p className="text-[11px] text-slate-500 mt-0.5">
                       Mỗi môn chỉ đóng một vai trò chính trong cùng quy tắc để tránh xung đột khi tự động phân công.
@@ -1443,7 +1444,7 @@ export function AdmissionRegulationManager({
                 {/* Mục 6: Ghi chú quy chế hiển thị khi phân công */}
                 <div className="bg-white p-4 rounded-xl border border-[#E2E8F0]">
                   <label className="block text-xs font-bold text-[#003B3A] mb-1.5">
-                    6. Ghi chú tóm tắt quy chế hiển thị cho Giáo vụ & Ban khảo thí
+                    Ghi chú tóm tắt quy chế hiển thị cho Giáo vụ & Ban khảo thí
                   </label>
                   <textarea
                     rows={2}

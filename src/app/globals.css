@@ -93,17 +93,82 @@
   --color-indigo-800: #002220;
   --color-indigo-900: #001A18;
 
+  /* SKY-LINE HARMONY: blue/sky/cyan/pink/fuchsia không thuộc bảng màu chuẩn, quy về thang Teal để đồng nhất toàn hệ thống */
+  --color-blue-50: #F0FDFA;
+  --color-blue-100: #CCFBF1;
+  --color-blue-200: #99F6E4;
+  --color-blue-300: #5EEAD4;
+  --color-blue-400: #2DD4BF;
+  --color-blue-500: #00A19A;
+  --color-blue-600: #008B85;
+  --color-blue-700: #00736E;
+  --color-blue-800: #005854;
+  --color-blue-900: #003B3A;
+  --color-blue-950: #002220;
+
+  --color-sky-50: #F0FDFA;
+  --color-sky-100: #CCFBF1;
+  --color-sky-200: #99F6E4;
+  --color-sky-300: #5EEAD4;
+  --color-sky-400: #2DD4BF;
+  --color-sky-500: #00A19A;
+  --color-sky-600: #008B85;
+  --color-sky-700: #00736E;
+  --color-sky-800: #005854;
+  --color-sky-900: #003B3A;
+  --color-sky-950: #002220;
+
+  --color-cyan-50: #F0FDFA;
+  --color-cyan-100: #CCFBF1;
+  --color-cyan-200: #99F6E4;
+  --color-cyan-300: #5EEAD4;
+  --color-cyan-400: #2DD4BF;
+  --color-cyan-500: #00A19A;
+  --color-cyan-600: #008B85;
+  --color-cyan-700: #00736E;
+  --color-cyan-800: #005854;
+  --color-cyan-900: #003B3A;
+  --color-cyan-950: #002220;
+
+  --color-pink-50: #F0FDFA;
+  --color-pink-100: #CCFBF1;
+  --color-pink-200: #99F6E4;
+  --color-pink-300: #5EEAD4;
+  --color-pink-400: #2DD4BF;
+  --color-pink-500: #00A19A;
+  --color-pink-600: #008B85;
+  --color-pink-700: #00736E;
+  --color-pink-800: #005854;
+  --color-pink-900: #003B3A;
+  --color-pink-950: #002220;
+
+  --color-fuchsia-50: #F0FDFA;
+  --color-fuchsia-100: #CCFBF1;
+  --color-fuchsia-200: #99F6E4;
+  --color-fuchsia-300: #5EEAD4;
+  --color-fuchsia-400: #2DD4BF;
+  --color-fuchsia-500: #00A19A;
+  --color-fuchsia-600: #008B85;
+  --color-fuchsia-700: #00736E;
+  --color-fuchsia-800: #005854;
+  --color-fuchsia-900: #003B3A;
+  --color-fuchsia-950: #002220;
+
+  /* Độ đậm chữ: font-black quy về 800 cho gọn, dễ đọc */
+  --font-weight-black: 800;
+
   --color-chart-1: #00A19A;
   --color-chart-2: #003B3A;
   --color-chart-3: #2DD4BF;
   --color-chart-4: #0284C7;
   --color-chart-5: #D97706;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
-  --radius-2xl: 24px;
-  --radius-3xl: 32px;
+  /* Bo góc gọn, thống nhất (Academic Ledger): tối đa 16px */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-2xl: 14px;
+  --radius-3xl: 16px;
   --font-sans: var(--font-be-vietnam-pro), 'Be Vietnam Pro', var(--font-open-sans), 'Open Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
@@ -1649,4 +1714,32 @@ main > div > :is(.space-y-4, .space-y-5, .space-y-6, .space-y-8) > :first-child:
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* =========================================================================
+   SKY-LINE HARMONY – làm phẳng gradient trang trí trên toàn hệ thống.
+   Mỗi khối gradient giữ màu bắt đầu (from-*) làm màu nền phẳng; chữ gradient giữ màu bắt đầu.
+   Gỡ khối này nếu cần khôi phục giao diện cũ.
+   ========================================================================= */
+[class*="bg-gradient-to-"]:not(.bg-clip-text),
+[class*="bg-linear-to-"]:not(.bg-clip-text),
+[class*="bg-linear-"]:not(.bg-clip-text) {
+  background-image: none !important;
+  background-color: var(--tw-gradient-from, transparent) !important;
+}
+[class*="bg-gradient-to-"].bg-clip-text,
+[class*="bg-linear-"].bg-clip-text {
+  background-image: none !important;
+  color: var(--tw-gradient-from, currentColor) !important;
+  -webkit-text-fill-color: var(--tw-gradient-from, currentColor) !important;
+}
+.premium-gradient-primary,
+.skyline-gradient-brand,
+.skyline-gradient-header {
+  background-image: none !important;
+  background-color: #003B3A !important;
+}
+.skyline-gradient-button {
+  background-image: none !important;
+  background-color: #00A19A !important;
 }

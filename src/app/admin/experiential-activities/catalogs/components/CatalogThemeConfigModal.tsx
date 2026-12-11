@@ -287,7 +287,7 @@ export function CatalogThemeConfigModal({
                       type="button"
                       onClick={() => setFormData({ ...formData, colorIdx: idx })}
                       className={`w-6 h-6 rounded-full flex items-center justify-center transition-all cursor-pointer ${
-                        formData.colorIdx === idx ? 'ring-2 ring-offset-2 ring-slate-800 scale-110' : 'hover:scale-105'
+                        formData.colorIdx === idx ? 'ring-2 ring-offset-2 ring-slate-800 scale-110' : ''
                       }`}
                       style={{ backgroundColor: c.tagColor }}
                       title={c.label}

@@ -1,4 +1,5 @@
 'use client';
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
@@ -62,7 +63,7 @@ export function TeacherOverviewSummaryCards({
       const qs = new URLSearchParams({
         classId,
         academicYearId: yearParam,
-        schoolYear: yearParam || '2025-2026',
+        schoolYear: yearParam || currentSchoolYearLabel(),
         semester: semester || 'HK1',
       });
       const yearQs = yearParam ? `&academicYearId=${encodeURIComponent(yearParam)}&schoolYear=${encodeURIComponent(yearParam)}` : '';
@@ -533,7 +534,7 @@ export function GoalPlanExtendedPanel({
           studentId: studentId || studentCode,
           studentCode,
           classId,
-          schoolYear: schoolYear || '2025-2026',
+          schoolYear: schoolYear || currentSchoolYearLabel(),
           semester: semester || 'HK1',
           ...formState,
         }),
@@ -1211,7 +1212,7 @@ export function StudentFeedbackWorkspace({
             body: JSON.stringify({
               classId,
               className,
-              schoolYear: schoolYear || '2026-2027',
+              schoolYear: schoolYear || currentSchoolYearLabel(),
               companionType: supportCompanionType,
               studentId: activeItem.studentId || studentCode,
               studentCode,
@@ -1246,7 +1247,7 @@ export function StudentFeedbackWorkspace({
                 studentName,
                 classId,
                 className,
-                schoolYear: schoolYear || '2026-2027',
+                schoolYear: schoolYear || currentSchoolYearLabel(),
                 semester: semester || 'HK1',
                 assignedTlhnTeacherId: teacherIdPayload,
                 assignedTlhnTeacherName: selectedSupportTeacher.teacherName,
@@ -2091,7 +2092,7 @@ export function CompanionSupportWorkspace({
         body: JSON.stringify({
           classId,
           className,
-          schoolYear: schoolYear || '2025-2026',
+          schoolYear: schoolYear || currentSchoolYearLabel(),
           ...assignForm,
           studentId: targetStudentId,
           studentCode: assignForm.studentId,
@@ -2115,7 +2116,7 @@ export function CompanionSupportWorkspace({
               studentName: assignForm.studentName,
               classId,
               className,
-              schoolYear: schoolYear || '2025-2026',
+              schoolYear: schoolYear || currentSchoolYearLabel(),
               semester: semester || 'HK1',
               assignedTlhnTeacherId: teacherIdPayload,
               assignedTlhnTeacherName: assignForm.assignedToName,
@@ -2169,7 +2170,7 @@ export function CompanionSupportWorkspace({
           studentCode: selectedStudentCode,
           studentName: selectedStudentName,
           classId,
-          schoolYear: schoolYear || '2025-2026',
+          schoolYear: schoolYear || currentSchoolYearLabel(),
           semester: semester || 'HK1',
           ...tlhnForm,
         }),

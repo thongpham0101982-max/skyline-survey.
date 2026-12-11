@@ -278,14 +278,14 @@ export function ClassDetailClient({
                 <div className="pl-4 border-l border-white/10 hidden sm:block">
                   <Link
                     href="/teacher/diem-lop-chu-nhiem"
-                    className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white font-extrabold text-xs transition-all shadow-sm border border-white/25 hover:scale-102"
+                    className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white font-extrabold text-xs transition-all shadow-sm border border-white/25"
                   >
                     <BarChart3 className="w-4 h-4 text-amber-300" />
                     <span>Xem Điểm & Đối Sánh Khối</span>
                   </Link>
                   <Link
                     href="/teacher/ho-tro-hoc-tap"
-                    className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-teal-600/30 to-emerald-600/30 hover:from-teal-600/50 hover:to-emerald-600/50 text-white font-extrabold text-xs transition-all shadow-sm border border-teal-300/40 hover:scale-102"
+                    className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-teal-600/30 to-emerald-600/30 hover:from-teal-600/50 hover:to-emerald-600/50 text-white font-extrabold text-xs transition-all shadow-sm border border-teal-300/40"
                     title="Theo dõi hỗ trợ học tập & Nhật ký đánh giá tâm lý"
                   >
                     <Brain className="w-4 h-4 text-teal-700" />

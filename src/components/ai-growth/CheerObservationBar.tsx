@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 // @ts-nocheck
 
 import React, { useState } from "react"
@@ -63,7 +64,7 @@ export function CheerObservationBar({
 
   const handleSubmit = async () => {
     if (!isImplemented && !isEffective && !shouldSpread && !selectedWow) {
-      alert("Thầy/Cô vui lòng chọn ít nhất một phản hồi cổ vũ trước khi gửi.")
+      notify("Thầy/Cô vui lòng chọn ít nhất một phản hồi cổ vũ trước khi gửi.")
       return
     }
 
@@ -82,10 +83,10 @@ export function CheerObservationBar({
         setSubmitted(true)
         if (onFeedbackSaved) onFeedbackSaved()
       } else {
-        alert(res.error || "Có lỗi xảy ra khi gửi cổ vũ")
+        notify(res.error || "Có lỗi xảy ra khi gửi cổ vũ")
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ")
+      notify("Lỗi kết nối máy chủ")
     } finally {
       setSubmitting(false)
     }

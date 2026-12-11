@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
@@ -499,7 +500,7 @@ export async function GET(req: NextRequest) {
         campusCode: selectedClass.campus?.campusCode || 'CS1',
         campusName: selectedClass.campus?.campusName || 'Sky-Line',
         academicYearId: selectedClass.academicYearId,
-        academicYearName: selectedClass.academicYear?.name || '2026-2027',
+        academicYearName: selectedClass.academicYear?.name || currentSchoolYearLabel(),
         academicYearTheme: resolvedAcademicYearTheme,
         qrStatus,
         qrToken,

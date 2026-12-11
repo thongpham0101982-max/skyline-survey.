@@ -183,7 +183,7 @@ export function ResultsPageClient({ surveyStats, years }: Props) {
                 <div className="shrink-0 flex items-center">
                   <Link
                     href={`/admin/surveys/${s.id}/results`}
-                    className="w-full lg:w-auto flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-xs font-black text-white shadow-xs transition-all hover:scale-105 active:scale-95 whitespace-nowrap bg-[#48BFE3] hover:bg-[#008f89] border border-[#48BFE3] shadow-[#48BFE3]/20"
+                    className="w-full lg:w-auto flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl text-xs font-black text-white shadow-xs transition-all active:scale-95 whitespace-nowrap bg-[#48BFE3] hover:bg-[#008f89] border border-[#48BFE3] shadow-[#48BFE3]/20"
                   >
                     <BarChart3 className="w-4 h-4" /> Báo cáo chi tiết <ArrowUpRight className="w-4 h-4" />
                   </Link>

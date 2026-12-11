@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect, useCallback } from "react"
 import * as XLSX from "xlsx"
@@ -96,7 +97,7 @@ export default function SklPsychStatsDashboard({
       })
       if (!res.ok) {
         const err = await res.json().catch(() => ({}))
-        alert(err?.error || "Không có quyền xem kết quả Holland của học sinh này.")
+        notify(err?.error || "Không có quyền xem kết quả Holland của học sinh này.")
         return
       }
       const json = await res.json()

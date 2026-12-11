@@ -1,4 +1,5 @@
 "use client";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
@@ -1668,7 +1669,7 @@ export function PvdhOrientationModal({
                             val:
                               stInfo.academicYearName ||
                               String(stInfo.periodName || "").match(/20\d{2}\s*[-–/]\s*20\d{2}/)?.[0] ||
-                              "2026-2027",
+                              currentSchoolYearLabel(),
                           },
                         ].map((item) => (
                           <div key={item.lbl} className="px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
@@ -2157,7 +2158,7 @@ export function PvdhOrientationModal({
 
                           <div className="md:col-span-7 p-3 rounded-xl bg-white border border-[#E2E8F0] space-y-1.5">
                             <label className="text-[11px] font-semibold text-slate-500 block">
-                              2. Giáo viên Tâm lý phân công nhận Email &amp; nhiệm vụ khảo sát
+                              Giáo viên Tâm lý phân công nhận Email &amp; nhiệm vụ khảo sát
                             </label>
                             {psychCandidates.length > 0 ? (
                               <select
@@ -2225,7 +2226,7 @@ export function PvdhOrientationModal({
                       <h2 className="text-sm font-bold text-[#003B3A]">V. Thống nhất định hướng và hỗ trợ</h2>
                       <div id="pvdh-field-plan_strengths_priority" className="space-y-1">
                         <label className="block text-xs font-bold text-[#003B3A]">
-                          1. Điểm mạnh và nhu cầu ưu tiên của học sinh *
+                          Điểm mạnh và nhu cầu ưu tiên của học sinh *
                         </label>
                         <AutoGrowTextarea
                           minRows={2}
@@ -2242,7 +2243,7 @@ export function PvdhOrientationModal({
                       <div id="pvdh-field-plan_goals_actions" className="space-y-2">
                         <div className="flex items-center justify-between gap-2 flex-wrap">
                           <label className="block text-xs font-bold text-[#003B3A]">
-                            2. Mục tiêu ban đầu và hành động thống nhất với HS, PHHS *
+                            Mục tiêu ban đầu và hành động thống nhất với HS, PHHS *
                           </label>
                           {canEditOri && (
                             <div className="flex items-center gap-2">
@@ -2281,7 +2282,7 @@ export function PvdhOrientationModal({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div id="pvdh-field-plan_coordinator">
                           <label className="block text-xs font-bold text-[#003B3A] mb-1">
-                            3. Người / bộ phận phối hợp
+                            Người / bộ phận phối hợp
                           </label>
                           <input
                             type="text"
@@ -2312,7 +2313,7 @@ export function PvdhOrientationModal({
 
                       <div id="pvdh-field-plan_further_topics" className="space-y-2">
                         <label className="block text-xs font-bold text-[#003B3A]">
-                          4. Nội dung cần tìm hiểu thêm *
+                          Nội dung cần tìm hiểu thêm *
                         </label>
                         <div className="flex flex-wrap gap-2">
                           {FURTHER_INQUIRY_OPTIONS.map((opt) => {
@@ -2339,7 +2340,7 @@ export function PvdhOrientationModal({
 
                       <div id="pvdh-field-plan_handover_notes">
                         <label className="block text-xs font-bold text-[#003B3A] mb-1">
-                          5. Nội dung bàn giao cho GVCN khi nhập học *
+                          Nội dung bàn giao cho GVCN khi nhập học *
                         </label>
                         <AutoGrowTextarea
                           minRows={2}

@@ -1,3 +1,4 @@
+import { notify } from "@/lib/notify";
 
 import { useState } from "react";
 import { X, Loader2 } from "lucide-react";
@@ -22,7 +23,7 @@ export function MoveToBatchModal({
 
   const handleSubmit = async () => {
     if (!selectedPeriodId) {
-      alert("Vui lòng chọn kỳ khảo sát");
+      notify("Vui lòng chọn kỳ khảo sát");
       return;
     }
 
@@ -40,10 +41,10 @@ export function MoveToBatchModal({
       });
 
       if (!res.ok) throw new Error("Cập nhật thất bại");
-      alert("Đã chuyển đợt khảo sát thành công");
+      notify("Đã chuyển đợt khảo sát thành công");
       onSuccess();
     } catch (e: any) {
-      alert(e.message || "Có lỗi xảy ra");
+      notify(e.message || "Có lỗi xảy ra");
     } finally {
       setIsSubmitting(false);
     }

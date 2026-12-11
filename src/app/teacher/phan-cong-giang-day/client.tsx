@@ -680,7 +680,7 @@ export function TeachingAssignmentClient({
                     <tr key={a.id} className="hover:bg-slate-50/50 transition-colors group">
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-lg bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-600 font-bold group-hover:scale-105 transition-transform">
+                          <div className="w-7 h-7 rounded-lg bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-600 font-bold transition-transform">
                             <Layers className="w-3.5 h-3.5" />
                           </div>
                           <div>
@@ -754,7 +754,7 @@ export function TeachingAssignmentClient({
               return (
                 <div 
                   key={t.id} 
-                  className={`bg-white rounded-2xl border-2 overflow-hidden shadow-sm flex flex-col justify-between hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 ${
+                  className={`bg-white rounded-2xl border-2 overflow-hidden shadow-sm flex flex-col justify-between hover:shadow-md transition-all duration-200 ${
                     t.id === teacher.id 
                       ? "border-[#48BFE3]/40 bg-teal-50/5" 
                       : "border-slate-100 hover:border-slate-200"

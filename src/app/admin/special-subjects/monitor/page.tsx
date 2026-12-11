@@ -1,4 +1,5 @@
 "use client";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import React, { useState, useEffect, useMemo, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { SpecialSubjectNav } from "@/components/special-subjects/SpecialSubjectNav";
@@ -431,7 +432,7 @@ function SpecialSubjectMonitorContent() {
     try {
       const XLSX = require("xlsx");
       const wb = XLSX.utils.book_new();
-      const academicYearName = gradebookData?.assignment?.academicYearName || "2026-2027";
+      const academicYearName = gradebookData?.assignment?.academicYearName || currentSchoolYearLabel();
 
       if (activeTab === "PROGRESS_LIST") {
         if (assignments.length === 0) {
@@ -598,7 +599,7 @@ function SpecialSubjectMonitorContent() {
                 {gradebookData?.programCode || activeSubject.code}
               </span>
               <span className="text-[10px] font-semibold text-slate-200 tabular-nums">
-                Niên khóa {gradebookData?.assignment?.academicYearName || "2026-2027"}
+                Niên khóa {gradebookData?.assignment?.academicYearName || currentSchoolYearLabel()}
               </span>
               {currentAssignment?.class?.grade && (
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white/10 text-teal-100 border border-white/15 tabular-nums">

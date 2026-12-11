@@ -1,4 +1,6 @@
 "use client"
+import { notify as notifyToast } from "@/lib/notify";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { parseCommittedSubjects } from "@/lib/subject-mapping"
 import { getDefaultAcademicYearClient } from "@/lib/academicYear"
 import { formatStandardBatchName, extractMeaningfulBatchNote } from "@/lib/batchNaming"
@@ -414,10 +416,10 @@ const renderTemplate = (template, student) => {
   return template
     .replace(/\{\{schoolName\}\}/g, schoolNameFull)
     .replace(/\{\{truong\}\}/g, truongName)
-    .replace(/\{\{fullName\}\}/g, student?.fullName || "Lê Trà My")
+    .replace(/\{\{fullName\}\}/g, student?.fullName || "")
     .replace(/\{\{grade\}\}/g, numericGrade)
     .replace(/\{\{hocKy\}\}/g, student?.hocKy || "1")
-    .replace(/\{\{academicYear\}\}/g, student?.academicYear || "2026-2027")
+    .replace(/\{\{academicYear\}\}/g, student?.academicYear || currentSchoolYearLabel())
     .replace(/\{\{surveyFormType\}\}/g, student?.surveyFormType || "Hội nhập S")
     .replace(/\{\{admissionCampus\}\}/g, actualCampusName || "")
     .replace(/\{\{directorNote\}\}/g, student?.directorNote || "")
@@ -2469,7 +2471,7 @@ export function InputAssessmentsClient({
     }).join("");
     
     const greetingHtml = '<strong style="font-weight: 700; font-style: normal; color: #0f172a;">Thân gửi em ' + student.fullName + ',</strong>';
-    const directorName = config.directorName || "Đỗ Quang Trung";
+    const directorName = config.directorName || "";
     const getImgTag = (src: string, className: string, style: string = "", alt: string = "") => {
       if (!src) return "";
       const resolvedSrc = (src.startsWith("/") && typeof window !== "undefined") ? `${window.location.origin}${src}` : src;
@@ -2941,7 +2943,7 @@ export function InputAssessmentsClient({
 
   const handleSendQuickEmailSubmit = async () => {
     if (!recipientEmail.trim()) {
-      alert("Vui lòng nhập email người nhận!");
+      notifyToast("Vui lòng nhập email người nhận!");
       return;
     }
     setEmailSending(true);
@@ -3015,13 +3017,13 @@ export function InputAssessmentsClient({
       if (res.ok && data.success) {
         setEmailResult({ sent: data.sent, error: data.error, html: data.html });
         if (data.sent) {
-          alert("Đã gửi email báo cáo nhanh thành công!");
+          notifyToast("Đã gửi email báo cáo nhanh thành công!");
         }
       } else {
-        alert("Có lỗi xảy ra: " + (data.error || "Không rõ nguyên nhân"));
+        notifyToast("Có lỗi xảy ra: " + (data.error || "Không rõ nguyên nhân"));
       }
     } catch (err) {
-      alert("Lỗi kết nối: " + err.message);
+      notifyToast("Lỗi kết nối: " + err.message);
     } finally {
       setEmailSending(false);
       setEmailSendingStatus("");
@@ -3031,7 +3033,7 @@ export function InputAssessmentsClient({
   const handleExportDirectPDFs = async () => {
     const eligibleStudents = emailStudents.filter(s => s.admissionResult === "Đạt" || s.admissionResult === "Đạt cam kết");
     if (eligibleStudents.length === 0) {
-      alert("Không có học sinh nào đạt hoặc đạt cam kết để xuất PDF!");
+      notifyToast("Không có học sinh nào đạt hoặc đạt cam kết để xuất PDF!");
       return;
     }
     
@@ -3086,9 +3088,9 @@ export function InputAssessmentsClient({
           }
         }
       }
-      alert("Đã tải xuống toàn bộ tệp PDF thành công!");
+      notifyToast("Đã tải xuống toàn bộ tệp PDF thành công!");
     } catch (err) {
-      alert("Lỗi xuất PDF: " + err.message);
+      notifyToast("Lỗi xuất PDF: " + err.message);
     } finally {
       setEmailSending(false);
       setEmailSendingStatus("");
@@ -4835,10 +4837,10 @@ ${reportForm.directorNote}`;
         setStudents((prev: any[]) => prev.map((s: any) => s.id === student.id ? { ...s, isAbsent } : s));
       } else {
         const err = await res.json();
-        alert("Lỗi: " + (err.error || "Không thể cập nhật"));
+        notifyToast("Lỗi: " + (err.error || "Không thể cập nhật"));
       }
     } catch (e) {
-      alert("Lỗi kết nối máy chủ");
+      notifyToast("Lỗi kết nối máy chủ");
     }
   };
 
@@ -6558,7 +6560,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
         <div className={"space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-500 " + (isReadOnly ? "select-none" : "")}>
           {latestBatchInfo && (
             <div className="no-print relative overflow-hidden p-4 rounded-2xl shadow-md animate-in fade-in slide-in-from-top-4 duration-500 mb-6 bg-gradient-to-br from-amber-50/90 via-amber-50/50 to-amber-100/60 border border-amber-200/80 ring-1 ring-amber-900/5 group hover:shadow-lg transition-all">
-            <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/15 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none transition-transform duration-700 group-hover:scale-110"></div>
+            <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/15 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none transition-transform duration-700"></div>
             <div className="absolute bottom-0 left-0 w-40 h-40 bg-amber-500/15 rounded-full blur-2xl -ml-10 -mb-10 pointer-events-none"></div>
             
             <div className="relative flex items-start sm:items-center gap-4">
@@ -6726,7 +6728,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
              <button
                onClick={submitAssignment}
                disabled={asSubmitting || cannotCreate}
-               className={"group flex items-center gap-3 px-12 py-5 bg-slate-900 text-white rounded-[2rem] font-black text-base hover:bg-black hover:scale-105 transition-all shadow-2xl shadow-teal-200 disabled:opacity-50 " + (cannotCreate ? "pointer-events-none opacity-40" : "")}
+               className={"group flex items-center gap-3 px-12 py-5 bg-slate-900 text-white rounded-[2rem] font-black text-base hover:bg-black transition-all shadow-2xl shadow-teal-200 disabled:opacity-50 " + (cannotCreate ? "pointer-events-none opacity-40" : "")}
              >
                {asSubmitting ? <Loader2 className="w-6 h-6 animate-spin"/> : <UserPlus className="w-6 h-6 group-hover:rotate-12 transition-all"/>}
                Xác nhận Phân công cho Giáo viên
@@ -12009,10 +12011,10 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
             <div className="xl:col-span-4 grid grid-cols-2 gap-4">
               {/* Card 1: Tổng Học sinh */}
               <div className="relative overflow-hidden bg-gradient-to-br from-white to-slate-50/50 p-6 rounded-[2rem] border border-slate-100 shadow-sm flex flex-col justify-between group hover:border-teal-200 hover:shadow-lg hover:shadow-teal-50/30 transition-all duration-300">
-                <div className="absolute top-0 right-0 w-24 h-24 -mt-8 -mr-8 mix-blend-multiply filter blur-xl opacity-70 group-hover:scale-110 transition-transform duration-300 text-xs font-semibold"></div>
+                <div className="absolute top-0 right-0 w-24 h-24 -mt-8 -mr-8 mix-blend-multiply filter blur-xl opacity-70 transition-transform duration-300 text-xs font-semibold"></div>
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-black text-slate-450">Tổng Học sinh</span>
-                  <div className="p-2.5 text-teal-800 group-hover:scale-115 transition-all duration-300 shadow-sm shadow-teal-100 text-xs font-semibold">
+                  <div className="p-2.5 text-teal-800 transition-all duration-300 shadow-sm shadow-teal-100 text-xs font-semibold">
                     <Users className="w-5 h-5" />
                   </div>
                 </div>
@@ -12024,10 +12026,10 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
               {/* Card 2: Đã xét duyệt */}
               <div className="relative overflow-hidden bg-gradient-to-br from-white to-slate-50/50 p-6 rounded-[2rem] border border-slate-100 shadow-sm flex flex-col justify-between group hover:border-teal-200 hover:shadow-lg hover:shadow-teal-50/30 transition-all duration-300">
-                <div className="absolute top-0 right-0 w-24 h-24 -mt-8 -mr-8 mix-blend-multiply filter blur-xl opacity-70 group-hover:scale-110 transition-transform duration-300 text-xs font-semibold"></div>
+                <div className="absolute top-0 right-0 w-24 h-24 -mt-8 -mr-8 mix-blend-multiply filter blur-xl opacity-70 transition-transform duration-300 text-xs font-semibold"></div>
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-black text-slate-455">Đã xét duyệt</span>
-                  <div className="p-2.5 text-teal-800 group-hover:scale-115 transition-all duration-300 shadow-sm shadow-teal-100 text-xs font-semibold">
+                  <div className="p-2.5 text-teal-800 transition-all duration-300 shadow-sm shadow-teal-100 text-xs font-semibold">
                     <CheckCircle2 className="w-5 h-5" />
                   </div>
                 </div>
@@ -12039,10 +12041,10 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
               {/* Card 3: Tổng Đạt */}
               <div className="relative overflow-hidden bg-gradient-to-br from-emerald-50/35 to-emerald-50/10 p-6 rounded-[2rem] border border-emerald-100 shadow-sm flex flex-col justify-between group hover:border-emerald-300 hover:shadow-lg hover:shadow-emerald-50/30 transition-all duration-300">
-                <div className="absolute top-0 right-0 w-24 h-24 -mt-8 -mr-8 mix-blend-multiply filter blur-xl opacity-70 group-hover:scale-110 transition-transform duration-300 text-xs font-semibold"></div>
+                <div className="absolute top-0 right-0 w-24 h-24 -mt-8 -mr-8 mix-blend-multiply filter blur-xl opacity-70 transition-transform duration-300 text-xs font-semibold"></div>
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-black text-emerald-600">Tổng Đạt</span>
-                  <div className="p-2.5 text-emerald-700 group-hover:scale-115 transition-all duration-300 shadow-sm shadow-emerald-100 text-xs font-semibold">
+                  <div className="p-2.5 text-emerald-700 transition-all duration-300 shadow-sm shadow-emerald-100 text-xs font-semibold">
                     <GraduationCap className="w-5 h-5" />
                   </div>
                 </div>
@@ -12054,10 +12056,10 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
               {/* Card 4: Đạt Cam kết */}
               <div className="relative overflow-hidden bg-gradient-to-br from-amber-50/35 to-amber-50/10 p-6 rounded-[2rem] border border-amber-100 shadow-sm flex flex-col justify-between group hover:border-amber-300 hover:shadow-lg hover:shadow-amber-50/30 transition-all duration-300">
-                <div className="absolute top-0 right-0 w-24 h-24 -mt-8 -mr-8 mix-blend-multiply filter blur-xl opacity-70 group-hover:scale-110 transition-transform duration-300 text-xs font-semibold"></div>
+                <div className="absolute top-0 right-0 w-24 h-24 -mt-8 -mr-8 mix-blend-multiply filter blur-xl opacity-70 transition-transform duration-300 text-xs font-semibold"></div>
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-black text-amber-600">Đạt Cam kết</span>
-                  <div className="p-2.5 text-amber-700 group-hover:scale-115 transition-all duration-300 shadow-sm shadow-amber-100 text-xs font-semibold">
+                  <div className="p-2.5 text-amber-700 transition-all duration-300 shadow-sm shadow-amber-100 text-xs font-semibold">
                     <ClipboardCheck className="w-5 h-5" />
                   </div>
                 </div>
@@ -12523,7 +12525,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                           <div key={hist?.id || idx} className="relative group text-left">
                             {/* Timeline node dot */}
                             <span className={`absolute -left-[23px] top-1.5 w-3 h-3 rounded-full border-2 ${
-                              isCurrent ? "bg-[#003B3A] border-teal-200 scale-125 ring-4 ring-teal-50 animate-pulse" : "bg-slate-300 border-white group-hover:bg-[#003B3A] group-hover:scale-110 transition-all duration-300"
+                              isCurrent ? "bg-[#003B3A] border-teal-200 scale-125 ring-4 ring-teal-50 animate-pulse" : "bg-slate-300 border-white group-hover:bg-[#003B3A] transition-all duration-300"
                             }`} />
                             
                             <div className="space-y-1.5">
@@ -12810,7 +12812,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                               if (isEnglish || isNLTD) {
                                 activeClasses = isActive 
                                   ? "border-teal-200 bg-teal-500 text-white shadow-[0_4px_12px_rgba(124,58,237,0.2)] -translate-y-0.5" 
-                                  : "border-teal-200 bg-teal-50/50 text-teal-800 hover:bg-teal-100/60 hover:border-teal-200 hover:-translate-y-0.5";
+                                  : "border-teal-200 bg-teal-50/50 text-teal-800 hover:bg-teal-100/60 hover:border-teal-200";
                                 textLabelClass = isActive ? "text-teal-700" : "text-teal-700 font-bold";
                                 textValClass = isActive ? "text-white" : "text-teal-800";
                                 badgeClass = isActive 
@@ -12819,7 +12821,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                               } else if (isToan || isTiengVietNguVan) {
                                 activeClasses = isActive 
                                   ? "border-[#00A19A] bg-[#00A19A] text-white shadow-[0_4px_12px_rgba(0,161,154,0.2)] -translate-y-0.5" 
-                                  : "border-[#00A19A]/20 bg-[#00A19A]/5 text-[#009085] hover:bg-[#00A19A]/10 hover:border-[#00A19A]/40 hover:-translate-y-0.5";
+                                  : "border-[#00A19A]/20 bg-[#00A19A]/5 text-[#009085] hover:bg-[#00A19A]/10 hover:border-[#00A19A]/40";
                                 textLabelClass = isActive ? "text-teal-100" : "text-[#00A19A] font-bold";
                                 textValClass = isActive ? "text-white" : "text-[#009085]";
                                 badgeClass = isActive 
@@ -12828,7 +12830,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                               } else {
                                 activeClasses = isActive 
                                   ? "border-[#00A19A] bg-[#00A19A]/5 shadow-[0_2px_8px_rgba(0,161,154,0.08)] -translate-y-0.5" 
-                                  : "border-slate-200 bg-white hover:border-[#00A19A]/40 hover:-translate-y-0.5";
+                                  : "border-slate-200 bg-white hover:border-[#00A19A]/40";
                                 textLabelClass = isActive ? "text-[#00A19A]" : "text-slate-400";
                                 textValClass = isActive ? "text-[#00A19A]" : "text-slate-800";
                                 badgeClass = isActive ? "bg-[#00A19A] text-white border-[#00A19A]" : badgeStyle;
@@ -12840,7 +12842,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                   onClick={() => setActiveSubjectId(sc.id)}
                                   className={`rounded-3xl border p-5 shadow-sm transition-all duration-300 flex flex-col justify-between relative overflow-hidden group text-left cursor-pointer ${activeClasses}`}
                                 >
-                                  <div className="absolute top-0 right-0 w-24 h-24 -mt-8 -mr-8 mix-blend-multiply filter blur-xl opacity-60 group-hover:scale-110 transition-transform duration-300 text-xs font-semibold"></div>
+                                  <div className="absolute top-0 right-0 w-24 h-24 -mt-8 -mr-8 mix-blend-multiply filter blur-xl opacity-60 transition-transform duration-300 text-xs font-semibold"></div>
                                   
                                   <div className="flex justify-between items-start mb-4 z-10">
                                     <span className={`text-[10px] font-black uppercase tracking-wider block shrink-0 max-w-[120px] truncate ${textLabelClass}`} title={sName}>
@@ -14357,7 +14359,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
 
                     <div className="sm:col-span-3">
                       <label className="block text-[11px] font-semibold text-[#003B3A] mb-1.5">
-                        1. Mốc thời gian / Kỳ khảo sát <span className="text-rose-500">*</span>
+                        Mốc thời gian / Kỳ khảo sát <span className="text-rose-500">*</span>
                       </label>
                       <select
                         value={sForm.hocKy || getDefaultHocKyByGrade(sForm.grade)}
@@ -15144,7 +15146,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                         }, 1000);
                       }, 100);
                     } catch (err: any) {
-                      alert('Lỗi khi gọi lệnh in: ' + (err.message || err));
+                      notifyToast('Lỗi khi gọi lệnh in: ' + (err.message || err));
                       console.error(err);
                     } finally {
                       if(btn) {
@@ -15327,7 +15329,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                       </div>
                       
                       <p className="font-bold text-slate-900 mt-1 text-sm">
-                        {studentCampusConfig?.directorName || "Đỗ Quang Trung"}
+                        {studentCampusConfig?.directorName || ""}
                       </p>
                     </div>
                   </div>
@@ -15345,7 +15347,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                       </div>
                       
                       <p className="font-bold text-slate-900 mt-1 text-[11pt]">
-                        {studentCampusConfig?.directorName || "Đỗ Quang Trung"}
+                        {studentCampusConfig?.directorName || ""}
                       </p>
                     </div>
                   </div>
@@ -15881,7 +15883,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                             <button
                               onClick={() => {
                                 navigator.clipboard.writeText(emailResult.html || "");
-                                alert("Đã sao chép nội dung HTML! Bạn có thể dán trực tiếp vào Outlook/Gmail để gửi.");
+                                notifyToast("Đã sao chép nội dung HTML! Bạn có thể dán trực tiếp vào Outlook/Gmail để gửi.");
                               }}
                               className="hover:bg-slate-50 text-slate-700 font-bold text-xs transition-all cursor-pointer text-xs font-semibold"
                             >

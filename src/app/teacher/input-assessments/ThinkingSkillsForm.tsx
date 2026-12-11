@@ -1,3 +1,4 @@
+import { notify } from "@/lib/notify";
 import React, { useState, useEffect } from "react";
 import { X, Save, AlertCircle, BrainCircuit } from "lucide-react";
 
@@ -35,7 +36,7 @@ export default function ThinkingSkillsForm({ student, onClose, onSave, isLocked 
             await onSave(student, finalScores, []);
             onClose();
         } catch (e) {
-            alert("Lỗi khi lưu kết quả.");
+            notify("Lỗi khi lưu kết quả.");
         } finally {
             setIsSaving(false);
         }

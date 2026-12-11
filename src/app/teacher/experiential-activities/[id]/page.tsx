@@ -750,7 +750,7 @@ export default function ActivityResultInput() {
                     alt={`Minh chứng ${idx + 1}`}
                     loading="lazy" 
                     decoding="async"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300 max-w-[800px]"
+                    className="w-full h-full object-cover transition-transform duration-300 max-w-[800px]"
                   />
                   <span className="absolute bottom-1 right-1 text-[9px] font-bold bg-black/60 text-white px-1.5 py-0.5 rounded">
                     #{idx + 1}

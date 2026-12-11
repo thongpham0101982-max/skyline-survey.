@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useCallback, useEffect, useState } from "react"
 import {
@@ -285,7 +286,7 @@ export default function EntranceCommitmentReportView({
       link.remove()
       window.URL.revokeObjectURL(downloadUrl)
     } catch (err: any) {
-      alert(err?.message || "Lỗi khi xuất báo cáo Excel")
+      notify(err?.message || "Lỗi khi xuất báo cáo Excel")
     } finally {
       setExporting(false)
     }

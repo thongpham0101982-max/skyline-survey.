@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
@@ -777,7 +778,7 @@ export async function POST(req: Request) {
       where: { id: academicYearId },
       select: { name: true },
     });
-    const yearName = yearRecord?.name || "2026-2027";
+    const yearName = yearRecord?.name || currentSchoolYearLabel();
 
     const assignments = await prisma.ctqtTeachingAssignment.findMany({
       where: {

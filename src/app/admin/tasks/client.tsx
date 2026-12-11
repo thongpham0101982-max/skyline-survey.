@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 function getCategoryBadgeStyle(catName: string) {
   const name = catName?.toLowerCase() || ""
@@ -411,7 +412,7 @@ export function TasksClient({
           setTimeout(() => window.location.reload(), 1200)
         }
       } else {
-        alert(res.error)
+        notify(res.error)
       }
     } finally {
       setSyncingRecordId(null)
@@ -420,7 +421,7 @@ export function TasksClient({
   }
 
   const handleSaveCategory = async () => {
-    if (!catName.trim()) return alert("Vui lòng nhập tên danh mục")
+    if (!catName.trim()) return notify("Vui lòng nhập tên danh mục")
     const weightNum = parseFloat(String(catWeight)) || 1.0
     if (catEditId) {
       const res = await updateTaskCategory(catEditId, {
@@ -447,7 +448,7 @@ export function TasksClient({
         setCatName("")
         setCatGroupName("")
         setCatWeight(1.0)
-      } else alert("Lỗi: " + res.error)
+      } else notify("Lỗi: " + res.error)
     } else {
       const res: any = await createTaskCategory({
         name: catName,
@@ -460,7 +461,7 @@ export function TasksClient({
         setCatName("")
         setCatGroupName("")
         setCatWeight(1.0)
-      } else alert("Lỗi: " + res.error)
+      } else notify("Lỗi: " + res.error)
     }
   }
 
@@ -469,11 +470,11 @@ export function TasksClient({
     const res = await deleteTaskCategory(id)
     if (res.success)
       setCategoriesList(categoriesList.filter((c: any) => c.id !== id))
-    else alert("Lỗi: " + res.error)
+    else notify("Lỗi: " + res.error)
   }
 
   const handleSaveTaskGroup = async () => {
-    if (!groupNameInput.trim()) return alert("Vui lòng nhập tên nhóm công việc")
+    if (!groupNameInput.trim()) return notify("Vui lòng nhập tên nhóm công việc")
     setSavingGroup(true)
     if (groupEditId) {
       const res = await updateTaskGroup(groupEditId, {
@@ -503,7 +504,7 @@ export function TasksClient({
         setGroupDescInput("")
         setGroupLeaderInput("")
         setGroupMemberIdsInput([])
-      } else alert("Lỗi: " + res.error)
+      } else notify("Lỗi: " + res.error)
     } else {
       const res = await createTaskGroup({
         name: groupNameInput.trim(),
@@ -518,7 +519,7 @@ export function TasksClient({
         setGroupDescInput("")
         setGroupLeaderInput("")
         setGroupMemberIdsInput([])
-      } else alert("Lỗi: " + res.error)
+      } else notify("Lỗi: " + res.error)
     }
     setSavingGroup(false)
   }
@@ -528,7 +529,7 @@ export function TasksClient({
     const res = await deleteTaskGroup(id)
     if (res.success)
       setTaskGroupsList(taskGroupsList.filter(g => g.id !== id))
-    else alert("Lỗi: " + res.error)
+    else notify("Lỗi: " + res.error)
   }
 
   const handleSetGroupLeaderAction = async (
@@ -548,7 +549,7 @@ export function TasksClient({
       })
       setTimeout(() => setTaskToast(null), 2500)
     } else {
-      alert("Lỗi: " + res.error)
+      notify("Lỗi: " + res.error)
     }
   }
 
@@ -629,7 +630,7 @@ export function TasksClient({
       })
       setTimeout(() => setTaskToast(null), 3000)
     } else {
-      alert("Lỗi: " + res.error)
+      notify("Lỗi: " + res.error)
     }
   }
 
@@ -676,7 +677,7 @@ export function TasksClient({
         window.location.reload()
       }, 1200)
     } else {
-      alert("Lỗi: " + res.error)
+      notify("Lỗi: " + res.error)
     }
   }
 
@@ -694,7 +695,7 @@ export function TasksClient({
         type: "success",
       })
       setTimeout(() => setTaskToast(null), 3000)
-    } else alert("Lỗi: " + res.error)
+    } else notify("Lỗi: " + res.error)
   }
 
   const handleConfirmTaskAction = async (taskId: string) => {
@@ -724,7 +725,7 @@ export function TasksClient({
       })
       setTimeout(() => setTaskToast(null), 3500)
     } else {
-      alert("Lỗi: " + res.error)
+      notify("Lỗi: " + res.error)
     }
   }
 
@@ -786,7 +787,7 @@ export function TasksClient({
       })
       setTimeout(() => setTaskToast(null), 3000)
     } catch (e: any) {
-      alert("Lỗi xuất Excel: " + e.message)
+      notify("Lỗi xuất Excel: " + e.message)
     }
   }
 
@@ -2619,7 +2620,7 @@ export function TasksClient({
                     </div>
                     <div>
                       <label className="block font-bold text-teal-800 mb-1">
-                        1. Chọn Tổ CM *
+                        Chọn Tổ CM *
                       </label>
                       <select
                         value={groupDeptInput}
@@ -2642,7 +2643,7 @@ export function TasksClient({
                     </div>
                     <div>
                       <label className="block font-bold text-slate-600 mb-1">
-                        2. Người điều phối nhóm (thuộc Tổ CM)
+                        Người điều phối nhóm (thuộc Tổ CM)
                       </label>
                       <select
                         value={groupLeaderInput}
@@ -2681,7 +2682,7 @@ export function TasksClient({
                   <div className="pt-2 border-t border-slate-200/80 space-y-1.5 text-xs">
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <label className="font-bold text-slate-700">
-                        3. Chọn thành viên tham gia nhóm từ Tổ{" "}
+                        Chọn thành viên tham gia nhóm từ Tổ{" "}
                         <span className="text-teal-800 font-extrabold">
                           {groupDeptInput === "ALL" ? "Toàn trường" : groupDeptInput}
                         </span>{" "}

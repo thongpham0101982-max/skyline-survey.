@@ -1,4 +1,6 @@
 "use client"
+import { notify } from "@/lib/notify";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import * as XLSX from "xlsx";
 import { StudentMobileView } from "@/components/pwa/StudentMobileView";
 
@@ -692,12 +694,12 @@ function TeacherStudentProfileContent() {
     if (!file || !selectedStudentId) return;
 
     if (!file.type.startsWith("image/")) {
-      alert("Vui lòng chọn tệp hình ảnh (JPG, PNG, WebP)!");
+      notify("Vui lòng chọn tệp hình ảnh (JPG, PNG, WebP)!");
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      alert("Kích thước ảnh không được vượt quá 5MB!");
+      notify("Kích thước ảnh không được vượt quá 5MB!");
       return;
     }
 
@@ -715,11 +717,11 @@ function TeacherStudentProfileContent() {
       if (res.ok && data.success) {
         setAvatarTimestamp(Date.now());
       } else {
-        alert(data.error || "Không thể tải lên ảnh đại diện.");
+        notify(data.error || "Không thể tải lên ảnh đại diện.");
       }
     } catch (err: any) {
       console.error("Upload avatar error:", err);
-      alert("Lỗi kết nối khi tải lên ảnh đại diện.");
+      notify("Lỗi kết nối khi tải lên ảnh đại diện.");
     } finally {
       setIsUploadingAvatar(false);
       if (e.target) e.target.value = "";
@@ -805,7 +807,7 @@ function TeacherStudentProfileContent() {
         dob: activeStudent.dateOfBirth ? safeFormatDate(activeStudent.dateOfBirth) : (activeStudent.dob || "N/A"),
         className: activeStudent.className || activeStudent.class?.className || "",
         campusName: activeStudent.campus?.campusName || "Sky-Line",
-        yearName: activeStudent.academicYear?.name || "2025-2026"
+        yearName: activeStudent.academicYear?.name || currentSchoolYearLabel()
       });
     }
 
@@ -831,7 +833,7 @@ function TeacherStudentProfileContent() {
                 className: base.className || std.class?.className || base.class?.className || "",
                 classCode: base.classCode || std.class?.classCode || "",
                 campusName: base.campus?.campusName || std.campus?.campusName || "Sky-Line",
-                yearName: base.academicYear?.name || std.academicYear?.name || "2025-2026",
+                yearName: base.academicYear?.name || std.academicYear?.name || currentSchoolYearLabel(),
                 achievements: detail.achievements || base.achievements || [],
                 orientation: detail.orientation || base.orientation || null,
                 projects: detail.projects || base.projects || [],
@@ -936,7 +938,7 @@ function TeacherStudentProfileContent() {
           <div className="flex flex-wrap items-center gap-2">
             <div className="bg-slate-50 border border-slate-200/80 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 flex items-center gap-1.5 shadow-2xs">
               <span className="text-slate-400 font-semibold">Năm học:</span>
-              <span className="text-[#00A19A] font-black">{selectedStudent?.yearName || "2025-2026"}</span>
+              <span className="text-[#00A19A] font-black">{selectedStudent?.yearName || currentSchoolYearLabel()}</span>
             </div>
 
             {/* Slide-over Drawer Trigger button */}
@@ -1595,7 +1597,7 @@ function TeacherStudentProfileContent() {
                         vneduCode: selectedStudent?.vneduCode || selectedStudent?.markFileCode || null,
                         className: selectedStudent?.className || selectedStudent?.class?.className || "",
                         campusName: selectedStudent?.campusName || selectedStudent?.campus?.campusName || "Sky-Line",
-                        yearName: selectedStudent?.yearName || selectedStudent?.academicYear?.name || "2025-2026",
+                        yearName: selectedStudent?.yearName || selectedStudent?.academicYear?.name || currentSchoolYearLabel(),
                         yearTheme: selectedStudent?.yearTheme || selectedStudent?.academicYear?.theme || null,
                         qrDataUrl: selectedStudent?.qrDataUrl || null,
                       };
@@ -1727,7 +1729,7 @@ function TeacherStudentProfileContent() {
                                 </div>
                               </div>
                               <div className="bg-slate-50 border border-slate-200/80 px-4 py-2 rounded-2xl text-right text-xs font-semibold text-slate-600 self-start sm:self-auto shadow-2xs">
-                                <div>Năm học: <span className="text-[#00A19A] font-black">{selectedStudent?.yearName || "2025-2026"}</span></div>
+                                <div>Năm học: <span className="text-[#00A19A] font-black">{selectedStudent?.yearName || currentSchoolYearLabel()}</span></div>
                                 <div>Cơ sở: <span className="text-slate-800 font-bold">{selectedStudent?.campusName || "Sky-Line"}</span></div>
                               </div>
                             </div>
@@ -2461,7 +2463,7 @@ function TeacherStudentProfileContent() {
                                       <div className="bg-emerald-50/30 border border-emerald-100 p-4 rounded-2xl space-y-2 text-xs font-medium text-slate-700 shadow-2xs">
                                         <div className="flex items-center justify-between text-[11px] font-bold text-emerald-900 border-b border-emerald-100 pb-1.5">
                                           <span>Ghi nhận từ GVCN ({selectedStudent?.homeroomTeacherName || "Giáo viên chủ nhiệm"}):</span>
-                                          <span className="font-mono text-emerald-700 text-[10px]">Năm học {selectedStudent?.yearName || "2025-2026"}</span>
+                                          <span className="font-mono text-emerald-700 text-[10px]">Năm học {selectedStudent?.yearName || currentSchoolYearLabel()}</span>
                                         </div>
                                         <p className="italic leading-relaxed text-slate-700 pt-1">
                                           "{selectedStudent?.highlightComments?.[0]?.comment || selectedStudent?.highlightComments?.[0]?.content || 'Học sinh có ý thức kỷ luật tốt, hăng hái phát biểu xây dựng bài, có tinh thần giúp đỡ bạn bè và tham gia tích cực các hoạt động trải nghiệm của trường.'}"
@@ -2897,7 +2899,7 @@ return (
                               <p className="text-[10px] text-slate-400 font-bold mt-0.5">Bảng điểm môn học &amp; Đánh giá xếp loại tổng kết định kỳ</p>
                             </div>
                             <span className="bg-teal-50 text-[#00A19A] border border-teal-100 px-3 py-1 rounded-full text-[11px] font-black">
-                              Năm học: {selectedStudent?.yearName || "2026-2027"}
+                              Năm học: {selectedStudent?.yearName || currentSchoolYearLabel()}
                             </span>
                           </div>
 

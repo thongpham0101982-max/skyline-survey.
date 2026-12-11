@@ -648,7 +648,7 @@ export function CtqtClassSubjectSummary({
           <div className="flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-[#00736E]" />
             <h3 className="text-sm font-bold text-[#003B3A]">
-              1. Thống kê chất lượng & tiến độ theo từng môn học
+              Thống kê chất lượng & tiến độ theo từng môn học
             </h3>
           </div>
           <div className="flex items-center gap-3 text-[11px] text-slate-500">
@@ -881,7 +881,7 @@ export function CtqtClassSubjectSummary({
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-[#00736E]" />
             <h3 className="text-sm font-bold text-[#003B3A]">
-              2. Bảng tổng hợp kết quả các môn theo học sinh ({filteredStudentRows.length}/
+              Bảng tổng hợp kết quả các môn theo học sinh ({filteredStudentRows.length}/
               {students.length} HS)
             </h3>
           </div>

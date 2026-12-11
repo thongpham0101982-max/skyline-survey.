@@ -1474,7 +1474,7 @@ export default function CreateActivityWizard() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-black text-slate-700 mb-1.5">
-                    1. Bậc học áp dụng <span className="text-rose-500">*</span>
+                    Bậc học áp dụng <span className="text-rose-500">*</span>
                   </label>
                   <select
                     value={formData.educationLevel}
@@ -1493,7 +1493,7 @@ export default function CreateActivityWizard() {
                 <div className="sm:col-span-2 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <label className="block text-xs font-black text-slate-700">
-                      2. Chọn Cơ sở (Chọn 1 hoặc nhiều cơ sở) <span className="text-rose-500">*</span>
+                      Chọn Cơ sở (Chọn 1 hoặc nhiều cơ sở) <span className="text-rose-500">*</span>
                     </label>
                     <div className="flex items-center gap-2">
                       <button
@@ -1563,7 +1563,7 @@ export default function CreateActivityWizard() {
             <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200/80 space-y-3">
               <div className="flex items-center justify-between">
                 <label className="block text-xs font-black text-slate-700">
-                  3. Chọn Khối tham gia (Chọn 1 hoặc nhiều khối)
+                  Chọn Khối tham gia (Chọn 1 hoặc nhiều khối)
                 </label>
                 <div className="flex items-center gap-2">
                   <button

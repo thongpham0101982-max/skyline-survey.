@@ -1,4 +1,5 @@
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import React, { useState, useEffect, useMemo } from "react"
 import {
@@ -365,7 +366,7 @@ export function XuatBangDiemAdminClient({
 
     const wb = XLSX.utils.book_new()
     const className = reportData?.classInfo?.className || currentClassObj?.className || "Lop"
-    const yearName = currentYearObj?.name || currentYearObj?.yearName || "2025-2026"
+    const yearName = currentYearObj?.name || currentYearObj?.yearName || currentSchoolYearLabel()
     const scopeLabel =
       selectedProgramScope === "ALL"
         ? "Đầy đủ các chương trình của lớp"
@@ -1233,7 +1234,7 @@ export function XuatBangDiemAdminClient({
           }}
           teacherName={homeroomTeacherName}
           academicYearName={
-            reportData?.classInfo?.academicYearName || currentYearObj?.name || currentYearObj?.yearName || "2025 - 2026"
+            reportData?.classInfo?.academicYearName || currentYearObj?.name || currentYearObj?.yearName || currentSchoolYearLabel(" - ")
           }
           selectedPeriod={selectedPeriod}
           periodLabel={periodOption.label}

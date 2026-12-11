@@ -319,7 +319,7 @@ export function BatchAssignModal({
           {/* 1. Mốc thời gian / Kỳ KS */}
           <div className="space-y-2">
             <label className="block text-xs font-bold text-[#003B3A]">
-              1. Mốc thời gian / Kỳ khảo sát áp dụng
+              Mốc thời gian / Kỳ khảo sát áp dụng
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {STANDARD_PERIOD_OPTIONS.map(opt => (
@@ -361,7 +361,7 @@ export function BatchAssignModal({
           {/* 2. Hệ học (Chương trình) */}
           <div className="space-y-2">
             <label className="block text-xs font-bold text-[#003B3A]">
-              2. Hệ học (Chương trình) — Có thể chọn nhiều hệ
+              Hệ học (Chương trình) — Có thể chọn nhiều hệ
             </label>
             <div className="flex flex-wrap gap-2">
               <button
@@ -405,7 +405,7 @@ export function BatchAssignModal({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-bold text-[#003B3A]">
-                3. Chọn các khối lớp áp dụng ({batchGrades.length}/{grades.length} khối)
+                Chọn các khối lớp áp dụng ({batchGrades.length}/{grades.length} khối)
               </label>
               <div className="flex flex-wrap items-center gap-1.5">
                 {[
@@ -460,7 +460,7 @@ export function BatchAssignModal({
           {/* 4. Cấu trúc mẫu áp dụng */}
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-[#003B3A]">
-              4. Quy tắc lấy cấu trúc cột điểm
+              Quy tắc lấy cấu trúc cột điểm
             </label>
             <select
               value={batchPresetMode}
@@ -488,7 +488,7 @@ export function BatchAssignModal({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-[#003B3A]">
-                5. Chọn các môn khảo sát ({batchSubjectIds.length}/{validSubjectsForSelectedGrades.length})
+                Chọn các môn khảo sát ({batchSubjectIds.length}/{validSubjectsForSelectedGrades.length})
               </label>
               <div className="flex items-center gap-2 text-[11px] font-semibold">
                 <button

@@ -1055,7 +1055,7 @@ export default function TeacherReflectionPrideClient() {
 
                       <div>
                         <label className="mb-1.5 block text-xs font-extrabold text-slate-800">
-                          1. Nhận xét, khích lệ & định hướng của GVCN
+                          Nhận xét, khích lệ & định hướng của GVCN
                         </label>
                         <textarea
                           rows={3}

@@ -1,4 +1,5 @@
 "use client";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import React, { useState, useMemo } from "react";
 import {
@@ -463,7 +464,7 @@ export function TeacherObservationReportTab({
           <button
             type="button"
             onClick={handleExportExcel}
-            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-2 shadow-md shadow-emerald-700/20 transition-all cursor-pointer hover:scale-105 active:scale-95"
+            className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs flex items-center gap-2 shadow-md shadow-emerald-700/20 transition-all cursor-pointer active:scale-95"
           >
             <FileSpreadsheet className="w-4 h-4" />
             <span>Xuất Excel (.xlsx)</span>
@@ -472,7 +473,7 @@ export function TeacherObservationReportTab({
           <button
             type="button"
             onClick={handlePrint}
-            className="px-4 py-2.5 rounded-xl bg-[#003B3A] hover:bg-[#002d2c] text-white font-black text-xs flex items-center gap-2 shadow-md shadow-teal-900/20 transition-all cursor-pointer hover:scale-105 active:scale-95"
+            className="px-4 py-2.5 rounded-xl bg-[#003B3A] hover:bg-[#002d2c] text-white font-black text-xs flex items-center gap-2 shadow-md shadow-teal-900/20 transition-all cursor-pointer active:scale-95"
           >
             <Printer className="w-4 h-4 text-cyan-300" />
             <span>In Báo Cáo</span>
@@ -676,7 +677,7 @@ export function TeacherObservationReportTab({
               onChange={e => setSelectedMonth(e.target.value)}
               className="bg-transparent text-xs font-black text-slate-800 outline-none cursor-pointer pr-1"
             >
-              <option value="all">🌟 Cả năm học ({academicYearName || "2026-2027"})</option>
+              <option value="all">🌟 Cả năm học ({academicYearName || currentSchoolYearLabel()})</option>
               {availableMonths.map(m => {
                 if (!m || typeof m !== "string" || !m.includes("-")) return null;
                 const [y, mon] = m.split("-");

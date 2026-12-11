@@ -1,4 +1,5 @@
 "use client";
+import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
@@ -196,7 +197,7 @@ export function RecipientInboxView({ portalRole }: RecipientInboxViewProps) {
       setFeedbackToast("Đã ghi nhận xác nhận thông báo thành công!");
       setTimeout(() => setFeedbackToast(null), 3500);
     } catch (err: any) {
-      alert(err?.message || "Lỗi xác nhận thông báo.");
+      notify(err?.message || "Lỗi xác nhận thông báo.");
     } finally {
       setSubmittingAction(false);
     }
@@ -227,7 +228,7 @@ export function RecipientInboxView({ portalRole }: RecipientInboxViewProps) {
       setFeedbackToast("Đã gửi phản hồi tới nhà trường / giáo viên!");
       setTimeout(() => setFeedbackToast(null), 3500);
     } catch (err: any) {
-      alert(err?.message || "Lỗi khi gửi phản hồi.");
+      notify(err?.message || "Lỗi khi gửi phản hồi.");
     } finally {
       setSubmittingAction(false);
     }

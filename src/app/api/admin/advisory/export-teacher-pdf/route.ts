@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
@@ -53,7 +54,7 @@ export async function GET(req: Request) {
     const currentAcademicYear = academicYearId
       ? await prisma.academicYear.findUnique({ where: { id: academicYearId } }).catch(() => null)
       : null
-    const academicYearName = currentAcademicYear?.name || "2024-2025"
+    const academicYearName = currentAcademicYear?.name || currentSchoolYearLabel()
 
     // 2. Query Target Classes
     const classWhere: any = {

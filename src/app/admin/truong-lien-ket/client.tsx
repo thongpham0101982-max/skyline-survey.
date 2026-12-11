@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 import { useState, useTransition, useRef } from "react"
 import { 
   Plus, 
@@ -71,7 +72,7 @@ export function DestinationSchoolsClient({ initialSchools }: { initialSchools: a
   const handleSave = async (e: any) => {
     e.preventDefault()
     if (!form.name.trim() || !form.code.trim()) {
-      alert("Vui lòng nhập đầy đủ Tên và Mã trường!")
+      notify("Vui lòng nhập đầy đủ Tên và Mã trường!")
       return
     }
 
@@ -85,11 +86,11 @@ export function DestinationSchoolsClient({ initialSchools }: { initialSchools: a
     setSaving(false)
 
     if (res.success) {
-      alert(editingSchool ? "Cập nhật trường thành công!" : "Thêm trường mới thành công!")
+      notify(editingSchool ? "Cập nhật trường thành công!" : "Thêm trường mới thành công!")
       setShowModal(false)
       loadSchools()
     } else {
-      alert("Lỗi: " + res.error)
+      notify("Lỗi: " + res.error)
     }
   }
 
@@ -101,10 +102,10 @@ export function DestinationSchoolsClient({ initialSchools }: { initialSchools: a
     startTransition(async () => {
       const res = await deleteDestinationSchoolAction(id)
       if (res.success) {
-        alert("Đã xóa trường học thành công!")
+        notify("Đã xóa trường học thành công!")
         loadSchools()
       } else {
-        alert("Lỗi: " + res.error)
+        notify("Lỗi: " + res.error)
       }
     })
   }
@@ -113,10 +114,10 @@ export function DestinationSchoolsClient({ initialSchools }: { initialSchools: a
     startTransition(async () => {
       const res = await seedDestinationSchoolsAction()
       if (res.success) {
-        alert("Đã khởi tạo và đồng bộ loại hình trường thành công!")
+        notify("Đã khởi tạo và đồng bộ loại hình trường thành công!")
         loadSchools()
       } else {
-        alert("Lỗi: " + res.error)
+        notify("Lỗi: " + res.error)
       }
     })
   }
@@ -161,7 +162,7 @@ export function DestinationSchoolsClient({ initialSchools }: { initialSchools: a
         const rawData = xlsx.utils.sheet_to_json(ws) as any[]
 
         if (rawData.length === 0) {
-          alert("File Excel trống hoặc không đúng định dạng!")
+          notify("File Excel trống hoặc không đúng định dạng!")
           return
         }
 
@@ -178,22 +179,22 @@ export function DestinationSchoolsClient({ initialSchools }: { initialSchools: a
         }).filter(item => item.code && item.name)
 
         if (payload.length === 0) {
-          alert("Không tìm thấy dữ liệu hợp lệ trong file Excel!")
+          notify("Không tìm thấy dữ liệu hợp lệ trong file Excel!")
           return
         }
 
         startTransition(async () => {
           const res = await importDestinationSchoolsAction(payload)
           if (res.success) {
-            alert(`Đã import thành công ${res.count} trường học mới!`)
+            notify(`Đã import thành công ${res.count} trường học mới!`)
             loadSchools()
           } else {
-            alert("Lỗi: " + res.error)
+            notify("Lỗi: " + res.error)
           }
         })
       } catch (err) {
         console.error(err)
-        alert("Lỗi đọc file Excel!")
+        notify("Lỗi đọc file Excel!")
       }
       if (fileInputRef.current) fileInputRef.current.value = ""
     }

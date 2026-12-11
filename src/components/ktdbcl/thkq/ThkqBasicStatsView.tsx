@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import {
@@ -281,7 +282,7 @@ export default function ThkqBasicStatsView({
       a.remove()
       window.URL.revokeObjectURL(url)
     } catch (err: any) {
-      alert(err.message || "Lỗi khi xuất Excel.")
+      notify(err.message || "Lỗi khi xuất Excel.")
     } finally {
       setExporting(false)
     }

@@ -1,4 +1,5 @@
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { useState, useEffect, useMemo } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import { GraduationCap, ArrowRightLeft, AlertCircle } from "lucide-react"
@@ -124,7 +125,7 @@ export function PhanCongKhaoSatClient({
   }
 
   const activeYearObj = academicYears.find((y: any) => !y.isOff) || academicYears[0]
-  const activeYearName = activeYearObj?.name || "2026-2027"
+  const activeYearName = activeYearObj?.name || currentSchoolYearLabel()
 
   return (
     <div className="space-y-4 max-w-[1440px] mx-auto">

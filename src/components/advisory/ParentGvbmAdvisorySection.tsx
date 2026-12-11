@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect, useCallback } from "react"
 import {
@@ -82,7 +83,7 @@ export default function ParentGvbmAdvisorySection({
         setTimeout(() => setToastMsg(""), 4000)
         loadApprovedTasks()
       } else {
-        alert(json.error || "Không thể gửi phản hồi lúc này.")
+        notify(json.error || "Không thể gửi phản hồi lúc này.")
       }
     } catch (e) {
       console.error(e)

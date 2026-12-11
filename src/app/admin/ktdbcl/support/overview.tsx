@@ -1,4 +1,5 @@
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import { useMemo, useState, useEffect } from "react"
 import {
@@ -566,7 +567,7 @@ export function OverviewDashboard({
     campusName?: string
   ) => {
     try {
-      const yearName = academicYears?.find((y: any) => y.id === selectedYearId)?.name || "2026-2027"
+      const yearName = academicYears?.find((y: any) => y.id === selectedYearId)?.name || currentSchoolYearLabel()
       const targetList = supportScope === "PSYCHOLOGICAL" ? psychologyTargets : academicTargets
       
       const fileName = exportTeacherProgressReportExcel(targetList, {
@@ -3674,7 +3675,7 @@ export function OverviewDashboard({
         campuses={campuses}
         selectedTeacherId={pdfTeacherId}
         selectedCampusId={pdfCampusId}
-        academicYearName={academicYears?.find((y: any) => y.id === selectedYearId)?.name || "2026-2027"}
+        academicYearName={academicYears?.find((y: any) => y.id === selectedYearId)?.name || currentSchoolYearLabel()}
         supportType={supportScope}
       />
 

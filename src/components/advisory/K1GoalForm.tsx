@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect } from "react"
 import { Sparkles, CheckCircle2, Heart, ShieldCheck, Send, Lock, Plus, Trash2, Edit3, User, BookOpen, Clock, Smile, Award, Star, Trophy, ThumbsUp, Zap, Gift } from "lucide-react"
@@ -308,7 +309,7 @@ export function K1GoalForm({
     })
 
     if (goalsPayload.length === 0) {
-      alert("Bé ơi! Em hãy chạm bấm chọn ít nhất 1 mục tiêu nhé! 🐥")
+      notify("Bé ơi! Em hãy chạm bấm chọn ít nhất 1 mục tiêu nhé! 🐥")
       return
     }
 
@@ -502,7 +503,7 @@ export function K1GoalForm({
                             className={`w-full text-left p-3.5 rounded-2xl text-xs sm:text-sm font-extrabold transition-all duration-200 flex items-start gap-3 border-2 ${
                               isChecked
                                 ? catConfig.theme.activePill
-                                : "bg-white text-slate-800 border-slate-200 hover:border-sky-300 hover:bg-sky-50/50 hover:scale-[1.01]"
+                                : "bg-white text-slate-800 border-slate-200 hover:border-sky-300 hover:bg-sky-50/50"
                             } ${isSubmitted ? "cursor-not-allowed opacity-90" : "cursor-pointer active:scale-95"}`}
                           >
                             {/* Cute Kid Checkbox Circle */}
@@ -545,7 +546,7 @@ export function K1GoalForm({
                             className={`w-full text-left p-3.5 rounded-2xl text-xs sm:text-sm font-extrabold transition-all duration-200 flex items-start gap-3 border-2 ${
                               isChecked
                                 ? "bg-gradient-to-r from-amber-500 to-amber-600 text-white border-amber-200 shadow-md scale-[1.02]"
-                                : "bg-white text-slate-800 border-slate-200 hover:border-amber-300 hover:bg-amber-50/50 hover:scale-[1.01]"
+                                : "bg-white text-slate-800 border-slate-200 hover:border-amber-300 hover:bg-amber-50/50"
                             } ${isSubmitted ? "cursor-not-allowed opacity-90" : "cursor-pointer active:scale-95"}`}
                           >
                             <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs shrink-0 mt-0.5 transition-all font-black border-2 ${
@@ -615,7 +616,7 @@ export function K1GoalForm({
                   <button
                     type="button"
                     onClick={() => addCustomGoalRow(catKey)}
-                    className="w-full py-3 rounded-2xl bg-slate-50 hover:bg-slate-100 text-teal-800 text-xs font-black border-2 border-dashed border-teal-300 flex items-center justify-center gap-2 transition-all cursor-pointer hover:scale-[1.005] active:scale-[0.995]"
+                    className="w-full py-3 rounded-2xl bg-slate-50 hover:bg-slate-100 text-teal-800 text-xs font-black border-2 border-dashed border-teal-300 flex items-center justify-center gap-2 transition-all cursor-pointer active:scale-[0.995]"
                   >
                     <Plus className="w-4 h-4 text-teal-600 stroke-[3]" />
                     <span>+ Bé muốn viết thêm 1 mục tiêu khác nhóm này? (Bấm vào đây)</span>
@@ -725,8 +726,8 @@ export function K1GoalForm({
                 !canEdit
                   ? "bg-slate-400 text-white cursor-not-allowed shadow-none"
                   : isUnlockedForEdit
-                  ? "bg-gradient-to-r from-emerald-600 via-teal-600 to-teal-700 hover:to-teal-800 text-white shadow-emerald-950/30 hover:scale-[1.03] active:scale-95 cursor-pointer"
-                  : "bg-gradient-to-r from-[#003B3A] via-[#004D4A] to-teal-700 hover:to-teal-800 text-white shadow-teal-950/30 hover:scale-[1.03] active:scale-95 cursor-pointer"
+                  ? "bg-gradient-to-r from-emerald-600 via-teal-600 to-teal-700 hover:to-teal-800 text-white shadow-emerald-950/30 active:scale-95 cursor-pointer"
+                  : "bg-gradient-to-r from-[#003B3A] via-[#004D4A] to-teal-700 hover:to-teal-800 text-white shadow-teal-950/30 active:scale-95 cursor-pointer"
               }`}
             >
               {!canEdit ? (

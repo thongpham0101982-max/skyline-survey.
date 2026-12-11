@@ -1,4 +1,6 @@
 "use client"
+import { notify } from "@/lib/notify";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 // Build portfolio version: 30.0-1788358433056
 // Build version: 30.0-1788358433056
 
@@ -136,7 +138,7 @@ export function StudentProfilesAdminClient({
           : prev
       )
     } catch (err: any) {
-      alert(err?.message || "Không thể xóa bản ghi thành tích.")
+      notify(err?.message || "Không thể xóa bản ghi thành tích.")
     }
   }
 
@@ -270,12 +272,12 @@ export function StudentProfilesAdminClient({
     if (!file || !selectedStudentId) return
 
     if (!file.type.startsWith("image/")) {
-      alert("Vui lòng chọn tệp hình ảnh (JPG, PNG, WebP)!")
+      notify("Vui lòng chọn tệp hình ảnh (JPG, PNG, WebP)!")
       return
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      alert("Kích thước ảnh không được vượt quá 5MB!")
+      notify("Kích thước ảnh không được vượt quá 5MB!")
       return
     }
 
@@ -294,11 +296,11 @@ export function StudentProfilesAdminClient({
         setAvatarErrorMap((prev) => ({ ...prev, [selectedStudentId]: false }))
         setAvatarTimestamp(Date.now())
       } else {
-        alert(data.error || "Không thể tải lên ảnh đại diện.")
+        notify(data.error || "Không thể tải lên ảnh đại diện.")
       }
     } catch (err: any) {
       console.error("Upload avatar error:", err)
-      alert("Lỗi kết nối khi tải lên ảnh đại diện.")
+      notify("Lỗi kết nối khi tải lên ảnh đại diện.")
     } finally {
       setIsUploadingAvatar(false)
       if (e.target) e.target.value = ""
@@ -452,20 +454,20 @@ export function StudentProfilesAdminClient({
 
     if (scope === "class") {
       if (selectedClassId === "all") {
-        alert("Vui lòng chọn một Lớp cụ thể để xuất.")
+        notify("Vui lòng chọn một Lớp cụ thể để xuất.")
         return
       }
       params.set("classId", selectedClassId)
     } else if (scope === "grade") {
       if (selectedGrade === "all") {
-        alert("Vui lòng chọn một Khối cụ thể để xuất.")
+        notify("Vui lòng chọn một Khối cụ thể để xuất.")
         return
       }
       params.set("grade", selectedGrade)
       if (selectedCampusId !== "all") params.set("campusId", selectedCampusId)
     } else if (scope === "campus") {
       if (selectedCampusId === "all") {
-        alert("Vui lòng chọn một Cơ sở cụ thể để xuất.")
+        notify("Vui lòng chọn một Cơ sở cụ thể để xuất.")
         return
       }
       params.set("campusId", selectedCampusId)
@@ -1399,7 +1401,7 @@ export function StudentProfilesAdminClient({
                         vneduCode: selectedStudent?.vneduCode || selectedStudent?.markFileCode || null,
                         className: selectedStudent?.className || selectedStudent?.class?.className || "",
                         campusName: selectedStudent?.campusName || selectedStudent?.campus?.campusName || "Sky-Line",
-                        yearName: selectedStudent?.yearName || selectedStudent?.academicYear?.name || "2025-2026",
+                        yearName: selectedStudent?.yearName || selectedStudent?.academicYear?.name || currentSchoolYearLabel(),
                         yearTheme: selectedStudent?.yearTheme || selectedStudent?.academicYear?.theme || null,
                         qrDataUrl: selectedStudent?.qrDataUrl || null,
                       };
@@ -1520,7 +1522,7 @@ export function StudentProfilesAdminClient({
                                 </div>
                               </div>
                               <div className="bg-slate-50 border border-slate-200/80 px-4 py-2 rounded-2xl text-right text-xs font-semibold text-slate-600 self-start sm:self-auto shadow-2xs">
-                                <div>Năm học: <span className="text-[#00A19A] font-black">{selectedStudent?.yearName || "2025-2026"}</span></div>
+                                <div>Năm học: <span className="text-[#00A19A] font-black">{selectedStudent?.yearName || currentSchoolYearLabel()}</span></div>
                                 <div>Cơ sở: <span className="text-slate-800 font-bold">{selectedStudent?.campusName || "Sky-Line"}</span></div>
                               </div>
                             </div>
@@ -2241,7 +2243,7 @@ export function StudentProfilesAdminClient({
                                       <div className="bg-emerald-50/30 border border-emerald-100 p-4 rounded-2xl space-y-2 text-xs font-medium text-slate-700 shadow-2xs">
                                         <div className="flex items-center justify-between text-[11px] font-bold text-emerald-900 border-b border-emerald-100 pb-1.5">
                                           <span>Ghi nhận từ GVCN ({selectedStudent?.homeroomTeacherName || "Giáo viên chủ nhiệm"}):</span>
-                                          <span className="font-mono text-emerald-700 text-[10px]">Năm học {selectedStudent?.yearName || "2025-2026"}</span>
+                                          <span className="font-mono text-emerald-700 text-[10px]">Năm học {selectedStudent?.yearName || currentSchoolYearLabel()}</span>
                                         </div>
                                         <p className="italic leading-relaxed text-slate-700 pt-1">
                                           "{selectedStudent?.highlightComments?.[0]?.comment || selectedStudent?.highlightComments?.[0]?.content || 'Học sinh có ý thức kỷ luật tốt, hăng hái phát biểu xây dựng bài, có tinh thần giúp đỡ bạn bè và tham gia tích cực các hoạt động trải nghiệm của trường.'}"

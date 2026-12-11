@@ -1,3 +1,4 @@
+import { getDefaultAcademicYear } from "@/lib/academicYear";
 import { prisma } from "@/lib/db";
 import { sendEmail } from "@/lib/mail";
 import { renderSkylineEmail, formatMarkdownToHtml } from "@/lib/email-templates";
@@ -29,7 +30,7 @@ export async function sendAssignmentNotificationEmails(params: SendAssignmentNot
     const activeYear = await prisma.academicYear.findFirst({
       where: { status: "ACTIVE" }
     });
-    academicYearId = activeYear?.id || "cmnseevbh0000wjbmoigji2zd";
+    academicYearId = activeYear?.id || (await getDefaultAcademicYear(prisma))?.id || "";
   }
 
   const where: any = {

@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 import { SkylineBannerOverlay } from "@/components/ui/SkylineBannerOverlay"
 
 import Link from "next/link"
@@ -254,7 +255,7 @@ export function HomeroomGradesClient({
       if (json.success) {
         setData(json)
       } else {
-        alert("Lỗi tải dữ liệu: " + (json.error || "Không thể tải điểm"))
+        notify("Lỗi tải dữ liệu: " + (json.error || "Không thể tải điểm"))
       }
     } catch (err: any) {
       console.error("Lỗi fetch homeroom grades:", err)
@@ -503,7 +504,7 @@ export function HomeroomGradesClient({
 
       return (
         <span
-          className={`inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-lg text-xs border tabular-nums ${bg} ${border} shadow-2xs transition-transform hover:scale-105`}
+          className={`inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-lg text-xs border tabular-nums ${bg} ${border} shadow-2xs transition-transform`}
         >
           <span>{num.toFixed(1)}</span>
           {isBelowBm && (

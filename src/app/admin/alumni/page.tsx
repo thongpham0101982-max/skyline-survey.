@@ -258,7 +258,7 @@ export default function AlumniOverviewPage() {
             className="p-5 rounded-2xl bg-white border border-gray-200 hover:border-[#005856] hover:shadow-md transition-all group flex flex-col justify-between"
           >
             <div>
-              <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#005856] flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+              <div className="w-10 h-10 rounded-xl bg-teal-50 text-[#005856] flex items-center justify-center mb-3 transition-transform">
                 <Users className="w-5 h-5" />
               </div>
               <h4 className="font-bold text-gray-900 group-hover:text-[#005856] transition-colors">
@@ -278,7 +278,7 @@ export default function AlumniOverviewPage() {
             className="p-5 rounded-2xl bg-white border border-gray-200 hover:border-[#005856] hover:shadow-md transition-all group flex flex-col justify-between"
           >
             <div>
-              <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-800 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+              <div className="w-10 h-10 rounded-xl bg-teal-50 text-teal-800 flex items-center justify-center mb-3 transition-transform">
                 <QrCode className="w-5 h-5" />
               </div>
               <h4 className="font-bold text-gray-900 group-hover:text-[#005856] transition-colors">
@@ -298,7 +298,7 @@ export default function AlumniOverviewPage() {
             className="p-5 rounded-2xl bg-white border border-gray-200 hover:border-[#005856] hover:shadow-md transition-all group flex flex-col justify-between"
           >
             <div>
-              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+              <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center mb-3 transition-transform">
                 <ClipboardCheck className="w-5 h-5" />
               </div>
               <h4 className="font-bold text-gray-900 group-hover:text-[#005856] transition-colors">

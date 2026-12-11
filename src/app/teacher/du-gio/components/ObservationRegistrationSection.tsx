@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 // @ts-nocheck
 
 import React from "react"
@@ -759,15 +760,15 @@ export function ObservationRegistrationSection(props: any) {
   const handleCthsSubmit = async (isDraft: boolean) => {
     const staff = (teachers || []).find((t: any) => t.id === cthsStaffId) || currentTeacher;
     if (!staff?.id) {
-      alert("Vui lòng chọn Nhân sự CTHS.");
+      notify("Vui lòng chọn Nhân sự CTHS.");
       return;
     }
     if (!cthsCampusId) {
-      alert("Vui lòng chọn Cơ sở làm việc.");
+      notify("Vui lòng chọn Cơ sở làm việc.");
       return;
     }
     if (!cthsDate) {
-      alert("Vui lòng chọn Ngày làm việc.");
+      notify("Vui lòng chọn Ngày làm việc.");
       return;
     }
 
@@ -1027,28 +1028,28 @@ export function ObservationRegistrationSection(props: any) {
   const handleAssignedFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!assignedTeacherId) {
-      alert("Vui lòng chọn Giáo viên được dự giờ.");
+      notify("Vui lòng chọn Giáo viên được dự giờ.");
       return;
     }
     if (!assignedDate) {
-      alert("Vui lòng chọn Ngày dự giờ.");
+      notify("Vui lòng chọn Ngày dự giờ.");
       return;
     }
     if (!assignedPeriod) {
-      alert("Vui lòng chọn Tiết học / Khung thời gian.");
+      notify("Vui lòng chọn Tiết học / Khung thời gian.");
       return;
     }
     if (!assignedClassName && !assignedClassId) {
-      alert("Vui lòng chọn hoặc nhập Lớp học.");
+      notify("Vui lòng chọn hoặc nhập Lớp học.");
       return;
     }
     if (assignedObserverIds.length === 0) {
-      alert("Vui lòng chọn ít nhất một người tham gia dự giờ.");
+      notify("Vui lòng chọn ít nhất một người tham gia dự giờ.");
       return;
     }
 
     if (assignedConflict && !assignedJoinExisting && !assignedForceNew) {
-      alert("Đã tồn tại phiên dự giờ của giáo viên này trong cùng thời gian và lớp. Vui lòng chọn 'Tham gia phiên hiện có' hoặc 'Tạo phiên riêng biệt'.");
+      notify("Đã tồn tại phiên dự giờ của giáo viên này trong cùng thời gian và lớp. Vui lòng chọn 'Tham gia phiên hiện có' hoặc 'Tạo phiên riêng biệt'.");
       return;
     }
 
@@ -1082,7 +1083,7 @@ export function ObservationRegistrationSection(props: any) {
 
       const res = await createAssignedObservation(payload);
       if (res.success) {
-        alert(res.message || "Đã tạo lượt Chỉ định dự giờ thành công!");
+        notify(res.message || "Đã tạo lượt Chỉ định dự giờ thành công!");
         setAssignedTeacherId("");
         setAssignedObserverIds([]);
         setAssignedTopic("");
@@ -1098,10 +1099,10 @@ export function ObservationRegistrationSection(props: any) {
           props.onClose();
         }
       } else {
-        alert(res.error || "Không thể tạo lượt Chỉ định dự giờ.");
+        notify(res.error || "Không thể tạo lượt Chỉ định dự giờ.");
       }
     } catch (err: any) {
-      alert(err.message || "Đã xảy ra lỗi khi tạo chỉ định dự giờ.");
+      notify(err.message || "Đã xảy ra lỗi khi tạo chỉ định dự giờ.");
     } finally {
       setAssignedSubmitting(false);
     }
@@ -1178,7 +1179,7 @@ export function ObservationRegistrationSection(props: any) {
           className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs flex items-center justify-between gap-3 cursor-pointer hover:border-blue-300 hover:shadow-xs transition-all group"
         >
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 group-hover:scale-105 transition-transform shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center border border-blue-100 transition-transform shrink-0">
               <Calendar className="w-5 h-5" />
             </div>
             <div>
@@ -1201,7 +1202,7 @@ export function ObservationRegistrationSection(props: any) {
           className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs flex items-center justify-between gap-3 cursor-pointer hover:border-teal-300 hover:shadow-xs transition-all group"
         >
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-teal-50 text-[#00A19A] flex items-center justify-center border border-teal-100 group-hover:scale-105 transition-transform shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-teal-50 text-[#00A19A] flex items-center justify-center border border-teal-100 transition-transform shrink-0">
               <Users className="w-5 h-5" />
             </div>
             <div>
@@ -1224,7 +1225,7 @@ export function ObservationRegistrationSection(props: any) {
           className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs flex items-center justify-between gap-3 cursor-pointer hover:border-teal-400 hover:shadow-xs transition-all group"
         >
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-teal-50 text-teal-800 flex items-center justify-center border border-teal-200 group-hover:scale-105 transition-transform shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-teal-50 text-teal-800 flex items-center justify-center border border-teal-200 transition-transform shrink-0">
               <FileText className="w-5 h-5" />
             </div>
             <div>
@@ -2930,7 +2931,7 @@ export function ObservationRegistrationSection(props: any) {
                   <h6 className="font-black text-xs text-slate-800">Nhận xét & Góp ý chuyên môn</h6>
 
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[11px] font-bold text-slate-700">1. Ưu điểm nổi bật của tiết dạy</label>
+                    <label className="text-[11px] font-bold text-slate-700">Ưu điểm nổi bật của tiết dạy</label>
                     <textarea
                       placeholder="Những điểm mạnh, sáng tạo trong phương pháp và tổ chức hoạt động của giáo viên..."
                       rows={2}
@@ -2941,7 +2942,7 @@ export function ObservationRegistrationSection(props: any) {
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[11px] font-bold text-slate-700">2. Nội dung cần cải thiện / Góp ý phát triển</label>
+                    <label className="text-[11px] font-bold text-slate-700">Nội dung cần cải thiện / Góp ý phát triển</label>
                     <textarea
                       placeholder="Các gợi ý phương pháp, phân bổ thời gian hoặc điều chỉnh hoạt động học sinh tốt hơn..."
                       rows={2}
@@ -2952,7 +2953,7 @@ export function ObservationRegistrationSection(props: any) {
                   </div>
 
                   <div className="flex flex-col gap-1.5">
-                    <label className="text-[11px] font-bold text-slate-700">3. Đề xuất & Kiến nghị chuyên môn</label>
+                    <label className="text-[11px] font-bold text-slate-700">Đề xuất & Kiến nghị chuyên môn</label>
                     <textarea
                       placeholder="Đề xuất bồi dưỡng chuyên môn, nhân rộng tiết dạy mẫu hoặc kế hoạch hỗ trợ tiếp theo..."
                       rows={2}
@@ -3178,7 +3179,7 @@ export function ObservationRegistrationSection(props: any) {
               {/* Group 1: Tổ chuyên môn & Giáo viên dạy */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[11px] font-black text-teal-800 tracking-wide">1. Chọn Tổ chuyên môn</label>
+                  <label className="text-[11px] font-black text-teal-800 tracking-wide">Chọn Tổ chuyên môn</label>
                   <select
                     value={reqDeptId}
                     onChange={e => {
@@ -3321,7 +3322,7 @@ export function ObservationRegistrationSection(props: any) {
               {/* Group 2: Cơ sở & Cấp học */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[11px] font-semibold text-[#003B3A]">3. Chọn cơ sở *</label>
+                  <label className="text-[11px] font-semibold text-[#003B3A]">Chọn cơ sở *</label>
                   <select
                     value={reqCampusId}
                     onChange={e => { setReqCampusId(e.target.value); setReqClassId(""); }}
@@ -3336,7 +3337,7 @@ export function ObservationRegistrationSection(props: any) {
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[11px] font-semibold text-[#003B3A]">4. Chọn cấp học *</label>
+                  <label className="text-[11px] font-semibold text-[#003B3A]">Chọn cấp học *</label>
                   <select
                     value={reqLevel}
                     onChange={e => { setReqLevel(e.target.value); setReqGrade(""); setReqClassId(""); }}
@@ -3355,7 +3356,7 @@ export function ObservationRegistrationSection(props: any) {
               {/* Group 3: Khối & Lớp */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[11px] font-semibold text-[#003B3A]">5. Chọn khối lớp *</label>
+                  <label className="text-[11px] font-semibold text-[#003B3A]">Chọn khối lớp *</label>
                   <select
                     value={reqGrade}
                     onChange={e => { setReqGrade(e.target.value); setReqClassId(""); }}
@@ -3371,7 +3372,7 @@ export function ObservationRegistrationSection(props: any) {
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[11px] font-semibold text-[#003B3A]">6. Chọn lớp học *</label>
+                  <label className="text-[11px] font-semibold text-[#003B3A]">Chọn lớp học *</label>
                   <select
                     value={reqClassId}
                     onChange={e => {
@@ -3423,7 +3424,7 @@ export function ObservationRegistrationSection(props: any) {
               {/* Group 4: Môn học & Ngày dạy dự kiến */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[11px] font-semibold text-[#003B3A]">7. Chọn môn học *</label>
+                  <label className="text-[11px] font-semibold text-[#003B3A]">Chọn môn học *</label>
                   <select
                     value={reqSubjectId}
                     onChange={e => setReqSubjectId(e.target.value)}
@@ -3445,7 +3446,7 @@ export function ObservationRegistrationSection(props: any) {
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[11px] font-semibold text-[#003B3A]">8. Ngày dạy dự kiến *</label>
+                  <label className="text-[11px] font-semibold text-[#003B3A]">Ngày dạy dự kiến *</label>
                   <DateInput
                     value={reqDate}
                     min={minAllowedDate}
@@ -3482,7 +3483,7 @@ export function ObservationRegistrationSection(props: any) {
               {/* Group 5: Tên bài dạy / Chủ đề & Tiết học dự */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[11px] font-semibold text-[#003B3A]">9. Tên bài dạy / Chủ đề dự giờ *</label>
+                  <label className="text-[11px] font-semibold text-[#003B3A]">Tên bài dạy / Chủ đề dự giờ *</label>
                   <input
                     type="text"
                     placeholder="Ví dụ: Cấp số cộng, Sự nảy mầm của hạt..."
@@ -3494,7 +3495,7 @@ export function ObservationRegistrationSection(props: any) {
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[11px] font-semibold text-[#003B3A]">10. Tiết học dự *</label>
+                  <label className="text-[11px] font-semibold text-[#003B3A]">Tiết học dự *</label>
                   <select
                     value={reqPeriod}
                     onChange={e => setReqPeriod(e.target.value)}
@@ -3507,7 +3508,7 @@ export function ObservationRegistrationSection(props: any) {
               </div>
 
               <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-black text-teal-800 tracking-wide">11. Ghi chú / Lời nhắn tới GV dạy</label>
+                <label className="text-[11px] font-black text-teal-800 tracking-wide">Ghi chú / Lời nhắn tới GV dạy</label>
                 <textarea
                   placeholder="Ghi chú thêm về nội dung bài dạy cần quan sát, yêu cầu hỗ trợ..."
                   rows={2}
@@ -3561,7 +3562,7 @@ export function ObservationRegistrationSection(props: any) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[11px] font-black text-slate-700 tracking-wide">
-                    1. Năm học
+                    Năm học
                   </label>
                   <select
                     value={assignedAcademicYearId}
@@ -3577,7 +3578,7 @@ export function ObservationRegistrationSection(props: any) {
 
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[11px] font-black text-slate-700 tracking-wide">
-                    2. Khối học *
+                    Khối học *
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     <button
@@ -3637,7 +3638,7 @@ export function ObservationRegistrationSection(props: any) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[11px] font-black text-slate-700 tracking-wide">
-                    3. Cơ sở *
+                    Cơ sở *
                   </label>
                   <select
                     value={assignedCampusId}
@@ -3762,7 +3763,7 @@ export function ObservationRegistrationSection(props: any) {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[11px] font-black text-slate-700 tracking-wide">
-                    7. Ngày dự giờ *
+                    Ngày dự giờ *
                   </label>
                   <DateInput
                     value={assignedDate}
@@ -3775,7 +3776,7 @@ export function ObservationRegistrationSection(props: any) {
 
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[11px] font-black text-slate-700 tracking-wide">
-                    8. Tiết học / Khung giờ *
+                    Tiết học / Khung giờ *
                   </label>
                   <select
                     value={assignedPeriod}
@@ -3807,7 +3808,7 @@ export function ObservationRegistrationSection(props: any) {
 
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[11px] font-black text-slate-700 tracking-wide">
-                    9. Phòng học / Địa điểm
+                    Phòng học / Địa điểm
                   </label>
                   <input
                     type="text"
@@ -3845,7 +3846,7 @@ export function ObservationRegistrationSection(props: any) {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[11px] font-semibold text-[#003B3A]">
-                    10. Tên bài dạy / Chủ đề / Nội dung trọng tâm
+                    Tên bài dạy / Chủ đề / Nội dung trọng tâm
                   </label>
                   <input
                     type="text"
@@ -3858,7 +3859,7 @@ export function ObservationRegistrationSection(props: any) {
 
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[11px] font-semibold text-[#003B3A]">
-                    11. Hình thức dự giờ
+                    Hình thức dự giờ
                   </label>
                   <div className="p-2.5 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-between">
                     <span className="font-semibold text-[#003B3A] text-xs">Chỉ định dự giờ</span>
@@ -4051,7 +4052,7 @@ export function ObservationRegistrationSection(props: any) {
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-[11px] font-semibold text-[#003B3A]">
-                  13. Ghi chú điều hành / Yêu cầu đối với giáo viên & người dự
+                  Ghi chú điều hành / Yêu cầu đối với giáo viên & người dự
                 </label>
                 <textarea
                   rows={2}

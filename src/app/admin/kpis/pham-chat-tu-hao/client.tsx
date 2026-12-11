@@ -1,4 +1,5 @@
 'use client';
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import * as XLSX from 'xlsx';
@@ -325,7 +326,7 @@ export default function AdminReflectionPrideClient() {
         data?.filterOptions?.academicYears?.find((y) => y.id === academicYearId) ||
         data?.filterOptions?.academicYears?.find((y) => y.isCurrent) ||
         data?.filterOptions?.academicYears?.[0];
-      const yearLabel = activeYearObj?.name || '2026-2027';
+      const yearLabel = activeYearObj?.name || currentSchoolYearLabel();
       const yearMatch = yearLabel.match(/(20\d{2})/);
       const startYear = yearMatch ? yearMatch[1] : String(new Date().getFullYear());
 
@@ -515,7 +516,7 @@ export default function AdminReflectionPrideClient() {
         body: JSON.stringify({
           action: 'CREATE_PERIOD',
           ...newPeriodForm,
-          academicYearId: academicYearId || '2026-2027',
+          academicYearId: academicYearId || currentSchoolYearLabel(),
         }),
       });
       const json = await safeParseJsonResponse(res, 'Không thể tạo kỳ khảo sát.');

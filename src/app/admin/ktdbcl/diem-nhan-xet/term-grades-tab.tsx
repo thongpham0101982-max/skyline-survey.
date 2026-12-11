@@ -2994,7 +2994,7 @@ export function TermGradesTab({
             <div className="p-5 space-y-4 text-xs">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1.5">
-                  1. Mức áp dụng cho tất cả 10 Năng lực (Chung & Đặc thù):
+                  Mức áp dụng cho tất cả 10 Năng lực (Chung & Đặc thù):
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {(["T", "Đ", "C"] as const).map(g => (
@@ -3016,7 +3016,7 @@ export function TermGradesTab({
 
               <div>
                 <label className="block font-semibold text-slate-700 mb-1.5">
-                  2. Mức áp dụng cho tất cả 5 Phẩm chất chủ yếu:
+                  Mức áp dụng cho tất cả 5 Phẩm chất chủ yếu:
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {(["T", "Đ", "C"] as const).map(g => (

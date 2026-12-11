@@ -6562,7 +6562,7 @@ export function AdminTongHopClient({
 
                 <div className="space-y-1">
                   <label className="text-[11px] font-black text-slate-700">
-                    2. Đồng kính gửi (CC) (Tùy chọn)
+                    Đồng kính gửi (CC) (Tùy chọn)
                   </label>
                   <input
                     type="text"
@@ -6577,7 +6577,7 @@ export function AdminTongHopClient({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-[11px] font-black text-slate-700">
-                    3. Kỳ báo cáo
+                    Kỳ báo cáo
                   </label>
                   <select
                     value={emailMonth}
@@ -6598,7 +6598,7 @@ export function AdminTongHopClient({
 
                 <div className="space-y-1">
                   <label className="text-[11px] font-black text-slate-700">
-                    4. Ghi chú thêm (Tùy chọn)
+                    Ghi chú thêm (Tùy chọn)
                   </label>
                   <input
                     type="text"
@@ -7117,7 +7117,7 @@ export function AdminTongHopClient({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-[11px] font-black text-slate-700">
-                    1. Email Ban ĐHCM / Người Nhận Chính (To) *
+                    Email Ban ĐHCM / Người Nhận Chính (To) *
                   </label>
                   <input
                     type="email"
@@ -7130,7 +7130,7 @@ export function AdminTongHopClient({
 
                 <div className="space-y-1">
                   <label className="text-[11px] font-black text-slate-700">
-                    2. Đồng kính gửi (CC) (Tùy chọn)
+                    Đồng kính gửi (CC) (Tùy chọn)
                   </label>
                   <input
                     type="text"
@@ -7145,7 +7145,7 @@ export function AdminTongHopClient({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-[11px] font-black text-slate-700">
-                    3. Kỳ báo cáo
+                    Kỳ báo cáo
                   </label>
                   <select
                     value={allDeptsMonth}
@@ -7166,7 +7166,7 @@ export function AdminTongHopClient({
 
                 <div className="space-y-1">
                   <label className="text-[11px] font-black text-slate-700">
-                    4. Ghi chú & Lời nhắn bổ sung (Tùy chọn)
+                    Ghi chú & Lời nhắn bổ sung (Tùy chọn)
                   </label>
                   <input
                     type="text"
@@ -7317,7 +7317,7 @@ export function AdminTongHopClient({
             <div className="space-y-3">
               <div className="space-y-1.5 p-3 bg-slate-50 rounded-xl border border-slate-200">
                 <label className="text-[11px] font-black text-teal-800 block">
-                  1. Chỉ tiêu Người DỰ giờ
+                  Chỉ tiêu Người DỰ giờ
                 </label>
                 <div className="flex flex-wrap gap-1 mb-2">
                   {["Ban ĐHCM", "GĐCS", "TTCM", "Nhóm trưởng CM CS", "Giáo viên mới", "Giáo viên cũ"].map(preset => {
@@ -7361,7 +7361,7 @@ export function AdminTongHopClient({
 
               <div className="space-y-1.5 p-3 bg-slate-50 rounded-xl border border-slate-200">
                 <label className="text-[11px] font-black text-emerald-900 block">
-                  2. Chỉ tiêu Người DẠY
+                  Chỉ tiêu Người DẠY
                 </label>
                 <div className="flex flex-wrap gap-1 mb-2">
                   {["GĐCS", "TTCM", "Nhóm trưởng CM CS", "Giáo viên mới", "Giáo viên cũ"].map(preset => {

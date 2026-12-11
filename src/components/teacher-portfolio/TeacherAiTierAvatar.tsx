@@ -261,7 +261,7 @@ export function TeacherAiTierAvatar({
               onClick={onBadgeClick}
               title={badge.title}
               aria-label={`Huy hiệu ${badge.title}`}
-              className="relative block focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5EEAD4] rounded-full transition-transform duration-200 hover:scale-105 cursor-pointer"
+              className="relative block focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5EEAD4] rounded-full transition-transform duration-200 cursor-pointer"
             >
               <StylizedTierEmblemSvg
                 tier={badge.tier}

@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { auth } from "@/lib/auth";
@@ -61,7 +62,7 @@ async function sendCtqtAssignmentEmails(params: {
     where: { id: academicYearId },
     select: { name: true },
   });
-  const yearName = yearRecord?.name || "2026-2027";
+  const yearName = yearRecord?.name || currentSchoolYearLabel();
 
   const whereClause: any = {
     academicYearId,

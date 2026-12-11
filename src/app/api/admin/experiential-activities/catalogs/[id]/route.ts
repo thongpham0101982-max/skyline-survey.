@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { auth } from '@/lib/auth';
@@ -68,7 +69,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     }
 
     if (meta.timeFrame) {
-      const timeInfo = formatTimeFrameAndSemester(meta.timeFrame, meta.academicYearId || '2026-2027', meta.semester);
+      const timeInfo = formatTimeFrameAndSemester(meta.timeFrame, meta.academicYearId || currentSchoolYearLabel(), meta.semester);
       meta.timeFrame = timeInfo.formattedTime;
       meta.semester = timeInfo.semester;
     }
@@ -120,7 +121,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     const updatedMeta = { ...currentMeta, ...meta };
 
     if (updatedMeta.timeFrame) {
-      const timeInfo = formatTimeFrameAndSemester(updatedMeta.timeFrame, updatedMeta.academicYearId || '2026-2027', updatedMeta.semester);
+      const timeInfo = formatTimeFrameAndSemester(updatedMeta.timeFrame, updatedMeta.academicYearId || currentSchoolYearLabel(), updatedMeta.semester);
       updatedMeta.timeFrame = timeInfo.formattedTime;
       updatedMeta.semester = timeInfo.semester;
     }

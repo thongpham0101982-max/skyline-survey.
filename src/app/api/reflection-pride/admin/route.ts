@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { resolveAdvisoryCaller, isManagementRole } from '@/lib/advisory/rbac-guard';
@@ -145,7 +146,7 @@ export async function GET(request: NextRequest) {
       academicYears[0] ||
       null;
 
-    const selectedYearId = activeYear?.id || requestedYearId || '2026-2027';
+    const selectedYearId = activeYear?.id || requestedYearId || currentSchoolYearLabel();
 
     const allPeriods = allPeriodsRaw.map((p) => ({
       ...p,
@@ -902,7 +903,7 @@ export async function POST(request: NextRequest) {
     if (action === 'CREATE_PERIOD') {
       const code = String(body.code || '').trim().toUpperCase();
       const title = String(body.title || body.name || '').trim();
-      const academicYearId = String(body.academicYearId || '2026-2027').trim();
+      const academicYearId = String(body.academicYearId || currentSchoolYearLabel()).trim();
       const semester = String(body.semester || 'HK1').trim().toUpperCase();
       const criteriaVersion = String(body.criteriaVersion || CRITERIA_VERSION_2026).trim();
       const description = body.description ? String(body.description).trim() : null;

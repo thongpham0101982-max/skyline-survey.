@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import React from 'react';
 import { prisma } from '@/lib/db';
 import { auth } from '@/lib/auth';
@@ -326,7 +327,7 @@ export default async function VerifyStudentProfilePage({
         className: student.class?.className || 'Sky-Line',
         grade: student.class?.grade || null,
         campusName: student.campus?.campusName || 'Hệ thống Giáo dục Sky-Line',
-        yearName: student.academicYear?.name || '2025-2026',
+        yearName: student.academicYear?.name || currentSchoolYearLabel(),
         photoUrl: photoBase64,
         status: student.status,
         achievements: (student.achievements || []).map((a: any) => ({

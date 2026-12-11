@@ -1,4 +1,6 @@
 "use client";
+import { notify } from "@/lib/notify";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -54,7 +56,7 @@ export default function AdminSkylineJourneyPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        alert(json.error || "Không thể cập nhật cấu hình");
+        notify(json.error || "Không thể cập nhật cấu hình");
         return;
       }
       await loadAdminOverview();
@@ -85,7 +87,7 @@ export default function AdminSkylineJourneyPage() {
               Duyệt Phiên bản Nhiệm vụ, Theo dõi Kết quả Học sinh trực tiếp & Bật/Tắt theo Cơ sở – Khối – Lớp
             </h1>
             <p className="text-xs text-teal-100 mt-0.5">
-              Năm học: {data?.academicYear?.name || "2025-2026"} • Đã kích hoạt đầy đủ 5 Khối Tiểu học: TC01S, TC02S, TC03S, TC04S, TC05S. Xong mỗi game, cả Admin và GVBM được phân công đều theo dõi ngay kết quả của Học sinh.
+              Năm học: {data?.academicYear?.name || currentSchoolYearLabel()} • Đã kích hoạt đầy đủ 5 Khối Tiểu học: TC01S, TC02S, TC03S, TC04S, TC05S. Xong mỗi game, cả Admin và GVBM được phân công đều theo dõi ngay kết quả của Học sinh.
             </p>
           </div>
         </div>
@@ -95,7 +97,7 @@ export default function AdminSkylineJourneyPage() {
       <div className="bg-white border-2 border-slate-200 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
         <div>
           <h2 className="text-lg font-extrabold text-slate-900">
-            1. Trạng thái Phê duyệt Nội dung & Phiên bản Nhiệm vụ theo Khối (Khối 1–5)
+            Trạng thái Phê duyệt Nội dung & Phiên bản Nhiệm vụ theo Khối (Khối 1–5)
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Toàn bộ 5 khối Tiểu học (TC01S – TC05S) đều ánh xạ 1-1 với phân phối chương trình Giáo dục Tài chính trên SSM. Bấm vào từng khối để lọc nhanh hoặc bật/tắt toàn khối.
@@ -189,7 +191,7 @@ export default function AdminSkylineJourneyPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-extrabold text-slate-900">
-              2. Nhật ký Kết quả Game Học sinh vừa hoàn thành (Theo dõi đồng thời bởi Admin & GVBM được phân công)
+              Nhật ký Kết quả Game Học sinh vừa hoàn thành (Theo dõi đồng thời bởi Admin & GVBM được phân công)
             </h2>
             <p className="text-xs text-slate-500">
               Mỗi khi học sinh hoàn thành một chặng game ở bất kỳ khối nào (Khối 1–5), kết quả điểm số, số YCCĐ đạt được, lông vũ và GVBM phụ trách sẽ hiển thị ngay tại đây.
@@ -310,7 +312,7 @@ export default function AdminSkylineJourneyPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-lg font-extrabold text-slate-900">
-              3. Độ phủ các Chặng Game ({gradeFilter ? `Khối ${gradeFilter} - TC0${gradeFilter}S` : "Toàn cấp Khối 1–5"}) & Nội dung Thường cần Hỗ trợ
+              Độ phủ các Chặng Game ({gradeFilter ? `Khối ${gradeFilter} - TC0${gradeFilter}S` : "Toàn cấp Khối 1–5"}) & Nội dung Thường cần Hỗ trợ
             </h2>
             <p className="text-xs text-slate-500">
               Giúp Ban Giám hiệu và Tổ chuyên môn nhận diện chặng nào học sinh thường phải thử lại nhiều lần hoặc cần giáo viên hướng dẫn bổ sung.
@@ -385,7 +387,7 @@ export default function AdminSkylineJourneyPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-extrabold text-slate-900">
-              3. Quản lý theo Cơ sở – Khối – Lớp & Mở danh sách chi tiết (Drill-down)
+              Quản lý theo Cơ sở – Khối – Lớp & Mở danh sách chi tiết (Drill-down)
             </h2>
             <p className="text-xs text-slate-500">
               Từ số liệu tổng hợp, bấm &ldquo;Mở danh sách HS&rdquo; để xem chi tiết từng học sinh của lớp tương ứng.

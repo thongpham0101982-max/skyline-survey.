@@ -220,11 +220,12 @@ async function resolveTeacherAssignedClassIds(caller: any, academicYearId?: stri
   })
   hrClasses.forEach(c => classIdSet.add(c.id))
 
-  // 2. ClassTeacher relations (GVCN / CVHT / GDHN / GVBM)
-  const ctRows = await prisma.classTeacher
+  // 2. TeacherClassAssignment (GVCN / CVHT / GDHN / GVBM)
+  const ctRows = await prisma.teacherClassAssignment
     .findMany({
       where: {
         teacherId: { in: teacherIds },
+        status: "ACTIVE",
         ...(academicYearId ? { class: { academicYearId } } : {})
       },
       select: { classId: true }
@@ -232,8 +233,8 @@ async function resolveTeacherAssignedClassIds(caller: any, academicYearId?: stri
     .catch(() => [])
   ctRows.forEach(r => classIdSet.add(r.classId))
 
-  // 3. TeacherAssignment (Phân công giảng dạy)
-  const taRows = await prisma.teacherAssignment
+  // 3. TeachingAssignment (Phân công giảng dạy)
+  const taRows = await prisma.teachingAssignment
     .findMany({
       where: {
         teacherId: { in: teacherIds },

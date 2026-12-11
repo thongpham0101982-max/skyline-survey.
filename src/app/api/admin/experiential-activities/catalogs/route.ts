@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { auth } from '@/lib/auth';
@@ -222,7 +223,7 @@ export async function GET(req: NextRequest) {
     const monthParam = searchParams.get('month');
     if (monthParam && monthParam !== 'ALL') {
       filtered = filtered.filter(item => {
-        const timeInfo = formatTimeFrameAndSemester(item.meta.timeFrame, item.meta.academicYearId || '2026-2027', item.meta.semester);
+        const timeInfo = formatTimeFrameAndSemester(item.meta.timeFrame, item.meta.academicYearId || currentSchoolYearLabel(), item.meta.semester);
         if (monthParam === 'OTHER') {
           return timeInfo.month === null;
         }
@@ -249,7 +250,7 @@ export async function GET(req: NextRequest) {
     // Sắp xếp mặc định theo Thời gian & HK giảm dần (năm mới nhất & tháng sau cùng trước)
     const getTimeSortScore = (item: any) => {
       const meta = item?.meta || {};
-      const timeInfo = formatTimeFrameAndSemester(meta.timeFrame, meta.academicYearId || '2026-2027', meta.semester);
+      const timeInfo = formatTimeFrameAndSemester(meta.timeFrame, meta.academicYearId || currentSchoolYearLabel(), meta.semester);
       const yr = timeInfo.year || 2026;
       const mo = timeInfo.month !== null ? timeInfo.month : (timeInfo.semester === 2 ? 6 : 9);
       const sem = timeInfo.semester || 1;

@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 /* eslint-disable */
 // @ts-nocheck
 import { NextResponse } from "next/server";
@@ -34,9 +35,9 @@ export async function GET(req: Request) {
     }
     if (!activeYear) {
       activeYear = await prisma.academicYear.findFirst({ where: { status: "ACTIVE" } }) ||
-                   await prisma.academicYear.findFirst({ orderBy: { createdAt: "desc" } });
+                   await prisma.academicYear.findFirst({ orderBy: { startDate: "desc" } });
     }
-    const yearName = activeYear?.name || "2026-2027";
+    const yearName = activeYear?.name || currentSchoolYearLabel();
     const targetYearId = activeYear?.id;
 
     // 2. Fetch all Campuses
@@ -343,7 +344,7 @@ export async function GET(req: Request) {
         });
 
         // If class has no students in DB yet, fallback to metadata counts
-        const effectiveTotal = classStudentsCount > 0 ? classStudentsCount : (actParticipants.length || 30);
+        const effectiveTotal = classStudentsCount > 0 ? classStudentsCount : actParticipants.length;
         const effectiveEval = classStudentsCount > 0 ? actEvaluatedCount : actParticipants.length;
         const effectivePending = Math.max(0, effectiveTotal - effectiveEval);
 

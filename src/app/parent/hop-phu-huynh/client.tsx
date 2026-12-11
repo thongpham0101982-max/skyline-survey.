@@ -1363,7 +1363,7 @@ export default function ParentMeetingPortalClient() {
                                     <div className="space-y-4 text-xs leading-relaxed text-slate-700">
                                         <div>
                                             <h4 className="font-bold text-slate-900 uppercase tracking-wider mb-1">
-                                                1. Nội dung trình bày trọng tâm
+                                                Nội dung trình bày trọng tâm
                                             </h4>
                                             <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200/60 whitespace-pre-line">
                                                 {detailData.minutes.presentationContent ||
@@ -1372,7 +1372,7 @@ export default function ParentMeetingPortalClient() {
                                         </div>
                                         <div>
                                             <h4 className="font-bold text-slate-900 uppercase tracking-wider mb-1">
-                                                2. Các vấn đề thảo luận & Ý kiến chung (Đã ẩn danh thông tin cá nhân)
+                                                Các vấn đề thảo luận & Ý kiến chung (Đã ẩn danh thông tin cá nhân)
                                             </h4>
                                             <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200/60 whitespace-pre-line">
                                                 {detailData.minutes.discussionIssues}
@@ -1383,7 +1383,7 @@ export default function ParentMeetingPortalClient() {
                                         </div>
                                         <div>
                                             <h4 className="font-bold text-slate-900 uppercase tracking-wider mb-1">
-                                                3. Kết luận & Nội dung thống nhất phối hợp
+                                                Kết luận & Nội dung thống nhất phối hợp
                                             </h4>
                                             <div className="bg-teal-50/70 rounded-2xl p-4 border border-teal-200 text-teal-950 whitespace-pre-line">
                                                 {detailData.minutes.conclusions ||

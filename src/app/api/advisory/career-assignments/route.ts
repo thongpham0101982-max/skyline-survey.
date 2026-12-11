@@ -58,7 +58,7 @@ export async function GET(req: Request) {
     if (!academicYearId) {
       const activeY = await prisma.academicYear.findFirst({
         where: { status: "ACTIVE" },
-        orderBy: { createdAt: "desc" }
+        orderBy: { startDate: "desc" }
       })
       academicYearId = activeY?.id || ""
     }

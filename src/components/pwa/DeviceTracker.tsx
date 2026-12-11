@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import { useEffect, useRef } from "react"
 import { signOut } from "next-auth/react"
@@ -87,7 +88,7 @@ export function DeviceTracker() {
         if (res.status === 403) {
           const data = await res.json().catch(() => ({}))
           if (data.revoked) {
-            alert("Phiên đăng nhập trên thiết bị này đã bị thu hồi từ xa. Vui lòng đăng nhập lại.")
+            notify("Phiên đăng nhập trên thiết bị này đã bị thu hồi từ xa. Vui lòng đăng nhập lại.")
             signOut({ callbackUrl: "/login?revoked=1" })
           }
         }

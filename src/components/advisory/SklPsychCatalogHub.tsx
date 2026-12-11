@@ -1425,7 +1425,7 @@ export default function SklPsychCatalogHub({
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
                     <div
-                      className={`w-11 h-11 rounded-xl border ${theme.iconBorder} ${theme.iconBg} flex items-center justify-center text-xl shrink-0 shadow-2xs group-hover:scale-105 transition-transform`}
+                      className={`w-11 h-11 rounded-xl border ${theme.iconBorder} ${theme.iconBg} flex items-center justify-center text-xl shrink-0 shadow-2xs transition-transform`}
                     >
                       {item.icon}
                     </div>

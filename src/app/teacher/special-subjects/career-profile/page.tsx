@@ -323,7 +323,7 @@ export default function CareerDevelopmentProfilePage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center space-x-2">
                     <Sparkles className="w-5 h-5 text-[#003B3A]" />
-                    <h3 className="font-bold text-sm text-slate-800">1. Tự nhận thức, Sở thích & Trắc nghiệm Holland (RIASEC)</h3>
+                    <h3 className="font-bold text-sm text-slate-800">Tự nhận thức, Sở thích & Trắc nghiệm Holland (RIASEC)</h3>
                   </div>
                   <span className="px-2.5 py-0.5 rounded-full bg-teal-50 text-[#003B3A] border border-teal-200 text-[10px] font-bold">
                     Minh chứng tham khảo — Không tự động quy đổi thành điểm đánh giá GDHN
@@ -403,7 +403,7 @@ export default function CareerDevelopmentProfilePage() {
               <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200">
                 <div className="flex items-center space-x-2 mb-4">
                   <Target className="w-5 h-5 text-teal-600" />
-                  <h3 className="font-bold text-sm text-slate-800">2. Lộ trình phát triển & Nhóm ngành mục tiêu</h3>
+                  <h3 className="font-bold text-sm text-slate-800">Lộ trình phát triển & Nhóm ngành mục tiêu</h3>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -440,7 +440,7 @@ export default function CareerDevelopmentProfilePage() {
                   <div className="flex items-center space-x-2">
                     <BookOpen className="w-5 h-5 text-teal-800" />
                     <h3 className="font-bold text-sm text-slate-800">
-                      3. Kết quả các bài học Hướng nghiệp chính khóa (Khối 6–12)
+                      Kết quả các bài học Hướng nghiệp chính khóa (Khối 6–12)
                     </h3>
                   </div>
                   <span className="text-xs text-slate-500 font-medium">
@@ -498,7 +498,7 @@ export default function CareerDevelopmentProfilePage() {
               <div className="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
                 <div className="flex items-center space-x-2">
                   <UserCheck className="w-5 h-5 text-teal-600" />
-                  <h3 className="font-bold text-sm text-slate-800">4. Nhận xét của Cố vấn học tập & Giáo viên chủ nhiệm</h3>
+                  <h3 className="font-bold text-sm text-slate-800">Nhận xét của Cố vấn học tập & Giáo viên chủ nhiệm</h3>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

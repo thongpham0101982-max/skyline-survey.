@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect } from "react"
 import {
@@ -164,7 +165,7 @@ export default function TeacherTriPartyHub({
   async function handleAdvisorReviewGoal(status: "CONFIRMED" | "NEEDS_ADJUSTMENT") {
     if (!studentId) return
     if (status === "NEEDS_ADJUSTMENT" && !teacherComment.trim()) {
-      alert("Vui lòng nhập nhận xét / gợi ý điều chỉnh để học sinh cập nhật lại mục tiêu.")
+      notify("Vui lòng nhập nhận xét / gợi ý điều chỉnh để học sinh cập nhật lại mục tiêu.")
       return
     }
     try {
@@ -190,7 +191,7 @@ export default function TeacherTriPartyHub({
         await loadHubData()
         if (onRefreshParent) onRefreshParent()
       } else {
-        alert(data.error || "Không thể lưu nhận xét mục tiêu")
+        notify(data.error || "Không thể lưu nhận xét mục tiêu")
       }
     } catch (e) {
       console.error(e)
@@ -201,7 +202,7 @@ export default function TeacherTriPartyHub({
 
   async function handleCreateActionItem() {
     if (!newActionDesc.trim()) {
-      alert("Vui lòng nhập mô tả hành động 7 ngày giao cho học sinh.")
+      notify("Vui lòng nhập mô tả hành động 7 ngày giao cho học sinh.")
       return
     }
     try {
@@ -235,7 +236,7 @@ export default function TeacherTriPartyHub({
 
   async function handleReplyParentExchange(exchangeId: string) {
     if (!advisorResponseText.trim()) {
-      alert("Vui lòng nhập nội dung phản hồi gửi Phụ huynh.")
+      notify("Vui lòng nhập nội dung phản hồi gửi Phụ huynh.")
       return
     }
     try {
@@ -257,7 +258,7 @@ export default function TeacherTriPartyHub({
         setTimeout(() => setToastMsg(""), 4000)
         await loadHubData()
       } else {
-        alert(data.error || "Có lỗi khi gửi phản hồi")
+        notify(data.error || "Có lỗi khi gửi phản hồi")
       }
     } catch (e) {
       console.error(e)
@@ -268,7 +269,7 @@ export default function TeacherTriPartyHub({
 
   async function handleLogParentSupportExchange() {
     if (!newExchangeMessage.trim()) {
-      alert("Vui lòng nhập nội dung phản hồi / trao đổi của Phụ huynh.")
+      notify("Vui lòng nhập nội dung phản hồi / trao đổi của Phụ huynh.")
       return
     }
     try {
@@ -295,7 +296,7 @@ export default function TeacherTriPartyHub({
         setTimeout(() => setToastMsg(""), 4000)
         await loadHubData()
       } else {
-        alert(data.error || "Không thể ghi nhận trao đổi Phụ huynh")
+        notify(data.error || "Không thể ghi nhận trao đổi Phụ huynh")
       }
     } catch (e) {
       console.error(e)
@@ -306,7 +307,7 @@ export default function TeacherTriPartyHub({
 
   async function handleSaveReflectionFeedback(reflectionId: string) {
     if (!reflectionFeedbackText.trim()) {
-      alert("Vui lòng nhập nhận xét phản hồi cho phiếu tự phản tư.")
+      notify("Vui lòng nhập nhận xét phản hồi cho phiếu tự phản tư.")
       return
     }
     try {
@@ -335,7 +336,7 @@ export default function TeacherTriPartyHub({
 
   async function handleSaveHelpReply(reqItem: any, nextStatus: "PROCESSING" | "RESOLVED") {
     if (!helpResponseText.trim()) {
-      alert("Vui lòng nhập nội dung hướng dẫn / phản hồi cho học sinh.")
+      notify("Vui lòng nhập nội dung hướng dẫn / phản hồi cho học sinh.")
       return
     }
     try {

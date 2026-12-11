@@ -244,7 +244,7 @@ export function GoalMultiSelector({
         <button
           type="button"
           onClick={handleAddCustomRow}
-          className={`w-full py-3 rounded-2xl ${theme.badgeBg} hover:opacity-90 ${theme.badgeText} text-xs font-black border-2 border-dashed ${theme.border} flex items-center justify-center gap-2 transition-all shadow-2xs cursor-pointer hover:scale-[1.005] active:scale-[0.995]`}
+          className={`w-full py-3 rounded-2xl ${theme.badgeBg} hover:opacity-90 ${theme.badgeText} text-xs font-black border-2 border-dashed ${theme.border} flex items-center justify-center gap-2 transition-all shadow-2xs cursor-pointer active:scale-[0.995]`}
         >
           <Plus className="w-4 h-4 stroke-[3]" />
           <span>+ Thêm 1 mục tiêu cụ thể khác trong nhóm này</span>

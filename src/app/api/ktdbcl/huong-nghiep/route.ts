@@ -201,7 +201,7 @@ export async function POST(req: Request) {
       yearId = activeYear?.id || ""
     }
 
-    const existing = await prisma.careerOrientation.findFirst({
+    const existing = await prisma.studentCareerOrientation.findFirst({
       where: {
         studentId,
         academicYearId: yearId
@@ -210,7 +210,7 @@ export async function POST(req: Request) {
 
     let record
     if (existing) {
-      record = await prisma.careerOrientation.update({
+      record = await prisma.studentCareerOrientation.update({
         where: { id: existing.id },
         data: {
           surveyResult: surveyResult !== undefined ? surveyResult : existing.surveyResult,
@@ -223,7 +223,7 @@ export async function POST(req: Request) {
         }
       })
     } else {
-      record = await prisma.careerOrientation.create({
+      record = await prisma.studentCareerOrientation.create({
         data: {
           studentId,
           academicYearId: yearId,
@@ -257,7 +257,7 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "ID is required" }, { status: 400 })
     }
 
-    await prisma.careerOrientation.delete({
+    await prisma.studentCareerOrientation.delete({
       where: { id }
     })
 

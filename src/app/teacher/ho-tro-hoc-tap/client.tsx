@@ -1,4 +1,5 @@
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 // @ts-nocheck
 
 import {
@@ -2066,7 +2067,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
 
         return (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-2">
-            <div className="bg-gradient-to-br from-teal-600 to-emerald-600/50 border border-teal-200/60 p-5 rounded-2xl shadow-xs transition-all hover:scale-[1.02] duration-300">
+            <div className="bg-gradient-to-br from-teal-600 to-emerald-600/50 border border-teal-200/60 p-5 rounded-2xl shadow-xs transition-all duration-300">
               <div className="flex justify-between items-start">
                 <div>
                   <p className="text-[11px] font-bold text-teal-800 uppercase tracking-wider">Học sinh phụ trách</p>
@@ -2079,7 +2080,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
               <p className="text-[10px] text-teal-700 mt-2 font-medium">Tổng số học sinh được phân công hoặc chủ nhiệm</p>
             </div>
 
-            <div className="bg-gradient-to-br from-emerald-50 to-emerald-100/50 border border-emerald-200/60 p-5 rounded-2xl shadow-xs transition-all hover:scale-[1.02] duration-300">
+            <div className="bg-gradient-to-br from-emerald-50 to-emerald-100/50 border border-emerald-200/60 p-5 rounded-2xl shadow-xs transition-all duration-300">
               <div className="flex justify-between items-start">
                 <div>
                   <p className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">Đang hỗ trợ</p>
@@ -2092,7 +2093,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
               <p className="text-[10px] text-emerald-500 mt-2 font-medium">Học sinh đang nhận hỗ trợ trong tiến trình</p>
             </div>
 
-            <div className="bg-gradient-to-br from-amber-50 to-amber-100/50 border border-amber-200/60 p-5 rounded-2xl shadow-xs transition-all hover:scale-[1.02] duration-300">
+            <div className="bg-gradient-to-br from-amber-50 to-amber-100/50 border border-amber-200/60 p-5 rounded-2xl shadow-xs transition-all duration-300">
               <div className="flex justify-between items-start">
                 <div>
                   <p className="text-[11px] font-bold text-amber-600 uppercase tracking-wider">Hoàn thành</p>
@@ -2105,7 +2106,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
               <p className="text-[10px] text-amber-500 mt-2 font-medium">Đã gửi đề xuất kết thúc chờ cấp trên duyệt</p>
             </div>
 
-            <div className="bg-gradient-to-br from-teal-50 to-teal-100/50 border border-teal-200/60 p-5 rounded-2xl shadow-xs transition-all hover:scale-[1.02] duration-300">
+            <div className="bg-gradient-to-br from-teal-50 to-teal-100/50 border border-teal-200/60 p-5 rounded-2xl shadow-xs transition-all duration-300">
               <div className="flex justify-between items-start">
                 <div>
                   <p className="text-[11px] font-bold text-teal-600 uppercase tracking-wider">Đã kết thúc</p>
@@ -2578,7 +2579,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
           targets={baseTeacherTargets}
           assignedClasses={assignedClasses}
           academicYearId={selectedYearId}
-          academicYearName={academicYears.find(y => y.id === selectedYearId)?.name || "2026-2027"}
+          academicYearName={academicYears.find(y => y.id === selectedYearId)?.name || currentSchoolYearLabel()}
           teacher={teacher}
           onRefresh={() => {
             fetchTeacherData()
@@ -2590,7 +2591,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
           students={psychologicalTargetsList}
           homeroomClasses={homeroomClasses}
           assignedClasses={assignedClasses}
-          academicYearName={academicYears.find(y => y.id === selectedYearId)?.name || "2026-2027"}
+          academicYearName={academicYears.find(y => y.id === selectedYearId)?.name || currentSchoolYearLabel()}
           academicYearId={selectedYearId}
           teacher={teacher}
           roleFilter={roleFilter}
@@ -3406,7 +3407,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                                           evaluatorName: wEval.evaluator?.name || teacher?.name || "Giáo viên",
                                           target
                                         })}
-                                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-black border transition-all transform hover:scale-105 cursor-pointer shadow-2xs ${badgeInfo.badge}`}
+                                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-[11px] font-black border transition-all transform cursor-pointer shadow-2xs ${badgeInfo.badge}`}
                                         title={`${w} (${activeMonth}): ${wEval.trackingLevel} - ${wEval.comment || ""}`}
                                       >
                                         <IconComp className="h-3 w-3 shrink-0" />
@@ -3452,7 +3453,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                                           evaluatorName: monthlySummaryEval.evaluator?.name || teacher?.name || "Giáo viên",
                                           target
                                         })}
-                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border transition-all transform hover:scale-105 cursor-pointer shadow-xs ${bInfo.badge} ring-1 ring-amber-400/40`}
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black border transition-all transform cursor-pointer shadow-xs ${bInfo.badge} ring-1 ring-amber-400/40`}
                                         title={`Tổng kết ${activeMonth}: ${monthlySummaryEval.trackingLevel} - ${monthlySummaryEval.comment || ""}`}
                                       >
                                         <Sparkles className="h-3.5 w-3.5 text-amber-500 shrink-0" />
@@ -3654,7 +3655,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                                       evaluatorName: ev.evaluator?.name || teacher?.name || "Giáo viên",
                                       target
                                     })}
-                                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[10px] font-black border transition-all transform hover:scale-105 cursor-pointer shadow-2xs ${badgeInfo.badge}`}
+                                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-xl text-[10px] font-black border transition-all transform cursor-pointer shadow-2xs ${badgeInfo.badge}`}
                                     title={`${m}: ${ev.trackingLevel} - ${ev.comment || ""}`}
                                   >
                                     <IconComponent className="h-3 w-3 shrink-0" />
@@ -3917,7 +3918,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                                     evaluatorName: ev.evaluator?.name || teacher?.name || "Giáo viên",
                                     target
                                   })}
-                                  className={`h-6 rounded-lg ${badgeInfo.dot} text-white text-[9px] font-black flex items-center justify-center transition-transform hover:scale-110 shadow-2xs cursor-pointer`}
+                                  className={`h-6 rounded-lg ${badgeInfo.dot} text-white text-[9px] font-black flex items-center justify-center transition-transform shadow-2xs cursor-pointer`}
                                   title={`${m}: ${ev.trackingLevel} - ${ev.comment}`}
                                 >
                                   {m.replace("Tháng ", "")}
@@ -4120,7 +4121,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                               className={`p-2 rounded-xl border text-center text-[10px] transition-all cursor-pointer ${
                                 isCurrentModal
                                   ? "ring-2 ring-[#003B3A] shadow-sm scale-105 " + badgeInfo.badge
-                                  : badgeInfo.badge + " hover:scale-102"
+                                  : badgeInfo.badge + ""
                               }`}
                             >
                               <div className="font-black">{m.replace("Tháng ", "T")}</div>
@@ -5574,7 +5575,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
                         </div>
                         <div>
                           <label className="text-xs font-black text-slate-800 uppercase block">
-                            1. Chọn Kỳ Đánh Giá
+                            Chọn Kỳ Đánh Giá
                           </label>
                           <span className="text-[11px] text-slate-500 font-medium">
                             Chọn kỳ đánh giá theo Tuần hoặc Tổng kết Tháng
@@ -6987,7 +6988,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
         targets={targets}
         filteredTargets={activeSubTab === "summary" ? matrixTargets : filteredTargets}
         teacherName={teacher?.teacherName || teacher?.name || "Giáo viên"}
-        academicYearName={academicYears.find((y: any) => y.id === selectedYearId)?.name || "2026-2027"}
+        academicYearName={academicYears.find((y: any) => y.id === selectedYearId)?.name || currentSchoolYearLabel()}
         currentMonth={summaryMonthFilter !== "ALL" ? summaryMonthFilter : "Tháng 9"}
       />
 
@@ -7001,7 +7002,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
           }}
           currentTeacher={selectedTeacherForPdf}
           targets={activeSubTab === "psychology" ? psychologicalTargetsList : filteredTargets}
-          academicYearName={academicYears.find((y: any) => y.id === selectedYearId)?.name || "2026-2027"}
+          academicYearName={academicYears.find((y: any) => y.id === selectedYearId)?.name || currentSchoolYearLabel()}
           supportType={activeSubTab === "psychology" ? "PSYCHOLOGICAL" : undefined}
         />
       )}

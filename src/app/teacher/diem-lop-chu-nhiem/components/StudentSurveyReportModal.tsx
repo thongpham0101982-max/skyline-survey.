@@ -1,4 +1,5 @@
 "use client"
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import React, { useState, useEffect, useMemo, useRef } from "react"
 import {
@@ -267,7 +268,7 @@ export function StudentSurveyReportModal({
   const matchedPeriodOpt = REPORT_PERIOD_OPTIONS.find((p) => p.code === selectedPeriod)
   const cleanPeriodLabel = matchedPeriodOpt?.label || periodLabel || selectedPeriod || "Kỳ đánh giá"
   const reportMainTitle = `BẢNG ĐIỂM MÔN HỌC - ${cleanPeriodLabel.toUpperCase()}`
-  const reportYearTitle = `NĂM HỌC: ${academicYearName || "2026 - 2027"}`
+  const reportYearTitle = `NĂM HỌC: ${academicYearName || currentSchoolYearLabel(" - ")}`
 
   const ctqtSubjects: any[] = Array.isArray(ctqtData?.subjects) ? ctqtData.subjects : []
   const hasCtqtTable = ctqtSubjects.length > 0

@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
     await ensureTriPartyTables();
 
     const { searchParams } = new URL(req.url);
-    const schoolYear = searchParams.get('schoolYear') || '2025-2026';
+    const schoolYear = searchParams.get('schoolYear') || currentSchoolYearLabel();
     const academicYearId = (searchParams.get('academicYearId') || '').trim();
     const campusId = searchParams.get('campusId') || 'ALL';
     const gradeLevel = searchParams.get('gradeLevel') || 'ALL';

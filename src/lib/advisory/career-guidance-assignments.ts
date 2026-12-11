@@ -310,7 +310,7 @@ export async function createCareerGuidanceAssignment(params: {
   if (!targetYearId) {
     const activeY = await prisma.academicYear.findFirst({
       where: { status: "ACTIVE" },
-      orderBy: { createdAt: "desc" }
+      orderBy: { startDate: "desc" }
     })
     targetYearId = activeY?.id || ""
   }
@@ -566,7 +566,7 @@ export async function syncStudentHollandToAssignedCareerTeachers(params: {
     if (!academicYearId) {
       const activeY = await prisma.academicYear.findFirst({
         where: { status: "ACTIVE" },
-        orderBy: { createdAt: "desc" }
+        orderBy: { startDate: "desc" }
       })
       academicYearId = activeY?.id || ""
     }

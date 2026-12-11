@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { auth } from "@/lib/auth"
@@ -1587,7 +1588,7 @@ export async function POST(req: Request) {
         where: { id: academicYearId },
         select: { name: true }
       })
-      const yearName = year?.name || "2024-2025"
+      const yearName = year?.name || currentSchoolYearLabel()
 
       let sentSuccessCount = 0
       const results: any[] = []
@@ -2241,7 +2242,7 @@ export async function POST(req: Request) {
       const yearObj = await prisma.academicYear.findUnique({
         where: { id: academicYearId }
       })
-      const yearName = yearObj?.name || yearObj?.year || "2026-2027"
+      const yearName = yearObj?.name || yearObj?.year || currentSchoolYearLabel()
 
       // Fetch active learning support targets
       const targets = await prisma.learningSupportTarget.findMany({
@@ -2864,7 +2865,7 @@ export async function POST(req: Request) {
         where: { id: academicYearId },
         select: { name: true }
       })
-      const yearName = year?.name || "2024-2025"
+      const yearName = year?.name || currentSchoolYearLabel()
 
       let sentSuccessCount = 0
       const results: any[] = []

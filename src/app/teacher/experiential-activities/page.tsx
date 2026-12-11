@@ -628,7 +628,7 @@ export default function TeacherExperientialActivitiesPage() {
                 }
                 setShowCreateModal(true);
               }}
-              className="flex items-center gap-2.5 px-5 py-3 rounded-2xl text-sm font-black text-[#003B3A] bg-white hover:bg-teal-50 shadow-xl hover:shadow-2xl transition-all hover:scale-[1.02] cursor-pointer"
+              className="flex items-center gap-2.5 px-5 py-3 rounded-2xl text-sm font-black text-[#003B3A] bg-white hover:bg-teal-50 shadow-xl hover:shadow-2xl transition-all cursor-pointer"
             >
               <Plus className="w-5 h-5 text-[#00A19A]" strokeWidth={3} />
               <span>Thêm Hoạt Động Cho Lớp</span>

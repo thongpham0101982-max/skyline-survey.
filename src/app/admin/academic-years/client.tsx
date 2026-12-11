@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 import { useState } from "react"
 import {
   Edit2, Check, X, Trash2, Star, Calendar, Users, GraduationCap,
@@ -223,10 +224,10 @@ export function AcademicYearsClient({ initialYears, updateAction, deleteAction, 
         setYears(years.map((y: any) => y.id === yearId ? { ...y, educationSystems: [...(y.educationSystems || []), newItem] } : y));
       } else {
         const err = await res.json();
-        alert(err.error);
+        notify(err.error);
       }
     } catch(e: any) {
-      alert("Lỗi: " + e.message);
+      notify("Lỗi: " + e.message);
     }
   }
 
@@ -250,7 +251,7 @@ export function AcademicYearsClient({ initialYears, updateAction, deleteAction, 
     const type = typeSelect?.value || "CA_NAM";
 
     if (!title) {
-      alert("Vui lòng nhập nội dung chủ đề năm học!");
+      notify("Vui lòng nhập nội dung chủ đề năm học!");
       return;
     }
 
@@ -294,7 +295,7 @@ export function AcademicYearsClient({ initialYears, updateAction, deleteAction, 
 
       if (titleInput) titleInput.value = "";
     } catch (e: any) {
-      alert("Lỗi khi thêm chủ đề: " + e.message);
+      notify("Lỗi khi thêm chủ đề: " + e.message);
     }
   }
 
@@ -323,7 +324,7 @@ export function AcademicYearsClient({ initialYears, updateAction, deleteAction, 
         yearThemes: JSON.stringify(updatedThemes)
       } : y));
     } catch (e: any) {
-      alert("Lỗi khi xóa chủ đề: " + e.message);
+      notify("Lỗi khi xóa chủ đề: " + e.message);
     }
   }
 
@@ -344,7 +345,7 @@ export function AcademicYearsClient({ initialYears, updateAction, deleteAction, 
     const { yearId, themeId, title, type, isPrimary } = editingThemeModal;
 
     if (!title.trim()) {
-      alert("Vui lòng không để trống nội dung chủ đề!");
+      notify("Vui lòng không để trống nội dung chủ đề!");
       return;
     }
 
@@ -387,7 +388,7 @@ export function AcademicYearsClient({ initialYears, updateAction, deleteAction, 
 
       setEditingThemeModal(null);
     } catch (e: any) {
-      alert("Lỗi khi cập nhật chủ đề: " + e.message);
+      notify("Lỗi khi cập nhật chủ đề: " + e.message);
     } finally {
       setThemeSaving(false);
     }
@@ -442,7 +443,7 @@ export function AcademicYearsClient({ initialYears, updateAction, deleteAction, 
 
       setPillarModalYear(null);
     } catch (e: any) {
-      alert("Lỗi khi lưu cấu hình: " + e.message);
+      notify("Lỗi khi lưu cấu hình: " + e.message);
     } finally {
       setModalSaving(false);
     }
@@ -904,7 +905,7 @@ export function AcademicYearsClient({ initialYears, updateAction, deleteAction, 
                             const code = codeInput?.value?.trim()?.toUpperCase() || "";
                             const name = nameInput?.value?.trim() || "";
                             if (!code || !name) {
-                              alert("Vui lòng nhập đầy đủ Mã và Tên hệ học!");
+                              notify("Vui lòng nhập đầy đủ Mã và Tên hệ học!");
                               return;
                             }
                             addEduSystem(y.id, code, name);

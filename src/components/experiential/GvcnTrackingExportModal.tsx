@@ -1,4 +1,5 @@
 "use client";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 // @ts-nocheck
 import React, { useState, useEffect, useMemo } from "react";
 import {
@@ -168,7 +169,7 @@ export default function GvcnTrackingExportModal({
                   Giám sát Sư phạm Sky-Line
                 </span>
                 <span className="text-xs text-teal-200 font-semibold">
-                  Niên khóa: {data?.academicYearName || "2026-2027"}
+                  Niên khóa: {data?.academicYearName || currentSchoolYearLabel()}
                 </span>
               </div>
               <h2 className="text-sm sm:text-base font-black text-white line-clamp-1 mt-0.5">

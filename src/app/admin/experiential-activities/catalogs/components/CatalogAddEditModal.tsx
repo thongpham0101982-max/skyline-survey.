@@ -1,4 +1,5 @@
 "use client";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   X, Save, Sparkles, Building2, BookOpen, Layers, MapPin, 
@@ -59,7 +60,7 @@ export function CatalogAddEditModal({
   const currentItem = editingItem || initialData || null;
   const currentSheetCode = activeSheetCode || defaultSheetCode || 'TH_S';
   const currentSheetCfg = SHEET_CONFIGS.find(s => s.code === currentSheetCode) || SHEET_CONFIGS[1];
-  const monthOptions = useMemo(() => generateAcademicMonthOptions(academicYearId || '2026-2027'), [academicYearId]);
+  const monthOptions = useMemo(() => generateAcademicMonthOptions(academicYearId || currentSchoolYearLabel()), [academicYearId]);
 
   const [formData, setFormData] = useState<any>({
     name: '',
@@ -166,11 +167,11 @@ export function CatalogAddEditModal({
         learningOutcomes: meta.learningOutcomes || '',
         organizationFormat: meta.organizationFormat || 'Trải nghiệm',
         timeFrame: (() => {
-          const info = formatTimeFrameAndSemester(meta.timeFrame || currentItem.timeFrame || 'Tháng 10/2026', academicYearId || '2026-2027', meta.semester || currentItem.semester);
+          const info = formatTimeFrameAndSemester(meta.timeFrame || currentItem.timeFrame || 'Tháng 10/2026', academicYearId || currentSchoolYearLabel(), meta.semester || currentItem.semester);
           return info.formattedTime;
         })(),
         semester: (() => {
-          const info = formatTimeFrameAndSemester(meta.timeFrame || currentItem.timeFrame || 'Tháng 10/2026', academicYearId || '2026-2027', meta.semester || currentItem.semester);
+          const info = formatTimeFrameAndSemester(meta.timeFrame || currentItem.timeFrame || 'Tháng 10/2026', academicYearId || currentSchoolYearLabel(), meta.semester || currentItem.semester);
           return info.semester;
         })(),
         expectedLocation: meta.expectedLocation || currentItem.location || '',
@@ -187,7 +188,7 @@ export function CatalogAddEditModal({
         evaluationConfig: meta.evaluationConfig
       });
     } else {
-      const defaultTimeInfo = formatTimeFrameAndSemester('Tháng 10', academicYearId || '2026-2027', 1);
+      const defaultTimeInfo = formatTimeFrameAndSemester('Tháng 10', academicYearId || currentSchoolYearLabel(), 1);
       setFormData({
         name: '',
         code: '',
@@ -361,7 +362,7 @@ export function CatalogAddEditModal({
     }
 
     const normalizedName = normalizeActivityName(formData.name);
-    const timeInfo = formatTimeFrameAndSemester(formData.timeFrame, academicYearId || '2026-2027', formData.semester);
+    const timeInfo = formatTimeFrameAndSemester(formData.timeFrame, academicYearId || currentSchoolYearLabel(), formData.semester);
 
     setSaving(true);
     try {
@@ -802,7 +803,7 @@ export function CatalogAddEditModal({
                         value={formData.timeFrame}
                         onChange={e => {
                           const val = e.target.value;
-                          const info = formatTimeFrameAndSemester(val, academicYearId || '2026-2027');
+                          const info = formatTimeFrameAndSemester(val, academicYearId || currentSchoolYearLabel());
                           setFormData({
                             ...formData,
                             timeFrame: val,
@@ -811,7 +812,7 @@ export function CatalogAddEditModal({
                         }}
                         onBlur={() => {
                           if (formData.timeFrame) {
-                            const info = formatTimeFrameAndSemester(formData.timeFrame, academicYearId || '2026-2027');
+                            const info = formatTimeFrameAndSemester(formData.timeFrame, academicYearId || currentSchoolYearLabel());
                             setFormData({
                               ...formData,
                               timeFrame: info.formattedTime,
@@ -959,7 +960,7 @@ export function CatalogAddEditModal({
                   </div>
                   <div>
                     <h3 className="text-xs font-black uppercase tracking-wider text-teal-800">
-                      2. Cấu hình Chuyên môn dành cho GV Phụ trách
+                      Cấu hình Chuyên môn dành cho GV Phụ trách
                     </h3>
                     <p className="text-[11px] text-slate-500 font-medium">
                       GV Phụ trách (TCM / GVBM) hoàn thiện 4 mục: Yêu cầu cần đạt, Hình thức tổ chức, Sản phẩm học tập & Cấu hình đánh giá

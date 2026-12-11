@@ -1,4 +1,5 @@
 "use client";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   X, Printer, Download, BookOpen, Calendar, MapPin, Users,
@@ -549,7 +550,7 @@ export default function ClassEventEvaluationBookModal({
 
                 {/* Objectives */}
                 <div className="md:col-span-2 space-y-1">
-                  <label className="block font-black text-slate-700">1. Mục tiêu giáo dục về Phẩm chất:</label>
+                  <label className="block font-black text-slate-700">Mục tiêu giáo dục về Phẩm chất:</label>
                   <textarea
                     rows={2}
                     value={planData.objectives.qualities}
@@ -562,7 +563,7 @@ export default function ClassEventEvaluationBookModal({
                 </div>
 
                 <div className="md:col-span-2 space-y-1">
-                  <label className="block font-black text-slate-700">2. Mục tiêu giáo dục về Năng lực:</label>
+                  <label className="block font-black text-slate-700">Mục tiêu giáo dục về Năng lực:</label>
                   <textarea
                     rows={2}
                     value={planData.objectives.competencies}
@@ -728,7 +729,7 @@ export default function ClassEventEvaluationBookModal({
                 <p className="text-[12px] italic text-slate-600 mt-1">
                   Lớp: <strong className="text-slate-900 font-bold font-sans">{activeClass?.className || "—"}</strong> • 
                   Khối: <strong className="text-slate-900 font-bold font-sans">{activeClass?.grade || activity.grades?.[0] || "—"}</strong> • 
-                  Năm học: <strong className="text-slate-900 font-bold font-sans">{activity.academicYear?.name || "2026-2027"}</strong> • 
+                  Năm học: <strong className="text-slate-900 font-bold font-sans">{activity.academicYear?.name || currentSchoolYearLabel()}</strong> • 
                   Học kỳ: <strong className="text-slate-900 font-bold font-sans">{activity.semester ? `Học kỳ ${activity.semester}` : "Học kỳ 1"}</strong>
                 </p>
               </div>

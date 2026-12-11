@@ -1,4 +1,5 @@
 "use client"
+import { notify } from "@/lib/notify";
 
 import { useState, useEffect, useMemo, Suspense } from "react"
 import { useSearchParams } from "next/navigation"
@@ -330,10 +331,10 @@ function AdminAdvisoryDashboardContent() {
       navigator.clipboard.writeText(text).then(() => {
         showToast(`Đã sao chép danh sách ${slowClasses.length} lớp cần đôn đốc vào bộ nhớ tạm!`)
       }).catch(() => {
-        alert(text)
+        notify(text)
       })
     } else {
-      alert(text)
+      notify(text)
     }
   }
 
@@ -412,10 +413,10 @@ function AdminAdvisoryDashboardContent() {
         if (closeAfterSave) setShowGradeConfigPanel(false)
       } else {
         const err = await res.json().catch(() => ({}))
-        alert(err.error || "Không thể lưu cấu hình khối triển khai")
+        notify(err.error || "Không thể lưu cấu hình khối triển khai")
       }
     } catch (e: any) {
-      alert("Lỗi kết nối khi lưu cấu hình: " + (e?.message || ""))
+      notify("Lỗi kết nối khi lưu cấu hình: " + (e?.message || ""))
     } finally {
       setSavingGradeConfig(false)
     }
@@ -484,10 +485,10 @@ function AdminAdvisoryDashboardContent() {
           fetchStudentAdjustmentRequest(sId)
         }
       } else {
-        alert(data.error || "Lỗi xử lý yêu cầu")
+        notify(data.error || "Lỗi xử lý yêu cầu")
       }
     } catch (e: any) {
-      alert("Lỗi kết nối: " + e.message)
+      notify("Lỗi kết nối: " + e.message)
     } finally {
       setActionLoading(false)
     }
@@ -514,10 +515,10 @@ function AdminAdvisoryDashboardContent() {
         loadAdminAdjustmentRequests()
         fetchStudentAdjustmentRequest(studentId)
       } else {
-        alert(data.error || "Lỗi khi mở khóa phiếu")
+        notify(data.error || "Lỗi khi mở khóa phiếu")
       }
     } catch (e: any) {
-      alert("Lỗi kết nối: " + e.message)
+      notify("Lỗi kết nối: " + e.message)
     } finally {
       setActionLoading(false)
     }
@@ -542,10 +543,10 @@ function AdminAdvisoryDashboardContent() {
         loadAdminAdjustmentRequests()
         fetchStudentAdjustmentRequest(studentId)
       } else {
-        alert(data.error || "Lỗi khi khóa phiếu")
+        notify(data.error || "Lỗi khi khóa phiếu")
       }
     } catch (e: any) {
-      alert("Lỗi kết nối: " + e.message)
+      notify("Lỗi kết nối: " + e.message)
     } finally {
       setActionLoading(false)
     }
@@ -725,7 +726,7 @@ function AdminAdvisoryDashboardContent() {
 
   function exportDashboardGoalsExcel() {
     if (!dashboardData?.classes || dashboardData.classes.length === 0) {
-      alert("Không có dữ liệu lớp để xuất báo cáo Excel!")
+      notify("Không có dữ liệu lớp để xuất báo cáo Excel!")
       return
     }
 
@@ -780,13 +781,13 @@ function AdminAdvisoryDashboardContent() {
       const dateStr = new Date().toISOString().slice(0, 10)
       XLSX.writeFile(wb, `BaoCao_PhieuMucTieu_SkyLine_${dateStr}.xlsx`)
     } catch (e: any) {
-      alert("Lỗi xuất Excel: " + e.message)
+      notify("Lỗi xuất Excel: " + e.message)
     }
   }
 
   function exportClassSpecificGoalsExcel(cls: any) {
     if (!cls || !cls.students || cls.students.length === 0) {
-      alert("Không có học sinh nào trong lớp để xuất Excel!")
+      notify("Không có học sinh nào trong lớp để xuất Excel!")
       return
     }
 
@@ -816,7 +817,7 @@ function AdminAdvisoryDashboardContent() {
       const dateStr = new Date().toISOString().slice(0, 10)
       XLSX.writeFile(wb, `PhieuMucTieu_Lop_${cls.className}_${dateStr}.xlsx`)
     } catch (e: any) {
-      alert("Lỗi xuất Excel lớp: " + e.message)
+      notify("Lỗi xuất Excel lớp: " + e.message)
     }
   }
 
@@ -853,7 +854,7 @@ function AdminAdvisoryDashboardContent() {
 
   function exportConsultationsExcel() {
     if (!consultationSummaryData?.classes || consultationSummaryData.classes.length === 0) {
-      alert("Không có dữ liệu lớp để xuất báo cáo Excel!")
+      notify("Không có dữ liệu lớp để xuất báo cáo Excel!")
       return
     }
 
@@ -933,7 +934,7 @@ function AdminAdvisoryDashboardContent() {
       const dateStr = new Date().toISOString().slice(0, 10)
       XLSX.writeFile(wb, `BaoCao_TienDo_TuVan_${scopeText}_${dateStr}.xlsx`)
     } catch (e: any) {
-      alert("Lỗi xuất Excel: " + e.message)
+      notify("Lỗi xuất Excel: " + e.message)
     }
   }
 
@@ -961,7 +962,7 @@ function AdminAdvisoryDashboardContent() {
     })
 
     if (allClassLogs.length === 0) {
-      alert(`Lớp ${cls.className} hiện chưa có buổi nhật ký tư vấn nào được ghi nhận.`)
+      notify(`Lớp ${cls.className} hiện chưa có buổi nhật ký tư vấn nào được ghi nhận.`)
       return
     }
 
@@ -999,7 +1000,7 @@ function AdminAdvisoryDashboardContent() {
 
   async function handleSavePreset(e: React.FormEvent) {
     e.preventDefault()
-    if (!presetForm.goalText.trim()) return alert("Vui lòng nhập nội dung mục tiêu mẫu")
+    if (!presetForm.goalText.trim()) return notify("Vui lòng nhập nội dung mục tiêu mẫu")
 
     setSavingPreset(true)
     try {
@@ -1018,10 +1019,10 @@ function AdminAdvisoryDashboardContent() {
         loadPresets()
       } else {
         const err = await res.json()
-        alert(err.error || "Có lỗi xảy ra")
+        notify(err.error || "Có lỗi xảy ra")
       }
     } catch (e: any) {
-      alert(e.message)
+      notify(e.message)
     } finally {
       setSavingPreset(false)
     }

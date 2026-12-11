@@ -7,11 +7,11 @@ import {
   CheckCircle2,
   ClipboardEdit,
   FileText,
-  Grid3X3,
   ListChecks,
   Search,
   Users,
 } from "lucide-react"
+import { SegmentedControl } from "@/components/admin/AdminPageHeader"
 import type {
   MatrixCellStatus,
   PositionMatrixCell,
@@ -36,16 +36,17 @@ const STATUS_META: Record<
     label: string
     shortLabel: string
     tileClass: string
+    textClass: string
     dotClass: string
     badgeClass: string
     barClass: string
   }
 > = {
   COMPLETED: {
-    label: "Đã hoàn thành",
+    label: "Hoàn thành",
     shortLabel: "Hoàn thành",
-    tileClass:
-      "bg-emerald-500 text-white border-emerald-600 hover:bg-emerald-600 shadow-2xs",
+    tileClass: "bg-emerald-50/40 border-[#E2E8F0] border-l-emerald-500 hover:bg-emerald-50",
+    textClass: "text-[#059669]",
     dotClass: "bg-emerald-500 border-emerald-600",
     badgeClass: "bg-emerald-50 text-[#059669] border-emerald-200",
     barClass: "bg-emerald-500",
@@ -53,8 +54,8 @@ const STATUS_META: Record<
   NOT_STARTED: {
     label: "Chưa thực hiện",
     shortLabel: "Chưa TH",
-    tileClass:
-      "bg-white text-slate-700 border-slate-300 hover:border-[#00A19A] hover:bg-[#F8FAFC]",
+    tileClass: "bg-white border-[#E2E8F0] border-l-slate-300 hover:bg-[#F8FAFC]",
+    textClass: "text-slate-500",
     dotClass: "bg-white border-slate-400",
     badgeClass: "bg-white text-slate-600 border-slate-300",
     barClass: "bg-slate-200",
@@ -62,8 +63,8 @@ const STATUS_META: Record<
   STARTED: {
     label: "Đã bắt đầu",
     shortLabel: "Đã bắt đầu",
-    tileClass:
-      "bg-amber-100 text-amber-950 border-amber-300 hover:bg-amber-200/80",
+    tileClass: "bg-white border-[#E2E8F0] border-l-amber-300 hover:bg-amber-50/50",
+    textClass: "text-amber-700",
     dotClass: "bg-amber-200 border-amber-400",
     badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
     barClass: "bg-amber-200",
@@ -71,22 +72,25 @@ const STATUS_META: Record<
   IN_PROGRESS: {
     label: "Đang thực hiện",
     shortLabel: "Đang TH",
-    tileClass:
-      "bg-amber-400 text-amber-950 border-amber-500 hover:bg-amber-500/90 shadow-2xs",
+    tileClass: "bg-white border-[#E2E8F0] border-l-amber-500 hover:bg-amber-50/50",
+    textClass: "text-[#D97706]",
     dotClass: "bg-amber-400 border-amber-600",
     badgeClass: "bg-amber-100 text-amber-900 border-amber-400",
     barClass: "bg-amber-400",
   },
   OVERDUE: {
     label: "Trễ tiến độ",
-    shortLabel: "Trễ tiến độ",
-    tileClass:
-      "bg-rose-500 text-white border-rose-600 hover:bg-rose-600 shadow-2xs",
+    shortLabel: "Trễ",
+    tileClass: "bg-rose-50/60 border-rose-200 border-l-[#E11D48] hover:bg-rose-50",
+    textClass: "text-[#E11D48]",
     dotClass: "bg-rose-500 border-rose-700",
     badgeClass: "bg-rose-50 text-[#E11D48] border-rose-200",
     barClass: "bg-rose-500",
   },
 }
+
+// Mức khẩn cho quản trị: việc trễ và đang làm lên trước
+const URGENCY_ORDER: MatrixCellStatus[] = ["OVERDUE", "IN_PROGRESS", "STARTED", "NOT_STARTED", "COMPLETED"]
 
 const STATUS_ORDER: MatrixCellStatus[] = [
   "COMPLETED",
@@ -141,6 +145,12 @@ export function PositionProgressMatrixView({
   const [statusFilter, setStatusFilter] = useState<"ALL" | MatrixCellStatus>("ALL")
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedCellKey, setSelectedCellKey] = useState<string | null>(null)
+  const [sortMode, setSortMode] = useState<"PRIORITY" | "CODE">("PRIORITY")
+
+  const sortCells = (cells: PositionMatrixCell[]) =>
+    sortMode === "CODE"
+      ? cells
+      : [...cells].sort((a, b) => URGENCY_ORDER.indexOf(a.status) - URGENCY_ORDER.indexOf(b.status))
 
   const visiblePositions = useMemo(() => {
     if (selectedPositionCode === "ALL") return matrix.positions
@@ -189,10 +199,10 @@ export function PositionProgressMatrixView({
   }, [visiblePositions])
 
   // Resolve currently inspected cell (user-clicked, or auto-pick first priority cell)
-  const inspectedEntry = useMemo<{
+  const inspectedEntry: {
     position: PositionMatrixGroup
     cell: PositionMatrixCell
-  } | null>(() => {
+  } | null = (() => {
     if (selectedCellKey) {
       for (const pos of visiblePositions) {
         for (const cell of pos.cells) {
@@ -217,7 +227,18 @@ export function PositionProgressMatrixView({
       }
     }
     return null
-  }, [selectedCellKey, visiblePositions, filteredPositions])
+  })()
+
+  const countOf = (st: MatrixCellStatus) =>
+    st === "COMPLETED"
+      ? activeCounts.completed
+      : st === "NOT_STARTED"
+      ? activeCounts.notStarted
+      : st === "STARTED"
+      ? activeCounts.started
+      : st === "IN_PROGRESS"
+      ? activeCounts.inProgress
+      : activeCounts.overdue
 
   const periodLabel =
     scopeMode === "WEEKLY"
@@ -225,99 +246,156 @@ export function PositionProgressMatrixView({
       : `Tổng hợp Tháng ${month}/${year}`
 
   return (
-    <div className="space-y-4 tabular-nums">
-      {/* 1. Thanh điều khiển Ma trận + Chú giải 5 màu trạng thái chuẩn */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div className="border-l-4 border-[#003B3A] pl-3.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm sm:text-base font-bold text-[#003B3A] flex items-center gap-1.5">
-                <Grid3X3 className="w-4 h-4 text-[#008B85]" />
-                Ma trận tổng quan đầu việc theo vị trí
-              </h2>
-              <span className="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-[#F0FDFA] text-[#00736E] border border-teal-200">
-                {matrix.isFullDepartmentView
-                  ? `Toàn Ban (${matrix.positions.length} vị trí)`
-                  : `Phạm vi tài khoản (${matrix.positions.length} vị trí)`}
-              </span>
-              <span className="text-xs text-slate-500 font-medium">• {periodLabel}</span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Tiến độ từng đầu việc MTCV tự động tổng hợp từ báo cáo công việc tuần và công việc QA Workspace của vị trí phụ trách. Nhấn vào từng ô để xem báo cáo chi tiết đi kèm.
+    <div className="space-y-3 tabular-nums">
+      {/* 1. Thanh điều khiển: phạm vi kỳ · tìm kiếm · sức khỏe công việc · lọc trạng thái · lọc vị trí */}
+      <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-xs p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold text-[#003B3A]">Ma trận đầu việc theo vị trí</h2>
+            <p
+              className="text-xs text-slate-500 truncate"
+              title="Tiến độ từng đầu việc MTCV tự tổng hợp từ báo cáo tuần và công việc QA Workspace của vị trí phụ trách. Nhấn vào ô để xem báo cáo đi kèm."
+            >
+              {matrix.isFullDepartmentView ? "Toàn Ban" : "Phạm vi tài khoản"} · {matrix.positions.length} vị trí · {periodLabel}
             </p>
           </div>
-
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl bg-[#F8FAFC] p-1 border border-[#E2E8F0]">
-              <button
-                type="button"
-                onClick={() => onChangeScopeMode("WEEKLY")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  scopeMode === "WEEKLY"
-                    ? "bg-[#003B3A] text-white"
-                    : "text-slate-600 hover:text-[#003B3A]"
-                }`}
-              >
-                Tuần {weekNumber} • T{month}
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeScopeMode("MONTHLY")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  scopeMode === "MONTHLY"
-                    ? "bg-[#003B3A] text-white"
-                    : "text-slate-600 hover:text-[#003B3A]"
-                }`}
-              >
-                Tổng hợp Tháng {month}/{year}
-              </button>
+            <SegmentedControl
+              ariaLabel="Phạm vi kỳ"
+              value={scopeMode}
+              onChange={onChangeScopeMode}
+              options={[
+                { value: "WEEKLY", label: `Tuần ${weekNumber}` },
+                { value: "MONTHLY", label: `Tháng ${month}/${year}` },
+              ]}
+            />
+            <SegmentedControl
+              ariaLabel="Sắp xếp đầu việc"
+              value={sortMode}
+              onChange={setSortMode}
+              options={[
+                { value: "PRIORITY", label: "Ưu tiên", title: "Trễ → Đang TH → Đã bắt đầu → Chưa TH → Hoàn thành" },
+                { value: "CODE", label: "Theo mã", title: "Theo thứ tự mã MTCV" },
+              ]}
+            />
+            <div className="relative w-56">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm mã mục, đầu việc, nhân sự…"
+                aria-label="Tìm đầu việc"
+                className="h-8 w-full pl-8 pr-2.5 rounded-lg border border-[#E2E8F0] bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#00A19A]/30"
+              />
             </div>
           </div>
         </div>
 
-        {/* Bộ lọc vị trí & Tìm kiếm */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-[#F1F5F9]">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {matrix.positions.length > 1 && (
+        {/* Sức khỏe công việc: tỷ lệ hoàn thành + thanh phân bổ + chip lọc theo mức khẩn */}
+        <div className="grid gap-3 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-center rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2.5">
+          <div>
+            <div className="text-[11px] text-slate-500">Hoàn thành</div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-2xl font-bold text-[#003B3A]">{activeCounts.completionRate}%</span>
+              <span className="text-xs text-slate-500">
+                {activeCounts.completed}/{activeCounts.total} đầu việc · {activeCounts.totalReportsCount} BC
+              </span>
+            </div>
+          </div>
+          <div className="space-y-2">
+            {activeCounts.total > 0 && (
+              <div className="flex h-2.5 w-full gap-[2px] overflow-hidden rounded-full" role="img" aria-label="Phân bổ trạng thái đầu việc">
+                {STATUS_ORDER.map((st) => {
+                  const count = countOf(st)
+                  if (count === 0) return null
+                  const pct = (count / activeCounts.total) * 100
+                  return (
+                    <div
+                      key={st}
+                      style={{ width: `${pct}%` }}
+                      title={`${STATUS_META[st].label}: ${count}/${activeCounts.total} (${Math.round(pct)}%)`}
+                      className={`${STATUS_META[st].barClass} h-full`}
+                    />
+                  )
+                })}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo trạng thái">
               <button
                 type="button"
-                onClick={() => setSelectedPositionCode("ALL")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                  selectedPositionCode === "ALL"
+                onClick={() => setStatusFilter("ALL")}
+                aria-pressed={statusFilter === "ALL"}
+                className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-semibold border transition-colors ${
+                  statusFilter === "ALL"
                     ? "bg-[#003B3A] text-white border-[#003B3A]"
-                    : "bg-[#F8FAFC] text-slate-700 border-[#E2E8F0] hover:border-[#00A19A]"
+                    : "bg-white text-slate-700 border-[#E2E8F0] hover:border-[#00A19A]"
                 }`}
               >
-                Tất cả vị trí ({matrix.overallCounts.total})
+                Tất cả <span className="tabular-nums opacity-80">{activeCounts.total}</span>
               </button>
-            )}
+              {URGENCY_ORDER.map((st) => {
+                const meta = STATUS_META[st]
+                const count = countOf(st)
+                const selected = statusFilter === st
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setStatusFilter(selected ? "ALL" : st)}
+                    aria-pressed={selected}
+                    className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-semibold border transition-colors ${
+                      selected
+                        ? "bg-[#F0FDFA] text-[#003B3A] border-[#003B3A] ring-1 ring-[#003B3A]"
+                        : "bg-white text-slate-700 border-[#E2E8F0] hover:border-[#00A19A]"
+                    } ${count === 0 && !selected ? "opacity-60" : ""}`}
+                  >
+                    <span className={`w-2.5 h-2.5 rounded-sm border ${meta.dotClass}`} aria-hidden="true" />
+                    {meta.label}
+                    <span className={`tabular-nums ${st === "OVERDUE" && count > 0 ? "text-[#E11D48]" : "text-slate-500"}`}>{count}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Lọc theo vị trí */}
+        {matrix.positions.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Lọc theo vị trí">
+            <button
+              type="button"
+              onClick={() => setSelectedPositionCode("ALL")}
+              aria-pressed={selectedPositionCode === "ALL"}
+              className={`h-7 px-2.5 rounded-md text-[11px] font-semibold border transition-colors ${
+                selectedPositionCode === "ALL"
+                  ? "bg-[#003B3A] text-white border-[#003B3A]"
+                  : "bg-white text-slate-700 border-[#E2E8F0] hover:border-[#00A19A]"
+              }`}
+            >
+              Tất cả vị trí
+            </button>
             {matrix.positions.map((pos) => {
               const active = selectedPositionCode === pos.positionCode
               return (
                 <button
                   key={pos.positionCode}
                   type="button"
-                  onClick={() =>
-                    setSelectedPositionCode(
-                      active && matrix.positions.length > 1 ? "ALL" : pos.positionCode
-                    )
-                  }
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                  onClick={() => setSelectedPositionCode(active ? "ALL" : pos.positionCode)}
+                  aria-pressed={active}
+                  title={pos.positionName}
+                  className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-md text-[11px] font-semibold border transition-colors ${
                     active
                       ? "bg-[#003B3A] text-white border-[#003B3A]"
                       : "bg-white text-slate-700 border-[#E2E8F0] hover:border-[#00A19A]"
                   }`}
                 >
-                  <span>{pos.positionCode}</span>
-                  <span
-                    className={`text-[10px] font-medium ${
-                      active ? "text-[#5EEAD4]" : "text-slate-500"
-                    }`}
-                  >
+                  {pos.positionCode}
+                  <span className={`tabular-nums font-medium ${active ? "text-[#5EEAD4]" : "text-slate-500"}`}>
                     {pos.counts.completionRate}%
                   </span>
                   {pos.counts.overdue > 0 && (
-                    <span className="px-1 rounded bg-rose-500 text-white text-[10px] font-bold">
+                    <span className="px-1 rounded bg-[#E11D48] text-white text-[10px] font-bold tabular-nums">
                       {pos.counts.overdue}
                     </span>
                   )}
@@ -325,116 +403,7 @@ export function PositionProgressMatrixView({
               )
             })}
           </div>
-
-          <div className="relative min-w-[220px] flex-1 max-w-xs">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm mã mục (3.1.1), tên đầu việc, nhân sự..."
-              className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-xs text-slate-800 focus:border-[#00A19A] focus:bg-white outline-none"
-            />
-          </div>
-        </div>
-
-        {/* Dải Chú giải 5 Màu Tương Tác (Lọc trực tiếp theo trạng thái) + Thanh Tỷ lệ Tổng */}
-        <div className="space-y-2.5 pt-1">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-            <button
-              type="button"
-              onClick={() => setStatusFilter("ALL")}
-              className={`rounded-xl border px-3 py-2 text-left transition-all cursor-pointer ${
-                statusFilter === "ALL"
-                  ? "bg-[#003B3A] text-white border-[#003B3A] shadow-xs"
-                  : "bg-[#F8FAFC] text-[#003B3A] border-[#E2E8F0] hover:border-[#00A19A]"
-              }`}
-            >
-              <div className={`text-[11px] font-semibold ${statusFilter === "ALL" ? "text-teal-100" : "text-slate-500"}`}>
-                Tổng đầu việc
-              </div>
-              <div className="text-lg font-bold mt-0.5 flex items-baseline justify-between">
-                <span>{activeCounts.total}</span>
-                <span className={`text-[11px] font-semibold ${statusFilter === "ALL" ? "text-[#5EEAD4]" : "text-[#00736E]"}`}>
-                  {activeCounts.totalReportsCount} BC
-                </span>
-              </div>
-            </button>
-
-            {STATUS_ORDER.map((st) => {
-              const meta = STATUS_META[st]
-              const count =
-                st === "COMPLETED"
-                  ? activeCounts.completed
-                  : st === "NOT_STARTED"
-                  ? activeCounts.notStarted
-                  : st === "STARTED"
-                  ? activeCounts.started
-                  : st === "IN_PROGRESS"
-                  ? activeCounts.inProgress
-                  : activeCounts.overdue
-              const isSelected = statusFilter === st
-
-              return (
-                <button
-                  key={st}
-                  type="button"
-                  onClick={() => setStatusFilter(isSelected ? "ALL" : st)}
-                  className={`rounded-xl border px-3 py-2 text-left transition-all cursor-pointer ${
-                    isSelected
-                      ? "ring-2 ring-[#003B3A] border-[#003B3A] bg-[#F0FDFA]"
-                      : "bg-white border-[#E2E8F0] hover:border-[#00A19A]"
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5">
-                    <span
-                      className={`w-3 h-3 rounded-xs border shrink-0 ${meta.dotClass}`}
-                    />
-                    <span className="text-[11px] font-semibold text-slate-700 truncate">
-                      {meta.label}
-                    </span>
-                  </div>
-                  <div className="text-lg font-bold text-[#003B3A] mt-0.5 flex items-baseline justify-between">
-                    <span>{count}</span>
-                    <span className="text-[11px] font-medium text-slate-500">
-                      {activeCounts.total > 0
-                        ? `${Math.round((count / activeCounts.total) * 100)}%`
-                        : "0%"}
-                    </span>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Thanh phân bổ 5 màu tỷ lệ */}
-          {activeCounts.total > 0 && (
-            <div className="h-2.5 w-full rounded-full overflow-hidden bg-slate-100 border border-[#E2E8F0] flex">
-              {STATUS_ORDER.map((st) => {
-                const count =
-                  st === "COMPLETED"
-                    ? activeCounts.completed
-                    : st === "NOT_STARTED"
-                    ? activeCounts.notStarted
-                    : st === "STARTED"
-                    ? activeCounts.started
-                    : st === "IN_PROGRESS"
-                    ? activeCounts.inProgress
-                    : activeCounts.overdue
-                if (count === 0) return null
-                const pct = (count / activeCounts.total) * 100
-                return (
-                  <div
-                    key={st}
-                    style={{ width: `${pct}%` }}
-                    title={`${STATUS_META[st].label}: ${count}/${activeCounts.total} (${Math.round(pct)}%)`}
-                    className={`${STATUS_META[st].barClass} h-full transition-all`}
-                  />
-                )
-              })}
-            </div>
-          )}
-        </div>
+        )}
       </div>
 
       {/* 2. Khu vực chính: Ma trận đầu việc (Trái) + Bảng Báo cáo công việc đi kèm (Phải) */}
@@ -448,54 +417,70 @@ export function PositionProgressMatrixView({
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-          {/* CỘT TRÁI: MA TRẬN Ô MÀU THEO TỪNG VỊ TRÍ */}
-          <div className="xl:col-span-7 space-y-4">
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-start">
+          {/* CỘT TRÁI: THẺ VỊ TRÍ — tiến độ + lưới đầu việc */}
+          <div className="xl:col-span-7 space-y-3">
             {filteredPositions.map((pos) => (
-              <div
+              <section
                 key={pos.positionCode}
-                className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden"
+                className="bg-white rounded-xl border border-[#E2E8F0] shadow-xs overflow-hidden"
               >
-                {/* Header vị trí */}
-                <div className="px-4 py-3 bg-[#003B3A] text-white flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="px-2 py-0.5 rounded-md bg-white/15 text-[#5EEAD4] text-xs font-bold">
-                      {pos.positionCode}
-                    </span>
-                    <span className="text-xs sm:text-sm font-bold">
-                      {pos.positionName}
-                    </span>
-                    {pos.assignedStaff.length > 0 ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 text-teal-100 text-[11px] font-medium">
-                        <Users className="w-3 h-3" />
-                        {pos.assignedStaff.map((s) => s.fullName).join(", ")}
+                {/* Header vị trí: mã · tên · nhân sự | tiến độ · trễ · báo cáo */}
+                <div className="px-3.5 py-2.5 border-b border-[#E2E8F0] space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="px-1.5 py-0.5 rounded bg-[#003B3A] text-white text-[11px] font-bold shrink-0">
+                        {pos.positionCode}
                       </span>
-                    ) : (
-                      <span className="text-[11px] text-teal-200/80 italic">
-                        Chưa gán nhân sự
-                      </span>
-                    )}
+                      <span className="text-xs font-bold text-[#003B3A] truncate">{pos.positionName}</span>
+                    </div>
+                    <div className="flex items-center gap-2 text-[11px] shrink-0">
+                      {pos.counts.overdue > 0 && (
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#E11D48]">
+                          <AlertTriangle className="w-3 h-3" aria-hidden="true" />
+                          {pos.counts.overdue} trễ
+                        </span>
+                      )}
+                      <span className="text-slate-500 tabular-nums">{pos.counts.totalReportsCount} BC</span>
+                      {pos.assignedStaff[0] && (
+                        <button
+                          type="button"
+                          onClick={() => onOpenReviewForMember(pos.assignedStaff[0].userId)}
+                          className="inline-flex items-center gap-1 font-semibold text-[#00736E] hover:underline"
+                        >
+                          <Briefcase className="w-3 h-3" aria-hidden="true" />
+                          Xem báo cáo
+                        </button>
+                      )}
+                    </div>
                   </div>
-
-                  <div className="flex items-center gap-2 text-[11px]">
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-500/25 text-emerald-100 font-semibold">
-                      HT: {pos.counts.completed}/{pos.counts.total} ({pos.counts.completionRate}%)
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex items-center gap-1 text-[11px] text-slate-500 min-w-0 truncate">
+                      <Users className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      {pos.assignedStaff.length > 0
+                        ? pos.assignedStaff.map((s) => s.fullName).join(", ")
+                        : <span className="italic">Chưa gán nhân sự</span>}
                     </span>
-                    <span className="px-2 py-0.5 rounded-md bg-white/10 text-teal-100 font-semibold">
-                      {pos.counts.totalReportsCount} báo cáo
-                    </span>
+                    <div className="ml-auto flex items-center gap-2 w-44 shrink-0" title={`Hoàn thành ${pos.counts.completed}/${pos.counts.total}`}>
+                      <div className="h-1.5 flex-1 rounded-full bg-slate-100 overflow-hidden">
+                        <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pos.counts.completionRate}%` }} />
+                      </div>
+                      <span className="text-[11px] font-semibold text-slate-600 tabular-nums">
+                        {pos.counts.completed}/{pos.counts.total}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
-                {/* Lưới ô màu 5 trạng thái */}
-                <div className="p-3.5">
+                {/* Lưới đầu việc: nền trắng + vạch màu trạng thái */}
+                <div className="p-3">
                   {pos.cells.length === 0 ? (
-                    <div className="py-5 text-center text-xs text-slate-400">
-                      Không có đầu việc nào khớp bộ lọc trạng thái / từ khóa đang chọn.
+                    <div className="py-4 text-center text-xs text-slate-400">
+                      Không có đầu việc nào khớp bộ lọc đang chọn.
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                      {pos.cells.map((cell) => {
+                      {sortCells(pos.cells).map((cell) => {
                         const key = `${pos.positionCode}__${cell.itemCode}`
                         const isSelected =
                           inspectedEntry?.position.positionCode === pos.positionCode &&
@@ -510,31 +495,22 @@ export function PositionProgressMatrixView({
                             key={key}
                             type="button"
                             onClick={() => setSelectedCellKey(key)}
-                            className={`rounded-xl border p-2.5 text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 min-h-[78px] ${
-                              meta.tileClass
-                            } ${
-                              isSelected
-                                ? "ring-2 ring-offset-1 ring-[#003B3A] scale-[1.01]"
-                                : ""
+                            aria-pressed={isSelected}
+                            title={`${cell.itemCode} · ${meta.label}`}
+                            className={`relative rounded-lg border border-l-4 p-2 pl-2.5 text-left transition-colors flex flex-col gap-1 min-h-[68px] ${meta.tileClass} ${
+                              isSelected ? "ring-2 ring-[#003B3A] ring-offset-1" : ""
                             }`}
                           >
                             <div className="flex items-center justify-between gap-1">
-                              <span className="text-[11px] font-bold tracking-tight">
-                                {cell.itemCode}
+                              <span className="text-[11px] font-bold text-[#003B3A] tabular-nums">{cell.itemCode}</span>
+                              <span className={`text-[10px] font-semibold ${meta.textClass}`}>
+                                {meta.shortLabel}
+                                {cell.linkedReports.length > 0 && (
+                                  <span className="ml-1 text-slate-400 tabular-nums">· {cell.linkedReports.length} BC</span>
+                                )}
                               </span>
-                              {cell.linkedReports.length > 0 && (
-                                <span
-                                  className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
-                                    cell.status === "COMPLETED" || cell.status === "OVERDUE"
-                                      ? "bg-black/20 text-white"
-                                      : "bg-[#003B3A] text-white"
-                                  }`}
-                                >
-                                  BC: {cell.linkedReports.length}
-                                </span>
-                              )}
                             </div>
-                            <p className="text-[11px] font-medium leading-snug line-clamp-2 opacity-95">
+                            <p className="text-[11px] text-slate-700 leading-snug line-clamp-2">
                               {shortTitle || cell.title}
                             </p>
                           </button>
@@ -543,15 +519,15 @@ export function PositionProgressMatrixView({
                     </div>
                   )}
                 </div>
-              </div>
+              </section>
             ))}
           </div>
 
           {/* CỘT PHẢI: CHI TIẾT TIẾN ĐỘ & BÁO CÁO CÔNG VIỆC ĐI KÈM (STICKY) */}
           <div className="xl:col-span-5 xl:sticky xl:top-4 space-y-4">
             {inspectedEntry ? (
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
-                <div className="px-4 py-3.5 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2">
+              <div className="bg-white rounded-xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+                <div className="px-4 py-3 bg-[#F8FAFC] border-b border-[#E2E8F0] space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5">
                       <span className="px-2 py-0.5 rounded-md bg-[#003B3A] text-white text-xs font-bold">
@@ -747,128 +723,6 @@ export function PositionProgressMatrixView({
         </div>
       )}
 
-      {/* 3. Bảng tổng hợp Tiến độ & Báo cáo công việc theo từng nhóm vị trí phụ trách */}
-      {matrix.positions.length > 0 && (
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
-          <div className="px-4 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-2">
-            <div className="border-l-4 border-[#003B3A] pl-3">
-              <h3 className="text-xs sm:text-sm font-bold text-[#003B3A]">
-                Tổng hợp tiến độ &amp; báo cáo công việc theo từng vị trí phụ trách
-              </h3>
-            </div>
-            <span className="text-xs text-slate-500">{periodLabel}</span>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-[#003B3A] border-b border-[#003B3A]">
-                  <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-white">
-                    Vị trí công việc
-                  </th>
-                  <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-teal-100">
-                    Nhân sự phụ trách
-                  </th>
-                  <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-[#5EEAD4] text-center">
-                    Hoàn thành
-                  </th>
-                  <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-teal-100 text-center">
-                    Đang TH
-                  </th>
-                  <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-teal-100 text-center">
-                    Đã bắt đầu
-                  </th>
-                  <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-teal-100 text-center">
-                    Chưa TH
-                  </th>
-                  <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-teal-100 text-center">
-                    Trễ tiến độ
-                  </th>
-                  <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-[#5EEAD4] text-center">
-                    Báo cáo tuần
-                  </th>
-                  <th className="py-3 px-3 text-[11px] font-semibold whitespace-nowrap text-white text-right">
-                    Thao tác
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
-                {matrix.positions.map((pos) => (
-                  <tr
-                    key={pos.positionCode}
-                    className="transition-colors align-middle hover:bg-[#F8FAFC]"
-                  >
-                    <td className="py-3 px-3 align-middle">
-                      <div className="flex items-center gap-1.5">
-                        <span className="px-1.5 py-0.5 rounded bg-[#003B3A] text-white text-[10px] font-bold">
-                          {pos.positionCode}
-                        </span>
-                        <span className="font-semibold text-[#003B3A]">
-                          {pos.positionName}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 align-middle text-slate-600">
-                      {pos.assignedStaff.length > 0
-                        ? pos.assignedStaff.map((s) => s.fullName).join(", ")
-                        : "Chưa gán"}
-                    </td>
-                    <td className="py-3 px-3 align-middle text-center">
-                      <span className="inline-flex px-2 py-0.5 rounded-md font-semibold bg-emerald-50 text-[#059669] border border-emerald-200">
-                        {pos.counts.completed}/{pos.counts.total}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 align-middle text-center font-semibold text-amber-700">
-                      {pos.counts.inProgress}
-                    </td>
-                    <td className="py-3 px-3 align-middle text-center font-medium text-amber-600">
-                      {pos.counts.started}
-                    </td>
-                    <td className="py-3 px-3 align-middle text-center text-slate-500">
-                      {pos.counts.notStarted}
-                    </td>
-                    <td className="py-3 px-3 align-middle text-center">
-                      {pos.counts.overdue > 0 ? (
-                        <span className="inline-flex px-2 py-0.5 rounded-md font-bold bg-rose-50 text-[#E11D48] border border-rose-200">
-                          {pos.counts.overdue}
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">0</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-3 align-middle text-center font-semibold text-[#00736E]">
-                      {pos.counts.totalReportsCount} mục
-                    </td>
-                    <td className="py-3 px-3 align-middle text-right whitespace-nowrap">
-                      <div className="inline-flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedPositionCode(pos.positionCode)}
-                          className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F8FAFC] text-[#003B3A] border border-[#E2E8F0] hover:border-[#00A19A] cursor-pointer"
-                        >
-                          Lọc ma trận
-                        </button>
-                        {pos.assignedStaff[0] && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onOpenReviewForMember(pos.assignedStaff[0].userId)
-                            }
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-[#F0FDFA] text-[#00736E] border border-teal-200 hover:bg-teal-100 cursor-pointer"
-                          >
-                            <Briefcase className="w-3 h-3" />
-                            Xem báo cáo
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
     </div>
   )
 }

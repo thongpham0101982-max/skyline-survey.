@@ -243,7 +243,7 @@ export function QuickCommentPresets({
                       onClick={() => onAddStrength(item.text)}
                       className="w-full text-left p-2 bg-white/95 hover:bg-teal-50 border border-teal-100 hover:border-teal-300 rounded-xl transition-all shadow-2xs group flex items-start gap-1.5 cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5 text-teal-600 shrink-0 mt-0.5 group-hover:scale-125 transition-transform" />
+                      <Plus className="w-3.5 h-3.5 text-teal-600 shrink-0 mt-0.5 transition-transform" />
                       <div className="text-[11px] text-slate-700 leading-snug">
                         <span className="font-bold text-teal-800 mr-1">[{item.tag}]</span>
                         {item.text}
@@ -270,7 +270,7 @@ export function QuickCommentPresets({
                       onClick={() => onAddImprovement(item.text)}
                       className="w-full text-left p-2 bg-white/95 hover:bg-amber-50 border border-amber-100 hover:border-amber-300 rounded-xl transition-all shadow-2xs group flex items-start gap-1.5 cursor-pointer"
                     >
-                      <Plus className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5 group-hover:scale-125 transition-transform" />
+                      <Plus className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5 transition-transform" />
                       <div className="text-[11px] text-slate-700 leading-snug">
                         <span className="font-bold text-amber-800 mr-1">[{item.tag}]</span>
                         {item.text}
@@ -305,7 +305,7 @@ export function QuickCommentPresets({
               }}
               className="text-[11px] font-medium text-slate-700 bg-white hover:bg-teal-50 border border-slate-200 hover:border-teal-300 px-2.5 py-1.5 rounded-xl transition-all shadow-2xs flex items-center gap-1.5 text-left cursor-pointer group"
             >
-              <Plus className="w-3 h-3 text-teal-600 group-hover:scale-125 transition-transform shrink-0" />
+              <Plus className="w-3 h-3 text-teal-600 transition-transform shrink-0" />
               <span>{preset}</span>
             </button>
           ))}

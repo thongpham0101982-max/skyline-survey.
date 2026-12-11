@@ -1,4 +1,6 @@
 "use client"
+import { notify } from "@/lib/notify";
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import { useState, useEffect } from "react"
 import Link from "next/link"
@@ -148,7 +150,7 @@ export default function StudentConsultationDiaryPage() {
             studentCode,
             studentName,
             className,
-            schoolYear: academicYearId || "2025-2026",
+            schoolYear: academicYearId || currentSchoolYearLabel(),
             feedbackType: "POST_CONSULTATION",
             consultationId: selectedLog.id,
             feelingAfter: reflectionText,
@@ -168,7 +170,7 @@ export default function StudentConsultationDiaryPage() {
         setSelectedLog(null)
         loadConsultationLogs(studentId, studentCode)
       } else {
-        alert("Cập nhật không thành công, vui lòng thử lại.")
+        notify("Cập nhật không thành công, vui lòng thử lại.")
       }
     } catch (e) {
       console.error(e)
@@ -179,7 +181,7 @@ export default function StudentConsultationDiaryPage() {
 
   async function handleSaveStandaloneReflection() {
     if (!standaloneText.trim()) {
-      alert("Vui lòng nhập việc đã thực hiện đối với mục tiêu của em nhé!")
+      notify("Vui lòng nhập việc đã thực hiện đối với mục tiêu của em nhé!")
       return
     }
     try {
@@ -206,7 +208,7 @@ export default function StudentConsultationDiaryPage() {
             studentCode,
             studentName,
             className,
-            schoolYear: academicYearId || "2025-2026",
+            schoolYear: academicYearId || currentSchoolYearLabel(),
             feedbackType: "GOAL_SELF_ASSESSMENT",
             actionsTaken: standaloneText,
             resultsAndEvidence,
@@ -683,7 +685,7 @@ export default function StudentConsultationDiaryPage() {
             {/* Feeling Selector */}
             <div className="space-y-2">
               <label className="text-xs font-black text-slate-800 uppercase tracking-wider block">
-                1. Hôm nay em cảm thấy thế nào?
+                Hôm nay em cảm thấy thế nào?
               </label>
               <div className="flex flex-wrap gap-2.5">
                 {[
@@ -711,7 +713,7 @@ export default function StudentConsultationDiaryPage() {
             {/* Self Rating Star Selection */}
             <div className="space-y-2">
               <label className="text-xs font-black text-slate-800 uppercase tracking-wider block">
-                2. Em tự đánh giá mức độ chủ động học tập / rèn luyện (1 - 5 sao):
+                Em tự đánh giá mức độ chủ động học tập / rèn luyện (1 - 5 sao):
               </label>
               <div className="flex items-center gap-2">
                 {[1, 2, 3, 4, 5].map((star) => (
@@ -732,7 +734,7 @@ export default function StudentConsultationDiaryPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <label className="text-xs font-black text-slate-800 block">
-                  3. Việc đã thực hiện đối với mục tiêu (*):
+                  Việc đã thực hiện đối với mục tiêu (*):
                 </label>
                 <textarea
                   rows={2}
@@ -745,7 +747,7 @@ export default function StudentConsultationDiaryPage() {
 
               <div className="space-y-2">
                 <label className="text-xs font-black text-slate-800 block">
-                  4. Kết quả đạt được và minh chứng:
+                  Kết quả đạt được và minh chứng:
                 </label>
                 <textarea
                   rows={2}
@@ -758,7 +760,7 @@ export default function StudentConsultationDiaryPage() {
 
               <div className="space-y-2">
                 <label className="text-xs font-black text-slate-800 block">
-                  5. Khó khăn gặp phải (Không trừ điểm rèn luyện khi chia sẻ khó khăn):
+                  Khó khăn gặp phải (Không trừ điểm rèn luyện khi chia sẻ khó khăn):
                 </label>
                 <textarea
                   rows={2}
@@ -771,7 +773,7 @@ export default function StudentConsultationDiaryPage() {
 
               <div className="space-y-2">
                 <label className="text-xs font-black text-slate-800 block">
-                  6. Hỗ trợ cần thêm & Đề xuất điều chỉnh mục tiêu:
+                  Hỗ trợ cần thêm & Đề xuất điều chỉnh mục tiêu:
                 </label>
                 <input
                   type="text"
@@ -1061,7 +1063,7 @@ export default function StudentConsultationDiaryPage() {
             <div className="space-y-3 text-xs">
               <div>
                 <label className="font-black text-slate-800 block mb-1">
-                  1. Cảm nhận của em sau buổi tư vấn (*):
+                  Cảm nhận của em sau buổi tư vấn (*):
                 </label>
                 <textarea
                   rows={3}
@@ -1074,7 +1076,7 @@ export default function StudentConsultationDiaryPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">2. Mức độ được lắng nghe (1–5):</label>
+                  <label className="font-bold text-slate-700 block mb-1">Mức độ được lắng nghe (1–5):</label>
                   <select
                     value={listenedScore}
                     onChange={e => setListenedScore(Number(e.target.value))}
@@ -1086,7 +1088,7 @@ export default function StudentConsultationDiaryPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">3. Hiểu việc cần làm tiếp theo:</label>
+                  <label className="font-bold text-slate-700 block mb-1">Hiểu việc cần làm tiếp theo:</label>
                   <select
                     value={understoodNextStep}
                     onChange={e => setUnderstoodNextStep(e.target.value)}
@@ -1098,7 +1100,7 @@ export default function StudentConsultationDiaryPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">4. Độ phù hợp của mục tiêu:</label>
+                  <label className="font-bold text-slate-700 block mb-1">Độ phù hợp của mục tiêu:</label>
                   <select
                     value={goalSuitability}
                     onChange={e => setGoalSuitability(e.target.value)}
@@ -1113,7 +1115,7 @@ export default function StudentConsultationDiaryPage() {
 
               <div>
                 <label className="font-bold text-slate-700 block mb-1">
-                  5. Ý kiến, đề nghị hỗ trợ hoặc mong muốn trao đổi thêm:
+                  Ý kiến, đề nghị hỗ trợ hoặc mong muốn trao đổi thêm:
                 </label>
                 <input
                   type="text"

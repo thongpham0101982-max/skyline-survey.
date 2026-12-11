@@ -1,3 +1,4 @@
+import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { auth } from '@/lib/auth';
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest) {
     const results = [];
 
     for (const item of MASTER_ACTIVITIES_2026_2027) {
-      const tf = formatTimeFrameAndSemester(item.timeFrame, item.semester, activeYear?.name || '2026-2027');
+      const tf = formatTimeFrameAndSemester(item.timeFrame, item.semester, activeYear?.name || currentSchoolYearLabel());
       const meta: ActivityCatalogMeta = {
         academicYearId,
         activityCategory: 'TRAI_NGHIEM_DU_AN',

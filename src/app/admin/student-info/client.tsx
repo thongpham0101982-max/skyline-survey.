@@ -1,4 +1,5 @@
 "use client";
+import { notify } from "@/lib/notify";
 
 import { sortVietnameseStudents } from "@/lib/vietnameseSort";
 import { extractGenderFromRow } from "@/lib/genderNormalizer";
@@ -2262,11 +2263,11 @@ export function StudentInfoClient({
   const handleRegisterRetest = async () => {
     if (!retestStudent) return;
     if (!retestPeriodId) {
-      alert("Vui lòng chọn Kỳ khảo sát mới!");
+      notify("Vui lòng chọn Kỳ khảo sát mới!");
       return;
     }
     if (retestPeriodId === retestStudent.periodId && retestBatchId === retestStudent.batchId) {
-      alert("Đợt khảo sát mới phải khác với Đợt khảo sát hiện tại!");
+      notify("Đợt khảo sát mới phải khác với Đợt khảo sát hiện tại!");
       return;
     }
 
@@ -2293,10 +2294,10 @@ export function StudentInfoClient({
         setRetestBatchId("");
         setTimeout(() => window.location.reload(), 1000);
       } else {
-        alert(data.error || "Đăng ký khảo sát lại thất bại!");
+        notify(data.error || "Đăng ký khảo sát lại thất bại!");
       }
     } catch (err: any) {
-      alert("Lỗi kết nối: " + (err?.message || String(err)));
+      notify("Lỗi kết nối: " + (err?.message || String(err)));
     } finally {
       setRetestRegisterLoading(false);
     }
@@ -2304,7 +2305,7 @@ export function StudentInfoClient({
 
   const handleBatchRetestRegister = async () => {
     if (selectedIds.length === 0 || !batchRetestPeriodId) {
-      alert("Vui lòng chọn Kỳ khảo sát mới!");
+      notify("Vui lòng chọn Kỳ khảo sát mới!");
       return;
     }
 
@@ -5719,7 +5720,7 @@ export function StudentInfoClient({
                           })}
                           <button
                             type="button"
-                            onClick={() => alert("Chức năng thêm cấu hình đối tượng tuyển sinh thực hiện tại trang cấu hình danh mục.")}
+                            onClick={() => notify("Chức năng thêm cấu hình đối tượng tuyển sinh thực hiện tại trang cấu hình danh mục.")}
                             className="px-3 py-1.5 border border-dashed border-[#00B5E2] text-[#00B5E2] bg-transparent hover:bg-[#E6F8FD]/50 rounded-xl flex items-center gap-1.5 transition-all text-xs font-bold cursor-pointer"
                           >
                             <span>+</span>
