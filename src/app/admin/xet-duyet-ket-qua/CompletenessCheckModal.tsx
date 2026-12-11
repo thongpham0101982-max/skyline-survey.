@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState, useEffect, useMemo } from "react";
 import {
@@ -313,9 +314,7 @@ export function CompletenessCheckModal({
       .join("\n");
 
     if (
-      !window.confirm(
-        `Gửi email trình GĐCS xét duyệt cho ${chosenStudents.length} học sinh đã ĐỦ ĐIỂM các nội dung khảo sát?\n\n${summaryLines}`
-      )
+      !(await confirmDialog(`Gửi email trình GĐCS xét duyệt cho ${chosenStudents.length} học sinh đã ĐỦ ĐIỂM các nội dung khảo sát?\n\n${summaryLines}`))
     ) {
       return;
     }

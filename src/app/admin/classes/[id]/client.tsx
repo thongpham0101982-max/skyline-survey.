@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 import Link from "next/link"
 import { useState, useRef, useMemo } from "react"
@@ -77,7 +78,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
   }, [displayStudents, studentTypeFilter]);
 
   const handleSyncSurveys = async () => {
-    if (!confirm("Thực hiện đồng bộ tất cả học sinh trong lớp với Danh sách khảo sát đang mở?")) return
+    if (!(await confirmDialog("Thực hiện đồng bộ tất cả học sinh trong lớp với Danh sách khảo sát đang mở?"))) return
     setSyncingSurveys(true)
     const res = await syncClassStudentsWithSurveysAction(classId)
     if (res.success) {
@@ -388,7 +389,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
   }
 
   const handleDeleteMany = async () => {
-    if (!confirm("Xóa " + selectedIds.length + " học sinh đã chọn?")) return
+    if (!(await confirmDialog("Xóa " + selectedIds.length + " học sinh đã chọn?"))) return
     setSubmitting(true)
     const res = await deleteStudentsAction(classId, selectedIds)
     if (res.success) {
@@ -399,7 +400,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
   }
 
   const handleDeleteOne = async (id: string) => {
-    if (!confirm("Xóa học sinh này?")) return
+    if (!(await confirmDialog("Xóa học sinh này?"))) return
     setSubmitting(true)
     const res = await deleteStudentsAction(classId, [id])
     if (res.success) {
@@ -444,7 +445,7 @@ export function AdminClassStudentsClient({ classId, initialStudents, activeSurve
   }
 
   const handleNormalizeNames = async () => {
-    if (!confirm("Hệ thống sẽ tự động quét và chuẩn hóa Họ và Tên của tất cả học sinh trong lớp theo định dạng viết hoa chữ cái đầu mỗi từ (Title Case).\n\nBạn có muốn tiếp tục?")) return;
+    if (!(await confirmDialog("Hệ thống sẽ tự động quét và chuẩn hóa Họ và Tên của tất cả học sinh trong lớp theo định dạng viết hoa chữ cái đầu mỗi từ (Title Case).\n\nBạn có muốn tiếp tục?"))) return;
     setNormalizingNames(true);
     try {
       const res = await normalizeClassStudentNamesAction(classId);

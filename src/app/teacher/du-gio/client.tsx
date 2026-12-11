@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { ObservationMobileView } from "@/components/pwa/ObservationMobileView";
 import { RowActionMenu } from "@/components/ui/RowActionMenu";
@@ -1973,7 +1974,7 @@ export function ObservationClient(props: ObservationClientProps) {
   }
 
   const handleCancelRegistration = async (slotId: string) => {
-    if (!confirm("Thầy/Cô có chắc chắn muốn hủy đăng ký dự giờ tiết dạy này?")) return
+    if (!(await confirmDialog("Thầy/Cô có chắc chắn muốn hủy đăng ký dự giờ tiết dạy này?"))) return
     startTransition(async () => {
       const res = await cancelObservation(slotId)
       if (res.success) { showToast("Đã hủy đăng ký dự giờ!", "info"); refreshSlots() }
@@ -1995,7 +1996,7 @@ export function ObservationClient(props: ObservationClientProps) {
       ? `Tiết dạy này đã có ${slot.registrations.length} giáo viên đăng ký.\n\nThầy/Cô có chắc chắn muốn xóa tiết dạy này không? Toàn bộ đăng ký dự giờ và phiếu đánh giá liên quan sẽ bị xóa theo.`
       : "Thầy/Cô có chắc chắn muốn xóa tiết dạy dự giờ này?";
 
-    if (!confirm(confirmMsg)) return;
+    if (!(await confirmDialog(confirmMsg))) return;
     startTransition(async () => {
       const res = await deleteObservationSlot(slotId);
       if (res.success) {
@@ -3988,7 +3989,7 @@ export function ObservationClient(props: ObservationClientProps) {
     if (selectedSlotIds.length === 0) return;
     const count = selectedSlotIds.length;
     const confirmMsg = `Thầy/Cô có chắc chắn muốn xóa ${count} tiết dạy đã chọn không?\n\nToàn bộ dữ liệu đăng ký dự giờ và phiếu đánh giá liên quan đến các tiết này sẽ bị xóa vĩnh viễn khỏi hệ thống.`;
-    if (!confirm(confirmMsg)) return;
+    if (!(await confirmDialog(confirmMsg))) return;
 
     setIsDeletingBulk(true);
     startTransition(async () => {

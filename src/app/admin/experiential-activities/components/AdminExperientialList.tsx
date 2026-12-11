@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 // src/app/admin/experiential-activities/components/AdminExperientialList.tsx
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter, usePathname } from "next/navigation";
@@ -92,7 +93,7 @@ export default function AdminExperientialList() {
 
   const handleDelete = async (e: any, id: string) => {
     e.stopPropagation();
-    if (!confirm("Bạn có chắc muốn xóa hoạt động?")) return;
+    if (!(await confirmDialog("Bạn có chắc muốn xóa hoạt động?"))) return;
     try {
       const res = await fetch(`/api/experiential-activities/${id}`, { method: "DELETE" });
       if (res.ok) { setRawActivities(prev => prev.filter(a => a.id !== id)); toast.success("Xóa thành công"); }
@@ -102,7 +103,7 @@ export default function AdminExperientialList() {
 
   const handleDuplicate = async (e: any, act: any) => {
     e.stopPropagation();
-    if (!confirm(`Nhân bản "${act.name}"?`)) return;
+    if (!(await confirmDialog(`Nhân bản "${act.name}"?`))) return;
     try {
       const res = await fetch(`/api/experiential-activities/${act.id}`, {
         method: "PUT",
@@ -117,7 +118,7 @@ export default function AdminExperientialList() {
     e.stopPropagation();
     const locked = act.status === "LOCKED";
     const verb = locked ? "mở khóa" : "khóa";
-    if (!confirm(`Bạn có muốn ${verb} hoạt động "${act.name}"?`)) return;
+    if (!(await confirmDialog(`Bạn có muốn ${verb} hoạt động "${act.name}"?`))) return;
     try {
       const res = await fetch(`/api/experiential-activities/${act.id}`, {
         method: "PUT",

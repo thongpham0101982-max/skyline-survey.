@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { useState, useEffect, useMemo } from "react"
 import { 
   getClassStudentsWithParentsAction, 
@@ -155,7 +156,7 @@ export function ParentAccountsClient({ classes, years, campuses, defaultYearId }
 
   const handleDeleteMany = async () => {
     if (selectedStudentIds.length === 0) return
-    if (!confirm(`Bạn có chắc chắn muốn xóa tài khoản Phụ huynh của ${selectedStudentIds.length} học sinh được chọn?`)) return
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn xóa tài khoản Phụ huynh của ${selectedStudentIds.length} học sinh được chọn?`))) return
     
     setDeleting(true)
     try {
@@ -172,7 +173,7 @@ export function ParentAccountsClient({ classes, years, campuses, defaultYearId }
   }
 
   const handleResetPassword = async (parentId: string, studentCode: string) => {
-    if (!confirm(`Khôi phục mật khẩu mặc định thành Mã Học Sinh (${studentCode}) cho Phụ huynh này?`)) return
+    if (!(await confirmDialog(`Khôi phục mật khẩu mặc định thành Mã Học Sinh (${studentCode}) cho Phụ huynh này?`))) return
     try {
       const res = await resetParentPasswordAction(parentId, studentCode)
       if (res.success) {
@@ -189,7 +190,7 @@ export function ParentAccountsClient({ classes, years, campuses, defaultYearId }
 
   const handleToggleParentStatus = async (parentId: string, targetStatus: "ACTIVE" | "LOCKED", studentName: string) => {
     const actionLabel = targetStatus === "LOCKED" ? "KHÓA" : "MỞ KHÓA"
-    if (!confirm(`Bạn có chắc chắn muốn ${actionLabel} tài khoản Phụ huynh của học sinh ${studentName}?`)) return
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn ${actionLabel} tài khoản Phụ huynh của học sinh ${studentName}?`))) return
     setStatusUpdating(true)
     try {
       const res = await toggleParentStatusAction(parentId, targetStatus)
@@ -206,7 +207,7 @@ export function ParentAccountsClient({ classes, years, campuses, defaultYearId }
 
   const handleBulkParentStatus = async (targetStatus: "ACTIVE" | "LOCKED") => {
     const actionLabel = targetStatus === "LOCKED" ? "KHÓA" : "MỞ KHÓA"
-    if (!confirm(`Bạn có chắc chắn muốn ${actionLabel} tài khoản Phụ huynh của ${selectedStudentIds.length} học sinh được chọn?`)) return
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn ${actionLabel} tài khoản Phụ huynh của ${selectedStudentIds.length} học sinh được chọn?`))) return
     setStatusUpdating(true)
     try {
       const res = await bulkUpdateParentStatusAction(selectedStudentIds, targetStatus)
@@ -259,7 +260,7 @@ export function ParentAccountsClient({ classes, years, campuses, defaultYearId }
   }
 
   const handleUnlinkStudent = async (parentId: string, targetStudentId: string) => {
-    if (!confirm("Bạn có chắc muốn hủy liên kết học sinh này khỏi tài khoản Phụ huynh?")) return
+    if (!(await confirmDialog("Bạn có chắc muốn hủy liên kết học sinh này khỏi tài khoản Phụ huynh?"))) return
     try {
       const res = await unlinkParentStudentAction(parentId, targetStudentId)
       if (res.success) {

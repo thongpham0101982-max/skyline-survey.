@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import { useState, useEffect, useMemo } from "react"
@@ -429,7 +430,7 @@ export function SupportClient({
 
   // Delete Outcome Config
   const handleDeleteConfig = async (id: string) => {
-    if (!confirm("Bạn có chắc chắn muốn xóa quy định kết quả này?")) return
+    if (!(await confirmDialog("Bạn có chắc chắn muốn xóa quy định kết quả này?"))) return
     try {
       const res = await fetch("/api/ktdbcl/support", {
         method: "POST",
@@ -483,7 +484,7 @@ export function SupportClient({
 
   // Delete Target
   const handleDeleteTarget = async (id: string) => {
-    if (!confirm("Bạn có chắc chắn muốn xóa đối tượng hỗ trợ này?")) return
+    if (!(await confirmDialog("Bạn có chắc chắn muốn xóa đối tượng hỗ trợ này?"))) return
     try {
       const res = await fetch("/api/ktdbcl/support", {
         method: "POST",
@@ -643,7 +644,7 @@ export function SupportClient({
 
   // Delete Assignment
   const handleDeleteAssignment = async (id: string) => {
-    if (!confirm("Bạn có chắc chắn muốn xóa phân công này?")) return
+    if (!(await confirmDialog("Bạn có chắc chắn muốn xóa phân công này?"))) return
     try {
       const res = await fetch("/api/ktdbcl/support", {
         method: "POST",
@@ -668,7 +669,7 @@ export function SupportClient({
       setDuyetOutcome("Đã tiến bộ vượt bậc, hoàn thành chương trình bồi dưỡng")
       setIsDuyetModalOpen(true)
     } else {
-      if (!confirm("Từ chối kết thúc bồi dưỡng cho học sinh này?")) return
+      if (!(await confirmDialog("Từ chối kết thúc bồi dưỡng cho học sinh này?"))) return
       try {
         const res = await fetch("/api/ktdbcl/support", {
           method: "POST",
@@ -3952,7 +3953,7 @@ export function SupportClient({
                         const pendingTargetIds = pendingModalTargets.map((t: any) => t.id)
                         
                         if (pendingTargetIds.length === 0) return
-                        if (!confirm(`Bạn có chắc chắn muốn duyệt nhanh tất cả ${pendingTargetIds.length} đề xuất này?`)) return
+                        if (!(await confirmDialog(`Bạn có chắc chắn muốn duyệt nhanh tất cả ${pendingTargetIds.length} đề xuất này?`))) return
                         
                         try {
                           setLoading(true)

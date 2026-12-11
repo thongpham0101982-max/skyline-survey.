@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import React, { useState, useMemo, useEffect, useCallback, Fragment } from "react"
 import { useRouter, usePathname, useSearchParams } from "next/navigation"
 import { updateTeacherObservationTargets } from "@/app/teacher/du-gio/actions"
@@ -844,7 +845,7 @@ export function AdminTongHopClient({
   };
 
   const handleRunAutoTest = async () => {
-    if (!confirm("Hệ thống sẽ gửi email báo cáo tháng hiện tại cho TẤT CẢ các Tổ trưởng chuyên môn ngay bây giờ. Bạn có chắc chắn muốn chạy thử nghiệm?")) {
+    if (!(await confirmDialog("Hệ thống sẽ gửi email báo cáo tháng hiện tại cho TẤT CẢ các Tổ trưởng chuyên môn ngay bây giờ. Bạn có chắc chắn muốn chạy thử nghiệm?"))) {
       return;
     }
     try {

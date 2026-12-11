@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { SkylineBannerOverlay } from "@/components/ui/SkylineBannerOverlay";
 // @ts-nocheck
 import React, { useState, useEffect, useCallback, useMemo } from "react";
@@ -434,7 +435,7 @@ export default function TeacherExperientialActivitiesPage() {
   // 6. Delete My Activity Handler
   const handleDeleteActivity = async (e: React.MouseEvent, act: any) => {
     e.stopPropagation();
-    if (!confirm(`Bạn có chắc muốn xóa hoạt động "${act.name}"?`)) return;
+    if (!(await confirmDialog(`Bạn có chắc muốn xóa hoạt động "${act.name}"?`))) return;
 
     try {
       const res = await fetch(`/api/experiential-activities/${act.id}`, {

@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
@@ -809,9 +810,9 @@ export function PvdhOrientationModal({
     }
   };
 
-  const handleCloseWithCheck = () => {
+  const handleCloseWithCheck = async () => {
     if (hasUnsavedChanges && !isLocked) {
-      const ok = window.confirm("Bạn đang có nội dung thay đổi chưa được lưu. Bạn có chắc muốn đóng cửa sổ này?");
+      const ok = (await confirmDialog("Bạn đang có nội dung thay đổi chưa được lưu. Bạn có chắc muốn đóng cửa sổ này?"));
       if (!ok) return;
     }
     onClose();

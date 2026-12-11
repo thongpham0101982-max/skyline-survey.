@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { useState, useMemo } from "react"
 import {
   ClipboardList, Trash2, Edit2, Check, X,
@@ -101,7 +102,7 @@ export function AdminSurveysClient({ initialSurveys, years, campuses, createActi
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Xác nhận xóa đợt khảo sát này?")) return
+    if (!(await confirmDialog("Xác nhận xóa đợt khảo sát này?"))) return
     setSurveys(surveys.filter((s: any) => s.id !== id))
     await deleteAction(id).catch(() => window.location.reload())
   }

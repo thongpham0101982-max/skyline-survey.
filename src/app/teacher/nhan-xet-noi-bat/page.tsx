@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState, useEffect } from "react"
 import { MessageSquare, Loader2, Save, Plus, Trash2, Edit2, User, CheckCircle2 } from "lucide-react"
@@ -173,7 +174,7 @@ export default function TeacherHighlightCommentsPage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Bạn có chắc chắn muốn xóa nhận xét nổi bật này không?")) return
+    if (!(await confirmDialog("Bạn có chắc chắn muốn xóa nhận xét nổi bật này không?"))) return
 
     try {
       setDeletingId(id)

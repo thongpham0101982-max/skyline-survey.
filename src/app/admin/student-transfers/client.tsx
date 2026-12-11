@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 import * as XLSX from "xlsx"
 import { useRef } from "react"
@@ -1020,7 +1021,7 @@ export function StudentTransfersClient() {
   }
 
   const handleRevert = async (transferId: string, studentName?: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn hoàn trả học sinh ${studentName || ""} và xóa phiếu chuyển đi?`)) {
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn hoàn trả học sinh ${studentName || ""} và xóa phiếu chuyển đi?`))) {
       return
     }
     setLoadingList(true)
@@ -1041,7 +1042,7 @@ export function StudentTransfersClient() {
 
   const handleBatchRevert = async () => {
     if (selectedOutTransferIds.length === 0) return;
-    if (!confirm(`Bạn có chắc chắn muốn hoàn trả ${selectedOutTransferIds.length} học sinh và xóa các phiếu chuyển đi tương ứng?`)) {
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn hoàn trả ${selectedOutTransferIds.length} học sinh và xóa các phiếu chuyển đi tương ứng?`))) {
       return;
     }
     setLoadingList(true)

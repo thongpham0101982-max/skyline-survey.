@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useMemo, useState } from "react"
 import { TimetableShell, VERSION_STATUS_BADGE } from "@/components/timetable/TimetableShell"
@@ -212,7 +213,7 @@ export function SubstitutionClient({ initialData }: { initialData: AdjustmentsDa
   }
 
   const handleCancelSubstitution = async (id: string) => {
-    const ok = window.confirm("Hủy bản ghi điều chỉnh / dạy thay này và khôi phục lịch tuần gốc?")
+    const ok = (await confirmDialog("Hủy bản ghi điều chỉnh / dạy thay này và khôi phục lịch tuần gốc?"))
     if (!ok) return
     setSubmitting(true)
     try {

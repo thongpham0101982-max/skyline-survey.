@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useEffect, useMemo, useState } from "react"
 import {
@@ -1468,7 +1469,7 @@ export function VnEduConfigMatrixPanel({
 
   const handleDeleteConfig = async (cfg: any) => {
     const label = `${cfg.subject?.subjectName || "Mẫu chung"} - ${cfg.grade} - ${cfg.evaluationPeriod}`
-    if (!confirm(`Bạn có chắc chắn muốn xóa mẫu cấu hình "${label}" không?`)) return
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn xóa mẫu cấu hình "${label}" không?`))) return
     try {
       const res = await fetch(`/api/admin/ktdbcl/grade-configs?id=${cfg.id}`, {
         method: "DELETE",
@@ -1512,9 +1513,7 @@ export function VnEduConfigMatrixPanel({
       return
     }
     if (
-      !confirm(
-        `Bạn có chắc chắn muốn xóa ${targetIds.length} cấu hình Sổ điểm đã chọn trong Ma trận không?`
-      )
+      !(await confirmDialog(`Bạn có chắc chắn muốn xóa ${targetIds.length} cấu hình Sổ điểm đã chọn trong Ma trận không?`))
     ) {
       return
     }
@@ -1745,9 +1744,7 @@ export function VnEduConfigMatrixPanel({
       return
     }
     if (
-      !confirm(
-        `Bạn có chắc chắn muốn xóa ${rowConfigs.length} cấu hình đã lưu của môn "${subj.subjectName}" (${targetGrade}) không?`
-      )
+      !(await confirmDialog(`Bạn có chắc chắn muốn xóa ${rowConfigs.length} cấu hình đã lưu của môn "${subj.subjectName}" (${targetGrade}) không?`))
     ) {
       return
     }

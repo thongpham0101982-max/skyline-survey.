@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState } from "react"
 import {
@@ -105,9 +106,7 @@ export function BackupSection({ initialBackups, storageInfo }: BackupSectionProp
         ? "Chế độ Tối ưu Dung lượng (Tách riêng kho ảnh tĩnh 695MB, tệp nén nghiệp vụ chỉ ~15MB)"
         : "Chế độ Toàn phần Độc lập (Gộp cả kho ảnh học sinh vào tệp sao lưu ~525MB)"
 
-    const confirmed = window.confirm(
-      `Tiến hành sao lưu cơ sở dữ liệu ngay bây giờ?\n• ${modeDesc}\n• Nguồn: ${backupSource}\n• Tự động kiểm tra toàn vẹn PRAGMA & cấp mã băm SHA-256.`
-    )
+    const confirmed = (await confirmDialog(`Tiến hành sao lưu cơ sở dữ liệu ngay bây giờ?\n• ${modeDesc}\n• Nguồn: ${backupSource}\n• Tự động kiểm tra toàn vẹn PRAGMA & cấp mã băm SHA-256.`))
     if (!confirmed) return
 
     setIsLoading(true)
@@ -144,9 +143,7 @@ export function BackupSection({ initialBackups, storageInfo }: BackupSectionProp
 
   const handleOptimizeStorage = async () => {
     if (isOptimizing || isLoading) return
-    const confirmed = window.confirm(
-      "Hệ thống sẽ tiến hành:\n1. Xóa toàn bộ bản sao lưu của các tháng trước (chỉ giữ dữ liệu tháng hiện tại)\n2. Xóa các tệp .db thô bị lưu trùng với .db.gz\n3. Gộp các bản sao lưu chạy trùng lặp trong cùng 1 ngày và xóa tệp tạm (.tmp)\n4. Tự động kiểm định & cấp mã băm SHA-256 cho các bản chưa xác minh.\n\nBạn có muốn tiếp tục?"
-    )
+    const confirmed = (await confirmDialog("Hệ thống sẽ tiến hành:\n1. Xóa toàn bộ bản sao lưu của các tháng trước (chỉ giữ dữ liệu tháng hiện tại)\n2. Xóa các tệp .db thô bị lưu trùng với .db.gz\n3. Gộp các bản sao lưu chạy trùng lặp trong cùng 1 ngày và xóa tệp tạm (.tmp)\n4. Tự động kiểm định & cấp mã băm SHA-256 cho các bản chưa xác minh.\n\nBạn có muốn tiếp tục?"))
     if (!confirmed) return
 
     setIsOptimizing(true)
@@ -213,7 +210,7 @@ export function BackupSection({ initialBackups, storageInfo }: BackupSectionProp
 
   const handleDelete = async (backupId: string) => {
     if (deletingId) return
-    const confirmed = window.confirm(`Bạn có chắc chắn muốn xóa bản sao lưu ${backupId} để giải phóng ổ đĩa?`)
+    const confirmed = (await confirmDialog(`Bạn có chắc chắn muốn xóa bản sao lưu ${backupId} để giải phóng ổ đĩa?`))
     if (!confirmed) return
 
     setDeletingId(backupId)

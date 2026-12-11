@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client"
 import { createClient } from '@libsql/client'
 import { PrismaLibSQL } from '@prisma/adapter-libsql'
 import path from 'path'
+import { planRawInChunks, mergeRawInChunkResults } from './rawInChunking'
 
 const DEFAULT_TURSO_URL = "https://skyline-survey-thongpham0101982-max.aws-ap-northeast-1.turso.io"
 
@@ -202,7 +203,20 @@ function createSmartPrisma(): PrismaClient {
       if (typeof value === 'function') {
         // Note: $queryRaw / $executeRaw also return PrismaPromise when used inside batch $transaction([...])
         if (prop === '$queryRaw' || prop === '$executeRaw' || prop === '$queryRawUnsafe' || prop === '$executeRawUnsafe') {
-          return (...args: any[]) => {
+          const rawMethod = (...args: any[]): any => {
+            // Danh sách IN (?, ...) quá dài: chia lô rồi gộp kết quả (xem rawInChunking.ts)
+            if (prop === '$queryRawUnsafe' || prop === '$executeRawUnsafe') {
+              const plan = planRawInChunks(args[0], args.slice(1))
+              if (plan) {
+                return (async () => {
+                  const results: unknown[] = []
+                  for (const st of plan.statements) {
+                    results.push(await rawMethod(st.sql, ...st.params))
+                  }
+                  return mergeRawInChunkResults(plan, results)
+                })()
+              }
+            }
             const activePrisma = getActivePrisma() as any
             const rawPromise = activePrisma[prop].apply(activePrisma, args)
             if (!rawPromise || typeof rawPromise.then !== 'function') return rawPromise
@@ -236,6 +250,7 @@ function createSmartPrisma(): PrismaClient {
               },
             })
           }
+          return rawMethod
         }
 
         return async (...args: any[]) => {

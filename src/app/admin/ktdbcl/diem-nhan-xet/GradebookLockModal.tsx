@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useEffect, useMemo, useState } from "react"
 import {
@@ -310,13 +311,11 @@ export function GradebookLockModal({
     const nextLocked = !isPeriodLocked
     const actionLabel = nextLocked ? "Khóa điểm TOÀN KỲ" : "Mở điểm TOÀN KỲ"
     if (
-      !window.confirm(
-        `Xác nhận ${actionLabel} cho "${evaluationPeriodLabel}"?\n${
+      !(await confirmDialog(`Xác nhận ${actionLabel} cho "${evaluationPeriodLabel}"?\n${
           nextLocked
             ? "Toàn bộ giáo viên sẽ không thể chỉnh sửa điểm trong kỳ này (trừ các lớp/môn được mở riêng)."
             : "Cho phép giáo viên nhập và chỉnh sửa điểm trở lại (trừ các lớp/môn bị khóa riêng)."
-        }`
-      )
+        }`))
     ) {
       return
     }
@@ -396,9 +395,7 @@ export function GradebookLockModal({
     if (targets.length === 0) return
     const actionLabel = lockState ? "Khóa điểm" : "Mở điểm"
     if (
-      !window.confirm(
-        `Xác nhận ${actionLabel} cho ${targets.length} phân công lớp - môn trong kỳ "${evaluationPeriodLabel}"?`
-      )
+      !(await confirmDialog(`Xác nhận ${actionLabel} cho ${targets.length} phân công lớp - môn trong kỳ "${evaluationPeriodLabel}"?`))
     ) {
       return
     }

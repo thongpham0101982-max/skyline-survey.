@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 import { getDefaultAcademicYearClient } from "@/lib/academicYear"
 import { useState, useRef, useEffect, useMemo } from "react"
@@ -382,7 +383,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
     else setSelectedIds(selectedIds.filter(x => x !== id))
   }
   const handleDeleteMany = async () => {
-    if (!confirm("Bạn có chắc chắn muốn xóa " + selectedIds.length + " lớp?")) return
+    if (!(await confirmDialog("Bạn có chắc chắn muốn xóa " + selectedIds.length + " lớp?"))) return
     setDeleting(true)
     const res = await deleteClasses(selectedIds)
     if (res.success) { notify("Xóa thành công!"); router.refresh(); }
@@ -390,7 +391,7 @@ export function AdminClassesClient({ initialClasses, campuses, academicYears, te
     setDeleting(false)
   }
   const handleDeleteSingle = async (id: string) => {
-    if (!confirm("Xóa lớp này?")) return
+    if (!(await confirmDialog("Xóa lớp này?"))) return
     const res = await deleteClasses([id])
     if (res.success) { notify("Xóa thành công!"); router.refresh(); } else notify("Không thể xóa!")
   }

@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useState, useEffect, useCallback } from "react";
 import {
@@ -347,7 +348,7 @@ export function PvdhTemplateConfigPanel({
 
   const handleDelete = async () => {
     if (!currentTpl) return;
-    if (!window.confirm(`Xác nhận xóa mẫu nháp ${currentTpl.code}? (Chỉ xóa được khi chưa có hồ sơ tham chiếu)`)) {
+    if (!(await confirmDialog(`Xác nhận xóa mẫu nháp ${currentTpl.code}? (Chỉ xóa được khi chưa có hồ sơ tham chiếu)`))) {
       return;
     }
     setSaving(true);

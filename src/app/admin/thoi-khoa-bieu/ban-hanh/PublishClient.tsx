@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useEffect, useState } from "react"
 import Link from "next/link"
@@ -92,9 +93,7 @@ export function PublishClient({ initialData }: { initialData: PublishPageData })
     }
 
     if (transition === "EXPIRE") {
-      const ok = window.confirm(
-        `Kết thúc hiệu lực phiên bản "${selectedVersion.name}"? Lịch học sẽ ngừng hiển thị cho những ngày sau mốc kết thúc.`
-      )
+      const ok = (await confirmDialog(`Kết thúc hiệu lực phiên bản "${selectedVersion.name}"? Lịch học sẽ ngừng hiển thị cho những ngày sau mốc kết thúc.`))
       if (!ok) return
     }
 

@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
@@ -535,7 +536,7 @@ export function TeachingPlanWorkspace() {
   }
 
   const handleDeleteLesson = async (lessonId: string) => {
-    if (!activeVersion || !confirm("Xóa bài dạy này khỏi bản nháp? Nếu tiết đang gắn lịch dự giờ tương lai, hệ thống sẽ yêu cầu chọn tiết thay thế khi công bố.")) {
+    if (!activeVersion || !(await confirmDialog("Xóa bài dạy này khỏi bản nháp? Nếu tiết đang gắn lịch dự giờ tương lai, hệ thống sẽ yêu cầu chọn tiết thay thế khi công bố."))) {
       return
     }
     setSavingMutation(true)

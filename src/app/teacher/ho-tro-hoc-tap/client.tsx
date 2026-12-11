@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 // @ts-nocheck
 
@@ -1025,7 +1026,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
 
   // Single Return Target
   const handleReturnTarget = async (id: string, studentName: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn hoàn trả học sinh ${studentName || "này"} khỏi Sổ theo dõi đánh giá?`)) return
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn hoàn trả học sinh ${studentName || "này"} khỏi Sổ theo dõi đánh giá?`))) return
     setLoading(true)
     try {
       const res = await fetch("/api/ktdbcl/support", {
@@ -1056,7 +1057,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
   // Bulk Return Targets
   const handleBulkReturnTargets = async () => {
     if (selectedEvalTargetIds.length === 0) return
-    if (!confirm(`Bạn có chắc chắn muốn hoàn trả ${selectedEvalTargetIds.length} học sinh đã chọn khỏi Sổ theo dõi đánh giá?`)) return
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn hoàn trả ${selectedEvalTargetIds.length} học sinh đã chọn khỏi Sổ theo dõi đánh giá?`))) return
     setLoading(true)
     try {
       const res = await fetch("/api/ktdbcl/support", {
@@ -1241,7 +1242,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
 
   // Delete evaluation handler
   const handleDeleteEvaluation = async (evalId: string) => {
-    if (!confirm("Bạn có chắc chắn muốn xóa bản ghi đánh giá này? Dữ liệu đã xóa sẽ không thể phục hồi.")) return;
+    if (!(await confirmDialog("Bạn có chắc chắn muốn xóa bản ghi đánh giá này? Dữ liệu đã xóa sẽ không thể phục hồi."))) return;
     setLoading(true);
     try {
       const res = await fetch("/api/ktdbcl/support", {
@@ -1368,7 +1369,7 @@ const [evalSelectedMonth, setEvalSelectedMonth] = useState<string>("Tháng 9")
 
   // Delete a proposed target
   const handleDeleteTarget = async (id: string) => {
-    if (!confirm("Bạn có chắc chắn muốn xóa đề xuất này?")) return
+    if (!(await confirmDialog("Bạn có chắc chắn muốn xóa đề xuất này?"))) return
     try {
       const res = await fetch("/api/ktdbcl/support", {
         method: "POST",

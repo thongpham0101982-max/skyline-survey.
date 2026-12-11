@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 import React, { useState, useEffect, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { 
@@ -663,10 +664,10 @@ function UniversalSpecialSubjectEvaluationContent() {
               return (
                 <button
                   key={subj.code}
-                  onClick={() => {
+                  onClick={async () => {
                     if (isSelected) return;
                     if (hasUnsavedChanges) {
-                      if (!confirm("Bạn có thay đổi chưa lưu. Bạn có chắc muốn đổi môn học?")) return;
+                      if (!(await confirmDialog("Bạn có thay đổi chưa lưu. Bạn có chắc muốn đổi môn học?"))) return;
                     }
                     setSelectedSubjectCode(subj.code);
                     setSelectedCampusId("ALL");

@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 import React, { useState, useEffect, useMemo } from "react";
 import { 
   Heart, 
@@ -192,9 +193,9 @@ export default function TeacherCxxhEvaluationPage() {
   }, [selectedAssignmentId, currentLesson]);
 
   // Handle changing lesson index
-  const handleSelectLesson = (idx: number) => {
+  const handleSelectLesson = async (idx: number) => {
     if (hasUnsavedChanges) {
-      if (!confirm("Bạn có thay đổi chưa lưu trên bài học hiện tại. Bạn có chắc muốn chuyển bài?")) {
+      if (!(await confirmDialog("Bạn có thay đổi chưa lưu trên bài học hiện tại. Bạn có chắc muốn chuyển bài?"))) {
         return;
       }
     }
@@ -265,11 +266,11 @@ export default function TeacherCxxhEvaluationPage() {
   };
 
   // Batch apply: Apply a score to all criteria for all present students
-  const handleBatchApply = () => {
+  const handleBatchApply = async () => {
     if (isLocked) return;
     if (!currentLesson?.criteria || currentLesson.criteria.length === 0) return;
 
-    if (!confirm(`Áp dụng nhanh mức "${batchScore === "TOT" ? "Tốt" : batchScore === "HOAN_THANH" ? "Hoàn thành" : "Cần cố gắng"}" cho toàn bộ tiêu chuẩn của các học sinh có mặt?`)) {
+    if (!(await confirmDialog(`Áp dụng nhanh mức "${batchScore === "TOT" ? "Tốt" : batchScore === "HOAN_THANH" ? "Hoàn thành" : "Cần cố gắng"}" cho toàn bộ tiêu chuẩn của các học sinh có mặt?`))) {
       return;
     }
 
@@ -303,7 +304,7 @@ export default function TeacherCxxhEvaluationPage() {
       }).length;
 
       if (missingCount > 0) {
-        if (!confirm(`Còn ${missingCount} học sinh chưa hoàn tất đánh giá đầy đủ tất cả các tiêu chuẩn. Bạn có chắc chắn muốn Hoàn tất phiên đánh giá?`)) {
+        if (!(await confirmDialog(`Còn ${missingCount} học sinh chưa hoàn tất đánh giá đầy đủ tất cả các tiêu chuẩn. Bạn có chắc chắn muốn Hoàn tất phiên đánh giá?`))) {
           return;
         }
       }

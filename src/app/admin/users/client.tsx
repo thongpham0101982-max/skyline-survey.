@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 import { useState, useEffect } from "react"
 import { Plus, Edit2, Trash2, CheckCircle2, X, Filter, Search, RefreshCw, Lock, Unlock, ShieldAlert, BookOpen } from "lucide-react"
@@ -47,7 +48,7 @@ export function UsersClient({ initialUsers, roles, campuses = [], subjects = [],
 
   const handleToggleStatus = async (id: string, targetStatus: "ACTIVE" | "LOCKED", name: string) => {
     const actionLabel = targetStatus === "LOCKED" ? "KHÓA" : "MỞ KHÓA";
-    if (!confirm(`Bạn có chắc chắn muốn ${actionLabel} tài khoản của ${name}?`)) return;
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn ${actionLabel} tài khoản của ${name}?`))) return;
     setTogglingId(id);
     try {
       const res = await toggleUserStatus(id, targetStatus);
@@ -66,7 +67,7 @@ export function UsersClient({ initialUsers, roles, campuses = [], subjects = [],
 
   const handleBulkStatus = async (targetStatus: "ACTIVE" | "LOCKED") => {
     const actionLabel = targetStatus === "LOCKED" ? "KHÓA" : "MỞ KHÓA";
-    if (!confirm(`Bạn có chắc chắn muốn ${actionLabel} ${selectedIds.length} tài khoản đang chọn?`)) return;
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn ${actionLabel} ${selectedIds.length} tài khoản đang chọn?`))) return;
     setBulkStatusAction(targetStatus);
     try {
       const res = await bulkUpdateUserStatus(selectedIds, targetStatus);
@@ -86,7 +87,7 @@ export function UsersClient({ initialUsers, roles, campuses = [], subjects = [],
 
   const handleMoveGroup = async (newRoleCode: string) => {
     const roleName = roles.find((r: any) => r.code === newRoleCode)?.name || newRoleCode;
-    if (!confirm(`Bạn có chắc chắn muốn chuyển ${selectedIds.length} tài khoản sang Nhóm: ${roleName}?`)) return;
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn chuyển ${selectedIds.length} tài khoản sang Nhóm: ${roleName}?`))) return;
     setMoving(true);
     const res = await changeUserRoles(selectedIds, newRoleCode);
     if (res.success) {
@@ -154,7 +155,7 @@ export function UsersClient({ initialUsers, roles, campuses = [], subjects = [],
   }
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Xóa tài khoản của ${name}?`)) return;
+    if (!(await confirmDialog(`Xóa tài khoản của ${name}?`))) return;
     const res = await deleteUser(id);
     if (res.success) {
        setUsers(users.filter((u:any) => u.id !== id));
@@ -164,7 +165,7 @@ export function UsersClient({ initialUsers, roles, campuses = [], subjects = [],
   }
 
   const handleDeleteMultiple = async () => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa ${selectedIds.length} tài khoản này không?`)) return;
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn xóa ${selectedIds.length} tài khoản này không?`))) return;
     setDeleting(true);
     const res = await deleteUsers(selectedIds);
     if (res.success) {

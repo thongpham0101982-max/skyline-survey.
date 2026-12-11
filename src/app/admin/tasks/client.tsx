@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 
 function getCategoryBadgeStyle(catName: string) {
@@ -466,7 +467,7 @@ export function TasksClient({
   }
 
   const handleDeleteCategory = async (id: string) => {
-    if (!confirm("Xóa danh mục này?")) return
+    if (!(await confirmDialog("Xóa danh mục này?"))) return
     const res = await deleteTaskCategory(id)
     if (res.success)
       setCategoriesList(categoriesList.filter((c: any) => c.id !== id))
@@ -525,7 +526,7 @@ export function TasksClient({
   }
 
   const handleDeleteTaskGroup = async (id: string) => {
-    if (!confirm("Xóa nhóm công việc này?")) return
+    if (!(await confirmDialog("Xóa nhóm công việc này?"))) return
     const res = await deleteTaskGroup(id)
     if (res.success)
       setTaskGroupsList(taskGroupsList.filter(g => g.id !== id))
@@ -682,7 +683,7 @@ export function TasksClient({
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Xóa công việc này?")) return
+    if (!(await confirmDialog("Xóa công việc này?"))) return
     const res = await deleteTask(id)
     if (res.success) setTasks(tasks.filter((t: any) => t.id !== id))
   }

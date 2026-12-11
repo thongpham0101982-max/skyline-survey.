@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import {
@@ -317,7 +318,7 @@ export function PreschoolTemplatesConfigHub({ campuses, grades }: PreschoolTempl
   }
 
   const handleDeleteCriteria = async (id: string, name: string) => {
-    if (!window.confirm(`Xóa tiêu chí "${name}"?`)) return
+    if (!(await confirmDialog(`Xóa tiêu chí "${name}"?`))) return
     const res = await fetch(`/api/preschool-dev-areas?type=criteria&id=${id}`, { method: "DELETE" })
     if (res.ok) {
       notify("Đã xóa tiêu chí")
@@ -440,7 +441,7 @@ export function PreschoolTemplatesConfigHub({ campuses, grades }: PreschoolTempl
   }
 
   const handleDeleteConfig = async (id: string, name: string) => {
-    if (!window.confirm(`Xóa mục "${name}"?`)) return
+    if (!(await confirmDialog(`Xóa mục "${name}"?`))) return
     const res = await fetch(`/api/preschool-assessment-configs?id=${id}`, { method: "DELETE" })
     if (res.ok) {
       notify("Đã xóa mục cấu hình")

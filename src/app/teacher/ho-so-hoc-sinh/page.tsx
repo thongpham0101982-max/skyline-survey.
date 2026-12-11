@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import * as XLSX from "xlsx";
@@ -403,7 +404,7 @@ function TeacherStudentProfileContent() {
   };
 
   const handleDeleteAchievementRequest = async (requestId: string) => {
-    if (!confirm("Bạn có chắc chắn muốn hủy yêu cầu bổ sung thành tích này?")) return;
+    if (!(await confirmDialog("Bạn có chắc chắn muốn hủy yêu cầu bổ sung thành tích này?"))) return;
     try {
       const res = await fetch("/api/teacher-student-records?action=deleteAchievementRequest", {
         method: "POST",
@@ -729,7 +730,7 @@ function TeacherStudentProfileContent() {
   };
 
   const handleDeleteAvatar = async () => {
-    if (!selectedStudentId || !confirm("Bạn có chắc chắn muốn xóa ảnh đại diện của học sinh này?")) return;
+    if (!selectedStudentId || !(await confirmDialog("Bạn có chắc chắn muốn xóa ảnh đại diện của học sinh này?"))) return;
     try {
       setIsUploadingAvatar(true);
       const res = await fetch(`/api/student-photos/${selectedStudentId}`, {

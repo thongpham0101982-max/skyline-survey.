@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 // @ts-nocheck
 import { useState, useMemo, Fragment } from "react"
 import {
@@ -693,7 +694,7 @@ export function RolesClient({ initialRoles }: any) {
                       <button
                         onClick={async (e) => {
                           e.stopPropagation();
-                          if (confirm(`Bạn có chắc muốn xóa nhóm quyền "${r.name}"?`)) {
+                          if ((await confirmDialog(`Bạn có chắc muốn xóa nhóm quyền "${r.name}"?`))) {
                             const res = await deleteRole(r.code);
                             if (res.success) window.location.reload();
                             else toast.error("Lỗi: " + res.error);

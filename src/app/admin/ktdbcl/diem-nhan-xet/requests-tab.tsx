@@ -1,5 +1,6 @@
 // @ts-nocheck
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState, useEffect, useMemo } from "react"
 import {
@@ -236,9 +237,7 @@ export function GradeUnlockRequestsTab({
   // Quick re-lock button for approved requests
   const handleRelock = async (req: any) => {
     if (
-      !confirm(
-        `Xác nhận khóa lại sổ điểm môn "${req.subjectName}" của lớp "${req.className}" (Kỳ ${req.evaluationPeriod})?`
-      )
+      !(await confirmDialog(`Xác nhận khóa lại sổ điểm môn "${req.subjectName}" của lớp "${req.className}" (Kỳ ${req.evaluationPeriod})?`))
     ) {
       return
     }

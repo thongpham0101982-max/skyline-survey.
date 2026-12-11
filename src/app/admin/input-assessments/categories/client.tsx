@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 
 import { useState, useEffect } from "react"
@@ -51,7 +52,7 @@ export function CategoriesClient() {
   };
 
   const deleteItem = async (id: string) => {
-    if (!confirm("Ban co chac chan muon xoa mon khao sat nay?")) return;
+    if (!(await confirmDialog("Ban co chac chan muon xoa mon khao sat nay?"))) return;
     await fetch("/api/input-assessment-categories?type=subject&id=" + id, { method: "DELETE" });
     fetchItems();
   };

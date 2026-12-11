@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 // @ts-nocheck
 
@@ -47,7 +48,7 @@ export function HistoryClient({ currentUser }: HistoryClientProps) {
 
   const handleRollback = async (batchId: string, batchCode: string) => {
     const confirmMsg = "CẢNH BÁO: Bạn có chắc chắn muốn Rollback (xóa dữ liệu điểm & đánh giá đã nạp) của đợt " + batchCode + "? Trạng thái đợt sẽ chuyển thành ĐÃ ROLLBACK.";
-    if (!window.confirm(confirmMsg)) return;
+    if (!(await confirmDialog(confirmMsg))) return;
 
     setRollingBackId(batchId);
     try {
@@ -70,7 +71,7 @@ export function HistoryClient({ currentUser }: HistoryClientProps) {
 
   const handleDeleteBatch = async (batchId: string, batchCode: string) => {
     const confirmMsg = "XÁC NHẬN XÓA: Bạn có chắc chắn muốn XÓA HOÀN TOÀN đợt import " + batchCode + " khỏi hệ thống?";
-    if (!window.confirm(confirmMsg)) return;
+    if (!(await confirmDialog(confirmMsg))) return;
 
     setDeletingId(batchId);
     try {

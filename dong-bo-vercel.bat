@@ -33,7 +33,8 @@ if "%MSG%"=="" (
 
 echo.
 echo [2/3] Đang lưu thay đổi (commit)...
-git add .
+:: Khong dua CSDL cuc bo va hoc ba (du lieu ca nhan hoc sinh) len GitHub
+git add -A -- . ":(exclude)*.db" ":(exclude)public/uploads/transcripts"
 git commit -m "%MSG%"
 
 echo.

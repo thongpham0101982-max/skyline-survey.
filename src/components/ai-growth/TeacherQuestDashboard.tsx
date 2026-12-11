@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 // @ts-nocheck
 
@@ -111,7 +112,7 @@ export function TeacherQuestDashboard({
 
   const handleAbandon = async () => {
     if (!activeQuest) return
-    if (!confirm("Thầy/Cô có chắc chắn muốn hủy thử thách này không? Sẽ không bị trừ điểm cảm hứng.")) return
+    if (!(await confirmDialog("Thầy/Cô có chắc chắn muốn hủy thử thách này không? Sẽ không bị trừ điểm cảm hứng."))) return
     await abandonChallengeQuest(activeQuest.id)
     window.location.reload()
   }

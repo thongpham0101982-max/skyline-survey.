@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState, useEffect, useMemo } from "react"
 import * as XLSX from "xlsx"
@@ -182,9 +183,7 @@ export function ReportsSubTab({
 
   const handleDeleteRecord = async (row: any) => {
     if (
-      !confirm(
-        `Xóa thành tích "${row.achievementName}" của học sinh ${row.studentName} (${row.studentCode})?`
-      )
+      !(await confirmDialog(`Xóa thành tích "${row.achievementName}" của học sinh ${row.studentName} (${row.studentCode})?`))
     )
       return
     try {
@@ -677,7 +676,7 @@ export function ProfilesSubTab({
 
   const handleDeleteFromProfile = async (achId: string, achStudentId?: string) => {
     if (!selectedStudentProfile) return
-    if (!confirm("Xóa thành tích này khỏi hồ sơ học sinh?")) return
+    if (!(await confirmDialog("Xóa thành tích này khỏi hồ sơ học sinh?"))) return
     try {
       await deleteStudentAchievementRecordAction(
         achId,
@@ -1220,9 +1219,7 @@ export function RequestsSubTab({
   const handleBatchApprove = async () => {
     if (selectedIds.length === 0) return
     if (
-      !confirm(
-        `Phê duyệt ${selectedIds.length} đề xuất đã chọn? Hệ thống sẽ tự động đổ kết quả vào kỳ thi tương ứng và cập nhật Thành tích HS (GVCN) & Hồ sơ học sinh.`
-      )
+      !(await confirmDialog(`Phê duyệt ${selectedIds.length} đề xuất đã chọn? Hệ thống sẽ tự động đổ kết quả vào kỳ thi tương ứng và cập nhật Thành tích HS (GVCN) & Hồ sơ học sinh.`))
     )
       return
     setBatchSubmitting(true)

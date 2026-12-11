@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { getDefaultAcademicYearClient } from "@/lib/academicYear"
 import { useState, useMemo, useRef, useEffect } from "react"
@@ -727,7 +728,7 @@ export function TeachingClient({
       setDraftAssignments((prev) => prev.filter((a) => a.id !== item.id))
       return
     }
-    if (!confirm(`Gỡ phân công ${item.subjectName} - ${item.className} (HK${item.semester})?`)) return
+    if (!(await confirmDialog(`Gỡ phân công ${item.subjectName} - ${item.className} (HK${item.semester})?`))) return
     setLoadingDelete(true)
     const res = await deleteAssignment(item.id)
     setLoadingDelete(false)

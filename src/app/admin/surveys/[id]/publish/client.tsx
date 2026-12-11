@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { useState, useMemo, useEffect } from "react"
 import Link from "next/link"
 import { dispatchSurveyAction, revokeSurveyAction, applyEmergencyDbFix } from "./actions"
@@ -73,7 +74,7 @@ export default function PublishSurveyClient({ initialSurvey, classes, eduSystems
 
   const handleRevoke = async () => {
     if (selectedClassIds.length === 0) return
-    if (!confirm(`Bạn có chắc chắn muốn THU HỒI toàn bộ phiếu khảo sát của ${selectedClassIds.length} lớp đã chọn?`)) return
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn THU HỒI toàn bộ phiếu khảo sát của ${selectedClassIds.length} lớp đã chọn?`))) return
     setIsLoading(true); setResult(null)
     const res: any = await revokeSurveyAction(survey.id, selectedClassIds)
     if (res?.error) setResult({ type: "error", message: res.error })

@@ -10,7 +10,7 @@
     "test": "vitest run",
     "typecheck:budget": "node scripts/tsc-budget.js",
     "postinstall": "node scripts/patch-html2canvas.cjs",
-    "deploy": "git add . && git commit -m \"Auto sync to Vercel\" && git push origin main"
+    "deploy": "git push origin main"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.0.0",

@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 // @ts-nocheck
 
@@ -425,9 +426,7 @@ export default function PsychologyAssessmentForm({ student, user, onSave, isLock
             })
             if (incompleteSections.length > 0) {
                 const detail = incompleteSections.map((s) => `- ${s.title}: đã chọn ${s.answered}/${s.total} câu`).join("\n")
-                const ok = window.confirm(
-                    `Còn câu hỏi chưa chọn mức điểm:\n${detail}\n\nNhấn OK để vẫn lưu (các câu chưa chọn sẽ tính 0 điểm), hoặc Hủy để chuyển tới mục chưa chọn.`
-                )
+                const ok = (await confirmDialog(`Còn câu hỏi chưa chọn mức điểm:\n${detail}\n\nNhấn OK để vẫn lưu (các câu chưa chọn sẽ tính 0 điểm), hoặc Hủy để chuyển tới mục chưa chọn.`))
                 if (!ok) {
                     setActiveSection(incompleteSections[0].idx)
                     return

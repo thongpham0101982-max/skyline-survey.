@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { PageHeader } from "@/components/PageHeader"
 import { useState } from "react"
 import {
@@ -199,7 +200,7 @@ export function CategoriesClient({ initialCategories }: { initialCategories: any
 
   // Delete Category
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa danh mục "${name}"?\n\nLưu ý: Các danh mục con sẽ chuyển thành danh mục gốc. Các câu hỏi đang gán danh mục này sẽ giữ nguyên nội dung nhưng bỏ gán danh mục.`)) return
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn xóa danh mục "${name}"?\n\nLưu ý: Các danh mục con sẽ chuyển thành danh mục gốc. Các câu hỏi đang gán danh mục này sẽ giữ nguyên nội dung nhưng bỏ gán danh mục.`))) return
     try {
       await deleteCategoryAction(id)
       setCategories(prev => prev
@@ -236,7 +237,7 @@ export function CategoriesClient({ initialCategories }: { initialCategories: any
 
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return
-    if (!confirm(`Bạn có chắc chắn muốn xóa ${selectedIds.length} danh mục đã chọn?\n\nCác danh mục con thuộc nhóm xóa sẽ tự động chuyển thành danh mục gốc.`)) return
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn xóa ${selectedIds.length} danh mục đã chọn?\n\nCác danh mục con thuộc nhóm xóa sẽ tự động chuyển thành danh mục gốc.`))) return
     
     setSaving(true)
     try {

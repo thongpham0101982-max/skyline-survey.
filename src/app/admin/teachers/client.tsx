@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { useState, useRef, useMemo, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import toast from "react-hot-toast"
@@ -390,7 +391,7 @@ export function TeacherManagerClient({
   }
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Xóa giáo viên "${name}"?\nTài khoản đăng nhập liên kết cũng sẽ bị xóa.`)) return
+    if (!(await confirmDialog(`Xóa giáo viên "${name}"?\nTài khoản đăng nhập liên kết cũng sẽ bị xóa.`))) return
     try {
       await deleteTeacherAction(id)
       setTeachers((prev) => prev.filter((t) => t.id !== id))
@@ -402,7 +403,7 @@ export function TeacherManagerClient({
   }
 
   const handleResetPassword = async (id: string, code: string, name: string) => {
-    if (!confirm(`Đặt lại mật khẩu của "${name}" về mặc định (${code})?`)) return
+    if (!(await confirmDialog(`Đặt lại mật khẩu của "${name}" về mặc định (${code})?`))) return
     try {
       await resetTeacherPasswordAction(id)
       toast.success(`Đã đặt lại mật khẩu của ${name} về: ${code}`)
@@ -467,9 +468,7 @@ export function TeacherManagerClient({
     if (!roleCode || selectedDisplayedIds.length === 0) return
     const roleName = (roles || []).find((r: any) => r.code === roleCode)?.name || roleCode
     if (
-      !confirm(
-        `Cấp tài khoản và gán nhóm quyền "${roleName}" cho ${selectedDisplayedIds.length} giáo viên đã chọn?`
-      )
+      !(await confirmDialog(`Cấp tài khoản và gán nhóm quyền "${roleName}" cho ${selectedDisplayedIds.length} giáo viên đã chọn?`))
     ) {
       return
     }

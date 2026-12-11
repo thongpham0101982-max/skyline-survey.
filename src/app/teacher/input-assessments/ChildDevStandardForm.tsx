@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
@@ -624,11 +625,9 @@ export default function ChildDevStandardForm({
         window.open(url, "_blank", "noopener,noreferrer");
     };
 
-    const handleSafeClose = () => {
+    const handleSafeClose = async () => {
         if (isDirty && !readOnly) {
-            const ok = window.confirm(
-                "Bạn đang có thay đổi đánh giá chưa lưu. Bạn có chắc chắn muốn đóng mà không lưu không?"
-            );
+            const ok = (await confirmDialog("Bạn đang có thay đổi đánh giá chưa lưu. Bạn có chắc chắn muốn đóng mà không lưu không?"));
             if (!ok) return;
         }
         onClose();
@@ -637,9 +636,7 @@ export default function ChildDevStandardForm({
     const handleSafeNextStudent = async () => {
         if (!onNextStudent) return;
         if (isDirty && !readOnly) {
-            const shouldSave = window.confirm(
-                "Bạn có thay đổi chưa lưu cho học sinh hiện tại. Nhấn OK để tự động Lưu nháp trước khi chuyển sang học sinh tiếp theo."
-            );
+            const shouldSave = (await confirmDialog("Bạn có thay đổi chưa lưu cho học sinh hiện tại. Nhấn OK để tự động Lưu nháp trước khi chuyển sang học sinh tiếp theo."));
             if (shouldSave) {
                 const ok = await handleSaveDraft(true);
                 if (!ok) return;

@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState, useEffect, useMemo } from "react"
 import {
@@ -111,9 +112,7 @@ export function CategoriesClient({ initialCategories, academicYears }: ExamCateg
 
   const handleDelete = async (id: string, name: string) => {
     if (
-      !confirm(
-        `Xóa danh mục "${name}"?\nLưu ý: Các kỳ thi thuộc danh mục này cũng sẽ bị ảnh hưởng.`
-      )
+      !(await confirmDialog(`Xóa danh mục "${name}"?\nLưu ý: Các kỳ thi thuộc danh mục này cũng sẽ bị ảnh hưởng.`))
     )
       return
     try {

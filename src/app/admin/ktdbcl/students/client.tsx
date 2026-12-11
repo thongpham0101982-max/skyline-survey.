@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState, useEffect, useMemo } from "react"
 import Link from "next/link"
@@ -348,7 +349,7 @@ export function StudentsClient({
 
   const handleBatchDeregister = async () => {
     if (selectedIds.length === 0 || !selectedExam) return
-    if (!confirm(`Hủy đăng ký dự thi cho ${selectedIds.length} học sinh đã chọn?`)) return
+    if (!(await confirmDialog(`Hủy đăng ký dự thi cho ${selectedIds.length} học sinh đã chọn?`))) return
     setUpdating(true)
     try {
       await deregisterStudentsAction(selectedExam, selectedIds)

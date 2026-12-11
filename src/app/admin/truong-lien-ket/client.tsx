@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 import { useState, useTransition, useRef } from "react"
 import { 
@@ -95,7 +96,7 @@ export function DestinationSchoolsClient({ initialSchools }: { initialSchools: a
   }
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa trường "${name}" khỏi danh mục?`)) {
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn xóa trường "${name}" khỏi danh mục?`))) {
       return
     }
 

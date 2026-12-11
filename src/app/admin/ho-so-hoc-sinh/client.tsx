@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 // Build portfolio version: 30.0-1788358433056
@@ -114,9 +115,7 @@ export function StudentProfilesAdminClient({
   }) => {
     if (!row.achievementId || !row.studentId) return
     if (
-      !confirm(
-        `Xóa thành tích "${row.achievementName}" của học sinh ${row.studentName} (${row.studentCode})?`
-      )
+      !(await confirmDialog(`Xóa thành tích "${row.achievementName}" của học sinh ${row.studentName} (${row.studentCode})?`))
     ) {
       return
     }
@@ -308,7 +307,7 @@ export function StudentProfilesAdminClient({
   }
 
   const handleDeleteAvatar = async () => {
-    if (!selectedStudentId || !confirm("Bạn có chắc chắn muốn xóa ảnh đại diện của học sinh này?")) return
+    if (!selectedStudentId || !(await confirmDialog("Bạn có chắc chắn muốn xóa ảnh đại diện của học sinh này?"))) return
     try {
       setIsUploadingAvatar(true)
       const res = await fetch(`/api/student-photos/${selectedStudentId}`, {

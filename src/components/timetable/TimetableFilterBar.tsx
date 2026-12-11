@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useEffect, useRef, useState } from "react"
 import { ChevronDown } from "lucide-react"
@@ -173,11 +174,9 @@ export function TimetableFilterBar({
     context.selectedVersionId,
   ])
 
-  const guardAndEmit = (patch: Parameters<TimetableFilterBarProps["onChange"]>[0]) => {
+  const guardAndEmit = async (patch: Parameters<TimetableFilterBarProps["onChange"]>[0]) => {
     if (hasUnsavedChanges) {
-      const ok = window.confirm(
-        "Bạn có chỉnh sửa chưa lưu trên phạm vi hiện tại. Chuyển bộ lọc sẽ hủy các thay đổi chưa lưu — tiếp tục?"
-      )
+      const ok = (await confirmDialog("Bạn có chỉnh sửa chưa lưu trên phạm vi hiện tại. Chuyển bộ lọc sẽ hủy các thay đổi chưa lưu — tiếp tục?"))
       if (!ok) return
     }
     onChange(patch)

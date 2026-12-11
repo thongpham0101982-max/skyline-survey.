@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 import React, { useState, useEffect } from 'react';
 import { 
   X, Plus, Edit2, Trash2, RotateCcw, Check, Sparkles, 
@@ -132,16 +133,16 @@ export function CatalogThemeConfigModal({
     resetForm();
   };
 
-  const handleDeleteItem = (id: string) => {
+  const handleDeleteItem = async (id: string) => {
     const item = themes.find(t => t.id === id);
-    if (!confirm(`Bạn có chắc muốn xóa chủ đề "${item?.name}"?`)) return;
+    if (!(await confirmDialog(`Bạn có chắc muốn xóa chủ đề "${item?.name}"?`))) return;
     setThemes(prev => prev.filter(t => t.id !== id));
     if (editingId === id) resetForm();
     toast.success('Đã xóa chủ đề');
   };
 
   const handleResetDefault = async () => {
-    if (!confirm('Khôi phục danh mục về 12 chủ đề giáo dục chuẩn của trường?')) return;
+    if (!(await confirmDialog('Khôi phục danh mục về 12 chủ đề giáo dục chuẩn của trường?'))) return;
     setSaving(true);
     try {
       const res = await fetch('/api/admin/experiential-activities/catalogs/themes', {

@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 import React, { useState, useMemo } from "react"
 import Link from "next/link"
@@ -891,7 +892,7 @@ export function SubjectsClient({ initialSubjects, years, defaultYearId }: any) {
 
   const handleDelete = async (id: string, name: string, isTagOnly = false) => {
     const label = isTagOnly ? `tag map điểm KSĐV "${name}"` : `môn học "${name}"`
-    if (!confirm(`Xác nhận xóa ${label}? Thao tác này không thể hoàn tác.`)) return
+    if (!(await confirmDialog(`Xác nhận xóa ${label}? Thao tác này không thể hoàn tác.`))) return
     const res = await deleteSubject(id)
     if (res.success) {
       setSubjects(prev => prev.filter((s: any) => s.id !== id))
@@ -902,7 +903,7 @@ export function SubjectsClient({ initialSubjects, years, defaultYearId }: any) {
   }
 
   const handleDetachKsdvFromSharedSubject = async (s: any) => {
-    if (!confirm(`Gỡ tag map điểm KSĐV khỏi môn "${s.subjectName} (${s.subjectCode})"? Môn học vẫn giữ nguyên trong chương trình giảng dạy.`)) {
+    if (!(await confirmDialog(`Gỡ tag map điểm KSĐV khỏi môn "${s.subjectName} (${s.subjectCode})"? Môn học vẫn giữ nguyên trong chương trình giảng dạy.`))) {
       return
     }
     setLoading(true)
@@ -938,7 +939,7 @@ export function SubjectsClient({ initialSubjects, years, defaultYearId }: any) {
 
   const handleBulkDelete = async () => {
     if (selectedSubjectIds.length === 0) return
-    if (!confirm(`Xác nhận xóa ${selectedSubjectIds.length} môn học đã chọn?`)) return
+    if (!(await confirmDialog(`Xác nhận xóa ${selectedSubjectIds.length} môn học đã chọn?`))) return
     setLoading(true)
     const res = await deleteMultipleSubjects(selectedSubjectIds)
     if (res.success) {
@@ -2058,9 +2059,7 @@ export function SubjectsClient({ initialSubjects, years, defaultYearId }: any) {
             type="button"
             disabled={applyingQd82 || !selectedYearId}
             onClick={async () => {
-              const ok = window.confirm(
-                "Áp dụng Khung thời lượng giáo dục chuẩn 40 tiết/tuần (K1–K12, cả Hệ S & Hệ I) theo Quyết định số 82/2026/QĐ-SKL ngày 12/06/2026 cho năm học đang chọn?"
-              )
+              const ok = (await confirmDialog("Áp dụng Khung thời lượng giáo dục chuẩn 40 tiết/tuần (K1–K12, cả Hệ S & Hệ I) theo Quyết định số 82/2026/QĐ-SKL ngày 12/06/2026 cho năm học đang chọn?"))
               if (!ok) return
               setApplyingQd82(true)
               try {

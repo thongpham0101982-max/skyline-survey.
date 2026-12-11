@@ -1,4 +1,5 @@
 'use client';
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useEffect, useState, useTransition } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -190,7 +191,7 @@ export default function IntlExamsWorkspaceClient({ initialData }: Props) {
   };
 
   const handleDeleteResult = async (id: string, name: string) => {
-    if (!window.confirm(`Bạn có chắc chắn muốn xóa kết quả thi của học sinh "${name}"?`)) return;
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn xóa kết quả thi của học sinh "${name}"?`))) return;
     await deleteIntlExamResultAction(id);
     refreshWorkspace();
   };

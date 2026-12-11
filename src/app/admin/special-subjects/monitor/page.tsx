@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import React, { useState, useEffect, useMemo, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -255,7 +256,7 @@ function SpecialSubjectMonitorContent() {
       ? `Khóa kỳ đánh giá bài "${currentLesson.lessonName}"? Sau khi khóa, giáo viên sẽ không thể sửa điểm trừ khi được Ban Giám Hiệu mở khóa.`
       : `Mở khóa kỳ đánh giá để giáo viên tiếp tục chỉnh sửa điểm số?`;
 
-    if (!confirm(confirmMsg)) return;
+    if (!(await confirmDialog(confirmMsg))) return;
 
     try {
       setLocking(true);

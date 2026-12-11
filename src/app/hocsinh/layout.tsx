@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState, useEffect } from "react"
 import Link from "next/link"
@@ -76,7 +77,7 @@ export default function HocSinhLayout({ children }: { children: React.ReactNode 
   }, [pathname])
 
   const handleLogout = async () => {
-    if (confirm("Em có chắc chắn muốn đăng xuất tài khoản học sinh?")) {
+    if ((await confirmDialog("Em có chắc chắn muốn đăng xuất tài khoản học sinh?"))) {
       try {
         localStorage.removeItem("currentStudent")
         document.cookie = "hs_token=; path=/; max-age=0;"

@@ -1,4 +1,5 @@
 'use client';
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 
 import React, { useMemo, useState } from 'react';
@@ -187,9 +188,7 @@ export default function SsmStudentRosterManager({
 
   const handleDeleteStudentResults = async (student: any) => {
     const count = Array.isArray(student.examResults) ? student.examResults.length : 0;
-    const confirmed = window.confirm(
-      `Xóa ${count} kết quả khảo thí quốc tế của học sinh "${student.studentName}" (${student.studentCode})?`
-    );
+    const confirmed = (await confirmDialog(`Xóa ${count} kết quả khảo thí quốc tế của học sinh "${student.studentName}" (${student.studentCode})?`));
     if (!confirmed) return;
     setBusyId(student.id);
     try {
@@ -210,9 +209,7 @@ export default function SsmStudentRosterManager({
     examType: string
   ) => {
     if (
-      !window.confirm(
-        `Bạn có chắc chắn muốn xóa kết quả bài thi ${examType} của học sinh "${studentName}"?`
-      )
+      !(await confirmDialog(`Bạn có chắc chắn muốn xóa kết quả bài thi ${examType} của học sinh "${studentName}"?`))
     ) {
       return;
     }
@@ -228,9 +225,7 @@ export default function SsmStudentRosterManager({
   const handleBulkDeleteResults = async () => {
     if (selectedStudentIds.length === 0) return;
     if (
-      !window.confirm(
-        `Xóa toàn bộ kết quả khảo thí quốc tế của ${selectedStudentIds.length} học sinh đang chọn?`
-      )
+      !(await confirmDialog(`Xóa toàn bộ kết quả khảo thí quốc tế của ${selectedStudentIds.length} học sinh đang chọn?`))
     )
       return;
 

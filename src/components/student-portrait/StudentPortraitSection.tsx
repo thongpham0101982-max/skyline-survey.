@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState, useEffect, useCallback, useMemo } from "react"
 import {
@@ -283,7 +284,7 @@ export function StudentPortraitSection({
 
   const handleDeleteEvidence = async (ev: PortraitEvidenceRecord) => {
     if (!data) return
-    if (!confirm(`Xóa minh chứng "${ev.title}" khỏi hồ sơ chân dung học sinh?`)) return
+    if (!(await confirmDialog(`Xóa minh chứng "${ev.title}" khỏi hồ sơ chân dung học sinh?`))) return
     try {
       const res = await fetch("/api/student-portrait", {
         method: "POST",

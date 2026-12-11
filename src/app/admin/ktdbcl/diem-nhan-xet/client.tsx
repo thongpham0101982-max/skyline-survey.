@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
@@ -962,7 +963,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
   }
 
   const handleDeleteConfig = async (id: string) => {
-    if (!confirm("Bạn có chắc chắn muốn xóa mẫu cấu hình này?")) return
+    if (!(await confirmDialog("Bạn có chắc chắn muốn xóa mẫu cấu hình này?"))) return
     try {
       const res = await fetch(`/api/admin/ktdbcl/grade-configs?id=${id}`, { method: "DELETE" })
       const data = await res.json()
@@ -980,7 +981,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
 
   const handleBulkDeleteInternalConfigs = async () => {
     if (selectedInternalConfigIds.length === 0) return
-    if (!confirm(`Bạn có chắc chắn muốn xóa ${selectedInternalConfigIds.length} cấu hình Đánh giá nội bộ đã chọn?`)) return
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn xóa ${selectedInternalConfigIds.length} cấu hình Đánh giá nội bộ đã chọn?`))) return
     try {
       const res = await fetch("/api/admin/ktdbcl/grade-configs", {
         method: "DELETE",
@@ -1677,9 +1678,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
     const actionLabel = nextLocked ? "Khóa điểm" : "Mở điểm"
 
     if (
-      !window.confirm(
-        `Xác nhận ${actionLabel} lớp "${clsName}" - môn "${subName}" (${periodName})?`
-      )
+      !(await confirmDialog(`Xác nhận ${actionLabel} lớp "${clsName}" - môn "${subName}" (${periodName})?`))
     ) {
       return
     }
@@ -3403,9 +3402,7 @@ function DiemNhanXetAdminClientInner({ academicYears, activeYearId, classes, sub
                                       .map((c: any) => c.id)
                                     if (allCfgIdsForRow.length > 0) {
                                       if (
-                                        !confirm(
-                                          `Bạn có chắc chắn muốn xóa toàn bộ cấu hình của môn ${subj.subjectName} (${gradeStr}) khỏi Ma trận?`
-                                        )
+                                        !(await confirmDialog(`Bạn có chắc chắn muốn xóa toàn bộ cấu hình của môn ${subj.subjectName} (${gradeStr}) khỏi Ma trận?`))
                                       ) {
                                         return
                                       }

@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState, useEffect, useCallback } from "react"
 import Link from "next/link"
@@ -285,7 +286,7 @@ export function RewardBatchDetailClient({ batchId }: { batchId: string }) {
   }
 
   const handleDeleteCategory = async (categoryId: string) => {
-    if (!batch || !confirm("Xóa hạng mục này cùng các lượt khen thuộc hạng mục?")) return
+    if (!batch || !(await confirmDialog("Xóa hạng mục này cùng các lượt khen thuộc hạng mục?"))) return
     const res = await fetch(
       `/api/admin/rewards/batches/${batch.id}/categories?categoryId=${encodeURIComponent(categoryId)}`,
       { method: "DELETE" }
@@ -467,7 +468,7 @@ export function RewardBatchDetailClient({ batchId }: { batchId: string }) {
   }
 
   const handleDeleteEntry = async (entryId: string) => {
-    if (!batch || !confirm("Xóa lượt khen này khỏi đợt?")) return
+    if (!batch || !(await confirmDialog("Xóa lượt khen này khỏi đợt?"))) return
     const res = await fetch(
       `/api/admin/rewards/batches/${batch.id}/entries?entryId=${encodeURIComponent(entryId)}`,
       { method: "DELETE" }

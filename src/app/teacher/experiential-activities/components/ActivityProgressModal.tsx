@@ -1,4 +1,5 @@
 ﻿"use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 // @ts-nocheck
 import React, { useState } from 'react';
 import { X, Users, CheckCircle2, Clock, BarChart3, AlertCircle, ArrowRight, ExternalLink, Calendar, Mail, Send, RefreshCw, Loader2 } from 'lucide-react';
@@ -25,7 +26,7 @@ export function ActivityProgressModal({ activity, isOpen, onClose }: { activity:
       toast.success("Tất cả các lớp đã hoàn thành đánh giá!");
       return;
     }
-    if (!confirm(`Gửi email nhắc nhở tiến độ đánh giá đến ${incompletedClasses.length} lớp chưa hoàn thành và CC Giám đốc cơ sở?`)) return;
+    if (!(await confirmDialog(`Gửi email nhắc nhở tiến độ đánh giá đến ${incompletedClasses.length} lớp chưa hoàn thành và CC Giám đốc cơ sở?`))) return;
 
     setSendingReminder(true);
     try {
@@ -51,7 +52,7 @@ export function ActivityProgressModal({ activity, isOpen, onClose }: { activity:
   };
 
   const handleResendAll = async () => {
-    if (!confirm(`Gửi lại toàn bộ thông báo kế hoạch hoạt động đến ${totalClasses} GVCN và CC Giám đốc cơ sở?`)) return;
+    if (!(await confirmDialog(`Gửi lại toàn bộ thông báo kế hoạch hoạt động đến ${totalClasses} GVCN và CC Giám đốc cơ sở?`))) return;
 
     setSendingResend(true);
     try {

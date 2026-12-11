@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 import { useEffect, useState } from "react"
 import { Plus, Edit2, Trash2, X, MapPin, Building2, Search } from "lucide-react"
@@ -48,7 +49,7 @@ export function CampusManagerClient({ initialCampuses, gdcsUsers = [] }: any) {
   }
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Xác nhận xóa cơ sở "${name}"?`)) return
+    if (!(await confirmDialog(`Xác nhận xóa cơ sở "${name}"?`))) return
     const res = await deleteCampus(id)
     if (res.success) {
       setCampuses(campuses.filter((c: any) => c.id !== id))

@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useState, useEffect, useMemo } from "react";
 import {
@@ -430,9 +431,7 @@ export function DiemCtqtAdminClient({
     }
     if (
       overwriteConflicts &&
-      !confirm(
-        `Cập nhật ${assignmentSyncSummary?.conflict || 0} lượt đang lệch giáo viên theo Phân công giảng dạy chung?\n(GVTA ủy quyền rà soát, trạng thái duyệt và toàn bộ điểm số đã nhập sẽ được giữ nguyên.)`
-      )
+      !(await confirmDialog(`Cập nhật ${assignmentSyncSummary?.conflict || 0} lượt đang lệch giáo viên theo Phân công giảng dạy chung?\n(GVTA ủy quyền rà soát, trạng thái duyệt và toàn bộ điểm số đã nhập sẽ được giữ nguyên.)`))
     ) {
       return;
     }
@@ -465,7 +464,7 @@ export function DiemCtqtAdminClient({
 
   // Clone from Semester 1 to Semester 2
   const handleCloneAssignments = async () => {
-    if (!confirm(`Sao chép toàn bộ phân công từ Học kỳ 1 sang Học kỳ 2?`)) return;
+    if (!(await confirmDialog(`Sao chép toàn bộ phân công từ Học kỳ 1 sang Học kỳ 2?`))) return;
     try {
       const res = await fetch("/api/admin/ctqt/assignments", {
         method: "POST",
@@ -1087,7 +1086,7 @@ export function DiemCtqtAdminClient({
         return;
       }
     } else {
-      if (!confirm(`Xác nhận gỡ phân công các môn đang chọn cho ${selectedBulkClassIds.length} lớp đã đánh dấu?`)) {
+      if (!(await confirmDialog(`Xác nhận gỡ phân công các môn đang chọn cho ${selectedBulkClassIds.length} lớp đã đánh dấu?`))) {
         return;
       }
     }
@@ -1610,7 +1609,7 @@ export function DiemCtqtAdminClient({
 
   // Approve Subject Grades
   const handleApproveSubjectGrades = async () => {
-    if (!confirm(`Xác nhận duyệt hoàn tất bảng điểm môn ${currentSubjectDef?.nameVi || selectedSubjectCode}? Sau khi duyệt, điểm sẽ được ghi nhận chính thức.`)) return;
+    if (!(await confirmDialog(`Xác nhận duyệt hoàn tất bảng điểm môn ${currentSubjectDef?.nameVi || selectedSubjectCode}? Sau khi duyệt, điểm sẽ được ghi nhận chính thức.`))) return;
     setSavingGrades(true);
     try {
       const updatedGrades = { ...subjectGrades };

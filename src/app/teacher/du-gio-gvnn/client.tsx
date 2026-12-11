@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useState, useMemo, useTransition, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -1248,8 +1249,8 @@ export function ForeignObservationClient(props: {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      if (confirm("Bạn có chắc muốn xóa bản nháp và nhập lại từ đầu?")) {
+                    onClick={async () => {
+                      if ((await confirmDialog("Bạn có chắc muốn xóa bản nháp và nhập lại từ đầu?"))) {
                         try {
                           localStorage.removeItem("ssm_du_gio_gvnn_draft_v1");
                         } catch (e) {}

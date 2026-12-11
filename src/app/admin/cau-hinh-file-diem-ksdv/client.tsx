@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState, useEffect, useMemo, Suspense } from "react"
 import Link from "next/link"
@@ -820,7 +821,7 @@ function CauHinhFileDiemKsdvClientInner({
   }
 
   const handleDeleteConfig = async (id: string, label: string) => {
-    if (!confirm(`Bạn có chắc muốn xóa cấu hình mẫu "${label}"?`)) return
+    if (!(await confirmDialog(`Bạn có chắc muốn xóa cấu hình mẫu "${label}"?`))) return
     try {
       const res = await fetch(`/api/admin/input-assessments/grade-configs?id=${id}`, {
         method: "DELETE"

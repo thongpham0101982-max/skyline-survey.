@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 
 import { sortVietnameseStudents } from "@/lib/vietnameseSort";
@@ -2173,7 +2174,7 @@ export function StudentInfoClient({
   // Handle Delete Student
   const handleDeleteStudent = async (student: any, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm(`Bạn có chắc muốn xóa học sinh ${student.fullName} (${student.studentCode}) khỏi hệ thống?`)) return;
+    if (!(await confirmDialog(`Bạn có chắc muốn xóa học sinh ${student.fullName} (${student.studentCode}) khỏi hệ thống?`))) return;
 
     const endpoint = activeTab !== "preschool" 
       ? `/api/input-assessment-students?id=${student.id}` 
@@ -2207,7 +2208,7 @@ export function StudentInfoClient({
     const confirmMsg = isTransfer
       ? `Tạo yêu cầu chuyển lớp học cho học sinh ${student.fullName} (Mã HS: ${student.studentCode})?\nHành động này sẽ gửi một phiếu yêu cầu chuyển lớp đến Tổ Giáo vụ để tiến hành chuyển lớp.`
       : `Xác nhận nhập học cho học sinh ${student.fullName} (Mã KS: ${student.studentCode})?\nHành động này sẽ gửi một phiếu yêu cầu đến Tổ Giáo vụ để tiến hành xếp lớp.`;
-    if (!confirm(confirmMsg)) return;
+    if (!(await confirmDialog(confirmMsg))) return;
 
     try {
       const res = await confirmEnrollmentAction(student.id, isPreschool);
@@ -2241,7 +2242,7 @@ export function StudentInfoClient({
     const revertConfirmMsg = isTransfer
       ? `Xác nhận HOÀN TRẢ (Hủy yêu cầu chuyển lớp) cho học sinh ${student.fullName} (Mã HS: ${student.studentCode})?\nHành động này sẽ rút lại yêu cầu chuyển lớp học hiện tại.`
       : `Xác nhận HOÀN TRẢ (Hủy yêu cầu nhập học) cho học sinh ${student.fullName} (Mã KS: ${student.studentCode})?\nHành động này sẽ rút lại yêu cầu nhập học hiện tại.`;
-    if (!confirm(revertConfirmMsg)) return;
+    if (!(await confirmDialog(revertConfirmMsg))) return;
 
     try {
       const res = await revertEnrollmentAction(student.id, isPreschool);
@@ -2408,7 +2409,7 @@ export function StudentInfoClient({
   // Bulk Delete
   const handleDeleteSelected = async () => {
     if (selectedIds.length === 0) return;
-    if (!confirm(`Bạn có chắc chắn muốn xóa ${selectedIds.length} học sinh đã chọn khỏi hệ thống?`)) return;
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn xóa ${selectedIds.length} học sinh đã chọn khỏi hệ thống?`))) return;
 
     const endpoint = activeTab !== "preschool"
       ? `/api/input-assessment-students?ids=${selectedIds.join(",")}`

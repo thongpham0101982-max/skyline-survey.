@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
@@ -715,9 +716,7 @@ export function QuotaAssignClient({ initialData }: { initialData: QuotaPageData 
             await reloadWithPatch({})
           }}
           onApplyQd82Standard={async () => {
-            const ok = window.confirm(
-              "Áp dụng Khung thời lượng giáo dục chuẩn 40 tiết/tuần (K1–K12, cả Hệ S & Hệ I) theo Quyết định số 82/2026/QĐ-SKL ngày 12/06/2026 cho năm học đang chọn?"
-            )
+            const ok = (await confirmDialog("Áp dụng Khung thời lượng giáo dục chuẩn 40 tiết/tuần (K1–K12, cả Hệ S & Hệ I) theo Quyết định số 82/2026/QĐ-SKL ngày 12/06/2026 cho năm học đang chọn?"))
             if (!ok) return
             const res = await applyQd82CurriculumStandardAction({
               academicYearId: data.filterContext.selectedYearId,

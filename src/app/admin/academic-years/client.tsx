@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 import { useState } from "react"
 import {
@@ -196,7 +197,7 @@ export function AcademicYearsClient({ initialYears, updateAction, deleteAction, 
   }
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm("Xóa năm học \"" + name + "\"? Tài khoản GV/Học sinh sẽ bị mất liên kết.")) return
+    if (!(await confirmDialog("Xóa năm học \"" + name + "\"? Tài khoản GV/Học sinh sẽ bị mất liên kết."))) return
     try {
       await deleteAction(id);
       setYears(years.filter((y: any) => y.id !== id))
@@ -232,7 +233,7 @@ export function AcademicYearsClient({ initialYears, updateAction, deleteAction, 
   }
 
   const removeEduSystem = async (yearId: string, esId: string) => {
-    if (!confirm("Xóa Hệ học này?")) return;
+    if (!(await confirmDialog("Xóa Hệ học này?"))) return;
     try {
       await fetch("/api/education-systems?id=" + esId, { method: "DELETE" });
       setYears(years.map((y: any) => y.id === yearId ? { ...y, educationSystems: (y.educationSystems || []).filter((e: any) => e.id !== esId) } : y));
@@ -301,7 +302,7 @@ export function AcademicYearsClient({ initialYears, updateAction, deleteAction, 
 
   // XÓA CHỦ ĐỀ
   const handleDeleteTheme = async (yearId: string, themeId: string, themeTitle: string) => {
-    if (!confirm(`Xóa chủ đề "${themeTitle}" khỏi năm học?`)) return;
+    if (!(await confirmDialog(`Xóa chủ đề "${themeTitle}" khỏi năm học?`))) return;
 
     const currentYear = years.find((y: any) => y.id === yearId);
     if (!currentYear) return;
@@ -449,8 +450,8 @@ export function AcademicYearsClient({ initialYears, updateAction, deleteAction, 
     }
   }
 
-  const handleResetToSkylineDefault = () => {
-    if (confirm("Khôi phục nội dung 5 trụ cột về định dạng chuẩn của Hệ thống Sky-Line?")) {
+  const handleResetToSkylineDefault = async () => {
+    if ((await confirmDialog("Khôi phục nội dung 5 trụ cột về định dạng chuẩn của Hệ thống Sky-Line?"))) {
       setModalPillars(DEFAULT_SKYLINE_PILLARS);
     }
   }

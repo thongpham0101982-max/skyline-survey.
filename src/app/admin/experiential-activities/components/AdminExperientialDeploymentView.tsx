@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 // @ts-nocheck
 import React, { useState, useEffect, useCallback, useMemo } from "react";
@@ -238,7 +239,7 @@ export default function ExperientialActivitiesList() {
   // Actions
   const handleDelete = async (e: any, id: string) => {
     e.stopPropagation();
-    if (!confirm("Bạn có chắc chắn muốn xóa hoạt động trải nghiệm này?")) return;
+    if (!(await confirmDialog("Bạn có chắc chắn muốn xóa hoạt động trải nghiệm này?"))) return;
     try {
       const res = await fetch(`/api/experiential-activities/${id}`, { method: "DELETE" });
       if (res.ok) {
@@ -253,7 +254,7 @@ export default function ExperientialActivitiesList() {
 
   const handleDuplicate = async (e: any, act: any) => {
     e.stopPropagation();
-    if (!confirm(`Bạn có muốn nhân bản hoạt động "${act.name}"?`)) return;
+    if (!(await confirmDialog(`Bạn có muốn nhân bản hoạt động "${act.name}"?`))) return;
     try {
       const res = await fetch(`/api/experiential-activities/${act.id}`, {
         method: "PUT",
@@ -271,7 +272,7 @@ export default function ExperientialActivitiesList() {
     e.stopPropagation();
     const isLocked = act.status === "LOCKED";
     const actionText = isLocked ? "mở khóa" : "khóa";
-    if (!confirm(`Bạn có chắc chắn muốn ${actionText} hoạt động "${act.name}"?`)) return;
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn ${actionText} hoạt động "${act.name}"?`))) return;
     try {
       const res = await fetch(`/api/experiential-activities/${act.id}`, {
         method: "PUT",

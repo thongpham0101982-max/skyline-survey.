@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 
 import StudentSnapshotPopover from "@/components/advisory/StudentSnapshotPopover";
@@ -494,7 +495,7 @@ export default function TeacherAdvisoryPage() {
   }
 
   async function handleForceUnlock(studentId: string) {
-    if (!confirm("Thầy/Cô có chắc chắn muốn chủ động mở khóa phiếu mục tiêu cho học sinh này?")) return
+    if (!(await confirmDialog("Thầy/Cô có chắc chắn muốn chủ động mở khóa phiếu mục tiêu cho học sinh này?"))) return
     try {
       const res = await fetch("/api/advisory/goals/adjustment-request", {
         method: "PATCH",
@@ -519,7 +520,7 @@ export default function TeacherAdvisoryPage() {
   }
 
   async function handleLockGoal(studentId: string) {
-    if (!confirm("Thầy/Cô có chắc chắn muốn khóa lại phiếu mục tiêu của học sinh này?")) return
+    if (!(await confirmDialog("Thầy/Cô có chắc chắn muốn khóa lại phiếu mục tiêu của học sinh này?"))) return
     try {
       const res = await fetch("/api/advisory/goals/adjustment-request", {
         method: "PATCH",
@@ -1054,7 +1055,7 @@ export default function TeacherAdvisoryPage() {
 
   // Delete Consultation Log
   async function handleDeleteConsultation(id: string) {
-    if (!confirm("Bạn có chắc chắn muốn xóa nhật ký tham vấn này?")) return
+    if (!(await confirmDialog("Bạn có chắc chắn muốn xóa nhật ký tham vấn này?"))) return
     try {
       const res = await fetch("/api/advisory/consultations?id=" + id, { method: "DELETE" })
       if (res.ok) {

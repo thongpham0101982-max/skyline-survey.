@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 
 import { useState, useEffect, useMemo, Suspense } from "react"
@@ -495,7 +496,7 @@ function AdminAdvisoryDashboardContent() {
   }
 
   async function handleAdminForceUnlock(studentId: string) {
-    if (!confirm("Admin có chắc chắn muốn chủ động mở khóa phiếu mục tiêu cho học sinh này?")) return
+    if (!(await confirmDialog("Admin có chắc chắn muốn chủ động mở khóa phiếu mục tiêu cho học sinh này?"))) return
     try {
       setActionLoading(true)
       const res = await fetch("/api/advisory/goals/adjustment-request", {
@@ -525,7 +526,7 @@ function AdminAdvisoryDashboardContent() {
   }
 
   async function handleAdminLock(studentId: string) {
-    if (!confirm("Admin có chắc chắn muốn khóa lại phiếu mục tiêu của học sinh này?")) return
+    if (!(await confirmDialog("Admin có chắc chắn muốn khóa lại phiếu mục tiêu của học sinh này?"))) return
     try {
       setActionLoading(true)
       const res = await fetch("/api/advisory/goals/adjustment-request", {
@@ -670,7 +671,7 @@ function AdminAdvisoryDashboardContent() {
   }
 
   async function handleSeedDefaults() {
-    if (!confirm("Bạn có chắc chắn muốn khôi phục danh mục Mục tiêu mẫu mặc định cho toàn bộ các khối?")) return
+    if (!(await confirmDialog("Bạn có chắc chắn muốn khôi phục danh mục Mục tiêu mẫu mặc định cho toàn bộ các khối?"))) return
     setLoadingPresets(true)
     try {
       const res = await fetch("/api/admin/advisory/presets?seed=true", { cache: "no-store" })
@@ -1029,7 +1030,7 @@ function AdminAdvisoryDashboardContent() {
   }
 
   async function handleDeletePreset(id: string) {
-    if (!confirm("Bạn có chắc chắn muốn xóa mục tiêu mẫu này?")) return
+    if (!(await confirmDialog("Bạn có chắc chắn muốn xóa mục tiêu mẫu này?"))) return
     try {
       const res = await fetch("/api/admin/advisory/presets?id=" + id, { method: "DELETE" })
       if (res.ok) {

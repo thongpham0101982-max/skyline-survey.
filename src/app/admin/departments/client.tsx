@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { PageHeader } from "@/components/PageHeader"
 // Forced Vercel Deployment: 2026-09-10T09:30:00.000Z
 import { useState, useEffect } from "react";
@@ -113,7 +114,7 @@ export default function DepartmentsClient({ currentSession }: { currentSession?:
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Bạn có chắc chắn muốn xóa Tổ chuyên môn này?")) return;
+    if (!(await confirmDialog("Bạn có chắc chắn muốn xóa Tổ chuyên môn này?"))) return;
     try {
       const r = await fetch("/api/departments?id=" + id, { method: "DELETE" });
       if (r.ok) {

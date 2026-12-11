@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "next/navigation"
@@ -380,7 +381,7 @@ export function StudentNameRequestsClient() {
       deletable.length === 1
         ? `yêu cầu đổi tên của học sinh "${deletable[0].oldName}"`
         : `${deletable.length} yêu cầu đổi tên đã chọn`
-    if (!confirm(`Xác nhận xóa bỏ ${label}?`)) return
+    if (!(await confirmDialog(`Xác nhận xóa bỏ ${label}?`))) return
 
     setSubmitting(true)
     try {

@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 import React, { useState, useEffect, useCallback, Suspense, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { 
@@ -392,7 +393,7 @@ function ActivityCatalogsContent() {
   const handleBulkUpdateStatus = async (targetStatus: 'ACTIVE' | 'CANCELLED') => {
     if (selectedIds.length === 0) return;
     const actionLabel = targetStatus === 'CANCELLED' ? 'HỦY' : 'KÍCH HOẠT LẠI';
-    if (!confirm(`Bạn có chắc chắn muốn chuyển ${selectedIds.length} hoạt động sang trạng thái "${actionLabel}"?`)) return;
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn chuyển ${selectedIds.length} hoạt động sang trạng thái "${actionLabel}"?`))) return;
 
     try {
       const res = await fetch('/api/admin/experiential-activities/catalogs', {
@@ -417,7 +418,7 @@ function ActivityCatalogsContent() {
   const handleNormalizeNames = async (targetIds?: string[]) => {
     const isSelectedOnly = Array.isArray(targetIds) && targetIds.length > 0;
     const countText = isSelectedOnly ? `${targetIds.length} hoạt động đã chọn` : 'toàn bộ các hoạt động';
-    if (!confirm(`Bạn có muốn chuẩn hóa tên ${countText}? (Viết hoa đầu dòng, không viết hoa tất cả, bảo tồn từ viết tắt STEM, CTHS...)`)) {
+    if (!(await confirmDialog(`Bạn có muốn chuẩn hóa tên ${countText}? (Viết hoa đầu dòng, không viết hoa tất cả, bảo tồn từ viết tắt STEM, CTHS...)`))) {
       return;
     }
 
@@ -442,7 +443,7 @@ function ActivityCatalogsContent() {
   const handleToggleSingleStatus = async (item: ActivityCatalogItem) => {
     const nextStatus = item.status === 'CANCELLED' ? 'ACTIVE' : 'CANCELLED';
     const actionLabel = nextStatus === 'CANCELLED' ? 'HỦY' : 'KÍCH HOẠT LẠI';
-    if (!confirm(`Bạn có chắc chắn muốn chuyển hoạt động "${item.name}" sang trạng thái "${actionLabel}"?`)) return;
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn chuyển hoạt động "${item.name}" sang trạng thái "${actionLabel}"?`))) return;
 
     try {
       const res = await fetch(`/api/admin/experiential-activities/catalogs/${item.id}`, {
@@ -460,7 +461,7 @@ function ActivityCatalogsContent() {
   };
 
   const handleDelete = async (item: ActivityCatalogItem) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa hoạt động "${item.name}" khỏi danh mục?`)) return;
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn xóa hoạt động "${item.name}" khỏi danh mục?`))) return;
 
     try {
       const res = await fetch(`/api/admin/experiential-activities/catalogs/${item.id}`, {
@@ -482,7 +483,7 @@ function ActivityCatalogsContent() {
   };
 
   const handleSyncMasterPlan = async () => {
-    if (!confirm('Bạn có chắc chắn muốn nạp và đồng bộ 29 hoạt động chuẩn từ 7 Phụ lục Kế hoạch tổng thể 2026-2027 vào hệ thống?')) return;
+    if (!(await confirmDialog('Bạn có chắc chắn muốn nạp và đồng bộ 29 hoạt động chuẩn từ 7 Phụ lục Kế hoạch tổng thể 2026-2027 vào hệ thống?'))) return;
     setIsSyncingMaster(true);
     try {
       const res = await fetch('/api/admin/experiential-activities/catalogs/sync-master', {

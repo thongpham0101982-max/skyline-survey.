@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify as notifyToast } from "@/lib/notify";
 import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 import { parseCommittedSubjects } from "@/lib/subject-mapping"
@@ -4793,7 +4794,7 @@ ${reportForm.directorNote}`;
   
   const handleSubjectSubmit=async(e:React.FormEvent)=>{e.preventDefault();if (editingSubjectId ? cannotUpdate : cannotCreate) return;const p=editingSubjectId?{type:"subject",id:editingSubjectId,data:{name:subjectForm.name,subjectType:subjectForm.subjectType||null, scoreColumns: subjectForm.scoreColumns, commentColumns: subjectForm.commentColumns, status: subjectForm.status, exemptCriteria: JSON.stringify(subjectForm.exemptCriteria)}}:{type:"subject",data:{code:subjectForm.code,name:subjectForm.name,subjectType:subjectForm.subjectType||null, scoreColumns: subjectForm.scoreColumns, commentColumns: subjectForm.commentColumns, status: subjectForm.status||"ACTIVE", exemptCriteria: JSON.stringify(subjectForm.exemptCriteria)}};const r=await fetch("/api/input-assessment-categories",{method:editingSubjectId?"PUT":"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(p)});if(r.ok){setIsSubjectOpen(false);fetchSubjects()}else notify((await r.json()).error, "err")};
   
-  const deleteSubject=async(id:string)=>{if (cannotDelete) return;if(!window.confirm("Xóa?"))return;await fetch("/api/input-assessment-categories?type=subject&id="+id,{method:"DELETE"});fetchSubjects()};
+  const deleteSubject=async(id:string)=>{if (cannotDelete) return;if(!(await confirmDialog("Xóa?")))return;await fetch("/api/input-assessment-categories?type=subject&id="+id,{method:"DELETE"});fetchSubjects()};
   
   const addMapping=async(sid:string)=>{if (cannotCreate) return;const r=await fetch("/api/grade-subject-mappings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({grades:selGrades,eduSystems:selEdus,subjectId:sid})});if(r.ok)fetchMappings();else notify((await r.json()).error, "err")};
   
@@ -5644,7 +5645,7 @@ ${reportForm.directorNote}`;
 
   const [syncingMaster, setSyncingMaster] = useState(false);
   const handleSyncMasterStudentInfo = async () => {
-    if (!confirm("Thực hiện đồng bộ thông tin Họ tên, Giới tính, Ngày sinh của học sinh trong danh sách khảo sát khớp với Danh sách Học sinh gốc?")) return;
+    if (!(await confirmDialog("Thực hiện đồng bộ thông tin Họ tên, Giới tính, Ngày sinh của học sinh trong danh sách khảo sát khớp với Danh sách Học sinh gốc?"))) return;
     setSyncingMaster(true);
     try {
       const res = await fetch("/api/input-assessment-students", {
@@ -11314,7 +11315,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                   <Pencil className="w-4 h-4"/>
                                 </button>
                                 <button onClick={async () => {
-                                  if(window.confirm(`Xóa toàn bộ cấu hình của môn ${g.subject?.name}?`)) {
+                                  if((await confirmDialog(`Xóa toàn bộ cấu hình của môn ${g.subject?.name}?`))) {
                                     for (const id of g.ids) {
                                       await fetch("/api/grade-subject-mappings?id=" + id, { method: "DELETE" });
                                     }
@@ -17377,7 +17378,7 @@ const [customCommitmentSubjects, setCustomCommitmentSubjects] = useState<string[
                                         notify("Học sinh đã có điểm, không thể xóa khỏi phiên.", "err");
                                         return;
                                       }
-                                      if (!window.confirm(`Xóa học sinh ${st?.fullName} khỏi phiên này?`)) return;
+                                      if (!(await confirmDialog(`Xóa học sinh ${st?.fullName} khỏi phiên này?`))) return;
                                       try {
                                         const res = await fetch("/api/input-assessment-sessions", {
                                           method: "PUT",

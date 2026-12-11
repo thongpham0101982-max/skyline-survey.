@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 import React, { useState, useEffect, useMemo } from "react";
 import { SpecialSubjectNav } from "@/components/special-subjects/SpecialSubjectNav";
 import { 
@@ -183,7 +184,7 @@ export default function SpecialSubjectsAssignmentsPage() {
       ? `${specificClassIds.length} lớp được chọn`
       : `${gradeLabel} thuộc ${campusLabel}`;
 
-    if (!confirm(`Bạn có chắc chắn muốn TỰ ĐỘNG PHÂN CÔNG cho Giáo viên Chủ nhiệm (GVCN) của ${scopeMsg}?`)) {
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn TỰ ĐỘNG PHÂN CÔNG cho Giáo viên Chủ nhiệm (GVCN) của ${scopeMsg}?`))) {
       return;
     }
 
@@ -242,7 +243,7 @@ export default function SpecialSubjectsAssignmentsPage() {
   };
 
   const handleDelete = async (assignmentId: string, className?: string) => {
-    if (!confirm(`Xác nhận hủy phân công lớp ${className || ""}? Kết quả đánh giá nếu có vẫn sẽ được bảo lưu.`)) {
+    if (!(await confirmDialog(`Xác nhận hủy phân công lớp ${className || ""}? Kết quả đánh giá nếu có vẫn sẽ được bảo lưu.`))) {
       return;
     }
 
@@ -283,7 +284,7 @@ export default function SpecialSubjectsAssignmentsPage() {
   // Bulk delete selected assignments
   const handleBulkDelete = async () => {
     if (selectedRowIds.length === 0) return;
-    if (!confirm(`Bạn có chắc chắn muốn XÓA PHÂN CÔNG của ${selectedRowIds.length} lớp đã chọn? Kết quả đánh giá nếu có vẫn sẽ được bảo lưu.`)) {
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn XÓA PHÂN CÔNG của ${selectedRowIds.length} lớp đã chọn? Kết quả đánh giá nếu có vẫn sẽ được bảo lưu.`))) {
       return;
     }
 

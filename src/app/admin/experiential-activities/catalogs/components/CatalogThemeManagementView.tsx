@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 import React, { useState, useEffect } from 'react';
 import { 
   Sparkles, Plus, Edit3, Trash2, RotateCcw, Search, 
@@ -158,7 +159,7 @@ export function CatalogThemeManagementView({
   };
 
   const handleDeleteTheme = async (item: EducationalThemeItem) => {
-    if (!confirm(`Bạn có chắc chắn muốn xóa chủ đề "${item.name}"?`)) return;
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn xóa chủ đề "${item.name}"?`))) return;
 
     const updatedList = themes.filter(t => t.id !== item.id);
     try {
@@ -176,7 +177,7 @@ export function CatalogThemeManagementView({
   };
 
   const handleResetDefaults = async () => {
-    if (!confirm('Khôi phục danh mục về 12 Trục Chủ đề Giáo dục chuẩn của Skyline?')) return;
+    if (!(await confirmDialog('Khôi phục danh mục về 12 Trục Chủ đề Giáo dục chuẩn của Skyline?'))) return;
 
     try {
       const res = await fetch('/api/admin/experiential-activities/catalogs/themes', {

@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useMemo, useState } from "react"
 import Link from "next/link"
@@ -91,7 +92,7 @@ export function TeacherCoachingListTab({
   }, [items, activeFilter])
 
   const handleDelete = async (plan: TeacherDevelopmentPlanItem) => {
-    if (!window.confirm(`Xóa nội dung bồi dưỡng của giáo viên ${plan.teacherName}?`)) return
+    if (!(await confirmDialog(`Xóa nội dung bồi dưỡng của giáo viên ${plan.teacherName}?`))) return
     setDeletingId(plan.id)
     try {
       const res = await fetch(`/api/admin/teacher-quality/development-plans/${plan.id}`, {

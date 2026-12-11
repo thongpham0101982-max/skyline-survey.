@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 
 import React, { useState, useEffect, useRef } from "react"
@@ -587,7 +588,7 @@ export function TaskDetailPanel({
   }
 
   const handleDeleteComment = async (id: string) => {
-    if (!confirm("Xóa bình luận này?")) return
+    if (!(await confirmDialog("Xóa bình luận này?"))) return
     const res = await deleteTaskComment(id)
     if (res.success) setComments(prev => prev.filter(c => c.id !== id))
     else notify(res.error)
@@ -624,7 +625,7 @@ export function TaskDetailPanel({
   }
 
   const handleDeleteAttachment = async (id: string) => {
-    if (!confirm("Xóa tệp đính kèm này?")) return
+    if (!(await confirmDialog("Xóa tệp đính kèm này?"))) return
     const res = await deleteTaskAttachment(id)
     if (res.success) setAttachments(prev => prev.filter(a => a.id !== id))
     else notify(res.error)

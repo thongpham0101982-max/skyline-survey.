@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import { useRouter } from "next/navigation"
@@ -646,7 +647,7 @@ export function ResultsClient({
       return
     }
     // Row is already empty -> ask to remove student from exam registration
-    if (confirm(`Xóa học sinh ${row.studentName} khỏi danh sách dự thi kỳ thi này?`)) {
+    if ((await confirmDialog(`Xóa học sinh ${row.studentName} khỏi danh sách dự thi kỳ thi này?`))) {
       try {
         await removeStudentFromExamAction(selectedExamId, row.studentId)
         setGridRows((prev) => prev.filter((r) => r.studentId !== row.studentId))
@@ -1163,12 +1164,10 @@ export function ResultsClient({
 
                 <select
                   value={selectedExamId}
-                  onChange={(e) => {
+                  onChange={async (e) => {
                     if (
                       hasChanges &&
-                      !confirm(
-                        "Bạn đang có thay đổi chưa lưu trên lưới kết quả. Chuyển sang kỳ thi khác sẽ hủy thay đổi này?"
-                      )
+                      !(await confirmDialog("Bạn đang có thay đổi chưa lưu trên lưới kết quả. Chuyển sang kỳ thi khác sẽ hủy thay đổi này?"))
                     ) {
                       return
                     }
@@ -1636,10 +1635,10 @@ export function ResultsClient({
 
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       if (
                         hasChanges &&
-                        !confirm("Tải lại sẽ hủy các thay đổi chưa lưu. Bạn có chắc chắn?")
+                        !(await confirmDialog("Tải lại sẽ hủy các thay đổi chưa lưu. Bạn có chắc chắn?"))
                       )
                         return
                       loadExamStudents(selectedExamId)

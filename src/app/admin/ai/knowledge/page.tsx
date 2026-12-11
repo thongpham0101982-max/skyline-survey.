@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
@@ -94,7 +95,7 @@ export default function KnowledgeAdminPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm("Thầy/Cô có chắc chắn muốn xóa văn bản quy chế này khỏi bộ nhớ AI Assistant?")) return;
+    if (!(await confirmDialog("Thầy/Cô có chắc chắn muốn xóa văn bản quy chế này khỏi bộ nhớ AI Assistant?"))) return;
     try {
       const res = await fetch(`/api/admin/ai/knowledge?id=${id}`, { method: "DELETE" });
       const data = await res.json();

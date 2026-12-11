@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
@@ -537,7 +538,7 @@ export function DiemNhanXetTeacherClient({
 
   const handleCancelUnlockRequest = async () => {
     if (!unlockRequest?.id) return
-    if (!confirm("Bạn có chắc chắn muốn hủy yêu cầu mở sổ điểm này?")) return
+    if (!(await confirmDialog("Bạn có chắc chắn muốn hủy yêu cầu mở sổ điểm này?"))) return
     try {
       setCancellingUnlock(true)
       const res = await fetch(`/api/teacher/gradebook-unlock-request?requestId=${unlockRequest.id}`, {

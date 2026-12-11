@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useState } from "react"
 import toast from "react-hot-toast"
@@ -91,7 +92,7 @@ export function RecognitionsTab({ data, loading, onRefresh }: RecognitionsTabPro
       (activeGroup === "AI_TECH" && Boolean(scope?.canSelfAddAiTech)))
 
   const handleDelete = async (rec: RecognitionRecordItem) => {
-    if (!window.confirm(`Xóa bản ghi "${rec.title}" của GV ${rec.teacherName}?`)) return
+    if (!(await confirmDialog(`Xóa bản ghi "${rec.title}" của GV ${rec.teacherName}?`))) return
     setDeletingId(rec.id)
     try {
       const res = await fetch(`/api/admin/teacher-quality/recognitions/${rec.id}`, {

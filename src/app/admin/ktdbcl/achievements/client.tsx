@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState, useMemo } from "react"
 import {
@@ -116,7 +117,7 @@ export function AchievementsClient({
   }
 
   const handleDeleteCategory = async (id: string, name: string) => {
-    if (!confirm(`Xóa loại thành tích "${name}"?`)) return
+    if (!(await confirmDialog(`Xóa loại thành tích "${name}"?`))) return
     try {
       await deleteAchievementCategoryAction(id)
       setCategories((prev) => prev.filter((c) => c.id !== id))
@@ -179,7 +180,7 @@ export function AchievementsClient({
   }
 
   const handleDeleteLevel = async (id: string, name: string) => {
-    if (!confirm(`Xóa mức giải "${name}"?`)) return
+    if (!(await confirmDialog(`Xóa mức giải "${name}"?`))) return
     try {
       await deleteAchievementLevelAction(id)
       setLevels((prev) => prev.filter((l) => l.id !== id))

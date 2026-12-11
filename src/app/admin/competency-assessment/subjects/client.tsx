@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 // @ts-nocheck
 
@@ -238,7 +239,7 @@ export function CompetencySubjectsClient({ currentUser }: CompetencySubjectsClie
       ? `tick chọn ${targetIds.length} môn đang lọc vào nhóm Có Đánh giá năng lực`
       : `bỏ tick ${targetIds.length} môn đang lọc sang nhóm Chưa Đánh giá năng lực`;
 
-    if (!confirm(`Bạn có muốn ${actionLabel}?`)) return;
+    if (!(await confirmDialog(`Bạn có muốn ${actionLabel}?`))) return;
 
     const idSet = new Set(targetIds);
     setItems((prev) => prev.map((row) => (idSet.has(row.id) ? { ...row, isActive: nextActive } : row)));
@@ -259,9 +260,7 @@ export function CompetencySubjectsClient({ currentUser }: CompetencySubjectsClie
 
   const handleDelete = async (item: any) => {
     if (
-      !confirm(
-        `Bạn có chắc chắn muốn xóa mã môn ĐGNL "${item.dgnlCode} - ${item.dgnlName}" khỏi danh mục Đánh giá năng lực?\n(Lưu ý: Thao tác này không ảnh hưởng đến Dữ liệu quản lý môn học của trường)`
-      )
+      !(await confirmDialog(`Bạn có chắc chắn muốn xóa mã môn ĐGNL "${item.dgnlCode} - ${item.dgnlName}" khỏi danh mục Đánh giá năng lực?\n(Lưu ý: Thao tác này không ảnh hưởng đến Dữ liệu quản lý môn học của trường)`))
     ) {
       return;
     }

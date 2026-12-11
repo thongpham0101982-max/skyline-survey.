@@ -1,5 +1,6 @@
 // @ts-nocheck
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 import { currentSchoolYearLabel } from "@/lib/schoolYearLabel";
 
@@ -200,7 +201,7 @@ export function GradeProgressTab({
     const actionText = newLockState ? "Khóa sổ điểm" : "Mở khóa sổ điểm"
     const confirmMsg = `Bạn có chắc chắn muốn ${actionText} môn "${item.subjectName}" của lớp "${item.className}" (Kỳ ${item.evaluationPeriod})?\n\n${newLockState ? "Sau khi khóa, giáo viên sẽ không thể chỉnh sửa điểm." : "Sau khi mở khóa, giáo viên có thể tiếp tục nhập điểm."}`
     
-    if (!confirm(confirmMsg)) return
+    if (!(await confirmDialog(confirmMsg))) return
 
     try {
       setProcessingLock(true)
@@ -239,7 +240,7 @@ export function GradeProgressTab({
 
     const actionText = lockState ? "Khóa sổ điểm" : "Mở khóa sổ điểm"
     const confirmMsg = `Bạn có chắc chắn muốn ${actionText} cho ${selectedRowKeys.size} phân công đã chọn trong Kỳ ${selectedPeriod}?`
-    if (!confirm(confirmMsg)) return
+    if (!(await confirmDialog(confirmMsg))) return
 
     try {
       setProcessingLock(true)
@@ -286,7 +287,7 @@ export function GradeProgressTab({
     const actionText = newLockState ? "Khóa sổ TOÀN KỲ" : "Mở khóa TOÀN KỲ"
     const confirmMsg = `⚠️ XÁC NHẬN: Bạn có chắc chắn muốn ${actionText} cho Kỳ "${selectedPeriod}"?\n\n${newLockState ? "Khi khóa toàn kỳ, TẤT CẢ các môn học và lớp trong kỳ này sẽ bị khóa nhập điểm." : "Khi mở khóa toàn kỳ, các lớp chưa bị khóa riêng lẻ sẽ được phép nhập điểm lại."}`
     
-    if (!confirm(confirmMsg)) return
+    if (!(await confirmDialog(confirmMsg))) return
 
     try {
       setProcessingLock(true)

@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState, useEffect, useMemo } from "react"
 import Link from "next/link"
@@ -416,9 +417,7 @@ export function ExamsClient({
 
   const handleDelete = async (id: string, name: string) => {
     if (
-      !confirm(
-        `Xóa kỳ thi "${name}"? Toàn bộ đăng ký và kết quả thuộc kỳ thi này cũng sẽ bị xóa.`
-      )
+      !(await confirmDialog(`Xóa kỳ thi "${name}"? Toàn bộ đăng ký và kết quả thuộc kỳ thi này cũng sẽ bị xóa.`))
     )
       return
     try {
@@ -439,7 +438,7 @@ export function ExamsClient({
     const nextCompleted = !exam.isCompleted
     if (
       !nextCompleted &&
-      !confirm(`Hủy xác nhận hoàn thành cho kỳ thi "${exam.name}"?`)
+      !(await confirmDialog(`Hủy xác nhận hoàn thành cho kỳ thi "${exam.name}"?`))
     ) {
       return
     }
@@ -470,7 +469,7 @@ export function ExamsClient({
     const msg = isCompleted
       ? `Xác nhận hoàn thành cho ${selectedExamIds.size} kỳ thi đã chọn?`
       : `Hủy xác nhận hoàn thành cho ${selectedExamIds.size} kỳ thi đã chọn?`
-    if (!confirm(msg)) return
+    if (!(await confirmDialog(msg))) return
 
     setUpdatingBatchCompletion(true)
     try {
@@ -500,11 +499,9 @@ export function ExamsClient({
     if (selectedExamIds.size === 0 || !targetMoveYearId) return
     const targetYrObj = academicYears.find((y) => y.id === targetMoveYearId)
     if (
-      !confirm(
-        `Chuyển ${selectedExamIds.size} kỳ thi đã chọn (cùng kết quả giải thưởng liên quan) sang Năm học ${
+      !(await confirmDialog(`Chuyển ${selectedExamIds.size} kỳ thi đã chọn (cùng kết quả giải thưởng liên quan) sang Năm học ${
           targetYrObj?.name || ""
-        }?`
-      )
+        }?`))
     ) {
       return
     }

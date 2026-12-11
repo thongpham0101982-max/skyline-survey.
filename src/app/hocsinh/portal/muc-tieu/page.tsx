@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 // @ts-nocheck
 
@@ -269,7 +270,7 @@ export default function StudentGoalPortalPage() {
   }
 
   async function handleCancelAdjustmentRequest() {
-    if (!confirm("Em có chắc chắn muốn hủy yêu cầu mở phiếu điều chỉnh này không?")) return
+    if (!(await confirmDialog("Em có chắc chắn muốn hủy yêu cầu mở phiếu điều chỉnh này không?"))) return
     try {
       setSubmittingRequest(true)
       const res = await fetch("/api/advisory/goals/adjustment-request", {

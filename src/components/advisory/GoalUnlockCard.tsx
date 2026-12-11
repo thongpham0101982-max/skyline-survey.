@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState } from "react"
 import {
@@ -52,7 +53,7 @@ export function GoalUnlockCard({ unlock, progressInfo, onRefresh, onSprintComple
   const isCompleted = unlock.status === "COMPLETED"
 
   async function handleMarkCompleted() {
-    if (!confirm("Em có muốn đánh dấu hoàn thành đợt hành động 7 ngày này?")) return
+    if (!(await confirmDialog("Em có muốn đánh dấu hoàn thành đợt hành động 7 ngày này?"))) return
     setCompleting(true)
     try {
       const res = await fetch("/api/advisory/goals/unlock", {

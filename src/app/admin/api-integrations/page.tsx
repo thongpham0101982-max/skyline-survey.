@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 import { notify } from "@/lib/notify";
 
 /** Mã 6 chữ số dùng nguồn ngẫu nhiên mật mã (Web Crypto), thay cho hàm ngẫu nhiên thường. */
@@ -381,7 +382,7 @@ export default function ApiIntegrationsPage() {
 
   // Revoke entire App
   const handleRevokeApp = async (id: string, name: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn thu hồi toàn bộ quyền kết nối của ứng dụng "${name}"? Tất cả khóa API đang hoạt động của ứng dụng này sẽ bị vô hiệu hóa ngay lập tức.`)) {
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn thu hồi toàn bộ quyền kết nối của ứng dụng "${name}"? Tất cả khóa API đang hoạt động của ứng dụng này sẽ bị vô hiệu hóa ngay lập tức.`))) {
       return
     }
 
@@ -400,7 +401,7 @@ export default function ApiIntegrationsPage() {
 
   // Reactivate App (Kích hoạt lại ứng dụng đã thu hồi hoặc tạm dừng)
   const handleReactivateApp = async (id: string, name: string) => {
-    if (!confirm(`Bạn có muốn kích hoạt lại ứng dụng "${name}" để tiếp tục tạo khóa API và chia sẻ dữ liệu không?`)) {
+    if (!(await confirmDialog(`Bạn có muốn kích hoạt lại ứng dụng "${name}" để tiếp tục tạo khóa API và chia sẻ dữ liệu không?`))) {
       return
     }
 
@@ -486,7 +487,7 @@ export default function ApiIntegrationsPage() {
 
   // Revoke Key
   const handleRevokeKey = async (keyId: string, keyPrefix: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn thu hồi khóa API "${keyPrefix}"? Các yêu cầu sử dụng khóa này sẽ bị từ chối ngay lập tức.`)) {
+    if (!(await confirmDialog(`Bạn có chắc chắn muốn thu hồi khóa API "${keyPrefix}"? Các yêu cầu sử dụng khóa này sẽ bị từ chối ngay lập tức.`))) {
       return
     }
 

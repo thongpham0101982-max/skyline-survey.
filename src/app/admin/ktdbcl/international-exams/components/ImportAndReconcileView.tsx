@@ -1,4 +1,5 @@
 'use client';
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useState } from 'react';
 import {
@@ -186,9 +187,7 @@ export default function ImportAndReconcileView({
           disabled={resetting}
           onClick={async () => {
             if (
-              !window.confirm(
-                'Bạn có chắc chắn muốn làm mới hoàn toàn (xóa trắng) toàn bộ dữ liệu kết quả thi quốc tế và chứng chỉ?'
-              )
+              !(await confirmDialog('Bạn có chắc chắn muốn làm mới hoàn toàn (xóa trắng) toàn bộ dữ liệu kết quả thi quốc tế và chứng chỉ?'))
             )
               return;
             setResetting(true);

@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React from "react"
 import Link from "next/link"
@@ -112,12 +113,10 @@ export function TimetableShell({
     return qs ? `${baseHref}?${qs}` : baseHref
   }
 
-  const handleTabNavigate = (e: React.MouseEvent<HTMLAnchorElement>, targetHref: string) => {
+  const handleTabNavigate = async (e: React.MouseEvent<HTMLAnchorElement>, targetHref: string) => {
     if (hasUnsavedChanges) {
       e.preventDefault()
-      const ok = window.confirm(
-        "Bạn có thay đổi chưa lưu trên trang hiện tại. Rời trang sẽ mất các chỉnh sửa chưa lưu — bạn có muốn tiếp tục chuyển trang?"
-      )
+      const ok = (await confirmDialog("Bạn có thay đổi chưa lưu trên trang hiện tại. Rời trang sẽ mất các chỉnh sửa chưa lưu — bạn có muốn tiếp tục chuyển trang?"))
       if (ok) {
         router.push(targetHref)
       }

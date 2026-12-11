@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import React, { useEffect, useState } from "react"
 import Link from "next/link"
@@ -136,7 +137,7 @@ export function AchievementDetailDrawer({
 
   const handleDelete = async () => {
     if (!item) return
-    if (!window.confirm(`Xóa bản nháp "${item.title}" của giáo viên ${item.teacherName}?`)) return
+    if (!(await confirmDialog(`Xóa bản nháp "${item.title}" của giáo viên ${item.teacherName}?`))) return
     setActionBusy(true)
     try {
       const res = await fetch(`/api/teacher-achievements/${encodeURIComponent(item.id)}`, {

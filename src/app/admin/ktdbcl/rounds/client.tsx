@@ -1,4 +1,5 @@
 "use client"
+import { confirmDialog } from "@/lib/confirmDialog";
 
 import { useState, useEffect, useMemo } from "react"
 import {
@@ -110,7 +111,7 @@ export function RoundsClient({ initialRounds, academicYears }: ExamRoundClientPr
   }
 
   const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Xóa vòng thi "${name}"?`)) return
+    if (!(await confirmDialog(`Xóa vòng thi "${name}"?`))) return
     try {
       await deleteExamRoundAction(id)
       setRounds((prev) => prev.filter((r) => r.id !== id))

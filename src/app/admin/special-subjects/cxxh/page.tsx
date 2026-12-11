@@ -1,4 +1,5 @@
 "use client";
+import { confirmDialog } from "@/lib/confirmDialog";
 import React, { useState, useEffect } from "react";
 import { SpecialSubjectNav } from "@/components/special-subjects/SpecialSubjectNav";
 import { 
@@ -115,7 +116,7 @@ export default function AdminCxxhMonitoringPage() {
       ? "Khóa kỳ đánh giá bài học này? Sau khi khóa, giáo viên sẽ không thể chỉnh sửa điểm trừ khi được mở khóa."
       : "Mở khóa kỳ đánh giá để giáo viên có thể tiếp tục chỉnh sửa điểm số?";
 
-    if (!confirm(confirmMsg)) return;
+    if (!(await confirmDialog(confirmMsg))) return;
 
     try {
       setLocking(true);
