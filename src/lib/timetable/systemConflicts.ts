@@ -57,6 +57,11 @@ export interface SystemConflictRow {
   possibleMergedLesson: boolean
   gapMinutes?: number
   requiredMinutes?: number
+  /**
+   * Lý do vi phạm di chuyển: DAY = cặp cơ sở bố trí theo ngày (không dạy hai cơ sở trong một ngày);
+   * SESSION = bố trí theo buổi (không đổi cơ sở trong cùng buổi); GAP = thiếu phút di chuyển.
+   */
+  travelReason?: "DAY" | "SESSION" | "GAP"
 }
 
 export interface SystemConflictSummary {
@@ -98,12 +103,20 @@ export function analyzeSystemTeacherConflicts(input: {
 }): SystemConflictSummary {
   const combinedIndex = buildCombinedGroupIndex(input.combinedGroups)
   let declaredCombinedPairCount = 0
-  const travelMap = new Map<string, number>()
+  const travelMap = new Map<string, TravelRuleInput>()
   for (const tr of input.travelRules || []) {
-    travelMap.set(`${tr.fromCampusId}::${tr.toCampusId}`, tr.minTravelMinutes)
+    travelMap.set(`${tr.fromCampusId}::${tr.toCampusId}`, tr)
   }
-  const travelMinutes = (from: string, to: string) =>
-    travelMap.get(`${from}::${to}`) ?? travelMap.get(`${to}::${from}`) ?? DEFAULT_TRAVEL_MINUTES
+  // Cặp chưa khai báo: giống bộ xếp lịch và bộ kiểm tra (40 phút, không đổi cơ sở trong cùng buổi).
+  const travelRuleFor = (from: string, to: string): TravelRuleInput =>
+    travelMap.get(`${from}::${to}`) ??
+    travelMap.get(`${to}::${from}`) ?? {
+      fromCampusId: from,
+      toCampusId: to,
+      minTravelMinutes: DEFAULT_TRAVEL_MINUTES,
+      allowSameSession: false,
+      allowSameDay: true,
+    }
 
   const byTeacherDay = new Map<string, Occurrence[]>()
   const push = (tid: string | null, occ: Occurrence) => {
@@ -192,10 +205,18 @@ export function analyzeSystemTeacherConflicts(input: {
 
         if (crossCampus) {
           const gap = b.start - a.end
-          const required = travelMinutes(a.slot.campusId, b.slot.campusId)
+          const rule = travelRuleFor(a.slot.campusId, b.slot.campusId)
+          const required = rule.minTravelMinutes
           // Chỉ xét cặp liền kề: giữa a và b không có tiết nào khác của GV.
           const hasBetween = sorted.some((o, k) => k > i && k < j && o.start >= a.end && o.end <= b.start)
-          if (!hasBetween && gap >= 0 && gap < required) {
+          const travelReason: SystemConflictRow["travelReason"] = !rule.allowSameDay
+            ? "DAY"
+            : !rule.allowSameSession && a.slot.session === b.slot.session
+            ? "SESSION"
+            : gap < required
+            ? "GAP"
+            : undefined
+          if (!hasBetween && gap >= 0 && travelReason) {
             rows.push({
               kind: "TRAVEL",
               teacherId,
@@ -207,6 +228,7 @@ export function analyzeSystemTeacherConflicts(input: {
               possibleMergedLesson: false,
               gapMinutes: gap,
               requiredMinutes: required,
+              travelReason,
             })
           }
         }

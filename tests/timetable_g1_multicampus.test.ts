@@ -278,9 +278,16 @@ describe("G1 — rà soát xung đột toàn hệ thống", () => {
         s({ id: "b", campusId: "cs3", className: "6B", periodNumber: 3 }), // 09:40–10:25
       ],
       periodTimesFor,
+      travelRules: [{ fromCampusId: "cs1", toCampusId: "cs3", minTravelMinutes: 30, allowSameSession: true, allowSameDay: true }],
     })
     expect(res.overlapCount).toBe(0)
     expect(res.travelCount).toBe(0)
+    // Cặp chưa khai báo: giống bộ xếp lịch, mặc định không đổi cơ sở trong cùng buổi.
+    const undeclared = analyzeSystemTeacherConflicts({ slots: [
+      s({ id: "a", campusId: "cs1", periodNumber: 1 }),
+      s({ id: "b", campusId: "cs3", className: "6B", periodNumber: 3 }),
+    ], periodTimesFor })
+    expect(undeclared.rows.map((r) => r.travelReason)).toEqual(["SESSION"])
   })
 
   it("đánh dấu khả năng dạy ghép nhóm khi cùng môn, cùng cơ sở, cùng tiết", () => {
@@ -314,5 +321,95 @@ describe("G1 — dạy ghép nhóm chưa được mô hình hóa", () => {
     expect(r1[0].blocking).toBe(false)
     expect(report.hasBlockingViolations).toBe(false)
     expect(report.canPublish).toBe(false)
+  })
+})
+
+describe("Bố trí liên cơ sở theo buổi / theo ngày", () => {
+  const ext = (session: "MORNING" | "AFTERNOON" = "MORNING"): ExternalActiveSlot => ({
+    slot: slot({ classId: "h", className: "6H_CS4", campusId: "cs4", session, teacherId: "gv1" }),
+    campusId: "cs4",
+    campusName: "CS4",
+    scopeGroup: "TRUNG_HOC",
+    startMinutes: 7 * 60,
+    endMinutes: 7 * 60 + 45,
+    versionCode: "BH-CS4",
+  })
+  const rule = (allowSameSession: boolean, allowSameDay: boolean) => [
+    { fromCampusId: "cs1", toCampusId: "cs4", minTravelMinutes: 0, allowSameSession, allowSameDay },
+  ]
+  const schedule = (travelRules: ReturnType<typeof rule>, workingDays: TimetableConfigParsed["workingDays"]) =>
+    runAutoScheduler({
+      campusId: "cs1",
+      academicYearId: "ay",
+      semester: 1,
+      config: cfg({ workingDays, morningPeriods: 2, afternoonPeriods: 2 }),
+      classes: [{ id: "a", className: "6A", grade: "6", level: "THCS", campusId: "cs1" }],
+      teachers: [{ id: "gv1", teacherCode: "GV1", teacherName: "GV 1" }],
+      quotaItems: [quota("a", "toan", "gv1", 1)],
+      existingSlots: [],
+      travelRules,
+      externalActiveSlots: [ext()],
+    })
+
+  it("theo ngày: GV đã dạy CS4 thứ Hai thì không xếp CS1 vào thứ Hai", () => {
+    const res = schedule(rule(false, false), ["MONDAY", "TUESDAY"])
+    expect(res.placedCount).toBe(1)
+    expect(res.generatedSlots[0].dayOfWeek).toBe("TUESDAY")
+  })
+
+  it("theo buổi: GV dạy CS4 buổi sáng thì chỉ xếp CS1 vào buổi chiều cùng ngày", () => {
+    const res = schedule(rule(false, true), ["MONDAY"])
+    expect(res.placedCount).toBe(1)
+    expect(res.generatedSlots[0].session).toBe("AFTERNOON")
+  })
+
+  it("bộ kiểm tra báo lỗi khi dạy hai cơ sở trong ngày với cặp bố trí theo ngày", () => {
+    const report = validateTimetable({
+      slots: [slot({ campusId: "cs1", session: "AFTERNOON", periodNumber: 1 })],
+      config: cfg(),
+      campusId: "cs1",
+      classes: [{ id: "c1", className: "6A1", grade: "6", level: "THCS" }],
+      teachersById: new Map([["gv1", { id: "gv1", teacherCode: "GV1", teacherName: "GV 1" }]]),
+      externalActiveSlots: [ext()],
+      travelRules: rule(false, false),
+    })
+    const r2 = report.allIssues.filter((i) => i.ruleCode === "R02_CAMPUS_TRAVEL")
+    expect(r2.some((i) => i.message.includes("không di chuyển trong ngày"))).toBe(true)
+  })
+
+  it("rà soát toàn hệ thống nêu rõ lý do theo ngày / theo buổi", () => {
+    const s = (p: Partial<SystemConflictSlotInput>): SystemConflictSlotInput => ({
+      id: Math.random().toString(36).slice(2),
+      versionId: "v1",
+      versionCode: "V1",
+      scopeGroup: "TRUNG_HOC",
+      campusId: "cs1",
+      classId: "c1",
+      className: "6A",
+      dayOfWeek: "MONDAY",
+      session: "MORNING",
+      periodNumber: 1,
+      weekType: "ALL",
+      subjectId: "toan",
+      subjectName: "Toán",
+      isLocked: false,
+      teacherId: "gv",
+      coTeacherId: null,
+      assistantTeacherId: null,
+      altTeacherId: null,
+      altSubjectName: null,
+      ...p,
+    })
+    const periodTimesFor = () => buildDefaultPeriodTimes("TRUNG_HOC", 4, 4)
+    const slots = [
+      s({ id: "m", campusId: "cs1", periodNumber: 1 }),
+      s({ id: "x", campusId: "cs4", className: "6H", periodNumber: 4 }),
+    ]
+    const byDay = analyzeSystemTeacherConflicts({ slots, periodTimesFor, travelRules: rule(false, false) })
+    expect(byDay.rows.map((r) => r.travelReason)).toEqual(["DAY"])
+    const bySession = analyzeSystemTeacherConflicts({ slots, periodTimesFor, travelRules: rule(false, true) })
+    expect(bySession.rows.map((r) => r.travelReason)).toEqual(["SESSION"])
+    const byTime = analyzeSystemTeacherConflicts({ slots, periodTimesFor, travelRules: rule(true, true) })
+    expect(byTime.rows).toHaveLength(0)
   })
 })

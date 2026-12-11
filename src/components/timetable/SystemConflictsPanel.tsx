@@ -10,6 +10,12 @@ type ConflictResult = Extract<
 
 type FilterKey = "ALL" | "CROSS_CAMPUS" | "TRAVEL" | "MERGED"
 
+function travelReasonLabel(r: { travelReason?: string; gapMinutes?: number; requiredMinutes?: number }): string {
+  if (r.travelReason === "DAY") return "Cặp cơ sở bố trí theo ngày: không dạy hai cơ sở trong một ngày"
+  if (r.travelReason === "SESSION") return "Bố trí theo buổi: không đổi cơ sở trong cùng buổi"
+  return `Nghỉ ${r.gapMinutes} phút, cần ${r.requiredMinutes} phút`
+}
+
 const DAY_LABEL: Record<string, string> = {
   MONDAY: "Thứ 2",
   TUESDAY: "Thứ 3",
@@ -111,7 +117,7 @@ export function SystemConflictsPanel({
         r.b.versionCode,
         r.b.isLocked ? "Có" : "",
         r.kind === "TRAVEL"
-          ? `Nghỉ ${r.gapMinutes} phút, cần ${r.requiredMinutes} phút`
+          ? travelReasonLabel(r)
           : r.possibleMergedLesson
           ? "Có thể là dạy ghép nhóm — cần xác nhận"
           : r.crossCampus
@@ -136,7 +142,7 @@ export function SystemConflictsPanel({
     ? [
         { key: "ALL", label: "Tất cả", count: result.rows.length },
         { key: "CROSS_CAMPUS", label: "Liên cơ sở", count: result.rows.filter((r) => r.crossCampus).length },
-        { key: "TRAVEL", label: "Thiếu thời gian di chuyển", count: result.rows.filter((r) => r.kind === "TRAVEL").length },
+        { key: "TRAVEL", label: "Vi phạm di chuyển liên cơ sở", count: result.rows.filter((r) => r.kind === "TRAVEL").length },
         { key: "MERGED", label: "Có thể là dạy ghép", count: result.rows.filter((r) => r.possibleMergedLesson).length },
       ]
     : []
@@ -278,7 +284,7 @@ export function SystemConflictsPanel({
                       ))}
                       <td className="py-2 px-3 text-[11px] text-slate-600">
                         {r.kind === "TRAVEL"
-                          ? `Nghỉ ${r.gapMinutes} phút, cần ${r.requiredMinutes} phút`
+                          ? travelReasonLabel(r)
                           : r.possibleMergedLesson
                           ? "Cùng môn, cùng tiết: có thể là dạy ghép nhóm — cần xác nhận"
                           : r.crossCampus

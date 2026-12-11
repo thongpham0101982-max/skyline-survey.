@@ -926,7 +926,14 @@ export async function deleteTimetableTravelRuleAction(ruleId: string) {
  */
 export async function saveTimetableTravelMatrixAction(payload: {
   academicYearId: string
-  entries: Array<{ campusA: string; campusB: string; minTravelMinutes: number; allowSameSession: boolean }>
+  entries: Array<{
+    campusA: string
+    campusB: string
+    minTravelMinutes: number
+    allowSameSession: boolean
+    /** false = bố trí theo ngày: GV không dạy hai cơ sở này trong cùng một ngày. */
+    allowSameDay?: boolean
+  }>
 }) {
   try {
     const authCtx = await requireTimetablePermission("canUpdate", {
@@ -948,10 +955,11 @@ export async function saveTimetableTravelMatrixAction(payload: {
         [e.campusA, e.campusB],
         [e.campusB, e.campusA],
       ]) {
+        const allowSameDay = e.allowSameDay !== false
         const data = {
           minTravelMinutes: minutes,
-          allowSameSession: Boolean(e.allowSameSession),
-          allowSameDay: true,
+          allowSameSession: allowSameDay && Boolean(e.allowSameSession),
+          allowSameDay,
           updatedById: authCtx.actorId,
         }
         await prisma.timetableTravelRule.upsert({
