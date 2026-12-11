@@ -22,12 +22,10 @@ import type {
 import {
   deleteTimetableBusySlotAction,
   deleteTimetableRoomAction,
-  deleteTimetableTravelRuleAction,
   getTimetableConfigPageAction,
   saveTimetableBusySlotAction,
   saveTimetableConfigAction,
   saveTimetableRoomAction,
-  saveTimetableTravelRuleAction,
 } from "../actions"
 import { DateInput } from "@/components/ui/date-input"
 import { TravelMatrixEditor } from "@/components/timetable/TravelMatrixEditor"
@@ -104,10 +102,6 @@ export function ConfigClient({ initialData }: { initialData: ConfigPageData }) {
   const [busyReason, setBusyReason] = useState("")
 
   // New Travel Rule form state
-  const [toCampusId, setToCampusId] = useState("")
-  const [minTravelMinutes, setMinTravelMinutes] = useState(40)
-  const [allowSameSession, setAllowSameSession] = useState(false)
-  const [allowSameDay, setAllowSameDay] = useState(true)
 
   const handleRebuildPeriodGrid = (nextMorning: number, nextAfternoon: number) => {
     setMorningPeriods(nextMorning)
@@ -998,7 +992,7 @@ export function ConfigClient({ initialData }: { initialData: ConfigPageData }) {
       )}
 
       {section === "BUSY_TRAVEL" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {/* Busy Slots */}
           <div className="space-y-3">
             <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-xs space-y-3">
@@ -1159,160 +1153,6 @@ export function ConfigClient({ initialData }: { initialData: ConfigPageData }) {
                               type="button"
                               onClick={async () => {
                                 const res = await deleteTimetableBusySlotAction(bs.id)
-                                if (res.success) await reloadWithPatch({})
-                              }}
-                              className="text-[#E11D48] hover:underline font-semibold cursor-pointer"
-                            >
-                              Xóa
-                            </button>
-                          </td>
-                        </tr>
-                      )
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          {/* Inter-Campus Travel Rules */}
-          <div className="space-y-3">
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 shadow-xs space-y-3">
-              <h3 className="text-xs font-bold text-[#003B3A]">
-                Quy tắc thời gian di chuyển liên cơ sở (từ cơ sở đang chọn)
-              </h3>
-              <div className="grid grid-cols-2 gap-2.5 tabular-nums">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    Cơ sở đến
-                  </label>
-                  <select
-                    value={toCampusId}
-                    onChange={(e) => setToCampusId(e.target.value)}
-                    className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs"
-                  >
-                    <option value="">-- Chọn cơ sở đến --</option>
-                    {data.filterContext.permittedCampuses
-                      .filter((c) => c.id !== data.filterContext.selectedCampusId)
-                      .map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.displayName}
-                        </option>
-                      ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
-                    Thời gian di chuyển tối thiểu (phút)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    max={240}
-                    value={minTravelMinutes}
-                    onChange={(e) => setMinTravelMinutes(Number(e.target.value || 40))}
-                    className="w-full rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs"
-                  />
-                </div>
-
-                <label className="flex items-center gap-2 text-xs text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={allowSameSession}
-                    onChange={(e) => setAllowSameSession(e.target.checked)}
-                  />
-                  <span>Cho phép di chuyển trong cùng buổi</span>
-                </label>
-
-                <label className="flex items-center gap-2 text-xs text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={allowSameDay}
-                    onChange={(e) => setAllowSameDay(e.target.checked)}
-                  />
-                  <span>Cho phép di chuyển khác buổi cùng ngày</span>
-                </label>
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  if (!toCampusId) {
-                    toast.error("Vui lòng chọn cơ sở đến.")
-                    return
-                  }
-                  const res = await saveTimetableTravelRuleAction({
-                    academicYearId: data.filterContext.selectedYearId,
-                    fromCampusId: data.filterContext.selectedCampusId,
-                    toCampusId,
-                    minTravelMinutes,
-                    allowSameSession,
-                    allowSameDay,
-                  })
-                  if (!res.success) {
-                    toast.error(res.error)
-                    return
-                  }
-                  toast.success("Đã lưu quy tắc di chuyển liên cơ sở.")
-                  await reloadWithPatch({})
-                }}
-                className="px-3.5 py-2 rounded-xl bg-[#003B3A] text-white text-xs font-semibold cursor-pointer"
-              >
-                Lưu quy tắc di chuyển
-              </button>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-[#003B3A] border-b border-[#003B3A]">
-                    <th className="py-2.5 px-3 text-[11px] font-semibold text-white">Chặng cơ sở</th>
-                    <th className="py-2.5 px-3 text-[11px] font-semibold text-teal-100 text-right">
-                      Tối thiểu (phút)
-                    </th>
-                    <th className="py-2.5 px-3 text-[11px] font-semibold text-[#5EEAD4]">
-                      Quy định buổi
-                    </th>
-                    <th className="py-2.5 px-3 text-[11px] font-semibold text-white text-right">
-                      Thao tác
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0] text-xs bg-white tabular-nums">
-                  {data.travelRules.length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="py-6 px-3 text-center text-slate-500">
-                        Đang áp dụng mặc định toàn trường (tối thiểu 40 phút giữa 2 buổi khác cơ sở).
-                      </td>
-                    </tr>
-                  ) : (
-                    data.travelRules.map((tr) => {
-                      const fromName =
-                        data.filterContext.permittedCampuses.find((c) => c.id === tr.fromCampusId)
-                          ?.campusCode || tr.fromCampusId
-                      const toName =
-                        data.filterContext.permittedCampuses.find((c) => c.id === tr.toCampusId)
-                          ?.campusCode || tr.toCampusId
-                      return (
-                        <tr key={tr.id} className="hover:bg-[#F8FAFC]">
-                          <td className="py-2.5 px-3 font-semibold text-slate-800">
-                            {fromName} → {toName}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-semibold">
-                            {tr.minTravelMinutes} phút
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-600">
-                            {!tr.allowSameDay
-                              ? "Cấm cùng ngày"
-                              : tr.allowSameSession
-                              ? "Cho phép cùng buổi"
-                              : "Chỉ khác buổi"}
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const res = await deleteTimetableTravelRuleAction(tr.id)
                                 if (res.success) await reloadWithPatch({})
                               }}
                               className="text-[#E11D48] hover:underline font-semibold cursor-pointer"
